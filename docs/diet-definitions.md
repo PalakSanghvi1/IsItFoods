@@ -1,0 +1,223 @@
+# Diet definitions (draft v0.2)
+
+The rules the app uses to decide whether an ingredient, and then a product, fits vegetarian, vegan, or Jain. The starter ingredient list that goes with it is [ingredients-starter.csv](../data/ingredients-starter.csv). How the app is built and how products are looked up is in [architecture.md](architecture.md).
+
+## How a verdict is decided
+
+Every ingredient is tagged with **source categories** (below), in two ways:
+
+- **Always contains:** categories the ingredient definitely involves. Gelatin always contains `slaughter`.
+- **May come from:** possible origins, at least one of which applies, though the label doesn't say which. Mono- and diglycerides may come from `plant` or `slaughter`.
+
+Each diet lists the categories it excludes. Some exclusions are fixed and some are user settings. For each ingredient:
+
+| Verdict | When |
+|---|---|
+| **No** | An "always" category is excluded, or every "may" option is excluded |
+| **Can't confirm** | Some "may" options are excluded and some aren't |
+| **OK** | Nothing excluded |
+
+**Product verdict:** the worst ingredient decides. The order, worst first, is No, then Incomplete (an ingredient we couldn't read or match), then Can't confirm, then Yes.
+
+**Brand and product rules** (the admin-verified database) replace an ingredient's "may come from" list with the confirmed source for that product. That is how a Can't confirm becomes OK or No.
+
+## Source categories
+
+| Key | Covers | Examples |
+|---|---|---|
+| `slaughter` | Meat, fish, seafood, and anything that requires killing an animal | Gelatin, lard, animal rennet, pepsin, fish sauce, L-cysteine from feathers |
+| `egg` | Eggs and egg derivatives | Egg white, lysozyme, egg lecithin |
+| `dairy` | Milk and milk derivatives | Milk solids, whey, casein, ghee |
+| `butter` | Butter specifically (a traditional Jain restriction) | Butter, butter powder |
+| `rennet_byproduct` | Dairy by-products of cheese made with animal rennet | Whey, lactose |
+| `insect` | Insects killed in production | Carmine, shellac |
+| `bee` | Bee products | Honey, beeswax, propolis |
+| `wool` | Lanolin, which comes from wool without killing the sheep | Lanolin, most vitamin D3 |
+| `processing_aid` | Animal-derived processing aids that never appear on the label | Bone char (sugar), isinglass and gelatin fining (wine, beer) |
+| `anantkay` | Roots, bulbs, tubers, sprouts | Onion, garlic, potato, carrot, beet, fresh ginger, cassava, sprouts |
+| `anantkay_dried` | Dried rhizome and root spices | Dried ginger, turmeric, dried horseradish |
+| `beet_sugar` | Sugar refined from sugar beets | Beet sugar |
+| `fungi` | Mushrooms and other fungi (yeast has its own category) | Mushrooms, mycoprotein, truffle |
+| `yeast` | Yeast and yeast products | Yeast, yeast extract, nutritional yeast |
+| `fermented` | Fermented foods | Vinegar, soy sauce, miso, cultured dextrose |
+| `fermentation_additive` | Purified additives made by microbes | Citric acid, xanthan gum, microbial enzymes, lactic acid |
+| `alcohol` | Alcohol used as an ingredient | Wine, rum, cooking wine, mirin |
+| `alcohol_trace` | Trace alcohol from flavor extracts | Vanilla and other extracts, alcohol carriers in natural flavors |
+| `many_seeded` | Many-seeded foods (a traditional Jain restriction) | Eggplant, figs |
+| `plant` | Every other plant | Corn, soy, wheat, cane sugar |
+| `synthetic` | Synthetic or mineral | Many vitamins, calcium carbonate |
+
+## The three diets
+
+✅ allowed · ❌ always excluded · ⚙️ a setting, with its default shown
+
+| Category | Vegetarian | Vegan | Jain (Standard) | Jain (Strict) |
+|---|---|---|---|---|
+| `slaughter` | ❌ | ❌ | ❌ | ❌ |
+| `egg` | ⚙️ avoid | ❌ | ❌ | ❌ |
+| `dairy` | ✅ | ❌ | ✅ | ✅ |
+| `butter` | ✅ | ❌ | ⚙️ allow | ⚙️ avoid |
+| `rennet_byproduct` | ⚙️ avoid | ❌ | ⚙️ avoid | ⚙️ avoid |
+| `insect` | ❌ | ❌ | ❌ | ❌ |
+| `bee` | ✅ | ❌ | ❌ | ❌ |
+| `wool` | ✅ | ⚙️ avoid | ⚙️ allow | ⚙️ avoid |
+| `processing_aid` | ⚙️ allow | ⚙️ avoid | ⚙️ avoid | ⚙️ avoid |
+| `anantkay` | ✅ | ✅ | ❌ | ❌ |
+| `anantkay_dried` | ✅ | ✅ | ⚙️ avoid | ⚙️ avoid |
+| `beet_sugar` | ✅ | ✅ | ⚙️ allow | ⚙️ avoid |
+| `fungi` | ✅ | ✅ | ❌ | ❌ |
+| `yeast` | ✅ | ✅ | ⚙️ allow | ⚙️ avoid |
+| `fermented` | ✅ | ✅ | ⚙️ allow | ⚙️ avoid |
+| `fermentation_additive` | ✅ | ✅ | ⚙️ allow | ⚙️ allow |
+| `alcohol` | ✅ | ✅ | ❌ | ❌ |
+| `alcohol_trace` | ✅ | ✅ | ⚙️ allow | ⚙️ avoid |
+| `many_seeded` | ✅ | ✅ | ⚙️ allow | ⚙️ avoid |
+| `plant`, `synthetic` | ✅ | ✅ | ✅ | ✅ |
+
+### Vegetarian
+
+No meat, poultry, fish, or seafood, and nothing that comes from killing an animal: no gelatin, animal fat, animal rennet, or animal enzymes. No insects killed in production (carmine, shellac). Dairy and honey are fine.
+
+| Setting | Default | Why |
+|---|---|---|
+| Avoid eggs | On | Indian vegetarian convention. Turn it off for Western ovo-lacto vegetarians. |
+| Avoid whey/lactose from animal-rennet cheese | On | Strict vegetarians treat rennet by-products like rennet itself. |
+| Avoid animal processing aids (bone-char sugar) | Off | Most vegetarians don't track processing aids. Very strict users can turn it on. |
+
+### Vegan
+
+No animal-derived ingredients at all. That means everything vegetarian excludes, plus eggs, all dairy, and honey and other bee products. Lanolin is avoided by default.
+
+| Setting | Default | Why |
+|---|---|---|
+| Avoid animal processing aids (bone-char sugar, fining) | On | Most vegans avoid bone-char sugar. |
+| Avoid lanolin | On | Lanolin comes from wool, so it isn't vegan. Users who accept it can turn this off. |
+
+### Jain
+
+Vegetarian without eggs, plus:
+
+- no honey or bee products
+- no roots, bulbs, tubers, or sprouts (anantkay)
+- no mushrooms or other fungi
+- no alcohol (trace alcohol from flavor extracts is a setting)
+
+Dairy, including ghee, is fine.
+
+Traditional lists of forbidden foods (abhakshya) differ between texts and between households. That's why everything beyond the core is a setting, grouped into two presets.
+
+| Setting | Standard | Strict |
+|---|---|---|
+| Avoid whey/lactose from animal-rennet cheese | On | On |
+| Avoid trace alcohol from flavor extracts (vanilla extract) | Off | On |
+| Avoid sugar refined from beets | Off | On |
+| Avoid lanolin | Off | On |
+| Avoid animal processing aids (bone-char sugar) | On | On |
+| Avoid dried ginger, turmeric & dried root spices | On | On |
+| Avoid yeast & fermented foods (vinegar, soy sauce, cultured ingredients) | Off | On |
+| Avoid butter | Off | On |
+| Avoid many-seeded foods (eggplant, figs) | Off | On |
+| Avoid purified fermentation-made additives (citric acid, xanthan gum, microbial enzymes) | Off | Off* |
+
+\* Off even in Strict, because turning it on flags most packaged food.
+
+**Out of scope** are rules that aren't about ingredients: eating after sunset, freshness windows, and combining raw dairy with pulses (dvidal).
+
+## App-wide settings
+
+| Setting | Default | Notes |
+|---|---|---|
+| Treat "Can't confirm" as No | On | The label still reads "Can't confirm", so the user knows why. It just won't count as safe in filters and lists. |
+| "May contain" / shared-equipment warnings | Show as a note | Option: count them as Can't confirm. |
+| Market | US | Some rules depend on the market: what "spices" can include, allergen labeling, and recipes, which differ by country. |
+
+## Personal overrides
+
+Users can personalize the shared definitions on their own device:
+
+- change any category's setting for a diet, beyond the listed settings
+- mark a specific ingredient as always OK or always avoid
+
+Overrides sit on top of the shared definitions and only change that user's own verdicts. When a verdict depends on an override, the app says so ("Allowed by your override"). Overrides are stored on the device for now and will sync once accounts exist.
+
+## Label-reading rules (for the parser)
+
+1. **Longest match wins.** "Cocoa butter" isn't butter, "eggplant" isn't egg, and "microbial enzymes" isn't "enzymes".
+2. **Qualifiers settle the question:** vegetable, plant-based, soy, sunflower, microbial, non-animal, from algae, from lichen, organic (for cane sugar), beet.
+3. **Sub-ingredients in parentheses are checked one by one** and replace the parent when they're complete. For example, "cheese (milk, salt, cultures, microbial enzymes)".
+4. **"And/or" lists and "contains one or more of" lists are alternatives.** "Lard and/or soybean oil" may come from `slaughter` or `plant`.
+5. **E-numbers and INS numbers are the same thing:** E471 = INS 471 = (471).
+6. **US allergen statements count as evidence.** US law requires milk, egg, fish, and shellfish to be declared even inside flavors and enzymes. So a US label with no "Contains: Milk, Egg" rules out dairy and egg in "natural flavors". It can't rule out meat, which isn't an allergen.
+7. **US "spices" can't include onion or garlic.** It can include dried ginger, turmeric, or horseradish. Outside the US, treat "spices" as possibly containing onion or garlic.
+8. **An unrecognized ingredient makes the product Incomplete** and goes to the admin queue. The AI never guesses an ingredient's status.
+
+## Evidence that can settle a "Can't confirm"
+
+From strongest to weakest:
+
+1. A written statement from the manufacturer, specific to the product and dated
+2. A recognized certification:
+   - Certified Vegan (Vegan Action)
+   - Vegan Society trademark
+   - BeVeg
+   - Vegetarian Society Approved
+   - India's green dot, which means vegetarian with no eggs but says nothing about Jain rules
+3. A qualifier printed on the label itself
+4. Community reports. These are shown, but never used in a verdict until an admin verifies them.
+
+Every verified rule stores the ingredient text it was checked against. If a later scan shows different text, the rule goes back to "Can't confirm".
+
+**These look like proof but aren't:**
+- Kosher pareve: no meat or dairy, but eggs and fish are allowed, and kosher gelatin exists.
+- Halal.
+- "Plant-based" and "natural": both unregulated.
+- "Non-dairy": these products can contain caseinate.
+
+## Decisions made (2026-10-22)
+
+1. **Vegetarian means no eggs by default**, with a setting to allow them.
+2. **Whey and lactose stay strict.** They're Can't confirm for vegetarian and Jain until the rennet source is known.
+3. **Beet sugar is allowed in Jain Standard and avoided in Strict**, with a setting in both. Plain "sugar" now passes Jain Standard.
+4. **Trace alcohol from flavor extracts is its own setting**, separate from alcohol used as an ingredient, which always fails Jain. It's allowed in Jain Standard and avoided in Strict, with a setting in both.
+5. **Yeast is allowed in Jain Standard** and avoided in Strict.
+6. **Lanolin is a setting.** Vegan avoids it by default. Jain allows it in Standard and avoids it in Strict, with a setting in both. Vegetarian always allows it.
+7. **Low-concern ingredients stay Can't confirm.** The `typical_source_us` hint tells the user how likely the problem source really is.
+8. **Jain Standard avoids animal processing aids and dried root spices by default** (decided 2026-10-24), the same as Strict. Users can still switch either setting off. As a result, plain "sugar", "cane sugar" and US "spices" are Can't confirm for Jain Standard, and turmeric and dried ginger are No.
+
+## Starter ingredient list
+
+[ingredients-starter.csv](../data/ingredients-starter.csv) has 92 entries covering 631 label spellings. 44 are ambiguous. The other 48 are definite but easy to miss: hidden animal ingredients, Jain roots, and a few "sounds animal, isn't" entries that prevent false alarms.
+
+The CSV is generated. [scripts/build-ingredients.mjs](../scripts/build-ingredients.mjs) holds the source categories, the diet settings, and every ingredient entry. To change something, edit the script, then run `node scripts/build-ingredients.mjs data/ingredients-starter.csv`. The script refuses to write the CSV if it finds duplicate spellings or unknown categories.
+
+| Column | Meaning |
+|---|---|
+| `aliases` | Label spellings, including E-numbers |
+| `always_contains` / `may_come_from` | Source categories, as above |
+| `typical_source_us` | What it usually is in practice. This becomes the hint the app shows next to "Can't confirm". |
+| `concern` | How often the problem version shows up in US products |
+| `how_to_resolve` | What evidence settles it |
+| `vegetarian`, `vegan`, `jain_standard`, `jain_strict` | Results under the default settings. These are computed from the categories, not entered by hand. |
+| `changes_with_settings` | Which settings would change the result |
+
+Results under the default settings across all 92 entries:
+
+| | OK | Can't confirm | No |
+|---|---|---|---|
+| Vegetarian | 48 | 32 | 12 |
+| Vegan | 40 | 29 | 23 |
+| Jain (Standard) | 21 | 41 | 30 |
+| Jain (Strict) | 9 | 41 | 42 |
+
+## Sources
+
+- [21 CFR 101.22: definitions of spice and natural flavor](https://www.law.cornell.edu/cfr/text/21/101.22)
+- [Open Food Facts: ingredient analysis and "maybe" statuses](https://wiki.openfoodfacts.org/Ingredients_Analysis_Quality)
+- [Jain vegetarianism (overview)](https://en.wikipedia.org/wiki/Jain_vegetarianism)
+- [JainWorld: list of non-Jain foods](https://jainworld.com/?p=1680)
+- [Jinswara forum: dried ginger and turmeric](https://forum.jinswara.com/t/use-of-dried-ginger-soonth-and-turmeric-powder/1924)
+- [Vegetarian Resource Group: organic sugar and bone char](https://www.vrg.org/blog/?p=21348)
+- [PETA: bone char in white sugar](https://www.peta.org/faq/are-animal-ingredients-included-in-white-sugar/)
+- [Disodium inosinate sources](https://en.wikipedia.org/wiki/Disodium_inosinate)
+- [Vegetarian Resource Group: ribonucleotides](https://vrg.org/blog/?p=1625)
+- [Snopes: Parmesan and calf rennet](https://www.snopes.com/fact-check/parmesan-cheese-stomach-lining-calves/)

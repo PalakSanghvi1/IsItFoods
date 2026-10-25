@@ -1,0 +1,178 @@
+# [App name]: architecture and decisions (v0.1, 2026-10-24)
+
+What we've decided so far about how the app works and how it will be built. The diet rules are in [diet-definitions.md](diet-definitions.md), and the starter ingredient list is in [ingredients-starter.csv](../data/ingredients-starter.csv).
+
+## What the app does
+
+A shopper scans a packaged food, and the app says whether it fits their diet: vegetarian, vegan, or Jain (Standard or Strict). It highlights the ingredients that are a problem. When an ingredient could come from a plant or an animal and nothing settles it, the app says **Can't confirm** instead of guessing. A database of verified, evidence-backed facts about brands and products settles those cases over time. Users can submit evidence, and an admin reviews it.
+
+## Principles
+
+1. **AI reads; rules decide.** AI reads labels and evidence. A fixed rules engine makes every verdict. AI never decides whether something fits a diet.
+2. **Honest verdicts.** A product is **Yes**, **Can't confirm**, **No**, or **Incomplete**, and its worst ingredient decides.
+3. **Store facts, not verdicts.** A rule records where an ingredient comes from for a product or brand ("enzymes: microbial"). Each diet decides what that fact means.
+4. **Every verdict is traceable** from verdict to ingredient to source category to rule to evidence. Explanations come from the ingredient database's own text and are never generated on the fly.
+5. **Diet definitions are data, not code.** Defaults can change without an app update.
+6. **The label in the shopper's hand is the source of truth.** Stored ingredient lists are a dated cache, never the final word.
+
+## Launch scope
+
+| Decision | Choice |
+|---|---|
+| Platform | iOS first, Android later |
+| Market | US only at launch |
+| Accounts | None at launch (anonymous sign-in in the background). Real accounts come later, so a paid tier can be added. |
+| Who builds it | You, with Claude Code |
+
+## Tech stack
+
+| Part | Choice | Notes |
+|---|---|---|
+| App | React Native + Expo | `expo-camera` scans barcodes on the phone, for free |
+| On-device OCR | Apple Vision, through an Expo-compatible module | Library not chosen yet: check VisionCamera v5 compatibility first |
+| Backend | Supabase | Postgres, anonymous sign-in, file storage (label photos, evidence), Edge Functions |
+| Rules engine | One TypeScript package shared by the app and the backend | Runs on the phone. The ingredient database is small enough to download, so changing a setting re-scores instantly, even offline. |
+| AI | Claude API, called only from Edge Functions | Claude Haiku 5.5 reads labels and fronts of packages. Claude Sonnet 5.5 is the fallback when a check fails. |
+| Admin | Web app on the same backend | Supabase's table editor is enough at first |
+| Payments (later) | Apple in-app purchases, probably managed with RevenueCat | Not decided yet |
+
+## Looking up a product
+
+### Ways in
+
+1. **Barcode.** The main path, and the fastest.
+2. **Front-of-package photo.** Claude reads the brand, name, and size, and we search for matches. The app always asks "Is this the one?" and shows a few likely matches, because flavors and sizes look alike. Certification logos on the front (for example, Certified Vegan) count as evidence.
+3. **Type the name.** The fallback.
+4. **Ingredient-list photo.** Optional. The app offers it when we have no ingredient data, when what we have is old or came from a database, or when the shopper wants to be sure.
+
+If we have no ingredients from any source, the app says "We don't have this product's ingredients yet." Then it offers the label photo, which is the only way to get a verdict in that case.
+
+### Where ingredients come from, in order
+
+| # | Source | Cost | How we use it |
+|---|---|---|---|
+| 1 | Our own database (the cache) | Free | Checked first |
+| 2 | USDA FoodData Central, Branded Foods | Free, public domain (CC0) | Import the full download (updated twice a year, April and October) and refresh from the API (updated monthly). The API searches by keyword, not barcode, and allows 1,000 requests per hour per key. |
+| 3 | Open Food Facts | Free (ODbL license) | Import the daily exports into separate tables, with attribution. The API allows 15 product reads per minute per IP. Its share-alike license applies if we publish a combined database. |
+| 4 | Paid API (FatSecret, Spoonacular, Nutritionix, Edamam) | Free tiers up to hundreds of dollars a month | Only if we find coverage gaps |
+| 5 | The shopper's label photo | ~$0.60 per 1,000 labels on Haiku (estimate) | Whenever the data is missing, old, or the shopper asks |
+
+### Ingredient data is a dated cache
+
+- Each stored ingredient list records its **source, date, raw text, parsed list, and a fingerprint of the text**.
+- The result screen shows that source and date, for example "Label photo, Oct 2026" or "USDA data, Apr 2026".
+- If the data is more than about **6 months** old or came from a database, the result shows **"Check the label?"**, which opens the camera.
+- **A new photo with different text replaces the stored list for everyone.** Every rule verified against the old text goes back to **Can't confirm**, and an admin is notified.
+- **A shopper's own photo always wins** for their own verdict.
+- *Decided against:* a setting to trust only recent label photos.
+
+## Reading label photos
+
+| Step | Tool | Job |
+|---|---|---|
+| Capture | Apple Vision (on the phone) | Detect the ingredient list in frame, wait until the image is sharp, crop out the nutrition panel, and auto-capture. Free and instant. Without a signal it gives a quick first read, marked as preliminary. |
+| Read | Claude Haiku 5.5 | Turn the photo into a structured list: ingredients with their sub-ingredients, the "Contains:" statement, "may contain" warnings, and certifications |
+| Check | Rules on the backend | Every ingredient Haiku returns must roughly appear in the OCR text, and parentheses must balance. Every ingredient must be recognized, or the product becomes Incomplete. |
+| Fallback | Claude Sonnet 5.5 | Retry when the check fails. If that also fails, ask for a clearer photo. |
+
+- **Cost estimate:** about $0.60 per 1,000 labels on Haiku and about $12 per 1,000 on Sonnet. That assumes roughly 2,500 tokens in and 700 out per label. Each product is read once and then cached, so later scans of it cost nothing.
+- **Still to do:** test Haiku and Sonnet on 30–50 real US labels against hand-typed correct lists, then decide whether Haiku alone is accurate enough.
+
+## Verdicts
+
+The full rules are in [diet-definitions.md](diet-definitions.md). In short:
+
+1. **Match** each ingredient to the ingredient database:
+   - the longest match wins ("cocoa butter" is not "butter")
+   - qualifiers settle a source ("microbial enzymes")
+   - sub-ingredients are checked one by one
+   - "and/or" lists count as alternatives
+   - E-numbers and INS numbers are the same thing
+2. **Apply brand and product rules.** The most specific scope wins.
+3. **Apply the diet.** Use the shared definitions and the user's settings, then their **personal overrides**, which are stored on the device.
+4. **Score each ingredient,** then the product, where the worst ingredient decides.
+5. **Unrecognized ingredient:** the product is **Incomplete** and the ingredient goes to the admin queue.
+
+## Brand and product rules
+
+- **Scope**, from most specific to least: product (barcode), product line, brand, manufacturer. Each rule also has a market (US).
+- **Fact:** ingredient X in this scope comes from source category Y.
+- Each rule stores its **evidence**, who verified it, when, and the **fingerprint of the label text** it was checked against.
+- **Evidence strength**, from strongest: a dated, product-specific statement from the manufacturer; a recognized certification; a qualifier printed on the label; community reports (shown but never used in a verdict). Some labels look like proof but aren't, for example kosher pareve. See [diet-definitions.md](diet-definitions.md).
+
+## Corrections and review
+
+1. **The user submits** a claim, which products it covers, and evidence (a screenshot, photo, link, or note).
+2. **AI pre-check.** Pull out the claim, check whether the evidence actually supports it, look for conflicts with existing rules, and mark whether it makes verdicts **stricter** or **safer**.
+3. **An admin decides:** approve, edit, reject, or ask for more information.
+   - Stricter changes get lighter review.
+   - Safer changes need real evidence.
+4. **On approval,** the rule goes live and every affected product is re-scored.
+5. **"Ask the brand":** the app drafts an email to the manufacturer, and the reply becomes evidence.
+
+## Accounts, security, and abuse
+
+- **The Claude API key lives only on the server.** Every AI call goes through an Edge Function.
+- **Anonymous sign-in.** Supabase signs in each install anonymously, which gives us per-device rate limits now. The anonymous account can be upgraded to a real one later without losing anything.
+- **Apple App Attest** blocks fake clients calling the backend.
+- **Settings and personal overrides live on the device** and will sync once accounts exist.
+
+## Database tables (first draft)
+
+| Table | Holds |
+|---|---|
+| `source_categories` | The categories in the diet spec (`slaughter`, `anantkay`, ...) |
+| `ingredients` | Canonical ingredients: always-contains and may-come-from categories, typical source, concern, how to resolve |
+| `ingredient_aliases` | Label spellings and E/INS numbers, mapped to ingredients |
+| `diets`, `diet_settings`, `diet_presets` | Diet definitions, settings, and preset defaults (versioned) |
+| `manufacturers`, `brands`, `product_lines` | The ownership hierarchy that rule scopes use |
+| `products` | Barcode, name, brand, size, market |
+| `ingredient_snapshots` | Per product: source, captured date, raw text, parsed list, text fingerprint, photo path |
+| `rules` | Scope type and id, market, ingredient, confirmed category, evidence, status, verified by and when, verified text fingerprint |
+| `evidence` | Type, file, link, text, evidence date, AI summary |
+| `submissions` | Claim, requested scope, stricter or safer, status, submitter, reviewer, decision notes |
+| `scans` | Install or user, product, snapshot used, time. Used for history and for "this verdict changed" alerts later. |
+| `off_*`, `usda_*` | Imported source data, kept separate from our own data |
+
+## Build order
+
+1. **Scan to verdict:**
+   - barcode lookup, the label-photo pipeline, and the rules engine
+   - the starter ingredient list (92 entries)
+   - diet settings and personal overrides
+   - brand rules entered by the admin
+2. **Corrections:**
+   - evidence submission and the review queue with AI pre-check
+   - re-scoring
+   - detecting recipe changes
+   - "Ask the brand" emails
+   - front-of-package lookup
+3. **Growth:**
+   - accounts and the paid tier
+   - contributor reputation
+   - "this verdict changed" alerts
+   - confirmed alternatives
+   - Android
+   - more diets and markets
+
+## Still open
+
+- The app's name
+- Which OCR library works with Expo
+- Label-reading test results: Haiku alone, or Haiku with a Sonnet fallback
+- Which model runs the evidence pre-check
+- The freshness threshold (6 months is a starting point)
+- What the paid tier includes
+- A paid data source, if coverage gaps show up
+- Disclaimer and legal wording
+
+## Sources
+
+- [FoodData Central API guide](https://fdc.nal.usda.gov/api-guide)
+- [USDA Global Branded Food Products Database documentation](https://fdc.nal.usda.gov/GBFPD_Documentation)
+- [FoodData Central help: update schedule](https://fdc.nal.usda.gov/help)
+- [Open Food Facts API: rate limits and exports](https://openfoodfacts.github.io/documentation/docs/Product-Opener/api/)
+- [Open Food Facts license](https://openfoodfacts.github.io/documentation/docs/Product-Opener/api/tutorials/license-be-on-the-legal-side/)
+- [Apple VisionKit: scanning data with the camera](https://developer.apple.com/documentation/visionkit/scanning-data-with-the-camera.md)
+- [Google Cloud Vision pricing](https://cloud.google.com/vision/pricing?hl=uk)
+- [AWS Textract pricing](https://aws.amazon.com/about-aws/whats-new/2021/08/amazon-textract-reduced-pricing-analyzedocument-detectdocumenttext-region-expansion)
