@@ -11,6 +11,15 @@ Scan a packaged food and find out whether it fits a vegetarian, vegan, or Jain d
 - [Starter ingredient list](data/ingredients-starter.csv)
 - Screen designs: [Diet Scanner App Mock-up](https://claude.ai/artifact/2Cukp57MQcta843GSagi9R) (Claude Design, private)
 
+## Working on the project
+
+`main` only changes through pull requests:
+
+1. Start from an up-to-date `main` and make a branch: `git switch main && git pull && git switch -c feature/short-name`
+2. Commit on the branch and push it: `git push -u origin feature/short-name`
+3. Open a pull request: `gh pr create`
+4. Review it on GitHub, squash-merge it, and delete the branch.
+
 ## Regenerating the ingredient list
 
 The CSV is generated from `scripts/build-ingredients.mjs`. Edit the script, then run:
