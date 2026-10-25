@@ -8,6 +8,7 @@ Scan a packaged food and find out whether it fits a vegetarian, vegan, or Jain d
 
 - [Architecture and decisions](docs/architecture.md)
 - [Diet definitions](docs/diet-definitions.md)
+- [Build plan](docs/build-plan.md)
 - [Starter ingredient list](data/ingredients-starter.csv)
 - Screen designs: [Diet Scanner App Mock-up](https://claude.ai/artifact/2Cukp57MQcta843GSagi9R) (Claude Design, private)
 

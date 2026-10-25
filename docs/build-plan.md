@@ -1,0 +1,291 @@
+# Build plan (v0.1, 2026-10-25)
+
+How we get from an empty repo to an app in the US App Store. It builds on [architecture.md](architecture.md) and [diet-definitions.md](diet-definitions.md).
+
+## How to use this plan
+
+- **Each step is one branch and one pull request**, following the Git workflow in [CLAUDE.md](../CLAUDE.md). Step IDs (like `1.3`) go in the branch name, for example `feature/1.3-matcher`.
+- **Owner:** **You** means you do it (accounts, photos, decisions, testing in a store). **Claude** means Claude Code writes the code and tests and opens the PR, and you review and merge.
+- **Done when** is the check that the step is finished. Tick the box in this file in the step's PR.
+- **Timing** is a rough guide for steady part-time work. It's not a commitment.
+
+## What you need
+
+### Tools
+
+| Tool | Status |
+|---|---|
+| Node.js | Installed (v24) |
+| Git and GitHub CLI | Installed, signed in as PalakSanghvi1 |
+| Claude Code | In use |
+| An iPhone | For testing. You run the app on a real phone. |
+| A Mac | **Not needed.** Expo's cloud build service (EAS) builds the iOS app from Windows. |
+
+### Accounts
+
+| Account | Cost | Needed by |
+|---|---|---|
+| GitHub | Free (2,000 Actions minutes a month for private repos) | Done |
+| Expo | Free tier (monthly build limit) | Phase 4 |
+| Supabase | Free tier at first; paid plan once there's real traffic | Phase 3 |
+| Anthropic API key | Pay per use. Testing should cost a few dollars at most. | Phase 2 |
+| USDA FoodData Central API key | Free (from api.data.gov) | Phase 3 |
+| Apple Developer Program | $99/year | Phase 4, to install the app on your iPhone. Also needed for TestFlight and the App Store. |
+| Domain or web page for a privacy policy | Small yearly cost, or free hosting | Phase 7 |
+| RevenueCat | Free up to a revenue threshold | After launch (paid tier) |
+
+### Project layout (set up in step 0.2)
+
+```
+IsItFoods/
+├── apps/
+│   ├── mobile/        Expo app (iOS first)
+│   └── admin/         admin web app (Phase 5)
+├── packages/
+│   └── engine/        rules engine and ingredient database (Phase 1)
+├── supabase/          database migrations, seed data, Edge Functions (Phase 3)
+├── scripts/           data tools (CSV generator, USDA and Open Food Facts importers)
+├── data/              generated data
+└── docs/              specs and this plan
+```
+
+One repo with npm workspaces, TypeScript everywhere, Vitest for tests, and GitHub Actions running the tests on every PR.
+
+## Overview
+
+| Phase | What | Depends on | Rough timing |
+|---|---|---|---|
+| 0 | Foundations: accounts, repo skeleton, CI | — | Week 1 |
+| 1 | Rules engine | 0 | Weeks 1–3 |
+| 2 | Label-reading test | 0, your test photos | Weeks 2–3, alongside 1 |
+| 3 | Backend and product data | 0 | Weeks 3–5 |
+| 4 | Mobile app MVP | 1, 3 (and 2 for label photos) | Weeks 4–8 |
+| 5 | Corrections and admin | 3, 4 | Weeks 7–10 |
+| 6 | Beta on TestFlight | 4, 5 | Weeks 10–12 |
+| 7 | Launch prep and App Store submission | 6 | Weeks 12–14 |
+| 8 | After launch | 7 | Ongoing |
+
+---
+
+## Phase 0: Foundations
+
+- [ ] **0.1 Create accounts** (You)
+  - Create the Expo, Supabase and Anthropic accounts, and get a USDA FoodData Central key. The Apple Developer account can wait until Phase 4.
+  - Keep keys in a password manager. Never paste them into chat or commit them.
+  - *Done when:* all four accounts exist.
+- [ ] **0.2 Repo skeleton** (Claude)
+  - npm workspaces, shared TypeScript config, ESLint and Prettier, Vitest.
+  - Empty `packages/engine` with one passing test.
+  - `.env.example` listing the variables we'll need, with no values.
+  - *Done when:* `npm install` and `npm test` work from the repo root.
+- [ ] **0.3 CI** (Claude)
+  - A GitHub Actions workflow that runs lint, type checks and tests on every PR.
+  - *Done when:* a PR shows a passing check.
+- [ ] **0.4 Start the label test set** (You, ongoing)
+  - Photograph 30–50 ingredient lists from real US products. Include curved bags, small print, long lists and nested parentheses.
+  - For each photo, save the correct ingredient list as text. You can type it, or have Claude draft it from the photo and correct it yourself.
+  - *Done when:* at least 30 photos with checked lists are in `data/label-test/`.
+
+## Phase 1: Rules engine
+
+The core of the app. It's pure TypeScript with no network or storage access, so it runs the same way on the phone and on the server.
+
+- [ ] **1.1 Ingredient database as data** (Claude)
+  - Move the categories, diets, settings, presets and 92 ingredients out of `scripts/build-ingredients.mjs` into versioned JSON in `packages/engine/data/`. That JSON becomes the single source of truth.
+  - The CSV is still generated from it, so you can review entries in Excel.
+  - *Done when:* the generated CSV is identical to today's.
+- [ ] **1.2 Ingredient list parser** (Claude)
+  - Turns label text into a tree. Handles commas, nested parentheses and brackets, "and/or" and "contains one or more of", "Contains:" and "May contain" statements, trailing periods, and capitalization.
+  - *Done when:* tests cover at least 20 real label formats, including your test set's lists.
+- [ ] **1.3 Matcher** (Claude)
+  - Maps each ingredient to the database:
+    - the longest match wins
+    - qualifiers settle a source ("microbial", "vegetable", "soy", "from algae", "organic cane")
+    - E-numbers and INS numbers are the same thing
+    - simple plurals and spelling variants match
+  - Anything unmatched is marked unknown.
+  - *Done when:* "cocoa butter" isn't butter, "eggplant" isn't egg, and "microbial enzymes" isn't "enzymes", all covered by tests.
+- [ ] **1.4 Verdicts** (Claude)
+  - A verdict per ingredient and per diet, using the settings, presets and personal overrides.
+  - A product verdict where the worst ingredient decides: No, then Incomplete, then Can't confirm, then Yes.
+  - Sub-ingredients override their parent.
+  - *Done when:* the Cheddar Crackers example gives exactly the mockup's results for Vegetarian, Jain Standard and Jain Strict.
+- [ ] **1.5 Brand and product rules** (Claude)
+  - Scopes from product up to manufacturer, where the most specific wins.
+  - Market (US).
+  - The label-text fingerprint check: a rule stops applying when the label text changes.
+  - *Done when:* tests cover scope precedence and recipe changes.
+- [ ] **1.6 Explanations** (Claude)
+  - Each result carries structured reasons: the ingredient, its category, any rule or override that applied, and the hint text. The app turns these into sentences, using the database's own wording rather than generated text.
+  - *Done when:* every verdict in the tests has a reason.
+- [ ] **1.7 Command-line checker** (Claude)
+  - `npm run check -- "ingredients text" --diet jain-standard` prints the verdict and reasons. Handy for you and for testing.
+  - *Done when:* you can check any label from your terminal.
+- [ ] **1.8 Review a real-label test set** (You and Claude)
+  - Run 30 or more real ingredient lists through the checker.
+  - You confirm the verdicts. Wrong results become new tests, or new and corrected database entries.
+  - *Done when:* you agree with every verdict, and none of them says "Yes" when it shouldn't.
+
+## Phase 2: Label-reading test (alongside Phase 1)
+
+- [ ] **2.1 Test script** (Claude)
+  - Sends each test photo to Claude Haiku 5.5 and Claude Sonnet 5.5 with a fixed output format (the ingredient tree, "Contains:", "May contain", certifications).
+  - Scores each read against your correct lists and records the cost per label.
+  - *Done when:* there's a report comparing accuracy and cost for both models.
+- [ ] **2.2 Decide and record** (You)
+  - Choose Haiku alone or Haiku with a Sonnet fallback, then freeze prompt v1.
+  - Record the decision in [architecture.md](architecture.md).
+  - *Done when:* the decision is in the doc.
+
+## Phase 3: Backend and product data
+
+- [ ] **3.1 Supabase project and schema** (You create the project; Claude writes the migrations)
+  - The tables from [architecture.md](architecture.md), with row-level security:
+    - Anonymous users can read products and the ingredient database.
+    - They can only write their own scans and submissions.
+  - *Done when:* migrations apply cleanly to a fresh project.
+- [ ] **3.2 Anonymous sign-in and rate limits** (Claude)
+  - Each install gets an anonymous user.
+  - Per-user limits on the AI-backed functions.
+  - *Done when:* exceeding a limit returns a clear error.
+- [ ] **3.3 USDA import** (Claude)
+  - Downloads the Branded Foods bulk file and loads barcode, brand, name and ingredient text into `usda_*` tables.
+  - Creates products and ingredient snapshots with source and date.
+  - *Done when:* a known US barcode returns its USDA ingredients.
+- [ ] **3.4 Open Food Facts import** (Claude)
+  - Loads US products from the daily export into separate `off_*` tables, with attribution, using the app's User-Agent string.
+  - *Done when:* a barcode missing from USDA but present in Open Food Facts is found.
+- [ ] **3.5 Barcode lookup function** (Claude)
+  - Barcode in. Out: the product, the latest ingredient snapshot, its source and date, and whether to suggest "Check the label".
+  - *Done when:* a request for a real barcode returns that.
+- [ ] **3.6 Label-reading function** (Claude)
+  - Photo upload and on-device OCR text in. Calls Claude with the frozen prompt and checks the result against the OCR text, falling back to Sonnet if the check fails.
+  - Stores a new snapshot, and flags rules verified against older label text.
+  - *Done when:* uploading a test photo returns its structured list and stores it.
+- [ ] **3.7 Publishing the ingredient database** (Claude)
+  - A versioned file the app downloads containing ingredients, spellings, diets and rules, so verdicts work offline.
+  - *Done when:* the app can fetch it and tell when it has changed.
+
+## Phase 4: Mobile app MVP
+
+- [ ] **4.1 Expo app scaffold** (Claude)
+  - `apps/mobile` with Expo Router.
+  - The mockup's colors and fonts as design tokens.
+  - The engine package wired in.
+  - *Done when:* the app opens in Expo Go on your iPhone.
+- [ ] **4.2 My diets and onboarding** (Claude)
+  - Pick diets, presets, settings and personal overrides, saved on the device.
+  - *Done when:* it matches the mockup's My diets screen.
+- [ ] **4.3 Scan screen** (Claude)
+  - Barcode scanning with `expo-camera`, a list of recent scans, and "Type a name instead".
+  - *Done when:* scanning a real product opens its result.
+- [ ] **4.4 Result and ingredient detail** (Claude)
+  - A tab for each diet, the verdict card, reasons, and highlighted ingredients.
+  - The source and date line with "Check the label".
+  - The "Ask the brand" email draft.
+  - *Done when:* it matches the mockup for real products.
+- [ ] **4.5 OCR library spike** (Claude)
+  - Prove that one Apple Vision OCR library works in an Expo development build. This needs the Apple Developer account and an EAS build installed on your iPhone.
+  - *Done when:* the phone reads text from a label in a test screen.
+- [ ] **4.6 Label photo flow** (Claude)
+  - Ingredient mode on the Scan screen with live framing guidance, then capture, upload and result.
+  - A clearly marked rough answer when there's no signal.
+  - *Done when:* photographing an unknown product gives a verdict.
+- [ ] **4.7 Name search** (Claude)
+  - Search our data by name, as the fallback when there's no barcode.
+  - *Done when:* typing a product name finds it.
+- [ ] **4.8 Errors, offline and disclaimer** (Claude)
+  - No signal, unknown product, camera permission denied, and the "check the package if unsure" note.
+  - *Done when:* each of these has a screen state.
+- [ ] **4.9 Store test** (You)
+  - Scan 50 products in a real store. Every wrong or odd result becomes an issue to fix.
+  - *Done when:* you trust the verdicts.
+
+## Phase 5: Corrections and admin
+
+- [ ] **5.1 Seed brand rules** (You, with Claude's help)
+  - Enter verified facts for the products you and your testers buy most. Spice blends and sugar sources first, since they affect the most Jain results.
+  - Use Supabase's table editor until the admin app exists.
+  - *Done when:* at least 20 rules are entered, each with evidence.
+- [ ] **5.2 Suggest a correction** (Claude)
+  - The in-app form from the mockup: claim, which products, and evidence (photo, link or note).
+  - It refuses a "safer" claim without evidence.
+  - *Done when:* a submission arrives in the database with its evidence file.
+- [ ] **5.3 AI pre-check** (Claude)
+  - For each submission:
+    - summarize the evidence
+    - check whether it supports the claim
+    - suggest the narrowest rule it supports
+    - look for conflicts with existing rules
+    - mark whether the change is stricter or safer
+  - *Done when:* the whey example produces the suggestion shown in the mockup.
+- [ ] **5.4 Admin web app** (Claude)
+  - The review queue with filters, evidence, the pre-check, and approve, edit, reject or ask for more info.
+  - Also lists unrecognized ingredients and label changes.
+  - Only you can sign in.
+  - *Done when:* it matches the mockup and uses real data.
+- [ ] **5.5 Re-scoring** (Claude)
+  - Approving a rule or ingredient re-scores the products it affects.
+  - *Done when:* a verdict on the phone changes after an approval.
+
+## Phase 6: Beta
+
+- [ ] **6.1 TestFlight build** (Claude builds; you invite testers)
+  - Invite 10–30 strict vegetarian, vegan and Jain testers.
+  - *Done when:* the testers have the app installed.
+- [ ] **6.2 Feedback and monitoring** (Claude)
+  - Crash reporting, a privacy-friendly usage count, and an in-app "report a problem".
+  - *Done when:* crashes and reports reach you.
+- [ ] **6.3 Front-of-package lookup** (Claude)
+  - Photo of the package front, then "Is this the one?", then the result.
+  - *Done when:* it works on 20 test packages.
+- [ ] **6.4 Fix and grow** (You and Claude)
+  - Work through the reports, add unrecognized ingredients, and seed more rules.
+  - Measure how often a barcode isn't found and how often results come back Incomplete.
+  - *Done when:* no tester has found a wrong "Yes", and the miss rates are low enough for launch (you decide the bar).
+
+## Phase 7: Launch prep
+
+- [ ] **7.1 Name, icon and App Store listing** (You decide; Claude helps draft)
+  - *Done when:* the name is final and the listing is written.
+- [ ] **7.2 Privacy policy, terms and disclaimer** (You and Claude)
+  - A privacy policy hosted at a public web address.
+  - App Store privacy answers.
+  - A way for users to delete their data.
+  - *Done when:* all of these are published and linked in the app.
+- [ ] **7.3 Spending alerts and backups** (Claude)
+  - Usage alerts for Supabase and Anthropic.
+  - Database backups.
+  - *Done when:* the alerts are set.
+- [ ] **7.4 Submit** (You submit; Claude prepares the build with EAS Submit)
+  - *Done when:* the app is live in the US App Store.
+
+## Phase 8: After launch
+
+- Accounts and the paid tier, with Apple in-app purchases through RevenueCat
+- Syncing settings and overrides across devices
+- Contributor reputation
+- Alerts when a scanned product's verdict changes
+- Confirmed alternatives ("similar products that are a Yes")
+- Android
+- More diets and markets
+
+## Risks to watch
+
+| Risk | How we handle it |
+|---|---|
+| A wrong "Yes" | Strict defaults, the four-verdict rule, engine tests for every diet rule, and the step 1.8 and 4.9 reviews |
+| No OCR library works with Expo | Spike it early (4.5). Fallback: send the photo to Claude without on-device OCR. |
+| Product data doesn't cover enough of the US | Measure the miss rate in the beta. The label photo always works. Add a paid data source if needed. |
+| Too many "Can't confirm" results (spices, sugar, natural flavors) | Seed brand rules for the most common products first, and show what would settle each one |
+| App Store rejection | Privacy policy, a clear disclaimer, no medical claims, and notes for the reviewer |
+| Runaway API costs | Read each product once and cache it, per-user rate limits, and spending alerts |
+
+## Still open
+
+- The app's name
+- Which OCR library
+- The admin app's web framework
+- Which crash reporting and usage-count tools to use
+- The freshness threshold for "Check the label" (6 months is a starting point)
+- What the paid tier includes
