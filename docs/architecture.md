@@ -136,6 +136,8 @@ The full rules are in [diet-definitions.md](diet-definitions.md). In short:
 
 ## Build order
 
+The detailed, step-by-step plan is in [build-plan.md](build-plan.md). In short:
+
 1. **Scan to verdict:**
    - barcode lookup, the label-photo pipeline, and the rules engine
    - the starter ingredient list (92 entries)
