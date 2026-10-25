@@ -41,3 +41,12 @@ Planned: `packages/engine`, `apps/mobile`, `apps/admin`, `supabase/`.
 - Diet definitions and ingredient entries are data, not code paths.
 - Placeholders still in use: `[App name]`, `[Brand]`. Don't invent product or brand names.
 - Launch scope: iOS only, US only, no accounts. Every install signs in anonymously in the background; real accounts come later.
+
+## Git workflow
+
+- **Never commit or push directly to `main`.** `main` only changes through merged pull requests.
+- **Start every task on a new branch from an up-to-date `main`:** `git switch main && git pull && git switch -c <type>/<short-name>`.
+- **Branch names:** `feature/...`, `fix/...`, `docs/...`, `chore/...`, for example `feature/rules-engine`.
+- **Commit in small steps** on the branch, push it with `git push -u origin <branch>`, and open a pull request into `main` with `gh pr create`.
+- **The owner reviews and merges.** Never merge a PR yourself unless asked. Use squash merges, so `main` gets one commit per task, then delete the branch.
+- **Not enforced by GitHub.** Branch protection isn't available for private repos on the free plan, so this rule is followed by convention.
