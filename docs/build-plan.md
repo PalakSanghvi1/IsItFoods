@@ -97,6 +97,7 @@ The core of the app. It's pure TypeScript with no network or storage access, so 
 - [ ] **1.2 Ingredient list parser** (Claude)
   - Turns label text into a tree. Handles commas, nested parentheses and brackets, "and/or" and "contains one or more of", "Contains:" and "May contain" statements, trailing periods, and capitalization.
   - *Done when:* tests cover at least 20 real label formats, including your test set's lists.
+  - *Status:* the parser is built and tested on 31 label formats. This box gets ticked once your test-set lists from step 0.4 are added as tests.
 - [ ] **1.3 Matcher** (Claude)
   - Maps each ingredient to the database:
     - the longest match wins

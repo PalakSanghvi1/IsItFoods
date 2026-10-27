@@ -29,7 +29,7 @@ An iOS app (React Native + Expo) that checks packaged foods against vegetarian, 
 
 ## Layout
 
-- `packages/engine/`: the rules engine (`@isitfoods/engine`). Its TypeScript source is used directly, with no build step. `data/` holds the ingredient database, and `src/knowledge-base/` loads and validates it.
+- `packages/engine/`: the rules engine (`@isitfoods/engine`). Its TypeScript source is used directly, with no build step. `data/` holds the ingredient database, `src/knowledge-base/` loads and validates it, and `src/parser/` turns label text into an ingredient tree.
 - `docs/`: specs
 - `data/`: generated data
 - `scripts/`: tools that generate data

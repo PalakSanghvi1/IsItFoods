@@ -1,0 +1,252 @@
+import { describe, expect, it } from 'vitest';
+import { parseLabel, type ParsedIngredient } from './parse-label';
+
+/** A compact view of the tree: "name", or "name(child, child)", with "|" between options. */
+function outline(items: ParsedIngredient[]): string[] {
+  return items.map((i) => {
+    if (i.children.length === 0) return i.text;
+    return `${i.text}(${outline(i.children).join(i.childrenAreAlternatives ? ' | ' : ', ')})`;
+  });
+}
+
+describe('parseLabel: lists and nesting', () => {
+  it('reads a simple list with an "Ingredients:" header and a final period', () => {
+    const label = parseLabel('Ingredients: Water, Sugar, Salt.');
+    expect(outline(label.ingredients)).toEqual(['Water', 'Sugar', 'Salt']);
+    expect(label.warnings).toEqual([]);
+  });
+
+  it('reads an all-caps label with an allergen statement', () => {
+    const label = parseLabel('INGREDIENTS: WHOLE GRAIN OATS, SUGAR, SALT. CONTAINS: WHEAT.');
+    expect(outline(label.ingredients)).toEqual(['WHOLE GRAIN OATS', 'SUGAR', 'SALT']);
+    expect(label.contains).toEqual(['WHEAT']);
+  });
+
+  it('reads the Cheddar Crackers example from the mockup', () => {
+    const label = parseLabel(
+      'Enriched wheat flour (wheat flour, niacin, reduced iron, thiamine mononitrate, riboflavin, folic acid), ' +
+        'vegetable oil (soybean, palm), cheese (milk, cultures, salt, enzymes), salt, whey, onion powder, ' +
+        'natural flavors, paprika, yeast, annatto (color). Contains: Wheat, Milk.',
+    );
+    expect(outline(label.ingredients)).toEqual([
+      'Enriched wheat flour(wheat flour, niacin, reduced iron, thiamine mononitrate, riboflavin, folic acid)',
+      'vegetable oil(soybean, palm)',
+      'cheese(milk, cultures, salt, enzymes)',
+      'salt',
+      'whey',
+      'onion powder',
+      'natural flavors',
+      'paprika',
+      'yeast',
+      'annatto',
+    ]);
+    expect(label.ingredients.at(-1)?.purpose).toBe('color');
+    expect(label.contains).toEqual(['Wheat', 'Milk']);
+  });
+
+  it('reads brackets with parentheses nested inside', () => {
+    const label = parseLabel(
+      'Enriched Flour [Wheat Flour, Niacin, Reduced Iron, Thiamine Mononitrate (Vitamin B1), ' +
+        'Riboflavin (Vitamin B2), Folic Acid], Sugar',
+    );
+    expect(outline(label.ingredients)).toEqual([
+      'Enriched Flour(Wheat Flour, Niacin, Reduced Iron, Thiamine Mononitrate(Vitamin B1), Riboflavin(Vitamin B2), Folic Acid)',
+      'Sugar',
+    ]);
+  });
+
+  it('keeps sub-ingredients three levels deep', () => {
+    const label = parseLabel(
+      'Seasoning (Cheddar Cheese [Milk, Cheese Cultures, Salt, Enzymes (Microbial)], Salt), Corn',
+    );
+    expect(outline(label.ingredients)).toEqual([
+      'Seasoning(Cheddar Cheese(Milk, Cheese Cultures, Salt, Enzymes(Microbial)), Salt)',
+      'Corn',
+    ]);
+  });
+
+  it('accepts semicolons as separators', () => {
+    expect(outline(parseLabel('Water; Sugar; Salt').ingredients)).toEqual([
+      'Water',
+      'Sugar',
+      'Salt',
+    ]);
+  });
+
+  it('drops "and" before the last item but never splits on "and"', () => {
+    const label = parseLabel('Salt, Mono- and Diglycerides, and Spices');
+    expect(outline(label.ingredients)).toEqual(['Salt', 'Mono- and Diglycerides', 'Spices']);
+  });
+
+  it('skips empty items', () => {
+    expect(outline(parseLabel('Salt,, Sugar, ').ingredients)).toEqual(['Salt', 'Sugar']);
+  });
+
+  it('tidies line breaks and extra spaces from OCR text', () => {
+    const label = parseLabel('Ingredients:\nWater,   Sugar,\n  Salt');
+    expect(outline(label.ingredients)).toEqual(['Water', 'Sugar', 'Salt']);
+  });
+
+  it('accepts "Ingredients -" as a header', () => {
+    expect(outline(parseLabel('ingredients - water, salt').ingredients)).toEqual(['water', 'salt']);
+  });
+});
+
+describe('parseLabel: minor-ingredient headers', () => {
+  it('strips "Contains 2% or less of:" and keeps the items at the top level', () => {
+    const label = parseLabel('Water, Sugar, Contains 2% or less of: Salt, Citric Acid.');
+    expect(outline(label.ingredients)).toEqual(['Water', 'Sugar', 'Salt', 'Citric Acid']);
+    expect(label.contains).toEqual([]);
+  });
+
+  it('handles the header as its own sentence', () => {
+    const label = parseLabel('WATER, CORN SYRUP. CONTAINS LESS THAN 2% OF: SALT, YEAST.');
+    expect(outline(label.ingredients)).toEqual(['WATER', 'CORN SYRUP', 'SALT', 'YEAST']);
+    expect(label.contains).toEqual([]);
+  });
+
+  it('handles "Less than 2% of each of the following"', () => {
+    const label = parseLabel('Tomatoes, Less than 2% of each of the following: Salt, Spices');
+    expect(outline(label.ingredients)).toEqual(['Tomatoes', 'Salt', 'Spices']);
+  });
+
+  it('handles a header without a colon', () => {
+    const label = parseLabel('Water, Contains 2% Or Less Of Salt, Sugar');
+    expect(outline(label.ingredients)).toEqual(['Water', 'Salt', 'Sugar']);
+  });
+});
+
+describe('parseLabel: options ("and/or", "or", "one or more of")', () => {
+  it('reads "and/or" inside parentheses as options', () => {
+    const label = parseLabel('Vegetable Oil (Canola and/or Sunflower Oil), Salt');
+    expect(outline(label.ingredients)).toEqual(['Vegetable Oil(Canola | Sunflower Oil)', 'Salt']);
+  });
+
+  it('reads "contains one or more of the following" as options', () => {
+    const label = parseLabel(
+      'Vegetable Oil (Contains One or More of the Following: Canola Oil, Soybean Oil, Palm Oil)',
+    );
+    expect(outline(label.ingredients)).toEqual([
+      'Vegetable Oil(Canola Oil | Soybean Oil | Palm Oil)',
+    ]);
+  });
+
+  it('reads an Oxford "or" list inside parentheses as options', () => {
+    const label = parseLabel('Vegetable Oil (Canola, Sunflower, or Soybean Oil)');
+    expect(outline(label.ingredients)).toEqual(['Vegetable Oil(Canola | Sunflower | Soybean Oil)']);
+  });
+
+  it('reads a top-level "and/or" as one ingredient with options', () => {
+    const label = parseLabel('Flour, Lard and/or Soybean Oil, Salt');
+    expect(outline(label.ingredients)).toEqual([
+      'Flour',
+      'Lard and/or Soybean Oil(Lard | Soybean Oil)',
+      'Salt',
+    ]);
+    expect(label.warnings).toEqual([]);
+  });
+
+  it('warns when an "or" list at the top level has no clear boundaries', () => {
+    const label = parseLabel('Flour, Canola Oil, or Soybean Oil');
+    expect(outline(label.ingredients)).toEqual(['Flour', 'Canola Oil', 'Soybean Oil']);
+    expect(label.warnings).toEqual(['an "or" list at the top level was treated as all present']);
+  });
+});
+
+describe('parseLabel: parentheticals that are not sub-ingredients', () => {
+  it('records purposes instead of children', () => {
+    const label = parseLabel(
+      'Annatto (Color), Citric Acid (Preservative), BHT (to preserve freshness), ' +
+        'Vegetable Juice (for Color), Cocoa (Processed with Alkali), Ascorbic Acid (Dough Conditioner)',
+    );
+    expect(label.ingredients.map((i) => [i.text, i.purpose, i.children.length])).toEqual([
+      ['Annatto', 'color', 0],
+      ['Citric Acid', 'preservative', 0],
+      ['BHT', 'to preserve freshness', 0],
+      ['Vegetable Juice', 'for color', 0],
+      ['Cocoa', 'processed with alkali', 0],
+      ['Ascorbic Acid', 'dough conditioner', 0],
+    ]);
+  });
+
+  it('ignores percentages, including decimals', () => {
+    const label = parseLabel('Tomatoes (40%), Apple Juice (2.5%), Salt');
+    expect(outline(label.ingredients)).toEqual(['Tomatoes', 'Apple Juice', 'Salt']);
+  });
+
+  it('keeps sources and synonyms as children, dropping "from" and "as"', () => {
+    const label = parseLabel(
+      'Lecithin (from Soy), Vitamin A (as Retinyl Palmitate), Ascorbic Acid (Vitamin C)',
+    );
+    expect(outline(label.ingredients)).toEqual([
+      'Lecithin(Soy)',
+      'Vitamin A(Retinyl Palmitate)',
+      'Ascorbic Acid(Vitamin C)',
+    ]);
+  });
+});
+
+describe('parseLabel: statements', () => {
+  it('reads "May contain" warnings', () => {
+    const label = parseLabel('Sugar, Cocoa Butter. May contain peanuts, tree nuts and eggs.');
+    expect(outline(label.ingredients)).toEqual(['Sugar', 'Cocoa Butter']);
+    expect(label.mayContain).toEqual(['peanuts', 'tree nuts', 'eggs']);
+  });
+
+  it('reads facility and shared-equipment statements', () => {
+    const facility = parseLabel(
+      'Oats. Manufactured in a facility that also processes peanuts and soy.',
+    );
+    expect(facility.mayContain).toEqual(['peanuts', 'soy']);
+    const equipment = parseLabel('Oats. Made on shared equipment with milk and eggs.');
+    expect(equipment.mayContain).toEqual(['milk', 'eggs']);
+    expect(outline(equipment.ingredients)).toEqual(['Oats']);
+  });
+
+  it('finds an allergen statement with no period before it', () => {
+    const label = parseLabel('Water, Sugar CONTAINS: MILK');
+    expect(outline(label.ingredients)).toEqual(['Water', 'Sugar']);
+    expect(label.contains).toEqual(['MILK']);
+  });
+
+  it('reads "Allergens:" and keeps bracketed detail whole', () => {
+    const label = parseLabel('Granola. Allergens: Tree Nuts (Almonds, Cashews), Milk & Soy.');
+    expect(label.contains).toEqual(['Tree Nuts (Almonds, Cashews)', 'Milk', 'Soy']);
+  });
+
+  it('keeps "Contains no ..." claims out of the allergens', () => {
+    const label = parseLabel('Water, Salt. Contains no artificial colors.');
+    expect(label.contains).toEqual([]);
+    expect(label.notes).toEqual(['Contains no artificial colors']);
+  });
+
+  it('removes footnote marks from names and keeps the footnote', () => {
+    const label = parseLabel('Organic Cane Sugar*, Organic Oats*, Salt. *Organic.');
+    expect(outline(label.ingredients)).toEqual(['Organic Cane Sugar', 'Organic Oats', 'Salt']);
+    expect(label.notes).toEqual(['*Organic']);
+  });
+});
+
+describe('parseLabel: damaged text', () => {
+  it('closes an unclosed bracket at the end and warns', () => {
+    const label = parseLabel('Cheese (milk, salt, Whey');
+    expect(outline(label.ingredients)).toEqual(['Cheese(milk, salt, Whey)']);
+    expect(label.warnings).toEqual(['1 unclosed bracket']);
+  });
+
+  it('ignores an extra closing bracket and warns', () => {
+    const label = parseLabel('Salt), Sugar');
+    expect(outline(label.ingredients)).toEqual(['Salt', 'Sugar']);
+    expect(label.warnings).toEqual(['extra ")" at position 5']);
+  });
+
+  it('returns nothing for empty text', () => {
+    expect(parseLabel('   ')).toEqual({
+      ingredients: [],
+      contains: [],
+      mayContain: [],
+      notes: [],
+      warnings: [],
+    });
+  });
+});
