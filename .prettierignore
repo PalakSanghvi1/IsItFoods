@@ -1,0 +1,6 @@
+# Generated
+data/
+package-lock.json
+
+# Docs are formatted by hand
+*.md

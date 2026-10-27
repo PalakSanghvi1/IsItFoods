@@ -73,7 +73,7 @@ One repo with npm workspaces, TypeScript everywhere, Vitest for tests, and GitHu
   - Create the Expo, Supabase and Anthropic accounts, and get a USDA FoodData Central key. The Apple Developer account can wait until Phase 4.
   - Keep keys in a password manager. Never paste them into chat or commit them.
   - *Done when:* all four accounts exist.
-- [ ] **0.2 Repo skeleton** (Claude)
+- [x] **0.2 Repo skeleton** (Claude)
   - npm workspaces, shared TypeScript config, ESLint and Prettier, Vitest.
   - Empty `packages/engine` with one passing test.
   - `.env.example` listing the variables we'll need, with no values.

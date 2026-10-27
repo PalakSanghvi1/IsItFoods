@@ -1,0 +1,16 @@
+{
+  "name": "@isitfoods/engine",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Rules engine: turns an ingredient list into a verdict for each diet.",
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p ."
+  }
+}

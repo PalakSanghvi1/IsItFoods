@@ -29,11 +29,23 @@ An iOS app (React Native + Expo) that checks packaged foods against vegetarian, 
 
 ## Layout
 
+- `packages/engine/`: the rules engine (`@isitfoods/engine`). Its TypeScript source is used directly, with no build step.
 - `docs/`: specs
 - `data/`: generated data
 - `scripts/`: tools that generate data
 
-Planned: `packages/engine`, `apps/mobile`, `apps/admin`, `supabase/`.
+Planned: `apps/mobile`, `apps/admin`, `supabase/`.
+
+## Commands
+
+Run these from the repo root:
+
+- `npm install`: install everything (npm workspaces)
+- `npm run check`: lint, then format check, then type checks, then tests. Run it before every commit.
+- `npm test` / `npm run typecheck` / `npm run lint` / `npm run format`
+- `npm run build:ingredients`: regenerate `data/ingredients-starter.csv` from `scripts/build-ingredients.mjs`
+
+TypeScript is pinned to 6.0 because typescript-eslint doesn't support TypeScript 7 yet.
 
 ## Conventions
 

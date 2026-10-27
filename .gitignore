@@ -6,6 +6,8 @@ node_modules/
 dist/
 web-build/
 build/
+coverage/
+*.tsbuildinfo
 
 # Secrets and environment files
 .env
