@@ -61,5 +61,6 @@ TypeScript is pinned to 6.0 because typescript-eslint doesn't support TypeScript
 - **Start every task on a new branch from an up-to-date `main`:** `git switch main && git pull && git switch -c <type>/<short-name>`.
 - **Branch names:** `feature/...`, `fix/...`, `docs/...`, `chore/...`, for example `feature/rules-engine`.
 - **Commit in small steps** on the branch, push it with `git push -u origin <branch>`, and open a pull request into `main` with `gh pr create`.
+- **CI must pass.** GitHub Actions (`.github/workflows/ci.yml`) runs `npm run check` on every PR and push to `main`, and fails if `data/ingredients-starter.csv` doesn't match what the script generates. Run `npm run check` locally before pushing.
 - **The owner reviews and merges.** Never merge a PR yourself unless asked. Use squash merges, so `main` gets one commit per task, then delete the branch.
 - **Not enforced by GitHub.** Branch protection isn't available for private repos on the free plan, so this rule is followed by convention.

@@ -69,7 +69,7 @@ One repo with npm workspaces, TypeScript everywhere, Vitest for tests, and GitHu
 
 ## Phase 0: Foundations
 
-- [ ] **0.1 Create accounts** (You)
+- [x] **0.1 Create accounts** (You)
   - Create the Expo, Supabase and Anthropic accounts, and get a USDA FoodData Central key. The Apple Developer account can wait until Phase 4.
   - Keep keys in a password manager. Never paste them into chat or commit them.
   - *Done when:* all four accounts exist.
@@ -78,7 +78,7 @@ One repo with npm workspaces, TypeScript everywhere, Vitest for tests, and GitHu
   - Empty `packages/engine` with one passing test.
   - `.env.example` listing the variables we'll need, with no values.
   - *Done when:* `npm install` and `npm test` work from the repo root.
-- [ ] **0.3 CI** (Claude)
+- [x] **0.3 CI** (Claude)
   - A GitHub Actions workflow that runs lint, type checks and tests on every PR.
   - *Done when:* a PR shows a passing check.
 - [ ] **0.4 Start the label test set** (You, ongoing)
