@@ -2,7 +2,21 @@
 
 Scan a packaged food and find out whether it fits a vegetarian, vegan, or Jain diet. The app highlights the ingredients that are a problem. When an ingredient could come from a plant or an animal and nothing settles it, the app says **Can't confirm** instead of guessing. Verified facts about brands and products, backed by evidence from shoppers and reviewed by an admin, settle those cases over time.
 
-**Status:** planning. No app code yet.
+**Status:** Phase 0, foundations. See the [build plan](docs/build-plan.md).
+
+## Getting started
+
+Requires Node.js 22.12 or later.
+
+```bash
+npm install
+```
+
+```bash
+npm run check
+```
+
+`npm run check` runs lint, the format check, type checks and tests.
 
 ## Docs
 
@@ -26,7 +40,7 @@ Scan a packaged food and find out whether it fits a vegetarian, vegan, or Jain d
 The CSV is generated from `scripts/build-ingredients.mjs`. Edit the script, then run:
 
 ```bash
-node scripts/build-ingredients.mjs data/ingredients-starter.csv
+npm run build:ingredients
 ```
 
 The script checks for duplicate spellings and unknown categories before it writes anything.
