@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "categories": [
+    { "id": "slaughter", "label": "Meat, fish & slaughter by-products" },
+    { "id": "egg", "label": "Eggs" },
+    { "id": "dairy", "label": "Milk & dairy" },
+    { "id": "butter", "label": "Butter" },
+    { "id": "rennet_byproduct", "label": "Whey/lactose from animal-rennet cheese" },
+    { "id": "insect", "label": "Insects killed in production" },
+    { "id": "bee", "label": "Bee products" },
+    { "id": "wool", "label": "Lanolin (sheep wool)" },
+    { "id": "processing_aid", "label": "Animal-derived processing aids" },
+    { "id": "anantkay", "label": "Roots, bulbs, tubers & sprouts" },
+    { "id": "anantkay_dried", "label": "Dried ginger, turmeric & other dried root spices" },
+    { "id": "beet_sugar", "label": "Sugar refined from beets" },
+    { "id": "fungi", "label": "Mushrooms & other fungi" },
+    { "id": "yeast", "label": "Yeast & yeast extracts" },
+    { "id": "fermented", "label": "Fermented foods" },
+    { "id": "fermentation_additive", "label": "Purified additives made by fermentation" },
+    { "id": "alcohol", "label": "Alcohol" },
+    { "id": "alcohol_trace", "label": "Trace alcohol from flavor extracts" },
+    { "id": "many_seeded", "label": "Many-seeded foods (eggplant, figs)" },
+    { "id": "plant", "label": "Other plants" },
+    { "id": "synthetic", "label": "Synthetic or mineral" }
+  ]
+}

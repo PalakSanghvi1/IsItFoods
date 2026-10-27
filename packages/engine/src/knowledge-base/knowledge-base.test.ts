@@ -1,0 +1,169 @@
+import { describe, expect, it } from 'vitest';
+import {
+  KNOWLEDGE_BASE_SCHEMA_VERSION,
+  knowledgeBase,
+  knowledgeBaseFileVersions,
+  validateKnowledgeBase,
+} from './index';
+import type { KnowledgeBase } from './types';
+
+describe('bundled knowledge base', () => {
+  it('is valid', () => {
+    expect(validateKnowledgeBase(knowledgeBase)).toEqual([]);
+  });
+
+  it('uses the current schema version in every file', () => {
+    for (const version of Object.values(knowledgeBaseFileVersions)) {
+      expect(version).toBe(KNOWLEDGE_BASE_SCHEMA_VERSION);
+    }
+  });
+
+  it('has the starter contents', () => {
+    expect(knowledgeBase.categories).toHaveLength(21);
+    expect(knowledgeBase.diets.map((d) => d.id)).toEqual(['vegetarian', 'vegan', 'jain']);
+    expect(knowledgeBase.ingredients).toHaveLength(92);
+    const aliases = new Set(
+      knowledgeBase.ingredients.flatMap((i) => i.aliases.map((a) => a.toLowerCase())),
+    );
+    expect(aliases.size).toBe(631);
+  });
+});
+
+// The defaults decided in docs/diet-definitions.md ("Decisions made"). A change here is a product
+// decision, not a refactor.
+describe('decided diet defaults', () => {
+  const defaults = (dietId: string, preset: string) => {
+    const diet = knowledgeBase.diets.find((d) => d.id === dietId);
+    if (!diet) throw new Error(`no diet ${dietId}`);
+    return Object.fromEntries(diet.settings.map((s) => [s.id, s.defaults[preset]]));
+  };
+
+  it('vegetarian avoids eggs and rennet by-products, but not processing aids', () => {
+    expect(defaults('vegetarian', 'default')).toEqual({
+      veg_avoid_eggs: true,
+      veg_avoid_rennet_byproducts: true,
+      veg_avoid_processing_aids: false,
+    });
+  });
+
+  it('vegan avoids processing aids and lanolin', () => {
+    expect(defaults('vegan', 'default')).toEqual({
+      vegan_avoid_processing_aids: true,
+      vegan_avoid_lanolin: true,
+    });
+  });
+
+  it('Jain Standard matches the decided defaults', () => {
+    expect(defaults('jain', 'standard')).toEqual({
+      jain_avoid_rennet_byproducts: true,
+      jain_avoid_beet_sugar: false,
+      jain_avoid_trace_alcohol: false,
+      jain_avoid_lanolin: false,
+      jain_avoid_processing_aids: true,
+      jain_avoid_dried_roots: true,
+      jain_avoid_yeast_fermented: false,
+      jain_avoid_butter: false,
+      jain_avoid_many_seeded: false,
+      jain_avoid_fermentation_additives: false,
+    });
+  });
+
+  it('Jain Strict avoids everything except fermentation-made additives', () => {
+    const strict = defaults('jain', 'strict');
+    expect(strict.jain_avoid_fermentation_additives).toBe(false);
+    const others = Object.entries(strict).filter(
+      ([id]) => id !== 'jain_avoid_fermentation_additives',
+    );
+    expect(others.every(([, on]) => on === true)).toBe(true);
+  });
+});
+
+describe('validateKnowledgeBase', () => {
+  const base = (): KnowledgeBase => ({
+    categories: [
+      { id: 'plant', label: 'Plants' },
+      { id: 'slaughter', label: 'Slaughter' },
+      { id: 'egg', label: 'Eggs' },
+    ],
+    diets: [
+      {
+        id: 'veg',
+        label: 'Vegetarian',
+        presets: ['default'],
+        excluded: ['slaughter'],
+        settings: [
+          {
+            id: 'avoid_eggs',
+            label: 'Avoid eggs',
+            categories: ['egg'],
+            defaults: { default: true },
+          },
+        ],
+      },
+    ],
+    groups: [{ id: 'misc', label: 'Misc' }],
+    ingredients: [
+      { id: 'salt', name: 'Salt', group: 'misc', aliases: ['salt'], alwaysContains: ['plant'] },
+      {
+        id: 'monos',
+        name: 'Mono- and diglycerides',
+        group: 'misc',
+        aliases: ['mono- and diglycerides', 'E471'],
+        mayComeFrom: ['plant', 'slaughter'],
+        concern: 'Medium',
+        howToResolve: 'Manufacturer statement',
+      },
+    ],
+  });
+
+  it('accepts a valid knowledge base', () => {
+    expect(validateKnowledgeBase(base())).toEqual([]);
+  });
+
+  it('catches the same spelling in two ingredients, ignoring case', () => {
+    const kb = base();
+    kb.ingredients[0]!.aliases.push('e471');
+    expect(validateKnowledgeBase(kb)).toEqual(['alias "E471" is in both salt and monos']);
+  });
+
+  it('catches unknown categories', () => {
+    const kb = base();
+    kb.ingredients[0]!.alwaysContains = ['plnt'];
+    expect(validateKnowledgeBase(kb)).toEqual(['ingredient salt: unknown category "plnt"']);
+  });
+
+  it('catches a setting with no default for one of the presets', () => {
+    const kb = base();
+    kb.diets[0]!.presets.push('strict');
+    expect(validateKnowledgeBase(kb)).toEqual([
+      'diet veg setting avoid_eggs: no default for preset "strict"',
+    ]);
+  });
+
+  it('catches a single "may come from" category', () => {
+    const kb = base();
+    kb.ingredients[1]!.mayComeFrom = ['slaughter'];
+    expect(validateKnowledgeBase(kb)).toEqual([
+      'ingredient monos: a single "may come from" category should be "always contains"',
+    ]);
+  });
+
+  it('requires a concern level and a way to resolve ambiguous ingredients', () => {
+    const kb = base();
+    delete kb.ingredients[1]!.concern;
+    delete kb.ingredients[1]!.howToResolve;
+    expect(validateKnowledgeBase(kb)).toEqual([
+      'ingredient monos: ambiguous but has no concern level',
+      'ingredient monos: ambiguous but has no "how to resolve"',
+    ]);
+  });
+
+  it('catches duplicate ingredient ids and unknown groups', () => {
+    const kb = base();
+    kb.ingredients.push({ ...kb.ingredients[0]!, aliases: ['sea salt'], group: 'other' });
+    expect(validateKnowledgeBase(kb)).toEqual([
+      'duplicate ingredient id "salt"',
+      'ingredient salt: unknown group "other"',
+    ]);
+  });
+});

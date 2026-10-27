@@ -1,0 +1,24 @@
+import categoriesFile from '../../data/categories.json';
+import dietsFile from '../../data/diets.json';
+import ingredientsFile from '../../data/ingredients.json';
+import type { KnowledgeBase } from './types';
+
+/** Format version of the files in packages/engine/data. Bump it on breaking structure changes. */
+export const KNOWLEDGE_BASE_SCHEMA_VERSION = 1;
+
+export const knowledgeBaseFileVersions = {
+  categories: categoriesFile.schemaVersion,
+  diets: dietsFile.schemaVersion,
+  ingredients: ingredientsFile.schemaVersion,
+};
+
+/** The bundled ingredient database: categories, diets with their settings, and ingredients. */
+export const knowledgeBase: KnowledgeBase = {
+  categories: categoriesFile.categories,
+  diets: dietsFile.diets,
+  groups: ingredientsFile.groups,
+  ingredients: ingredientsFile.ingredients,
+};
+
+export { validateKnowledgeBase } from './validate';
+export type * from './types';

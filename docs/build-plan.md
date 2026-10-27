@@ -90,7 +90,7 @@ One repo with npm workspaces, TypeScript everywhere, Vitest for tests, and GitHu
 
 The core of the app. It's pure TypeScript with no network or storage access, so it runs the same way on the phone and on the server.
 
-- [ ] **1.1 Ingredient database as data** (Claude)
+- [x] **1.1 Ingredient database as data** (Claude)
   - Move the categories, diets, settings, presets and 92 ingredients out of `scripts/build-ingredients.mjs` into versioned JSON in `packages/engine/data/`. That JSON becomes the single source of truth.
   - The CSV is still generated from it, so you can review entries in Excel.
   - *Done when:* the generated CSV is identical to today's.
