@@ -1,0 +1,1495 @@
+{
+  "schemaVersion": 1,
+  "groups": [
+    { "id": "emulsifiers_fats", "label": "Emulsifiers & fats" },
+    { "id": "enzymes_cheese", "label": "Enzymes & cheese" },
+    { "id": "dairy", "label": "Dairy derivatives" },
+    { "id": "flavors_seasonings", "label": "Flavors & seasonings" },
+    { "id": "colors_glazes", "label": "Colors & glazes" },
+    { "id": "sugars_starches", "label": "Sugars & starches" },
+    { "id": "proteins_additives", "label": "Proteins & other additives" },
+    { "id": "vitamins", "label": "Vitamins & nutrients" },
+    { "id": "roots_tubers", "label": "Roots, bulbs & tubers" },
+    { "id": "fungi_fermentation", "label": "Fungi, yeast & fermentation" },
+    { "id": "many_seeded", "label": "Many-seeded foods" },
+    { "id": "sounds_animal", "label": "Sounds animal, isn't" }
+  ],
+  "ingredients": [
+    {
+      "id": "mono_diglycerides",
+      "name": "Mono- and diglycerides",
+      "group": "emulsifiers_fats",
+      "aliases": [
+        "mono and diglycerides",
+        "mono- and diglycerides",
+        "mono & diglycerides",
+        "monoglycerides",
+        "diglycerides",
+        "mono- and diglycerides of fatty acids",
+        "glyceryl monostearate",
+        "E471"
+      ],
+      "mayComeFrom": ["plant", "slaughter"],
+      "typicalSourceUs": "Usually soy or palm oil in the US, but animal fat is legal and never has to be disclosed",
+      "concern": "Medium",
+      "howToResolve": "Label says vegetable/plant-based; manufacturer statement; vegan certification",
+      "commonIn": "Bread, buns, cakes, ice cream, peanut butter, margarine"
+    },
+    {
+      "id": "mono_diglyceride_esters",
+      "name": "Esters of mono- and diglycerides (incl. DATEM)",
+      "group": "emulsifiers_fats",
+      "aliases": [
+        "DATEM",
+        "diacetyl tartaric acid esters of mono- and diglycerides",
+        "acetylated monoglycerides",
+        "lactylated mono- and diglycerides",
+        "citric acid esters of mono- and diglycerides",
+        "E472a",
+        "E472b",
+        "E472c",
+        "E472e"
+      ],
+      "mayComeFrom": ["plant", "slaughter"],
+      "typicalSourceUs": "Usually plant oils",
+      "concern": "Medium",
+      "howToResolve": "Manufacturer statement; vegan certification",
+      "commonIn": "Bread, dough conditioners, whipped toppings, frostings"
+    },
+    {
+      "id": "stearoyl_lactylates",
+      "name": "Sodium / calcium stearoyl lactylate",
+      "group": "emulsifiers_fats",
+      "aliases": [
+        "sodium stearoyl lactylate",
+        "sodium stearoyl-2-lactylate",
+        "SSL",
+        "calcium stearoyl lactylate",
+        "CSL",
+        "E481",
+        "E482"
+      ],
+      "mayComeFrom": ["plant", "slaughter"],
+      "typicalSourceUs": "Usually plant-derived stearic acid",
+      "concern": "Medium",
+      "howToResolve": "Manufacturer statement; vegan certification",
+      "commonIn": "Bread, tortillas, baked goods, coffee creamers"
+    },
+    {
+      "id": "polysorbates",
+      "name": "Polysorbates",
+      "group": "emulsifiers_fats",
+      "aliases": ["polysorbate 60", "polysorbate 65", "polysorbate 80", "E433", "E435", "E436"],
+      "mayComeFrom": ["plant", "slaughter"],
+      "typicalSourceUs": "Usually plant fatty acids",
+      "concern": "Low",
+      "howToResolve": "Manufacturer statement; vegan certification",
+      "commonIn": "Ice cream, frostings, whipped toppings, pickles"
+    },
+    {
+      "id": "sorbitan_esters",
+      "name": "Sorbitan esters",
+      "group": "emulsifiers_fats",
+      "aliases": [
+        "sorbitan monostearate",
+        "sorbitan tristearate",
+        "sorbitan monolaurate",
+        "E491",
+        "E492",
+        "E493",
+        "E494",
+        "E495"
+      ],
+      "mayComeFrom": ["plant", "slaughter"],
+      "typicalSourceUs": "Usually plant fatty acids",
+      "concern": "Low",
+      "howToResolve": "Manufacturer statement; vegan certification",
+      "commonIn": "Active dry yeast, cake mixes, frostings"
+    },
+    {
+      "id": "stearic_acid",
+      "name": "Stearic acid / fatty acids",
+      "group": "emulsifiers_fats",
+      "aliases": ["stearic acid", "octadecanoic acid", "fatty acids", "E570"],
+      "mayComeFrom": ["plant", "slaughter"],
+      "typicalSourceUs": "Usually palm or other plant oils in food; tallow is common industrially",
+      "concern": "Medium",
+      "howToResolve": "Manufacturer statement; vegan certification",
+      "commonIn": "Candy, chewing gum, supplements"
+    },
+    {
+      "id": "stearates",
+      "name": "Magnesium / calcium stearate",
+      "group": "emulsifiers_fats",
+      "aliases": [
+        "magnesium stearate",
+        "calcium stearate",
+        "salts of fatty acids",
+        "E470a",
+        "E470b"
+      ],
+      "mayComeFrom": ["plant", "slaughter"],
+      "typicalSourceUs": "Usually plant-derived, but tallow-derived is common",
+      "concern": "Medium",
+      "howToResolve": "Manufacturer statement; vegan certification",
+      "commonIn": "Supplements, pressed candy and mints, anti-caking in spice blends"
+    },
+    {
+      "id": "glycerin",
+      "name": "Glycerin",
+      "group": "emulsifiers_fats",
+      "aliases": ["glycerin", "glycerine", "glycerol", "E422"],
+      "mayComeFrom": ["plant", "slaughter", "synthetic"],
+      "typicalSourceUs": "Usually plant oils or synthetic",
+      "concern": "Low",
+      "howToResolve": "\"Vegetable glycerin\" on the label; manufacturer statement",
+      "commonIn": "Protein bars, frosting, dried fruit, chewy candy"
+    },
+    {
+      "id": "lecithin",
+      "name": "Lecithin (source not stated)",
+      "group": "emulsifiers_fats",
+      "aliases": ["lecithin", "E322"],
+      "mayComeFrom": ["plant", "egg"],
+      "typicalSourceUs": "Usually soy or sunflower; the label normally says which",
+      "concern": "Low",
+      "howToResolve": "\"Soy lecithin\" or \"sunflower lecithin\" on the label",
+      "commonIn": "Chocolate, baked goods, spreads, cooking spray"
+    },
+    {
+      "id": "shortening",
+      "name": "Shortening (type not stated)",
+      "group": "emulsifiers_fats",
+      "aliases": ["shortening", "animal and/or vegetable shortening"],
+      "mayComeFrom": ["plant", "slaughter"],
+      "typicalSourceUs": "Usually vegetable in modern US products, but lard or tallow is possible",
+      "concern": "Medium",
+      "howToResolve": "\"Vegetable shortening\" on the label",
+      "commonIn": "Pie crusts, biscuits, crackers, frosting"
+    },
+    {
+      "id": "animal_fats",
+      "name": "Animal fats",
+      "group": "emulsifiers_fats",
+      "aliases": [
+        "lard",
+        "tallow",
+        "beef tallow",
+        "beef fat",
+        "suet",
+        "chicken fat",
+        "schmaltz",
+        "pork fat",
+        "bacon fat",
+        "dripping",
+        "animal fat",
+        "animal shortening"
+      ],
+      "alwaysContains": ["slaughter"],
+      "commonIn": "Crackers, pie crusts, refried beans, tortillas, fried snacks"
+    },
+    {
+      "id": "omega3",
+      "name": "Omega-3 / DHA / EPA (source not stated)",
+      "group": "emulsifiers_fats",
+      "aliases": ["DHA", "EPA", "omega-3", "omega-3 fatty acids", "omega 3"],
+      "mayComeFrom": ["slaughter", "fermentation_additive"],
+      "typicalSourceUs": "Fish oil or algal oil; both are common",
+      "concern": "High",
+      "howToResolve": "\"Algal oil\" or \"from algae\" on the label",
+      "commonIn": "Milk, juice, infant formula, bread, nutrition bars"
+    },
+    {
+      "id": "enzymes",
+      "name": "Enzymes (source not stated)",
+      "group": "enzymes_cheese",
+      "aliases": ["enzymes", "enzyme", "enzyme preparation"],
+      "mayComeFrom": ["slaughter", "fermentation_additive", "plant"],
+      "typicalSourceUs": "Usually microbial in US bread and snacks; often animal in cheese",
+      "concern": "Medium",
+      "howToResolve": "Label says microbial / non-animal / vegetable enzymes; manufacturer statement",
+      "commonIn": "Bread, cheese, cheese seasonings, juices, baked goods"
+    },
+    {
+      "id": "microbial_enzymes",
+      "name": "Microbial enzymes / microbial rennet",
+      "group": "enzymes_cheese",
+      "aliases": [
+        "microbial enzymes",
+        "microbial enzyme",
+        "microbial rennet",
+        "non-animal enzymes",
+        "non-animal rennet",
+        "fermentation-produced chymosin",
+        "FPC"
+      ],
+      "alwaysContains": ["fermentation_additive"],
+      "typicalSourceUs": "Made by microorganisms",
+      "commonIn": "Cheese, bread",
+      "notes": "Settles the question for vegetarian and vegan. Only flagged for Jain users who avoid fermentation-made additives."
+    },
+    {
+      "id": "vegetable_rennet",
+      "name": "Vegetable rennet",
+      "group": "enzymes_cheese",
+      "aliases": ["vegetable rennet", "plant rennet", "thistle rennet"],
+      "alwaysContains": ["plant"],
+      "commonIn": "Some traditional cheeses"
+    },
+    {
+      "id": "rennet",
+      "name": "Rennet (type not stated)",
+      "group": "enzymes_cheese",
+      "aliases": ["rennet", "rennin", "chymosin"],
+      "mayComeFrom": ["slaughter", "fermentation_additive", "plant"],
+      "typicalSourceUs": "Plain \"rennet\" usually means animal (calf) rennet",
+      "concern": "High",
+      "howToResolve": "Label says microbial/vegetable rennet; manufacturer statement",
+      "commonIn": "Cheese"
+    },
+    {
+      "id": "animal_enzymes",
+      "name": "Animal enzymes",
+      "group": "enzymes_cheese",
+      "aliases": [
+        "animal rennet",
+        "calf rennet",
+        "lamb rennet",
+        "kid rennet",
+        "pepsin",
+        "pancreatin",
+        "trypsin",
+        "pregastric esterase",
+        "animal lipase"
+      ],
+      "alwaysContains": ["slaughter"],
+      "commonIn": "Cheese, cheese flavors"
+    },
+    {
+      "id": "lipase",
+      "name": "Lipase (source not stated)",
+      "group": "enzymes_cheese",
+      "aliases": ["lipase", "lipases"],
+      "mayComeFrom": ["slaughter", "fermentation_additive"],
+      "typicalSourceUs": "Animal lipase is common in sharp, Italian-style and blue cheese flavors",
+      "concern": "High",
+      "howToResolve": "Manufacturer statement",
+      "commonIn": "Cheese, cheese powders, butter flavors"
+    },
+    {
+      "id": "lysozyme",
+      "name": "Lysozyme",
+      "group": "enzymes_cheese",
+      "aliases": ["lysozyme", "egg lysozyme", "E1105"],
+      "alwaysContains": ["egg"],
+      "typicalSourceUs": "Made from egg white",
+      "commonIn": "Some aged cheeses (e.g. many Grana Padano), wine"
+    },
+    {
+      "id": "cheese",
+      "name": "Cheese (rennet not stated)",
+      "group": "enzymes_cheese",
+      "aliases": [
+        "cheese",
+        "cheese powder",
+        "cheddar cheese",
+        "mozzarella cheese",
+        "monterey jack cheese",
+        "swiss cheese",
+        "blue cheese",
+        "romano cheese",
+        "asiago cheese",
+        "feta cheese",
+        "provolone cheese"
+      ],
+      "alwaysContains": ["dairy"],
+      "mayComeFrom": ["slaughter", "fermentation_additive", "plant"],
+      "typicalSourceUs": "Most US cheese now uses microbial or fermentation-made rennet, but labels rarely say; many European cheeses use animal rennet",
+      "concern": "Medium",
+      "howToResolve": "Sub-ingredients list microbial enzymes; \"vegetarian\" on the label; manufacturer statement",
+      "commonIn": "Chips, crackers, frozen meals, pizza, pasta",
+      "notes": "Sub-ingredients in parentheses override this row, e.g. \"cheese (milk, cultures, salt, microbial enzymes)\"."
+    },
+    {
+      "id": "parmigiano_reggiano",
+      "name": "Parmigiano Reggiano",
+      "group": "enzymes_cheese",
+      "aliases": ["parmigiano reggiano", "parmigiano-reggiano"],
+      "alwaysContains": ["dairy", "slaughter"],
+      "typicalSourceUs": "Its official production rules require calf rennet",
+      "commonIn": "Pasta sauces, pesto, crackers, seasonings"
+    },
+    {
+      "id": "grana_padano",
+      "name": "Grana Padano",
+      "group": "enzymes_cheese",
+      "aliases": ["grana padano"],
+      "alwaysContains": ["dairy", "slaughter"],
+      "typicalSourceUs": "Made with animal rennet; many also use lysozyme from egg",
+      "commonIn": "Pasta sauces, pesto, ready meals"
+    },
+    {
+      "id": "parmesan_generic",
+      "name": "Parmesan / Pecorino (not PDO)",
+      "group": "enzymes_cheese",
+      "aliases": [
+        "parmesan",
+        "parmesan cheese",
+        "grated parmesan",
+        "pecorino",
+        "pecorino romano",
+        "italian hard cheese"
+      ],
+      "alwaysContains": ["dairy"],
+      "mayComeFrom": ["slaughter", "fermentation_additive"],
+      "typicalSourceUs": "Traditionally animal rennet; some brands use microbial",
+      "concern": "High",
+      "howToResolve": "\"Vegetarian\" on the label; manufacturer statement",
+      "commonIn": "Pasta sauces, pesto, crackers, seasonings, salad dressings"
+    },
+    {
+      "id": "whey",
+      "name": "Whey",
+      "group": "dairy",
+      "aliases": [
+        "whey",
+        "sweet whey",
+        "whey powder",
+        "dried whey",
+        "whey solids",
+        "whey protein",
+        "whey protein concentrate",
+        "whey protein isolate",
+        "demineralized whey",
+        "reduced lactose whey",
+        "deproteinized whey"
+      ],
+      "alwaysContains": ["dairy"],
+      "mayComeFrom": ["rennet_byproduct", "fermentation_additive"],
+      "typicalSourceUs": "Depends on the cheese it came from; acid whey (e.g. from Greek yogurt) involves no rennet",
+      "concern": "Medium",
+      "howToResolve": "Manufacturer statement about the rennet; vegetarian certification",
+      "commonIn": "Chips, crackers, bread, chocolate, protein bars, cereal"
+    },
+    {
+      "id": "lactose",
+      "name": "Lactose",
+      "group": "dairy",
+      "aliases": ["lactose", "milk sugar"],
+      "alwaysContains": ["dairy"],
+      "mayComeFrom": ["rennet_byproduct", "dairy"],
+      "typicalSourceUs": "Usually made from whey, so the same rennet question applies, though it is a minor one",
+      "concern": "Low",
+      "howToResolve": "Manufacturer statement; vegetarian certification",
+      "commonIn": "Chips, bread, seasonings, chocolate, medications"
+    },
+    {
+      "id": "casein",
+      "name": "Casein / caseinates",
+      "group": "dairy",
+      "aliases": [
+        "casein",
+        "caseinate",
+        "sodium caseinate",
+        "calcium caseinate",
+        "potassium caseinate",
+        "acid casein",
+        "milk protein concentrate",
+        "milk protein isolate"
+      ],
+      "alwaysContains": ["dairy"],
+      "mayComeFrom": ["dairy", "rennet_byproduct"],
+      "typicalSourceUs": "Food caseinates are usually acid-set, with no rennet",
+      "concern": "Low",
+      "howToResolve": "Manufacturer statement",
+      "commonIn": "Non-dairy creamers, processed cheese, protein bars",
+      "notes": "\"Non-dairy\" creamers can still contain caseinate, so they are not vegan."
+    },
+    {
+      "id": "milk_derivatives",
+      "name": "Milk derivatives",
+      "group": "dairy",
+      "aliases": [
+        "milk",
+        "milk solids",
+        "nonfat dry milk",
+        "skim milk powder",
+        "milk powder",
+        "whole milk powder",
+        "butterfat",
+        "milkfat",
+        "milk fat",
+        "anhydrous milk fat",
+        "butter oil",
+        "cream",
+        "buttermilk",
+        "curds",
+        "ghee",
+        "lactalbumin",
+        "lactoglobulin",
+        "lactoferrin",
+        "milk protein",
+        "sour cream",
+        "yogurt powder",
+        "galacto-oligosaccharides"
+      ],
+      "alwaysContains": ["dairy"],
+      "commonIn": "Everywhere",
+      "notes": "Not ambiguous, but easy to miss for vegans. Ghee is fine for Jain."
+    },
+    {
+      "id": "butter",
+      "name": "Butter",
+      "group": "dairy",
+      "aliases": [
+        "butter",
+        "sweet cream butter",
+        "salted butter",
+        "cultured butter",
+        "dehydrated butter",
+        "butter powder"
+      ],
+      "alwaysContains": ["dairy", "butter"],
+      "typicalSourceUs": "Traditionally avoided by strict Jains; ghee is fine",
+      "commonIn": "Cookies, crackers, popcorn, pastries, frozen meals",
+      "notes": "Must not match \"cocoa butter\", \"peanut butter\" etc. (longest alias wins)."
+    },
+    {
+      "id": "natural_flavors",
+      "name": "Natural flavors",
+      "group": "flavors_seasonings",
+      "aliases": [
+        "natural flavor",
+        "natural flavors",
+        "natural flavoring",
+        "natural flavorings",
+        "natural flavour",
+        "natural flavours",
+        "natural flavouring"
+      ],
+      "mayComeFrom": [
+        "plant",
+        "anantkay",
+        "slaughter",
+        "dairy",
+        "egg",
+        "fungi",
+        "yeast",
+        "alcohol_trace",
+        "fermentation_additive"
+      ],
+      "typicalSourceUs": "Mostly plant-based, but meat, dairy, and onion or garlic extracts are all legal under this name; often carried in alcohol",
+      "concern": "Medium",
+      "howToResolve": "Manufacturer statement; vegan certification. In the US, no \"Contains: Milk/Egg\" statement rules out dairy and egg.",
+      "commonIn": "Almost everything"
+    },
+    {
+      "id": "spices",
+      "name": "Spices (US label)",
+      "group": "flavors_seasonings",
+      "aliases": ["spices", "spice"],
+      "mayComeFrom": ["plant", "anantkay_dried"],
+      "typicalSourceUs": "US rules exclude onion and garlic from \"spices\"; dried ginger, turmeric or horseradish can be included",
+      "concern": "Low",
+      "howToResolve": "Manufacturer statement",
+      "commonIn": "Chips, crackers, sauces, soups",
+      "notes": "US-only rule. In other markets treat \"spices\" as possibly containing onion or garlic."
+    },
+    {
+      "id": "seasoning",
+      "name": "Seasoning (sub-ingredients not listed)",
+      "group": "flavors_seasonings",
+      "aliases": [
+        "seasoning",
+        "seasonings",
+        "seasoning blend",
+        "spice blend",
+        "flavoring",
+        "flavouring"
+      ],
+      "mayComeFrom": [
+        "plant",
+        "anantkay",
+        "dairy",
+        "slaughter",
+        "egg",
+        "yeast",
+        "fungi",
+        "fermented",
+        "fermentation_additive"
+      ],
+      "typicalSourceUs": "Usually followed by sub-ingredients; when it is not, anything is possible",
+      "concern": "High",
+      "howToResolve": "Sub-ingredients on the label; manufacturer statement",
+      "commonIn": "Chips, crackers, instant noodles, frozen meals"
+    },
+    {
+      "id": "onion_garlic",
+      "name": "Onion & garlic (all forms)",
+      "group": "roots_tubers",
+      "aliases": [
+        "onion",
+        "onions",
+        "onion powder",
+        "dehydrated onion",
+        "dried onion",
+        "onion flakes",
+        "onion extract",
+        "onion oil",
+        "onion juice",
+        "garlic",
+        "garlic powder",
+        "dehydrated garlic",
+        "granulated garlic",
+        "garlic extract",
+        "garlic oil",
+        "shallot",
+        "shallots",
+        "scallion",
+        "scallions",
+        "green onion",
+        "green onions"
+      ],
+      "alwaysContains": ["anantkay"],
+      "commonIn": "Chips, crackers, sauces, soups, frozen meals",
+      "notes": "Leeks and chives: households differ, not included."
+    },
+    {
+      "id": "yeast_extract",
+      "name": "Yeast extract",
+      "group": "fungi_fermentation",
+      "aliases": [
+        "yeast extract",
+        "autolyzed yeast",
+        "autolyzed yeast extract",
+        "hydrolyzed yeast",
+        "torula yeast",
+        "nutritional yeast",
+        "yeast extractives"
+      ],
+      "alwaysContains": ["yeast"],
+      "commonIn": "Chips, soups, bouillon, savory snacks"
+    },
+    {
+      "id": "ribonucleotides",
+      "name": "Flavor enhancers E627 / E631 / E635",
+      "group": "flavors_seasonings",
+      "aliases": [
+        "disodium inosinate",
+        "disodium 5'-inosinate",
+        "E631",
+        "disodium guanylate",
+        "disodium 5'-guanylate",
+        "E627",
+        "disodium 5'-ribonucleotides",
+        "disodium ribonucleotides",
+        "E635",
+        "calcium ribonucleotides"
+      ],
+      "mayComeFrom": ["slaughter", "fermentation_additive", "yeast"],
+      "typicalSourceUs": "Can come from meat or fish, or from fermentation; big makers say they use fermentation, but labels don't say",
+      "concern": "Medium",
+      "howToResolve": "Manufacturer statement; vegan certification",
+      "commonIn": "Chips, instant noodles, seasoning packets, crackers"
+    },
+    {
+      "id": "hydrolyzed_protein",
+      "name": "Hydrolyzed protein (source not stated)",
+      "group": "flavors_seasonings",
+      "aliases": ["hydrolyzed protein", "protein hydrolysate"],
+      "mayComeFrom": ["plant", "dairy", "slaughter"],
+      "typicalSourceUs": "US labels normally name the source (e.g. \"hydrolyzed soy protein\")",
+      "concern": "Medium",
+      "howToResolve": "Source named on the label",
+      "commonIn": "Soups, bouillon, snack seasonings"
+    },
+    {
+      "id": "broth",
+      "name": "Broth / stock (type not stated)",
+      "group": "flavors_seasonings",
+      "aliases": ["broth", "stock", "bouillon", "soup base"],
+      "mayComeFrom": ["plant", "anantkay", "slaughter"],
+      "typicalSourceUs": "Vegetable or meat; vegetable stock usually includes onion",
+      "concern": "Medium",
+      "howToResolve": "Type named on the label",
+      "commonIn": "Soups, rice mixes, frozen meals"
+    },
+    {
+      "id": "worcestershire",
+      "name": "Worcestershire sauce",
+      "group": "flavors_seasonings",
+      "aliases": ["worcestershire sauce", "worcestershire"],
+      "alwaysContains": ["fermented"],
+      "mayComeFrom": ["slaughter", "plant", "anantkay"],
+      "typicalSourceUs": "Traditionally contains anchovies (and onion/garlic); vegan versions exist",
+      "concern": "High",
+      "howToResolve": "Sub-ingredients on the label",
+      "commonIn": "Chips, dressings, sauces, marinades"
+    },
+    {
+      "id": "fish_seafood",
+      "name": "Fish & seafood ingredients",
+      "group": "flavors_seasonings",
+      "aliases": [
+        "anchovy",
+        "anchovies",
+        "fish sauce",
+        "fish oil",
+        "cod liver oil",
+        "oyster sauce",
+        "oyster extract",
+        "shrimp paste",
+        "bonito",
+        "bonito flakes",
+        "katsuobushi",
+        "dashi",
+        "fish stock",
+        "crab extract",
+        "shellfish extract",
+        "surimi"
+      ],
+      "alwaysContains": ["slaughter"],
+      "commonIn": "Dressings, sauces, Asian snacks, fortified foods"
+    },
+    {
+      "id": "meat_extracts",
+      "name": "Meat extracts & stocks",
+      "group": "flavors_seasonings",
+      "aliases": [
+        "beef extract",
+        "beef stock",
+        "beef broth",
+        "chicken extract",
+        "chicken powder",
+        "chicken stock",
+        "chicken broth",
+        "pork extract",
+        "bone broth"
+      ],
+      "alwaysContains": ["slaughter"],
+      "commonIn": "Soups, instant noodles, seasonings, frozen meals"
+    },
+    {
+      "id": "flavor_extracts",
+      "name": "Vanilla & other flavor extracts",
+      "group": "flavors_seasonings",
+      "aliases": [
+        "vanilla extract",
+        "pure vanilla extract",
+        "vanilla bean extract",
+        "almond extract",
+        "pure almond extract",
+        "lemon extract",
+        "orange extract",
+        "peppermint extract",
+        "mint extract",
+        "coffee extract"
+      ],
+      "alwaysContains": ["plant", "alcohol_trace"],
+      "typicalSourceUs": "US standard vanilla extract is at least 35% alcohol; most other extracts are alcohol-based too",
+      "commonIn": "Cookies, ice cream, baked goods, yogurt, candy"
+    },
+    {
+      "id": "alcohol_forms",
+      "name": "Alcohol, wine & spirits",
+      "group": "flavors_seasonings",
+      "aliases": [
+        "alcohol",
+        "ethyl alcohol",
+        "ethanol",
+        "wine",
+        "cooking wine",
+        "beer",
+        "rum",
+        "brandy",
+        "bourbon",
+        "liqueur",
+        "sake",
+        "mirin",
+        "sherry",
+        "vodka",
+        "whiskey"
+      ],
+      "alwaysContains": ["alcohol"],
+      "mayComeFrom": ["plant", "processing_aid"],
+      "typicalSourceUs": "Wine and beer may be clarified with gelatin, isinglass or egg white, which is never labeled",
+      "concern": "Medium",
+      "howToResolve": "Vegan certification; manufacturer statement",
+      "commonIn": "Sauces, desserts, chocolates, flavorings"
+    },
+    {
+      "id": "carmine",
+      "name": "Carmine / cochineal",
+      "group": "colors_glazes",
+      "aliases": [
+        "carmine",
+        "cochineal",
+        "cochineal extract",
+        "carminic acid",
+        "natural red 4",
+        "crimson lake",
+        "E120"
+      ],
+      "alwaysContains": ["insect"],
+      "typicalSourceUs": "Made from crushed insects",
+      "commonIn": "Yogurt, candy, juices, red velvet, sausages",
+      "notes": "US and EU rules require it to be named; it cannot hide under \"natural color\"."
+    },
+    {
+      "id": "shellac",
+      "name": "Shellac / confectioner's glaze",
+      "group": "colors_glazes",
+      "aliases": [
+        "shellac",
+        "confectioner's glaze",
+        "confectioners glaze",
+        "resinous glaze",
+        "pharmaceutical glaze",
+        "lac resin",
+        "E904"
+      ],
+      "alwaysContains": ["insect"],
+      "typicalSourceUs": "Resin from lac insects, many of which are killed in harvesting",
+      "commonIn": "Jelly beans, candy corn, chocolate-coated nuts, sprinkles, coated pills"
+    },
+    {
+      "id": "glaze",
+      "name": "Glaze (type not stated)",
+      "group": "colors_glazes",
+      "aliases": ["glaze", "candy glaze", "glazing agent"],
+      "mayComeFrom": ["insect", "plant", "bee", "synthetic"],
+      "typicalSourceUs": "Could be shellac, beeswax, carnauba wax or corn protein (zein)",
+      "concern": "Medium",
+      "howToResolve": "Sub-ingredients on the label; manufacturer statement",
+      "commonIn": "Candy, coated nuts, pastries"
+    },
+    {
+      "id": "natural_color",
+      "name": "Natural color (source not stated)",
+      "group": "colors_glazes",
+      "aliases": [
+        "natural color",
+        "natural colors",
+        "natural colour",
+        "natural colours",
+        "colored with natural colors",
+        "color added"
+      ],
+      "mayComeFrom": ["plant", "anantkay", "anantkay_dried", "synthetic"],
+      "typicalSourceUs": "In the US this is usually fruit or vegetable extracts, which for Jain can mean beet, carrot or sweet potato",
+      "concern": "Medium (Jain)",
+      "howToResolve": "Source named on the label; manufacturer statement",
+      "commonIn": "Candy, cereal, snacks, drinks"
+    },
+    {
+      "id": "vegetable_juice_color",
+      "name": "Vegetable juice (for color)",
+      "group": "colors_glazes",
+      "aliases": [
+        "vegetable juice",
+        "vegetable juice (color)",
+        "vegetable juice concentrate",
+        "vegetable juice for color",
+        "fruit and vegetable juice",
+        "fruit and vegetable juice (color)",
+        "colored with vegetable juice"
+      ],
+      "mayComeFrom": ["plant", "anantkay"],
+      "typicalSourceUs": "Often purple sweet potato, black carrot, radish or beet",
+      "concern": "High (Jain)",
+      "howToResolve": "Source named on the label; manufacturer statement",
+      "commonIn": "Candy, gummies, cereal, yogurt, drinks"
+    },
+    {
+      "id": "beet",
+      "name": "Beet / beetroot",
+      "group": "roots_tubers",
+      "aliases": [
+        "beet",
+        "beets",
+        "beet juice",
+        "beet juice concentrate",
+        "beetroot",
+        "beetroot red",
+        "beet powder",
+        "beet red",
+        "betanin",
+        "E162"
+      ],
+      "alwaysContains": ["anantkay"],
+      "commonIn": "Colors in candy, yogurt, pasta, chips; veggie chips"
+    },
+    {
+      "id": "carrot",
+      "name": "Carrot",
+      "group": "roots_tubers",
+      "aliases": [
+        "carrot",
+        "carrots",
+        "carrot juice",
+        "carrot juice concentrate",
+        "carrot powder",
+        "black carrot extract",
+        "carrot extract"
+      ],
+      "alwaysContains": ["anantkay"],
+      "commonIn": "Colors in candy and cheese, soups, baby food, veggie chips"
+    },
+    {
+      "id": "turmeric",
+      "name": "Turmeric (dried)",
+      "group": "roots_tubers",
+      "aliases": [
+        "turmeric",
+        "ground turmeric",
+        "turmeric extract",
+        "turmeric oleoresin",
+        "curcumin",
+        "E100"
+      ],
+      "alwaysContains": ["anantkay_dried"],
+      "commonIn": "Colors in mustard, chips, cheese, pasta; curry blends",
+      "notes": "Fresh turmeric counts as a root (anantkay)."
+    },
+    {
+      "id": "ginger_dried",
+      "name": "Ginger (dried / ground)",
+      "group": "roots_tubers",
+      "aliases": ["ground ginger", "dried ginger", "dry ginger", "ginger powder", "sonth"],
+      "alwaysContains": ["anantkay_dried"],
+      "commonIn": "Cookies, chai, spice blends, sauces"
+    },
+    {
+      "id": "ginger_unspecified",
+      "name": "Ginger (form not stated)",
+      "group": "roots_tubers",
+      "aliases": ["ginger"],
+      "mayComeFrom": ["anantkay", "anantkay_dried"],
+      "typicalSourceUs": "In dry products usually ground ginger; sauces and drinks often use fresh",
+      "concern": "Medium (Jain)",
+      "howToResolve": "Form stated on the label; manufacturer statement",
+      "commonIn": "Cookies, sauces, drinks, candy"
+    },
+    {
+      "id": "ginger_fresh",
+      "name": "Ginger (fresh)",
+      "group": "roots_tubers",
+      "aliases": [
+        "fresh ginger",
+        "ginger paste",
+        "ginger juice",
+        "ginger puree",
+        "crystallized ginger",
+        "candied ginger"
+      ],
+      "alwaysContains": ["anantkay"],
+      "commonIn": "Sauces, marinades, drinks, candy"
+    },
+    {
+      "id": "sugar",
+      "name": "Sugar (cane or beet not stated)",
+      "group": "sugars_starches",
+      "aliases": [
+        "sugar",
+        "granulated sugar",
+        "white sugar",
+        "powdered sugar",
+        "confectioners sugar",
+        "icing sugar",
+        "brown sugar",
+        "invert sugar",
+        "liquid sugar"
+      ],
+      "mayComeFrom": ["plant", "beet_sugar", "processing_aid"],
+      "typicalSourceUs": "In the US it is either cane (often filtered with bone char) or beet (never bone char); labels rarely say which",
+      "concern": "Medium",
+      "howToResolve": "\"Organic\", \"beet sugar\" or \"raw cane sugar\" on the label; vegan certification; manufacturer statement",
+      "commonIn": "Almost every sweet product"
+    },
+    {
+      "id": "cane_sugar",
+      "name": "Cane sugar (refined)",
+      "group": "sugars_starches",
+      "aliases": ["cane sugar", "pure cane sugar", "refined cane sugar"],
+      "alwaysContains": ["plant"],
+      "mayComeFrom": ["plant", "processing_aid"],
+      "typicalSourceUs": "Conventional refined cane sugar is often filtered with bone char",
+      "concern": "Medium",
+      "howToResolve": "\"Organic\" on the label; vegan certification; manufacturer statement",
+      "commonIn": "Sweet products"
+    },
+    {
+      "id": "beet_sugar",
+      "name": "Beet sugar",
+      "group": "sugars_starches",
+      "aliases": ["beet sugar", "sugar beet", "sugar (beet)"],
+      "alwaysContains": ["beet_sugar"],
+      "typicalSourceUs": "Never filtered with bone char",
+      "commonIn": "Sweet products"
+    },
+    {
+      "id": "unrefined_cane",
+      "name": "Organic or unrefined cane sugar",
+      "group": "sugars_starches",
+      "aliases": [
+        "organic cane sugar",
+        "raw cane sugar",
+        "turbinado",
+        "turbinado sugar",
+        "demerara",
+        "demerara sugar",
+        "muscovado",
+        "evaporated cane juice",
+        "jaggery",
+        "panela",
+        "rapadura",
+        "coconut sugar",
+        "date sugar"
+      ],
+      "alwaysContains": ["plant"],
+      "typicalSourceUs": "USDA organic cane sugar cannot be filtered with bone char; raw sugars are not decolorized",
+      "commonIn": "Sweet products"
+    },
+    {
+      "id": "organic_sugar",
+      "name": "Organic sugar (cane or beet not stated)",
+      "group": "sugars_starches",
+      "aliases": ["organic sugar"],
+      "mayComeFrom": ["plant", "beet_sugar"],
+      "typicalSourceUs": "Usually organic cane; organic beet sugar exists",
+      "concern": "Low (Jain)",
+      "howToResolve": "\"Organic cane sugar\" on the label",
+      "commonIn": "Sweet products"
+    },
+    {
+      "id": "modified_starch",
+      "name": "Modified food starch / starch (source not stated)",
+      "group": "sugars_starches",
+      "aliases": [
+        "modified food starch",
+        "modified starch",
+        "food starch-modified",
+        "food starch",
+        "starch",
+        "E1404",
+        "E1410",
+        "E1412",
+        "E1414",
+        "E1420",
+        "E1422",
+        "E1440",
+        "E1442",
+        "E1450"
+      ],
+      "mayComeFrom": ["plant", "anantkay"],
+      "typicalSourceUs": "Usually corn in the US (wheat must be declared); potato and tapioca are common too",
+      "concern": "Medium (Jain)",
+      "howToResolve": "Source named on the label (e.g. \"modified corn starch\")",
+      "commonIn": "Sauces, soups, yogurt, frozen meals, snacks"
+    },
+    {
+      "id": "maltodextrin",
+      "name": "Maltodextrin",
+      "group": "sugars_starches",
+      "aliases": ["maltodextrin"],
+      "mayComeFrom": ["plant", "anantkay"],
+      "typicalSourceUs": "Usually corn in the US; potato, tapioca or wheat are possible",
+      "concern": "Low (Jain)",
+      "howToResolve": "Source named on the label",
+      "commonIn": "Chips, seasonings, drinks, sweeteners"
+    },
+    {
+      "id": "dextrose",
+      "name": "Dextrose / glucose",
+      "group": "sugars_starches",
+      "aliases": ["dextrose", "glucose", "glucose syrup", "glucose solids", "dextrin"],
+      "mayComeFrom": ["plant", "anantkay"],
+      "typicalSourceUs": "Usually corn (US) or wheat (EU)",
+      "concern": "Low (Jain)",
+      "howToResolve": "Source named on the label",
+      "commonIn": "Candy, baked goods, seasonings"
+    },
+    {
+      "id": "potato",
+      "name": "Potato (all forms)",
+      "group": "roots_tubers",
+      "aliases": [
+        "potato",
+        "potatoes",
+        "potato starch",
+        "potato flour",
+        "potato flakes",
+        "dehydrated potato",
+        "dehydrated potatoes",
+        "dried potato",
+        "potato protein",
+        "potato fiber",
+        "potato dextrin",
+        "mashed potato"
+      ],
+      "alwaysContains": ["anantkay"],
+      "commonIn": "Chips and stacked crisps, bread, gluten-free baking, soups"
+    },
+    {
+      "id": "tapioca",
+      "name": "Tapioca / cassava",
+      "group": "roots_tubers",
+      "aliases": [
+        "tapioca",
+        "tapioca starch",
+        "tapioca flour",
+        "tapioca syrup",
+        "tapioca maltodextrin",
+        "tapioca dextrin",
+        "tapioca pearls",
+        "cassava",
+        "cassava flour",
+        "manioc",
+        "yuca",
+        "sabudana"
+      ],
+      "alwaysContains": ["anantkay"],
+      "commonIn": "Gluten-free products, boba, organic sweeteners (tapioca syrup), dairy-free cheese"
+    },
+    {
+      "id": "other_roots",
+      "name": "Other roots & tubers",
+      "group": "roots_tubers",
+      "aliases": [
+        "sweet potato",
+        "sweet potatoes",
+        "purple sweet potato",
+        "sweet potato extract",
+        "yam",
+        "taro",
+        "radish",
+        "daikon",
+        "turnip",
+        "parsnip",
+        "rutabaga",
+        "jicama",
+        "lotus root",
+        "horseradish",
+        "wasabi",
+        "celeriac",
+        "burdock",
+        "licorice root",
+        "licorice extract"
+      ],
+      "alwaysContains": ["anantkay"],
+      "commonIn": "Veggie chips, colors, sauces, candy (licorice)"
+    },
+    {
+      "id": "konjac",
+      "name": "Konjac / glucomannan",
+      "group": "roots_tubers",
+      "aliases": ["konjac", "konjac flour", "konjac gum", "glucomannan", "E425"],
+      "alwaysContains": ["anantkay"],
+      "commonIn": "Shirataki noodles, gummies, low-carb foods"
+    },
+    {
+      "id": "arrowroot",
+      "name": "Arrowroot",
+      "group": "roots_tubers",
+      "aliases": ["arrowroot", "arrowroot starch", "arrowroot powder", "arrowroot flour"],
+      "alwaysContains": ["anantkay"],
+      "commonIn": "Baby biscuits, gluten-free baking"
+    },
+    {
+      "id": "chicory",
+      "name": "Chicory root",
+      "group": "roots_tubers",
+      "aliases": ["chicory root", "chicory root fiber", "chicory root extract", "chicory fiber"],
+      "alwaysContains": ["anantkay"],
+      "commonIn": "Protein bars, high-fiber cereal, yogurt"
+    },
+    {
+      "id": "inulin",
+      "name": "Inulin (source not stated)",
+      "group": "roots_tubers",
+      "aliases": ["inulin", "oligofructose", "fructooligosaccharides", "FOS"],
+      "mayComeFrom": ["anantkay", "plant"],
+      "typicalSourceUs": "Usually chicory root; sometimes agave",
+      "concern": "High (Jain)",
+      "howToResolve": "Source named on the label (e.g. \"agave inulin\")",
+      "commonIn": "Protein bars, high-fiber cereal, yogurt, \"prebiotic\" drinks"
+    },
+    {
+      "id": "sprouts",
+      "name": "Sprouted grains & sprouts",
+      "group": "roots_tubers",
+      "aliases": [
+        "sprouted wheat",
+        "sprouted whole wheat",
+        "sprouted grains",
+        "sprouted brown rice",
+        "sprouted lentils",
+        "bean sprouts",
+        "alfalfa sprouts",
+        "sprouts"
+      ],
+      "alwaysContains": ["anantkay"],
+      "commonIn": "Sprouted-grain bread, cereals",
+      "notes": "Sprouts count as anantkay in Jain practice."
+    },
+    {
+      "id": "gelatin",
+      "name": "Gelatin & collagen",
+      "group": "proteins_additives",
+      "aliases": [
+        "gelatin",
+        "gelatine",
+        "kosher gelatin",
+        "fish gelatin",
+        "beef gelatin",
+        "pork gelatin",
+        "hydrolyzed gelatin",
+        "collagen",
+        "collagen peptides",
+        "hydrolyzed collagen"
+      ],
+      "alwaysContains": ["slaughter"],
+      "commonIn": "Gummies, marshmallows, yogurt, sour cream, frosted cereal, capsules",
+      "notes": "\"Kosher\" gelatin is still from animals (fish or kosher-slaughtered beef)."
+    },
+    {
+      "id": "l_cysteine",
+      "name": "L-cysteine",
+      "group": "proteins_additives",
+      "aliases": ["L-cysteine", "cysteine", "L-cysteine hydrochloride", "cystine", "E920"],
+      "mayComeFrom": ["slaughter", "fermentation_additive", "synthetic"],
+      "typicalSourceUs": "Often made from poultry feathers; fermented and synthetic versions exist",
+      "concern": "High",
+      "howToResolve": "Manufacturer statement; vegan certification",
+      "commonIn": "Bagels, pizza dough, buns, crackers"
+    },
+    {
+      "id": "dough_conditioner",
+      "name": "Dough conditioner (not itemized)",
+      "group": "proteins_additives",
+      "aliases": [
+        "dough conditioner",
+        "dough conditioners",
+        "dough improver",
+        "dough strengthener",
+        "flour treatment agent"
+      ],
+      "mayComeFrom": ["plant", "slaughter", "fermentation_additive", "synthetic"],
+      "typicalSourceUs": "A blend name; usually followed by sub-ingredients",
+      "concern": "Medium",
+      "howToResolve": "Sub-ingredients on the label",
+      "commonIn": "Bread, buns, tortillas"
+    },
+    {
+      "id": "albumin",
+      "name": "Albumin / albumen (source not stated)",
+      "group": "proteins_additives",
+      "aliases": ["albumin", "albumen"],
+      "mayComeFrom": ["egg", "dairy", "slaughter"],
+      "typicalSourceUs": "Usually egg white; can be milk or blood serum",
+      "concern": "High",
+      "howToResolve": "Source named on the label",
+      "commonIn": "Baked goods, candy, meringue"
+    },
+    {
+      "id": "egg_derivatives",
+      "name": "Egg & egg derivatives",
+      "group": "proteins_additives",
+      "aliases": [
+        "egg",
+        "eggs",
+        "whole egg",
+        "whole eggs",
+        "egg white",
+        "egg whites",
+        "egg yolk",
+        "egg yolks",
+        "dried egg",
+        "egg powder",
+        "egg solids",
+        "egg albumen",
+        "egg lecithin",
+        "ovalbumin",
+        "ovomucoid",
+        "ovotransferrin",
+        "ovovitellin",
+        "livetin",
+        "meringue",
+        "mayonnaise"
+      ],
+      "alwaysContains": ["egg"],
+      "commonIn": "Baked goods, pasta, dressings, glazes on bread"
+    },
+    {
+      "id": "honey",
+      "name": "Honey",
+      "group": "proteins_additives",
+      "aliases": ["honey", "honey powder", "dried honey", "honey solids", "raw honey"],
+      "alwaysContains": ["bee"],
+      "commonIn": "Cereal, granola, bars, bread, BBQ sauce, honey-roasted nuts"
+    },
+    {
+      "id": "bee_products",
+      "name": "Beeswax & other bee products",
+      "group": "proteins_additives",
+      "aliases": [
+        "beeswax",
+        "bees wax",
+        "E901",
+        "cera alba",
+        "propolis",
+        "royal jelly",
+        "bee pollen"
+      ],
+      "alwaysContains": ["bee"],
+      "commonIn": "Candy coatings, gummies, cheese wax, supplements"
+    },
+    {
+      "id": "lanolin",
+      "name": "Lanolin",
+      "group": "proteins_additives",
+      "aliases": ["lanolin", "wool fat", "wool grease", "wool wax", "E913"],
+      "alwaysContains": ["wool"],
+      "commonIn": "Chewing gum base; source of most vitamin D3"
+    },
+    {
+      "id": "gum_base",
+      "name": "Gum base",
+      "group": "proteins_additives",
+      "aliases": ["gum base", "chewing gum base"],
+      "mayComeFrom": ["synthetic", "plant", "wool", "bee", "slaughter"],
+      "typicalSourceUs": "Mostly synthetic polymers; can include lanolin, beeswax or animal-derived stearates",
+      "concern": "Medium",
+      "howToResolve": "Manufacturer statement; vegan certification",
+      "commonIn": "Chewing gum"
+    },
+    {
+      "id": "bone_phosphate",
+      "name": "Bone phosphate",
+      "group": "proteins_additives",
+      "aliases": ["bone phosphate", "edible bone phosphate", "bone meal", "E542"],
+      "alwaysContains": ["slaughter"],
+      "commonIn": "Rare: some supplements and anti-caking agents"
+    },
+    {
+      "id": "vitamin_d3",
+      "name": "Vitamin D3",
+      "group": "vitamins",
+      "aliases": ["vitamin D3", "cholecalciferol"],
+      "mayComeFrom": ["wool", "slaughter", "plant"],
+      "typicalSourceUs": "Usually from lanolin (fine for vegetarians, not vegans); sometimes fish oil; vegan D3 comes from lichen",
+      "concern": "Medium (vegan), low (vegetarian)",
+      "howToResolve": "\"From lichen\" or \"vegan D3\" on the label; manufacturer statement",
+      "commonIn": "Milk, plant milks, cereal, juice, margarine"
+    },
+    {
+      "id": "vitamin_a",
+      "name": "Vitamin A palmitate / acetate",
+      "group": "vitamins",
+      "aliases": [
+        "vitamin A palmitate",
+        "retinyl palmitate",
+        "vitamin A acetate",
+        "retinyl acetate"
+      ],
+      "mayComeFrom": ["synthetic", "slaughter"],
+      "typicalSourceUs": "Usually synthetic, but sometimes stabilized with gelatin or taken from fish liver oil",
+      "concern": "Low",
+      "howToResolve": "Manufacturer statement; vegan certification",
+      "commonIn": "Milk, cereal, fortified snacks"
+    },
+    {
+      "id": "mushrooms",
+      "name": "Mushrooms & fungi",
+      "group": "fungi_fermentation",
+      "aliases": [
+        "mushroom",
+        "mushrooms",
+        "mushroom extract",
+        "mushroom powder",
+        "mushroom concentrate",
+        "shiitake",
+        "porcini",
+        "truffle",
+        "mycoprotein",
+        "fungal protein",
+        "mycelium"
+      ],
+      "alwaysContains": ["fungi"],
+      "commonIn": "Soups, sauces, plant-based meats, seasonings"
+    },
+    {
+      "id": "yeast",
+      "name": "Yeast",
+      "group": "fungi_fermentation",
+      "aliases": [
+        "yeast",
+        "baker's yeast",
+        "active dry yeast",
+        "instant yeast",
+        "brewer's yeast",
+        "inactive yeast",
+        "yeast culture"
+      ],
+      "alwaysContains": ["yeast"],
+      "commonIn": "Bread, pizza dough, crackers, pretzels"
+    },
+    {
+      "id": "vinegar",
+      "name": "Vinegar",
+      "group": "fungi_fermentation",
+      "aliases": [
+        "vinegar",
+        "distilled vinegar",
+        "white vinegar",
+        "distilled white vinegar",
+        "apple cider vinegar",
+        "cider vinegar",
+        "malt vinegar",
+        "rice vinegar",
+        "wine vinegar",
+        "red wine vinegar",
+        "balsamic vinegar",
+        "vinegar powder"
+      ],
+      "alwaysContains": ["fermented"],
+      "commonIn": "Salt & vinegar chips, dressings, ketchup, pickles, mustard, mayonnaise"
+    },
+    {
+      "id": "soy_sauce_miso",
+      "name": "Soy sauce & miso",
+      "group": "fungi_fermentation",
+      "aliases": [
+        "soy sauce",
+        "shoyu",
+        "tamari",
+        "soy sauce powder",
+        "miso",
+        "fermented soybean paste",
+        "tempeh"
+      ],
+      "alwaysContains": ["fermented"],
+      "commonIn": "Chips, crackers, Asian sauces, marinades"
+    },
+    {
+      "id": "cultured_ingredients",
+      "name": "Cultured ingredients",
+      "group": "fungi_fermentation",
+      "aliases": [
+        "cultured dextrose",
+        "cultured sugar",
+        "cultured corn sugar",
+        "cultured wheat",
+        "cultured wheat flour",
+        "fermented wheat flour"
+      ],
+      "alwaysContains": ["fermented"],
+      "commonIn": "\"Clean label\" preservatives in bread, salsa, dressings, dips"
+    },
+    {
+      "id": "fermentation_additives",
+      "name": "Fermentation-made additives",
+      "group": "fungi_fermentation",
+      "aliases": [
+        "citric acid",
+        "E330",
+        "sodium citrate",
+        "xanthan gum",
+        "E415",
+        "gellan gum",
+        "E418",
+        "monosodium glutamate",
+        "MSG",
+        "E621",
+        "erythritol",
+        "nisin",
+        "E234",
+        "natamycin",
+        "E235"
+      ],
+      "alwaysContains": ["fermentation_additive"],
+      "commonIn": "Almost everything",
+      "notes": "Fine for everyone by default. A Jain user who avoids fermentation-made additives can switch this on, but it will flag most packaged food."
+    },
+    {
+      "id": "eggplant",
+      "name": "Eggplant",
+      "group": "many_seeded",
+      "aliases": ["eggplant", "aubergine", "brinjal", "baba ganoush"],
+      "alwaysContains": ["many_seeded"],
+      "commonIn": "Dips, frozen meals, pasta sauces",
+      "notes": "Not egg, despite the name."
+    },
+    {
+      "id": "figs",
+      "name": "Figs",
+      "group": "many_seeded",
+      "aliases": ["fig", "figs", "fig paste", "dried figs", "fig puree"],
+      "alwaysContains": ["many_seeded"],
+      "commonIn": "Fig bars, fruit bars, jams"
+    },
+    {
+      "id": "lactic_acid",
+      "name": "Lactic acid & lactates",
+      "group": "sounds_animal",
+      "aliases": [
+        "lactic acid",
+        "E270",
+        "sodium lactate",
+        "calcium lactate",
+        "potassium lactate",
+        "E325",
+        "E326",
+        "E327"
+      ],
+      "alwaysContains": ["fermentation_additive"],
+      "typicalSourceUs": "Made by fermenting plant sugars; not dairy",
+      "commonIn": "Olives, pickles, candy, dressings, bread",
+      "notes": "Lactate is not lactose."
+    },
+    {
+      "id": "plant_butters",
+      "name": "Cocoa butter & other plant \"butters\"",
+      "group": "sounds_animal",
+      "aliases": [
+        "cocoa butter",
+        "cacao butter",
+        "shea butter",
+        "mango butter",
+        "peanut butter",
+        "almond butter",
+        "nut butter",
+        "apple butter",
+        "coconut butter",
+        "sunflower seed butter"
+      ],
+      "alwaysContains": ["plant"],
+      "commonIn": "Chocolate, spreads, bars"
+    },
+    {
+      "id": "cream_of_tartar",
+      "name": "Cream of tartar",
+      "group": "sounds_animal",
+      "aliases": ["cream of tartar", "potassium bitartrate", "tartaric acid", "E334"],
+      "alwaysContains": ["fermentation_additive"],
+      "typicalSourceUs": "A by-product of winemaking; no dairy",
+      "commonIn": "Baking powder, meringue, candy"
+    },
+    {
+      "id": "plant_milks",
+      "name": "Plant milks & coconut cream",
+      "group": "sounds_animal",
+      "aliases": [
+        "coconut milk",
+        "coconut cream",
+        "almond milk",
+        "oat milk",
+        "soy milk",
+        "rice milk",
+        "cashew milk"
+      ],
+      "alwaysContains": ["plant"],
+      "commonIn": "Dairy-free products, curries, drinks"
+    }
+  ]
+}

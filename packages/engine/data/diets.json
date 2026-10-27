@@ -1,0 +1,119 @@
+{
+  "schemaVersion": 1,
+  "diets": [
+    {
+      "id": "vegetarian",
+      "label": "Vegetarian",
+      "presets": ["default"],
+      "excluded": ["slaughter", "insect"],
+      "settings": [
+        {
+          "id": "veg_avoid_eggs",
+          "label": "Avoid eggs",
+          "categories": ["egg"],
+          "defaults": { "default": true }
+        },
+        {
+          "id": "veg_avoid_rennet_byproducts",
+          "label": "Avoid whey/lactose from animal-rennet cheese",
+          "categories": ["rennet_byproduct"],
+          "defaults": { "default": true }
+        },
+        {
+          "id": "veg_avoid_processing_aids",
+          "label": "Avoid animal processing aids (bone-char sugar)",
+          "categories": ["processing_aid"],
+          "defaults": { "default": false }
+        }
+      ]
+    },
+    {
+      "id": "vegan",
+      "label": "Vegan",
+      "presets": ["default"],
+      "excluded": ["slaughter", "egg", "dairy", "butter", "rennet_byproduct", "insect", "bee"],
+      "settings": [
+        {
+          "id": "vegan_avoid_processing_aids",
+          "label": "Avoid animal processing aids (bone-char sugar, fining)",
+          "categories": ["processing_aid"],
+          "defaults": { "default": true }
+        },
+        {
+          "id": "vegan_avoid_lanolin",
+          "label": "Avoid lanolin",
+          "categories": ["wool"],
+          "defaults": { "default": true }
+        }
+      ]
+    },
+    {
+      "id": "jain",
+      "label": "Jain",
+      "presets": ["standard", "strict"],
+      "excluded": ["slaughter", "egg", "insect", "bee", "anantkay", "fungi", "alcohol"],
+      "settings": [
+        {
+          "id": "jain_avoid_rennet_byproducts",
+          "label": "Avoid whey/lactose from animal-rennet cheese",
+          "categories": ["rennet_byproduct"],
+          "defaults": { "standard": true, "strict": true }
+        },
+        {
+          "id": "jain_avoid_beet_sugar",
+          "label": "Avoid sugar refined from beets",
+          "categories": ["beet_sugar"],
+          "defaults": { "standard": false, "strict": true }
+        },
+        {
+          "id": "jain_avoid_trace_alcohol",
+          "label": "Avoid trace alcohol from flavor extracts",
+          "categories": ["alcohol_trace"],
+          "defaults": { "standard": false, "strict": true }
+        },
+        {
+          "id": "jain_avoid_lanolin",
+          "label": "Avoid lanolin",
+          "categories": ["wool"],
+          "defaults": { "standard": false, "strict": true }
+        },
+        {
+          "id": "jain_avoid_processing_aids",
+          "label": "Avoid animal processing aids (bone-char sugar)",
+          "categories": ["processing_aid"],
+          "defaults": { "standard": true, "strict": true }
+        },
+        {
+          "id": "jain_avoid_dried_roots",
+          "label": "Avoid dried ginger, turmeric & dried root spices",
+          "categories": ["anantkay_dried"],
+          "defaults": { "standard": true, "strict": true }
+        },
+        {
+          "id": "jain_avoid_yeast_fermented",
+          "label": "Avoid yeast & fermented foods",
+          "categories": ["yeast", "fermented"],
+          "defaults": { "standard": false, "strict": true }
+        },
+        {
+          "id": "jain_avoid_butter",
+          "label": "Avoid butter",
+          "categories": ["butter"],
+          "defaults": { "standard": false, "strict": true }
+        },
+        {
+          "id": "jain_avoid_many_seeded",
+          "label": "Avoid many-seeded foods (eggplant, figs)",
+          "categories": ["many_seeded"],
+          "defaults": { "standard": false, "strict": true }
+        },
+        {
+          "id": "jain_avoid_fermentation_additives",
+          "label": "Avoid purified fermentation-made additives",
+          "categories": ["fermentation_additive"],
+          "defaults": { "standard": false, "strict": false }
+        }
+      ]
+    }
+  ]
+}

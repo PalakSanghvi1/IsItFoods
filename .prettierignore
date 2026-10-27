@@ -1,6 +1,6 @@
-# Generated
-data/
-package-lock.json
+# Generated (root folder only, so packages/engine/data stays formatted)
+/data/
+/package-lock.json
 
 # Docs are formatted by hand
 *.md

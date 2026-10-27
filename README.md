@@ -37,10 +37,10 @@ npm run check
 
 ## Regenerating the ingredient list
 
-The CSV is generated from `scripts/build-ingredients.mjs`. Edit the script, then run:
+The ingredient database lives in `packages/engine/data`, as JSON. The CSV is generated from it so it's easy to review in Excel. After editing the JSON, run:
 
 ```bash
 npm run build:ingredients
 ```
 
-The script checks for duplicate spellings and unknown categories before it writes anything.
+`npm test` checks the data itself: duplicate spellings, unknown categories, and missing defaults.

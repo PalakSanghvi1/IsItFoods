@@ -188,7 +188,13 @@ Every verified rule stores the ingredient text it was checked against. If a late
 
 [ingredients-starter.csv](../data/ingredients-starter.csv) has 92 entries covering 631 label spellings. 44 are ambiguous. The other 48 are definite but easy to miss: hidden animal ingredients, Jain roots, and a few "sounds animal, isn't" entries that prevent false alarms.
 
-The CSV is generated. [scripts/build-ingredients.mjs](../scripts/build-ingredients.mjs) holds the source categories, the diet settings, and every ingredient entry. To change something, edit the script, then run `node scripts/build-ingredients.mjs data/ingredients-starter.csv`. The script refuses to write the CSV if it finds duplicate spellings or unknown categories.
+The source of truth is the ingredient database in [packages/engine/data](../packages/engine/data): `categories.json`, `diets.json`, and `ingredients.json`. The CSV is generated from it so it's easy to review in Excel.
+
+To change something:
+1. Edit the JSON.
+2. Run `npm run build:ingredients` to regenerate the CSV.
+
+`npm test` checks the data itself: duplicate spellings, unknown categories, missing preset defaults, and more. CI fails if the CSV is out of date.
 
 | Column | Meaning |
 |---|---|
