@@ -1,0 +1,251 @@
+import { describe, expect, it } from 'vitest';
+import { parseLabel } from '../parser/parse-label';
+import { matchLabel, type MatchedIngredient } from './match-label';
+import { phraseKey } from './normalize';
+
+const match = (text: string) => matchLabel(parseLabel(text)).ingredients;
+const first = (text: string) => match(text)[0]!;
+const ids = (item: MatchedIngredient) => item.matches.map((m) => m.ingredientId);
+/** The first match's "may come from" list, after qualifiers. */
+const mayComeFrom = (text: string) => first(text).matches[0]!.mayComeFrom;
+
+/** "text: status ids", with children indented underneath. */
+function summary(items: MatchedIngredient[], indent = ''): string[] {
+  return items.flatMap((i) => [
+    `${indent}${i.text}: ${[i.status, ...ids(i)].join(' ')}`,
+    ...summary(i.children, `${indent}  `),
+  ]);
+}
+
+describe('matchLabel: the longest spelling wins', () => {
+  it('"cocoa butter" isn\'t butter', () => {
+    expect(ids(first('Cocoa Butter'))).toEqual(['plant_butters']);
+    expect(ids(first('Peanut Butter'))).toEqual(['plant_butters']);
+    expect(ids(first('Butter'))).toEqual(['butter']);
+  });
+
+  it('"eggplant" isn\'t egg', () => {
+    expect(ids(first('Eggplant'))).toEqual(['eggplant']);
+    expect(ids(first('Eggs'))).toEqual(['egg_derivatives']);
+  });
+
+  it('"microbial enzymes" isn\'t "enzymes"', () => {
+    const microbial = first('Microbial Enzymes').matches[0]!;
+    expect(microbial.ingredientId).toBe('microbial_enzymes');
+    expect(microbial.alwaysContains).toEqual(['fermentation_additive']);
+    expect(microbial.mayComeFrom).toEqual([]);
+    expect(mayComeFrom('Enzymes')).toEqual(['slaughter', 'fermentation_additive', 'plant']);
+  });
+
+  it('"beet sugar" isn\'t beet, and "organic cane sugar" isn\'t plain cane sugar', () => {
+    expect(ids(first('Beet Sugar'))).toEqual(['beet_sugar']);
+    expect(ids(first('Organic Cane Sugar'))).toEqual(['unrefined_cane']);
+    expect(ids(first('Cane Sugar'))).toEqual(['cane_sugar']);
+  });
+
+  it('matches whole words only', () => {
+    expect(ids(first('Buttermilk'))).toEqual(['milk_derivatives']);
+    expect(first('Butternut Squash').status).toBe('unknown');
+    expect(first('Honeydew').status).toBe('unknown');
+  });
+
+  it('finds every ingredient in a name', () => {
+    expect(ids(first('Onion and Garlic Powder'))).toEqual(['onion_garlic', 'onion_garlic']);
+    expect(first('Onion and Garlic Powder').status).toBe('matched');
+  });
+});
+
+describe('matchLabel: qualifiers settle a source', () => {
+  it('reads a qualifier in front of the ingredient', () => {
+    const soy = first('Soy Lecithin').matches[0]!;
+    expect(soy.mayComeFrom).toEqual(['plant']);
+    expect(soy.qualifiers).toEqual([{ text: 'Soy', ids: ['named_plant'], narrowed: true }]);
+    expect(mayComeFrom('Vegetable Mono- and Diglycerides')).toEqual(['plant']);
+    expect(mayComeFrom('Animal Glycerin')).toEqual(['slaughter']);
+  });
+
+  it('reads a qualifier after "from"', () => {
+    expect(mayComeFrom('Lecithin from Sunflower')).toEqual(['plant']);
+  });
+
+  it('reads a parenthetical that only describes its parent', () => {
+    const lecithin = first('Lecithin (Soy)');
+    expect(lecithin.matches[0]!.mayComeFrom).toEqual(['plant']);
+    expect(lecithin.children.map((c) => c.status)).toEqual(['qualifier']);
+    expect(mayComeFrom('Enzymes (Microbial)')).toEqual(['fermentation_additive']);
+    expect(mayComeFrom('Mono and Diglycerides (Vegetable Source)')).toEqual(['plant']);
+    expect(mayComeFrom('DHA (from Algal Oil)')).toEqual(['fermentation_additive']);
+    expect(mayComeFrom('Vitamin D3 (from Lichen)')).toEqual(['plant']);
+  });
+
+  it('reads a qualifier inside a spelling', () => {
+    expect(ids(first('Modified Corn Starch'))).toEqual(['modified_starch']);
+    expect(mayComeFrom('Modified Corn Starch')).toEqual(['plant']);
+    expect(mayComeFrom('Hydrolyzed Soy Protein')).toEqual(['plant']);
+  });
+
+  it('reads qualifiers joined by "and" or "or" as one of them', () => {
+    const either = first('Soy and/or Sunflower Lecithin').matches[0]!;
+    expect(either.qualifiers).toEqual([
+      { text: 'Soy / Sunflower', ids: ['named_plant'], narrowed: true },
+    ]);
+    expect(mayComeFrom('Lecithin (Soy, Sunflower)')).toEqual(['plant']);
+    const both = first('Animal and Vegetable Shortening').matches[0]!;
+    expect(both.mayComeFrom).toEqual(['plant', 'slaughter']);
+    expect(both.qualifiers[0]!.narrowed).toBe(false);
+  });
+
+  it('applies qualifiers only where they mean something', () => {
+    expect(mayComeFrom('Organic Powdered Sugar')).toEqual(['plant', 'beet_sugar']);
+    expect(mayComeFrom('Sugar (Cane)')).toEqual(['plant', 'processing_aid']);
+    expect(mayComeFrom('Ginger (Dried)')).toEqual(['anantkay_dried']);
+    const whey = first('Organic Whey').matches[0]!;
+    expect(whey.mayComeFrom).toEqual(['rennet_byproduct', 'fermentation_additive']);
+    expect(whey.qualifiers[0]!.narrowed).toBe(false);
+  });
+
+  it('never narrows a mixture: "(soy)" after natural flavor is an allergen note', () => {
+    const flavor = first('Natural Flavor (Soy)').matches[0]!;
+    expect(flavor.mayComeFrom).toContain('slaughter');
+    expect(flavor.qualifiers).toEqual([{ text: 'Soy', ids: ['named_plant'], narrowed: false }]);
+    expect(mayComeFrom('Vegetable Seasoning')).toContain('slaughter');
+  });
+
+  it('never reaches past an unrecognized word', () => {
+    const item = first('Soy Flour Lecithin');
+    expect(item.matches[0]!.mayComeFrom).toEqual(['plant', 'egg']);
+    expect(item.status).toBe('partial');
+  });
+
+  it('ignores a qualifier that contradicts the ingredient, and says so', () => {
+    const milk = first('Pea Milk');
+    expect(milk.matches[0]!.alwaysContains).toEqual(['dairy']);
+    expect(milk.warnings).toEqual(['"Pea" contradicts Milk derivatives, so it was ignored']);
+  });
+
+  it('lets a parenthetical complete a spelling', () => {
+    const sugar = first('Sugar (Beet)');
+    expect(ids(sugar)).toEqual(['beet_sugar']);
+    expect(sugar.children.map((c) => c.status)).toEqual(['qualifier']);
+  });
+
+  it('leaves options split from the name as options', () => {
+    const item = first('Lard and/or Soybean Oil');
+    expect(summary([item])).toEqual([
+      'Lard and/or Soybean Oil: partial animal_fats',
+      '  Lard: matched animal_fats',
+      '  Soybean Oil: unknown',
+    ]);
+  });
+});
+
+describe('matchLabel: E-numbers', () => {
+  it('treats E471, E 471, E-471, INS 471 and (471) as the same', () => {
+    for (const text of ['E471', 'E 471', 'E-471', 'INS 471', 'ins471']) {
+      expect(ids(first(text))).toEqual(['mono_diglycerides']);
+    }
+    expect(summary(match('Emulsifiers (471, E322)'))).toEqual([
+      'Emulsifiers: unknown',
+      '  471: matched mono_diglycerides',
+      '  E322: matched lecithin',
+    ]);
+  });
+});
+
+describe('matchLabel: spellings', () => {
+  it('matches plurals, British spellings, accents, apostrophes and capitals', () => {
+    expect(ids(first('Natural Flavours'))).toEqual(['natural_flavors']);
+    expect(ids(first('Diglyceride'))).toEqual(['mono_diglycerides']);
+    expect(ids(first('Hydrolysed Protein'))).toEqual(['hydrolyzed_protein']);
+    expect(ids(first('Yoghurt Powder'))).toEqual(['milk_derivatives']);
+    expect(ids(first('Baker’s Yeast'))).toEqual(['yeast']);
+    expect(ids(first('Fig Purée'))).toEqual(['figs']);
+    expect(ids(first('MONO & DIGLYCERIDES'))).toEqual(['mono_diglycerides']);
+  });
+
+  it('normalizes phrases the same way on both sides', () => {
+    expect(phraseKey('Mono- & Diglycerides')).toBe(phraseKey('mono and diglyceride'));
+    expect(phraseKey('Berries')).toBe(phraseKey('berry'));
+    expect(phraseKey('Cookies')).toBe(phraseKey('cookie'));
+    expect(phraseKey('Potatoes')).toBe(phraseKey('potato'));
+    expect(phraseKey('E-471')).toBe('e471');
+  });
+});
+
+describe('matchLabel: unknown and partial', () => {
+  it("marks anything that isn't in the database as unknown", () => {
+    expect(first('Water')).toMatchObject({
+      status: 'unknown',
+      matches: [],
+      unrecognized: ['Water'],
+    });
+  });
+
+  it('marks a match with leftover words as partial', () => {
+    expect(first('Garlic Salt')).toMatchObject({ status: 'partial', unrecognized: ['Salt'] });
+    expect(ids(first('Garlic Salt'))).toEqual(['onion_garlic']);
+    expect(first('Cheese Cultures').status).toBe('partial');
+    // "flavor" isn't a descriptor: a butter flavor isn't butter.
+    expect(first('Butter Flavor')).toMatchObject({ status: 'partial', unrecognized: ['Flavor'] });
+  });
+
+  it("doesn't let descriptors get in the way", () => {
+    expect(first('Dried Whey').status).toBe('matched');
+    expect(first('Natural Cheddar Cheese').status).toBe('matched');
+    expect(first('Partially Hydrogenated Soybean Oil')).toMatchObject({
+      status: 'unknown',
+      unrecognized: [],
+    });
+  });
+});
+
+describe('matchLabel: a whole label', () => {
+  it('matches the Cheddar Crackers example from the mockup', () => {
+    const label = matchLabel(
+      parseLabel(
+        'Enriched wheat flour (wheat flour, niacin), vegetable oil (soybean, palm), ' +
+          'cheese (milk, cultures, salt, enzymes), salt, whey, onion powder, natural flavors, ' +
+          'paprika, yeast, annatto (color). Contains: Wheat, Milk.',
+      ),
+    );
+    expect(summary(label.ingredients)).toEqual([
+      'Enriched wheat flour: unknown',
+      '  wheat flour: unknown',
+      '  niacin: unknown',
+      'vegetable oil: unknown',
+      '  soybean: unknown',
+      '  palm: unknown',
+      'cheese: matched cheese',
+      '  milk: matched milk_derivatives',
+      '  cultures: unknown',
+      '  salt: unknown',
+      '  enzymes: matched enzymes',
+      'salt: unknown',
+      'whey: matched whey',
+      'onion powder: matched onion_garlic',
+      'natural flavors: matched natural_flavors',
+      'paprika: unknown',
+      'yeast: matched yeast',
+      'annatto: unknown',
+    ]);
+    expect(label.ingredients.at(-1)?.purpose).toBe('color');
+    expect(label.contains).toEqual(['Wheat', 'Milk']);
+  });
+
+  it('works with any knowledge base', () => {
+    const kb = {
+      categories: [{ id: 'plant', label: 'Plants' }],
+      diets: [],
+      groups: [{ id: 'misc', label: 'Misc' }],
+      ingredients: [
+        { id: 'salt', name: 'Salt', group: 'misc', aliases: ['salt'], alwaysContains: ['plant'] },
+      ],
+      qualifiers: [],
+      descriptors: ['sea'],
+    };
+    expect(matchLabel(parseLabel('Sea Salt, Water'), kb).ingredients.map((i) => i.status)).toEqual([
+      'matched',
+      'unknown',
+    ]);
+  });
+});

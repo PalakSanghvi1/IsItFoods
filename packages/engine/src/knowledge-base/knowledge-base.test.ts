@@ -26,6 +26,16 @@ describe('bundled knowledge base', () => {
       knowledgeBase.ingredients.flatMap((i) => i.aliases.map((a) => a.toLowerCase())),
     );
     expect(aliases.size).toBe(631);
+    expect(knowledgeBase.qualifiers).toHaveLength(12);
+    expect(knowledgeBase.ingredients.filter((i) => i.mixture).map((i) => i.id)).toEqual([
+      'natural_flavors',
+      'spices',
+      'seasoning',
+      'glaze',
+      'natural_color',
+      'dough_conditioner',
+      'gum_base',
+    ]);
   });
 });
 
@@ -114,6 +124,8 @@ describe('validateKnowledgeBase', () => {
         howToResolve: 'Manufacturer statement',
       },
     ],
+    qualifiers: [{ id: 'veg', label: 'Vegetable', words: ['vegetable'], notFrom: ['slaughter'] }],
+    descriptors: ['natural'],
   });
 
   it('accepts a valid knowledge base', () => {
@@ -124,6 +136,35 @@ describe('validateKnowledgeBase', () => {
     const kb = base();
     kb.ingredients[0]!.aliases.push('e471');
     expect(validateKnowledgeBase(kb)).toEqual(['alias "E471" is in both salt and monos']);
+  });
+
+  it('compares spellings the way the matcher does', () => {
+    const kb = base();
+    kb.ingredients[0]!.aliases.push('Mono & Diglyceride');
+    expect(validateKnowledgeBase(kb)).toEqual([
+      'alias "mono- and diglycerides" is in both salt and monos',
+    ]);
+  });
+
+  it('keeps qualifier and descriptor words apart from spellings and each other', () => {
+    const kb = base();
+    kb.qualifiers[0]!.words.push('Salt');
+    kb.descriptors.push('vegetables');
+    expect(validateKnowledgeBase(kb)).toEqual([
+      'qualifier veg: "Salt" is also a spelling of salt',
+      '"vegetables" is in both qualifier veg and descriptors',
+    ]);
+  });
+
+  it('checks what a qualifier refers to', () => {
+    const kb = base();
+    kb.qualifiers.push({ id: 'odd', label: 'Odd', words: ['odd'], appliesTo: ['sugar'] });
+    kb.qualifiers[0]!.notFrom = ['meat'];
+    expect(validateKnowledgeBase(kb)).toEqual([
+      'qualifier veg: unknown category "meat"',
+      'qualifier odd: needs onlyFrom or notFrom',
+      'qualifier odd: unknown ingredient "sugar"',
+    ]);
   });
 
   it('catches unknown categories', () => {

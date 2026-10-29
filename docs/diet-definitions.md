@@ -142,10 +142,15 @@ Overrides sit on top of the shared definitions and only change that user's own v
 
 ## Label-reading rules (for the parser)
 
-Rules 3 and 4 are handled by the parser in `packages/engine/src/parser`. It also pulls out the "Contains:" and "May contain" statements. The other rules belong to the matcher (build plan step 1.3).
+Rules 3 and 4 are handled by the parser in `packages/engine/src/parser`. It also pulls out the "Contains:" and "May contain" statements. Rules 1, 2 and 5 are handled by the matcher in `packages/engine/src/matcher`, which also marks every ingredient it can't find as unknown (rule 8). Rules 6 and 7, and the verdicts themselves, come next (build plan step 1.4).
 
-1. **Longest match wins.** "Cocoa butter" isn't butter, "eggplant" isn't egg, and "microbial enzymes" isn't "enzymes".
+1. **Longest match wins.** "Cocoa butter" isn't butter, "eggplant" isn't egg, and "microbial enzymes" isn't "enzymes". Matching uses whole words, and ignores case, accents, simple plurals and British spellings.
 2. **Qualifiers settle the question:** vegetable, plant-based, soy, sunflower, microbial, non-animal, from algae, from lichen, organic (for cane sugar), beet.
+   - The words, and what each one rules out, are in `qualifiers.json`. Beet is covered by the "beet sugar" spelling.
+   - A qualifier narrows only the ingredient next to it: "soy lecithin", "lecithin (soy)", "lecithin from soy", "modified corn starch". "Soy and/or sunflower lecithin" means one of the two.
+   - It never narrows a mixture (natural flavors, spices, seasoning, glazes, natural colors, dough conditioners, gum base). In "natural flavor (soy)", the soy is an allergen note, not the only source.
+   - A qualifier that contradicts the ingredient, like "pea milk", is ignored and flagged, because it means the spelling matched the wrong thing.
+   - Descriptors like "natural", "nonfat" and "pasteurized" don't change the source. "Flavor" isn't one: a butter flavor isn't butter.
 3. **Sub-ingredients in parentheses are checked one by one** and replace the parent when they're complete. For example, "cheese (milk, salt, cultures, microbial enzymes)".
 4. **"And/or" lists and "contains one or more of" lists are alternatives.** "Lard and/or soybean oil" may come from `slaughter` or `plant`.
 5. **E-numbers and INS numbers are the same thing:** E471 = INS 471 = (471).
@@ -190,13 +195,13 @@ Every verified rule stores the ingredient text it was checked against. If a late
 
 [ingredients-starter.csv](../data/ingredients-starter.csv) has 92 entries covering 631 label spellings. 44 are ambiguous. The other 48 are definite but easy to miss: hidden animal ingredients, Jain roots, and a few "sounds animal, isn't" entries that prevent false alarms.
 
-The source of truth is the ingredient database in [packages/engine/data](../packages/engine/data): `categories.json`, `diets.json`, and `ingredients.json`. The CSV is generated from it so it's easy to review in Excel.
+The source of truth is the ingredient database in [packages/engine/data](../packages/engine/data): `categories.json`, `diets.json`, `ingredients.json`, and `qualifiers.json` (qualifier and descriptor words). The CSV is generated from the ingredients so they're easy to review in Excel.
 
 To change something:
 1. Edit the JSON.
 2. Run `npm run build:ingredients` to regenerate the CSV.
 
-`npm test` checks the data itself: duplicate spellings, unknown categories, missing preset defaults, and more. CI fails if the CSV is out of date.
+`npm test` checks the data itself: duplicate spellings (compared the way the matcher compares them), unknown categories, missing preset defaults, qualifier words that are also ingredient spellings, and more. CI fails if the CSV is out of date.
 
 | Column | Meaning |
 |---|---|
