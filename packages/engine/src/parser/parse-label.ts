@@ -41,17 +41,18 @@ const CONTAINS_NO = /^contains\s*:?\s*no\b/i;
 // introduce more ingredients.
 const CONTAINS_STATEMENT =
   /^(?:contains|allergens?)\s*:?\s*(?=\S)(?!(?:less|not|\d|one\s+or\s+more|the\s+following|no)\b)/i;
-const MAY_CONTAIN = /^may\s+contain\b/i;
+// "May contain one or more of the following" lists options; it isn't a cross-contact warning.
+const MAY_CONTAIN = /^may\s+contain\b(?!\s+one\s+or\s+more\b)/i;
 const FACILITY_STATEMENT =
   /^(?:this\s+product\s+(?:is|was)\s+)?(?:manufactured|made|produced|processed|packed|packaged|prepared)\b.*\b(?:facility|equipment|plant)\b/i;
 // A statement that starts mid-sentence, e.g. "..., Sugar CONTAINS: MILK" with no period before it.
 const STATEMENT_START =
-  /(?:contains\s*:\s*(?=\S)(?!(?:less|not|\d|one\s+or\s+more|the\s+following|no)\b)|allergens?\s*:|may\s+contain\b|(?:manufactured|made|produced|processed|packed|packaged)\s+(?:in|on)\s+(?:a\s+)?(?:shared\s+|the\s+same\s+)?(?:facility|equipment|plant)\b)/iy;
+  /(?:contains\s*:\s*(?=\S)(?!(?:less|not|\d|one\s+or\s+more|the\s+following|no)\b)|allergens?\s*:|may\s+contain\b(?!\s+one\s+or\s+more\b)|(?:manufactured|made|produced|processed|packed|packaged)\s+(?:in|on)\s+(?:a\s+)?(?:shared\s+|the\s+same\s+)?(?:facility|equipment|plant)\b)/iy;
 
 const PERCENT_HEADER =
-  /^(?:contains\s+)?(?:(?:less\s+than|not\s+more\s+than)\s+)?\d+(?:\.\d+)?\s*(?:%|percent)\s*(?:or\s+less\s+)?(?:of\b\s*)?(?:each\s+of\s+)?(?:the\s+following\s*)?:?\s*/i;
+  /^(?:contains\s+)?(?:(?:less\s+than|not\s+more\s+than)\s+)?\d+(?:\.\d+)?(?:\s*\/\s*\d+\s+of\s+\d+(?:\.\d+)?)?\s*(?:%|percent)\s*(?:or\s+less\s+)?(?:of\b\s*)?(?:each\s+of\s+)?(?:the\s+following\s*)?[:\-–—]?\s*/i;
 const ALTERNATIVES_HEADER =
-  /^(?:contains\s+)?(?:one\s+or\s+more\s+of\b\s*(?:the\s+following)?|the\s+following)\s*:?\s*/i;
+  /^(?:may\s+)?(?:contains?\s+)?(?:one\s+or\s+more\s+of\b\s*(?:the\s+following)?|the\s+following)\s*:?\s*/i;
 /** "No." before a number, as in "FD&C Red No. 40", doesn't end a sentence. */
 const NUMBER_ABBREVIATION = /\bno$/i;
 const LEADING_OR = /^(?:and\s*\/\s*or|or)\s+/i;
@@ -59,8 +60,19 @@ const LEADING_AND = /^and\s+/i;
 const INNER_OR = /\s+(?:and\s*\/\s*or|or)\s+/i;
 const PERCENT_ONLY = /^\d+(?:\.\d+)?\s*%$/;
 const SOURCE_PREFIX = /^(?:from|as)\s+/i;
+// A purpose written without brackets: "silicon dioxide added to prevent caking".
+const TRAILING_PURPOSE =
+  /\s+((?:(?:added|used)\s+)?(?:to|for)\s+(?:protect|preserve|maintain|retain|promote|prevent|help|keep|enhance|improve)\b.*|as\s+(?:an?\s+)?(?:preservatives?|antioxidants?|emulsifiers?|stabilizers?|thickeners?|anti-?caking\s+agents?))$/i;
+/** A section header inside the list: "Vitamins and Minerals:", "Filling:", "Cured with:". */
+const SECTION_HEADER = /^[a-z][a-z '&-]{0,40}:\s*/i;
+/** An item that's only a note on the one before: "vinegar, diluted with water to 5% acidity". */
+const NOTE_ITEM =
+  /^(?:diluted\s+with\s+water\b|(?:added\s+|used\s+)?to\s+(?:protect|preserve|maintain|retain|promote|prevent|help|keep|enhance|improve)\b)/i;
+/** "Maltodextrin and less than 2% of the following: ..." starts a new item at the header. */
+const AND_PERCENT_HEADER =
+  /\s+and\s+(?=(?:contains\s+)?(?:(?:less\s+than|not\s+more\s+than)\s+)?\d+(?:\.\d+)?\s*(?:%|percent)\s*(?:or\s+less\s+)?of\b)/gi;
 const PURPOSE =
-  /^(?:(?:a|an|as\s+an?)\s+)?(?:colou?r(?:s|ing)?(?:\s+added)?|preservatives?|freshness\s+preserver|antioxidants?|emulsifiers?|leavening(?:\s+agents?)?|thickeners?|stabilizers?|anti-?caking(?:\s+agents?)?|acidulants?|acidity\s+regulators?|flavou?r\s+enhancers?|dough\s+conditioners?|firming\s+agents?|humectants?|sequestrants?|glazing\s+agents?|for\s+(?:colou?r|flavou?r|tartness|freshness|texture)|to\s+\w+.*|processed\s+with\s+.+)$/i;
+  /^(?:(?:a|an|as\s+an?)\s+)?(?:natural\s+)?(?:mold\s+inhibitors?|(?:added\s+|used\s+)?to\s+\w+.*|(?:preserves?|retains?|maintains?|protects?|prevents?|promotes?)\s+\w+.*|diluted\s+with\s+water\b.*|colou?r(?:s|ing)?(?:\s+added)?|preservatives?|freshness\s+preserver|antioxidants?|emulsifiers?|leavening(?:\s+agents?)?|thickeners?|stabilizers?|anti-?caking(?:\s+agents?)?|acidulants?|acidity\s+regulators?|flavou?r\s+enhancers?|dough\s+conditioners?|firming\s+agents?|humectants?|sequestrants?|glazing\s+agents?|for\s+(?:\w+\s+)?(?:colou?r|flavou?r|tartness|freshness|texture)|to\s+\w+.*|processed\s+with\s+.+)$/i;
 
 export function parseLabel(raw: string): ParsedLabel {
   const label: ParsedLabel = {
@@ -103,7 +115,13 @@ interface ParsedList {
 function parseList(text: string): ParsedList {
   const items: ParsedIngredient[] = [];
   let alternatives = false;
-  for (const part of splitTopLevel(text, (t, i) => (t[i] === ',' || t[i] === ';' ? 1 : 0))) {
+  const separated = text.replace(AND_PERCENT_HEADER, ', ');
+  for (const part of splitTopLevel(separated, (t, i) => (t[i] === ',' || t[i] === ';' ? 1 : 0))) {
+    const previous = items.at(-1);
+    if (previous && NOTE_ITEM.test(part.trim())) {
+      previous.purpose ??= clean(part).toLowerCase();
+      continue;
+    }
     const parsed = parseItem(part);
     items.push(...parsed.items);
     alternatives ||= parsed.alternativesMarker;
@@ -130,6 +148,7 @@ function parseItem(raw: string): ParsedItem {
     alternativesMarker = true;
     s = s.replace(ALTERNATIVES_HEADER, '');
   }
+  s = s.replace(SECTION_HEADER, '');
 
   const { outside, groups } = extractGroups(s);
   const node: ParsedIngredient = {
@@ -137,6 +156,11 @@ function parseItem(raw: string): ParsedItem {
     children: [],
     childrenAreAlternatives: false,
   };
+  const trailing = TRAILING_PURPOSE.exec(node.text);
+  if (trailing) {
+    node.text = clean(node.text.slice(0, trailing.index));
+    node.purpose = clean(trailing[1]!).toLowerCase();
+  }
 
   for (const group of groups) {
     const inner = group.trim();
