@@ -458,6 +458,7 @@
       "id": "natural_flavors",
       "name": "Natural flavors",
       "group": "flavors_seasonings",
+      "mixture": true,
       "aliases": [
         "natural flavor",
         "natural flavors",
@@ -487,6 +488,7 @@
       "id": "spices",
       "name": "Spices (US label)",
       "group": "flavors_seasonings",
+      "mixture": true,
       "aliases": ["spices", "spice"],
       "mayComeFrom": ["plant", "anantkay_dried"],
       "typicalSourceUs": "US rules exclude onion and garlic from \"spices\"; dried ginger, turmeric or horseradish can be included",
@@ -499,6 +501,7 @@
       "id": "seasoning",
       "name": "Seasoning (sub-ingredients not listed)",
       "group": "flavors_seasonings",
+      "mixture": true,
       "aliases": [
         "seasoning",
         "seasonings",
@@ -756,6 +759,7 @@
       "id": "glaze",
       "name": "Glaze (type not stated)",
       "group": "colors_glazes",
+      "mixture": true,
       "aliases": ["glaze", "candy glaze", "glazing agent"],
       "mayComeFrom": ["insect", "plant", "bee", "synthetic"],
       "typicalSourceUs": "Could be shellac, beeswax, carnauba wax or corn protein (zein)",
@@ -767,6 +771,7 @@
       "id": "natural_color",
       "name": "Natural color (source not stated)",
       "group": "colors_glazes",
+      "mixture": true,
       "aliases": [
         "natural color",
         "natural colors",
@@ -1167,6 +1172,7 @@
       "id": "dough_conditioner",
       "name": "Dough conditioner (not itemized)",
       "group": "proteins_additives",
+      "mixture": true,
       "aliases": [
         "dough conditioner",
         "dough conditioners",
@@ -1256,6 +1262,7 @@
       "id": "gum_base",
       "name": "Gum base",
       "group": "proteins_additives",
+      "mixture": true,
       "aliases": ["gum base", "chewing gum base"],
       "mayComeFrom": ["synthetic", "plant", "wool", "bee", "slaughter"],
       "typicalSourceUs": "Mostly synthetic polymers; can include lanolin, beeswax or animal-derived stearates",

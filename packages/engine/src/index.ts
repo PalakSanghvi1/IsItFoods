@@ -9,3 +9,11 @@ export {
 export type * from './knowledge-base/types';
 export { parseLabel } from './parser/parse-label';
 export type { ParsedIngredient, ParsedLabel } from './parser/parse-label';
+export { matchLabel } from './matcher/match-label';
+export type {
+  AppliedQualifier,
+  IngredientMatch,
+  MatchedIngredient,
+  MatchedLabel,
+  MatchStatus,
+} from './matcher/match-label';

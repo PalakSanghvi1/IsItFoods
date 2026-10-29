@@ -44,6 +44,25 @@ export interface Ingredient {
   howToResolve?: string;
   commonIn?: string;
   notes?: string;
+  /**
+   * A mix whose parts can each come from anywhere, like natural flavors or spices. A qualifier never
+   * narrows it: "soy" in "natural flavor (soy)" is an allergen note, not the only source.
+   */
+  mixture?: boolean;
+}
+
+/** Words on a label that settle where an ingredient comes from, like "soy" in "soy lecithin". */
+export interface Qualifier {
+  id: string;
+  label: string;
+  /** Spellings as they appear on labels. */
+  words: string[];
+  /** The ingredient can only come from these categories. */
+  onlyFrom?: string[];
+  /** The ingredient can't come from these categories. */
+  notFrom?: string[];
+  /** The ingredients it applies to. Without it, it applies to every ingredient that isn't a mixture. */
+  appliesTo?: string[];
 }
 
 export interface KnowledgeBase {
@@ -51,4 +70,7 @@ export interface KnowledgeBase {
   diets: Diet[];
   groups: IngredientGroup[];
   ingredients: Ingredient[];
+  qualifiers: Qualifier[];
+  /** Words that describe form or processing without changing the source, like "natural" or "nonfat". */
+  descriptors: string[];
 }

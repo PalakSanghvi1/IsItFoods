@@ -7,7 +7,7 @@ An iOS app (React Native + Expo) that checks packaged foods against vegetarian, 
 - [docs/architecture.md](docs/architecture.md): decisions, stack, how products are looked up and verdicts are made
 - [docs/diet-definitions.md](docs/diet-definitions.md): source categories, the three diets, settings, presets, parser rules
 - [docs/build-plan.md](docs/build-plan.md): the phased build plan. Each step is one branch and one PR; tick the step's box in that PR.
-- [packages/engine/data/](packages/engine/data): the ingredient database: categories, diets with their settings and presets, and ingredients. This JSON is the source of truth. [data/ingredients-starter.csv](data/ingredients-starter.csv) is generated from it for review. Never edit the CSV.
+- [packages/engine/data/](packages/engine/data): the ingredient database: categories, diets with their settings and presets, ingredients, and the qualifier and descriptor words the matcher reads. This JSON is the source of truth. [data/ingredients-starter.csv](data/ingredients-starter.csv) is generated from it for review. Never edit the CSV.
 - Screen designs: the "Diet Scanner App Mock-up" canvas in Claude Design (https://claude.ai/artifact/2Cukp57MQcta843GSagi9R)
 
 ## Rules that must not be broken
@@ -29,7 +29,7 @@ An iOS app (React Native + Expo) that checks packaged foods against vegetarian, 
 
 ## Layout
 
-- `packages/engine/`: the rules engine (`@isitfoods/engine`). Its TypeScript source is used directly, with no build step. `data/` holds the ingredient database, `src/knowledge-base/` loads and validates it, and `src/parser/` turns label text into an ingredient tree.
+- `packages/engine/`: the rules engine (`@isitfoods/engine`). Its TypeScript source is used directly, with no build step. `data/` holds the ingredient database, `src/knowledge-base/` loads and validates it, `src/parser/` turns label text into an ingredient tree, and `src/matcher/` finds each ingredient in the database.
 - `docs/`: specs
 - `data/`: generated data
 - `scripts/`: tools that generate data

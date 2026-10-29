@@ -1,3 +1,4 @@
+import { phraseKey } from '../matcher/normalize';
 import type { KnowledgeBase } from './types';
 
 /** Every problem found in the knowledge base, as readable messages. An empty list means it's valid. */
@@ -34,7 +35,7 @@ export function validateKnowledgeBase(kb: KnowledgeBase): string[] {
   }
 
   const groupIds = uniqueIds(kb.groups, 'group', problems);
-  uniqueIds(kb.ingredients, 'ingredient', problems);
+  const ingredientIds = uniqueIds(kb.ingredients, 'ingredient', problems);
   const aliasOwner = new Map<string, string>();
   for (const ing of kb.ingredients) {
     const where = `ingredient ${ing.id}`;
@@ -43,12 +44,18 @@ export function validateKnowledgeBase(kb: KnowledgeBase): string[] {
 
     if (!groupIds.has(ing.group)) problems.push(`${where}: unknown group "${ing.group}"`);
     if (ing.aliases.length === 0) problems.push(`${where}: no aliases`);
+    const listed = new Set<string>();
     for (const alias of ing.aliases) {
       if (alias !== alias.trim() || alias === '')
         problems.push(`${where}: badly spaced alias "${alias}"`);
-      const key = alias.toLowerCase();
+      if (listed.has(alias.toLowerCase()))
+        problems.push(`${where}: alias "${alias}" is listed twice`);
+      listed.add(alias.toLowerCase());
+      // Compared the way the matcher compares them, so "Spice" and "spices" are the same spelling.
+      const key = phraseKey(alias);
       const owner = aliasOwner.get(key);
-      if (owner) problems.push(`alias "${alias}" is in both ${owner} and ${ing.id}`);
+      if (owner && owner !== ing.id)
+        problems.push(`alias "${alias}" is in both ${owner} and ${ing.id}`);
       else aliasOwner.set(key, ing.id);
     }
 
@@ -61,6 +68,30 @@ export function validateKnowledgeBase(kb: KnowledgeBase): string[] {
     if (may.length > 0 && !ing.howToResolve)
       problems.push(`${where}: ambiguous but has no "how to resolve"`);
   }
+
+  // A word must mean one thing to the matcher: an ingredient, a qualifier, or a descriptor.
+  uniqueIds(kb.qualifiers, 'qualifier', problems);
+  const wordOwner = new Map<string, string>();
+  const checkWord = (word: string, owner: string) => {
+    if (word !== word.trim() || word === '') problems.push(`${owner}: badly spaced word "${word}"`);
+    const key = phraseKey(word);
+    const alias = aliasOwner.get(key);
+    if (alias) problems.push(`${owner}: "${word}" is also a spelling of ${alias}`);
+    const other = wordOwner.get(key);
+    if (other) problems.push(`"${word}" is in both ${other} and ${owner}`);
+    else wordOwner.set(key, owner);
+  };
+  for (const q of kb.qualifiers) {
+    const where = `qualifier ${q.id}`;
+    if (q.words.length === 0) problems.push(`${where}: no words`);
+    for (const word of q.words) checkWord(word, where);
+    if (!q.onlyFrom && !q.notFrom) problems.push(`${where}: needs onlyFrom or notFrom`);
+    checkCategories(where, [...(q.onlyFrom ?? []), ...(q.notFrom ?? [])]);
+    for (const id of q.appliesTo ?? []) {
+      if (!ingredientIds.has(id)) problems.push(`${where}: unknown ingredient "${id}"`);
+    }
+  }
+  for (const word of kb.descriptors) checkWord(word, 'descriptors');
 
   return problems;
 }
