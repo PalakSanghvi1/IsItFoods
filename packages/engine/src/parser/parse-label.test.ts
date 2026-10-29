@@ -203,6 +203,12 @@ describe('parseLabel: statements', () => {
     expect(outline(equipment.ingredients)).toEqual(['Oats']);
   });
 
+  it('doesn\'t end a sentence at "No." before a number', () => {
+    const label = parseLabel('Sugar, FD&C Red No. 40, Yellow No. 5. Contains: Milk.');
+    expect(outline(label.ingredients)).toEqual(['Sugar', 'FD&C Red No. 40', 'Yellow No. 5']);
+    expect(label.contains).toEqual(['Milk']);
+  });
+
   it('finds an allergen statement with no period before it', () => {
     const label = parseLabel('Water, Sugar CONTAINS: MILK');
     expect(outline(label.ingredients)).toEqual(['Water', 'Sugar']);

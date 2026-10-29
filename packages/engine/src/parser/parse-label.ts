@@ -52,6 +52,8 @@ const PERCENT_HEADER =
   /^(?:contains\s+)?(?:(?:less\s+than|not\s+more\s+than)\s+)?\d+(?:\.\d+)?\s*(?:%|percent)\s*(?:or\s+less\s+)?(?:of\b\s*)?(?:each\s+of\s+)?(?:the\s+following\s*)?:?\s*/i;
 const ALTERNATIVES_HEADER =
   /^(?:contains\s+)?(?:one\s+or\s+more\s+of\b\s*(?:the\s+following)?|the\s+following)\s*:?\s*/i;
+/** "No." before a number, as in "FD&C Red No. 40", doesn't end a sentence. */
+const NUMBER_ABBREVIATION = /\bno$/i;
 const LEADING_OR = /^(?:and\s*\/\s*or|or)\s+/i;
 const LEADING_AND = /^and\s+/i;
 const INNER_OR = /\s+(?:and\s*\/\s*or|or)\s+/i;
@@ -204,7 +206,11 @@ function splitSentences(text: string): string[] {
     if (OPENERS.has(ch)) depth++;
     else if (CLOSERS.has(ch)) depth = Math.max(0, depth - 1);
     else if (depth > 0) continue;
-    else if (ch === '.' && (i + 1 === text.length || /\s/.test(text.charAt(i + 1)))) {
+    else if (
+      ch === '.' &&
+      (i + 1 === text.length || /\s/.test(text.charAt(i + 1))) &&
+      !(NUMBER_ABBREVIATION.test(text.slice(start, i)) && /^\s+\d/.test(text.slice(i + 1)))
+    ) {
       sentences.push(text.slice(start, i));
       start = i + 1;
     } else if (i > start && /[\s,;]/.test(text.charAt(i - 1))) {
