@@ -142,6 +142,8 @@ Overrides sit on top of the shared definitions and only change that user's own v
 
 ## Label-reading rules (for the parser)
 
+Rules 3 and 4 are handled by the parser in `packages/engine/src/parser`. It also pulls out the "Contains:" and "May contain" statements. The other rules belong to the matcher (build plan step 1.3).
+
 1. **Longest match wins.** "Cocoa butter" isn't butter, "eggplant" isn't egg, and "microbial enzymes" isn't "enzymes".
 2. **Qualifiers settle the question:** vegetable, plant-based, soy, sunflower, microbial, non-animal, from algae, from lichen, organic (for cane sugar), beet.
 3. **Sub-ingredients in parentheses are checked one by one** and replace the parent when they're complete. For example, "cheese (milk, salt, cultures, microbial enzymes)".

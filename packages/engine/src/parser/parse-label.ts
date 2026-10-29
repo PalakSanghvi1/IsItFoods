@@ -1,0 +1,290 @@
+/**
+ * Turns a label's ingredient text into a tree, and pulls out the allergen and cross-contact
+ * statements. It only finds structure: matching ingredients to the database is the matcher's job.
+ *
+ * Known limits:
+ * - "and" never splits ingredients, so "mono- and diglycerides" stays whole. A joined phrase such
+ *   as "citric acid and ascorbic acid" is left for the matcher to split.
+ * - A period followed by a space ends a sentence, so an abbreviation like "vit. b12" splits.
+ */
+
+export interface ParsedIngredient {
+  /** The ingredient as printed, with spacing tidied and footnote marks removed. */
+  text: string;
+  /** Sub-ingredients from parentheses or brackets, or the options in "X and/or Y". */
+  children: ParsedIngredient[];
+  /** True when the children are options ("one or more of", "and/or", "or"), not all present. */
+  childrenAreAlternatives: boolean;
+  /** What it's for, when a parenthetical says so, e.g. "color" or "to preserve freshness". */
+  purpose?: string;
+}
+
+export interface ParsedLabel {
+  ingredients: ParsedIngredient[];
+  /** The allergen statement: "Contains: Milk, Wheat" gives ["Milk", "Wheat"]. */
+  contains: string[];
+  /** Cross-contact warnings: "May contain ..." and "Made in a facility that also processes ...". */
+  mayContain: string[];
+  /** Footnotes (starting with *, † or ‡) and other statements that aren't ingredients. */
+  notes: string[];
+  /** Problems the parser worked around, such as unbalanced brackets. */
+  warnings: string[];
+}
+
+const OPENERS = new Set(['(', '[', '{']);
+const CLOSERS = new Set([')', ']', '}']);
+
+const INGREDIENTS_HEADER = /^\s*ingredients?\s*[:\-–—]?\s*/i;
+const FOOTNOTE = /^[*†‡]/;
+const CONTAINS_NO = /^contains\s*:?\s*no\b/i;
+// "Contains: Milk" is an allergen statement; "Contains 2% or less of" and "contains one or more of"
+// introduce more ingredients.
+const CONTAINS_STATEMENT =
+  /^(?:contains|allergens?)\s*:?\s*(?=\S)(?!(?:less|not|\d|one\s+or\s+more|the\s+following|no)\b)/i;
+const MAY_CONTAIN = /^may\s+contain\b/i;
+const FACILITY_STATEMENT =
+  /^(?:this\s+product\s+(?:is|was)\s+)?(?:manufactured|made|produced|processed|packed|packaged|prepared)\b.*\b(?:facility|equipment|plant)\b/i;
+// A statement that starts mid-sentence, e.g. "..., Sugar CONTAINS: MILK" with no period before it.
+const STATEMENT_START =
+  /(?:contains\s*:\s*(?=\S)(?!(?:less|not|\d|one\s+or\s+more|the\s+following|no)\b)|allergens?\s*:|may\s+contain\b|(?:manufactured|made|produced|processed|packed|packaged)\s+(?:in|on)\s+(?:a\s+)?(?:shared\s+|the\s+same\s+)?(?:facility|equipment|plant)\b)/iy;
+
+const PERCENT_HEADER =
+  /^(?:contains\s+)?(?:(?:less\s+than|not\s+more\s+than)\s+)?\d+(?:\.\d+)?\s*(?:%|percent)\s*(?:or\s+less\s+)?(?:of\b\s*)?(?:each\s+of\s+)?(?:the\s+following\s*)?:?\s*/i;
+const ALTERNATIVES_HEADER =
+  /^(?:contains\s+)?(?:one\s+or\s+more\s+of\b\s*(?:the\s+following)?|the\s+following)\s*:?\s*/i;
+const LEADING_OR = /^(?:and\s*\/\s*or|or)\s+/i;
+const LEADING_AND = /^and\s+/i;
+const INNER_OR = /\s+(?:and\s*\/\s*or|or)\s+/i;
+const PERCENT_ONLY = /^\d+(?:\.\d+)?\s*%$/;
+const SOURCE_PREFIX = /^(?:from|as)\s+/i;
+const PURPOSE =
+  /^(?:(?:a|an|as\s+an?)\s+)?(?:colou?r(?:s|ing)?(?:\s+added)?|preservatives?|freshness\s+preserver|antioxidants?|emulsifiers?|leavening(?:\s+agents?)?|thickeners?|stabilizers?|anti-?caking(?:\s+agents?)?|acidulants?|acidity\s+regulators?|flavou?r\s+enhancers?|dough\s+conditioners?|firming\s+agents?|humectants?|sequestrants?|glazing\s+agents?|for\s+(?:colou?r|flavou?r|tartness|freshness|texture)|to\s+\w+.*|processed\s+with\s+.+)$/i;
+
+export function parseLabel(raw: string): ParsedLabel {
+  const label: ParsedLabel = {
+    ingredients: [],
+    contains: [],
+    mayContain: [],
+    notes: [],
+    warnings: [],
+  };
+  const text = raw.replace(/\s+/g, ' ').replace(INGREDIENTS_HEADER, '').trim();
+  label.warnings.push(...bracketProblems(text));
+
+  const ingredientSentences: string[] = [];
+  for (const sentence of splitSentences(text)) {
+    if (FOOTNOTE.test(sentence)) label.notes.push(clean(sentence, false));
+    else if (CONTAINS_NO.test(sentence)) label.notes.push(clean(sentence));
+    else if (CONTAINS_STATEMENT.test(sentence)) {
+      label.contains.push(
+        ...splitAllergens(sentence.replace(/^(?:contains|allergens?)\s*:?\s*/i, '')),
+      );
+    } else if (MAY_CONTAIN.test(sentence) || FACILITY_STATEMENT.test(sentence)) {
+      label.mayContain.push(...splitAllergens(stripCrossContactLead(sentence)));
+    } else ingredientSentences.push(sentence);
+  }
+
+  const list = parseList(ingredientSentences.join(', '));
+  label.ingredients = list.items;
+  if (list.alternatives) {
+    label.warnings.push('an "or" list at the top level was treated as all present');
+  }
+  return label;
+}
+
+interface ParsedList {
+  items: ParsedIngredient[];
+  /** The list is a set of options rather than everything present. */
+  alternatives: boolean;
+}
+
+function parseList(text: string): ParsedList {
+  const items: ParsedIngredient[] = [];
+  let alternatives = false;
+  for (const part of splitTopLevel(text, (t, i) => (t[i] === ',' || t[i] === ';' ? 1 : 0))) {
+    const parsed = parseItem(part);
+    items.push(...parsed.items);
+    alternatives ||= parsed.alternativesMarker;
+  }
+  return { items, alternatives };
+}
+
+interface ParsedItem {
+  items: ParsedIngredient[];
+  /** The item started with "or"/"and/or" or an "one or more of" header. */
+  alternativesMarker: boolean;
+}
+
+function parseItem(raw: string): ParsedItem {
+  let s = raw.trim();
+  let alternativesMarker = false;
+
+  if (LEADING_OR.test(s)) {
+    alternativesMarker = true;
+    s = s.replace(LEADING_OR, '');
+  } else s = s.replace(LEADING_AND, '');
+  s = s.replace(PERCENT_HEADER, '');
+  if (ALTERNATIVES_HEADER.test(s)) {
+    alternativesMarker = true;
+    s = s.replace(ALTERNATIVES_HEADER, '');
+  }
+
+  const { outside, groups } = extractGroups(s);
+  const node: ParsedIngredient = {
+    text: clean(outside),
+    children: [],
+    childrenAreAlternatives: false,
+  };
+
+  for (const group of groups) {
+    const inner = group.trim();
+    if (inner === '' || PERCENT_ONLY.test(inner)) continue;
+    if (PURPOSE.test(inner)) {
+      node.purpose = clean(inner).toLowerCase();
+      continue;
+    }
+    const sub = parseList(inner.replace(SOURCE_PREFIX, ''));
+    const only = sub.items[0];
+    // "(Canola and/or Sunflower Oil)": the options become this ingredient's children.
+    if (sub.items.length === 1 && only && only.childrenAreAlternatives && isOptionSplit(only)) {
+      node.children.push(...only.children);
+      node.childrenAreAlternatives = true;
+    } else {
+      node.children.push(...sub.items);
+      node.childrenAreAlternatives ||= sub.alternatives;
+    }
+  }
+
+  // "Lard and/or Soybean Oil" or "Corn or Canola Oil" with no brackets: the options are children.
+  if (groups.length === 0 && INNER_OR.test(node.text)) {
+    node.children = node.text
+      .split(INNER_OR)
+      .map((part) => ({ text: clean(part), children: [], childrenAreAlternatives: false }))
+      .filter((child) => child.text !== '');
+    node.childrenAreAlternatives = node.children.length > 1;
+  }
+
+  if (node.text === '') return { items: node.children, alternativesMarker };
+  return { items: [node], alternativesMarker };
+}
+
+function isOptionSplit(node: ParsedIngredient): boolean {
+  return INNER_OR.test(node.text) && node.children.every((c) => c.children.length === 0);
+}
+
+/** Splits at depth-0 positions where `separatorAt` returns a length. */
+function splitTopLevel(text: string, separatorAt: (text: string, i: number) => number): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text.charAt(i);
+    if (OPENERS.has(ch)) depth++;
+    else if (CLOSERS.has(ch)) depth = Math.max(0, depth - 1);
+    else if (depth === 0) {
+      const length = separatorAt(text, i);
+      if (length > 0) {
+        parts.push(text.slice(start, i));
+        start = i + length;
+        i += length - 1;
+      }
+    }
+  }
+  parts.push(text.slice(start));
+  return parts;
+}
+
+/** Splits at depth-0 periods followed by a space, and before statements that start mid-sentence. */
+function splitSentences(text: string): string[] {
+  const sentences: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text.charAt(i);
+    if (OPENERS.has(ch)) depth++;
+    else if (CLOSERS.has(ch)) depth = Math.max(0, depth - 1);
+    else if (depth > 0) continue;
+    else if (ch === '.' && (i + 1 === text.length || /\s/.test(text.charAt(i + 1)))) {
+      sentences.push(text.slice(start, i));
+      start = i + 1;
+    } else if (i > start && /[\s,;]/.test(text.charAt(i - 1))) {
+      STATEMENT_START.lastIndex = i;
+      if (STATEMENT_START.test(text)) {
+        sentences.push(text.slice(start, i));
+        start = i;
+      }
+    }
+  }
+  sentences.push(text.slice(start));
+  return sentences.map((s) => s.trim().replace(/[\s,;]+$/, '')).filter((s) => s !== '');
+}
+
+/** The text outside depth-0 brackets, and the contents of each depth-0 bracket group. */
+function extractGroups(s: string): { outside: string; groups: string[] } {
+  let depth = 0;
+  let outside = '';
+  let current = '';
+  const groups: string[] = [];
+  for (const ch of s) {
+    if (OPENERS.has(ch)) {
+      if (depth > 0) current += ch;
+      else current = '';
+      depth++;
+    } else if (CLOSERS.has(ch)) {
+      if (depth === 0) continue; // an extra closer; reported by bracketProblems
+      depth--;
+      if (depth === 0) groups.push(current);
+      else current += ch;
+    } else if (depth > 0) current += ch;
+    else outside += ch;
+  }
+  if (depth > 0) groups.push(current); // unclosed; reported by bracketProblems
+  return { outside, groups };
+}
+
+function bracketProblems(text: string): string[] {
+  const problems: string[] = [];
+  let depth = 0;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text.charAt(i);
+    if (OPENERS.has(ch)) depth++;
+    else if (CLOSERS.has(ch)) {
+      if (depth === 0) problems.push(`extra "${ch}" at position ${i + 1}`);
+      else depth--;
+    }
+  }
+  if (depth > 0) problems.push(`${depth} unclosed bracket${depth > 1 ? 's' : ''}`);
+  return problems;
+}
+
+/** "May contain traces of peanuts" and "Made in a facility that also processes peanuts" → "peanuts". */
+function stripCrossContactLead(sentence: string): string {
+  if (MAY_CONTAIN.test(sentence)) {
+    return sentence.replace(/^may\s+contain\s*(?:traces?\s+of\s*)?:?\s*/i, '');
+  }
+  const lead =
+    /\b(?:also\s+)?(?:processes|handles|uses|manufactures|packages|produces)\b\s*:?\s*|\bwith\s*:?\s*/i.exec(
+      sentence,
+    );
+  return lead ? sentence.slice(lead.index + lead[0].length) : sentence;
+}
+
+/** "Milk, Wheat and Soy" → ["Milk", "Wheat", "Soy"], keeping "Tree Nuts (Almonds, Cashews)" whole. */
+function splitAllergens(text: string): string[] {
+  const separator = /\s*(?:,|;|&|\band\b|\bor\b)\s*/iy;
+  return splitTopLevel(text, (t, i) => {
+    if (!/[,;&\s]/.test(t.charAt(i))) return 0;
+    separator.lastIndex = i;
+    const match = separator.exec(t);
+    return match ? match[0].length : 0;
+  })
+    .map((part) => clean(part))
+    .filter((part) => part !== '');
+}
+
+function clean(s: string, stripMarks = true): string {
+  const tidy = s.replace(/\s+/g, ' ').trim();
+  return (
+    stripMarks ? tidy.replace(/^[*†‡\s]+|[*†‡\s.:;,]+$/g, '') : tidy.replace(/[\s.]+$/, '')
+  ).trim();
+}

@@ -7,3 +7,5 @@ export {
   validateKnowledgeBase,
 } from './knowledge-base';
 export type * from './knowledge-base/types';
+export { parseLabel } from './parser/parse-label';
+export type { ParsedIngredient, ParsedLabel } from './parser/parse-label';
