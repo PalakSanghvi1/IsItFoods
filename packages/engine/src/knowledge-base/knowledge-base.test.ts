@@ -21,11 +21,11 @@ describe('bundled knowledge base', () => {
   it('has the starter contents', () => {
     expect(knowledgeBase.categories).toHaveLength(21);
     expect(knowledgeBase.diets.map((d) => d.id)).toEqual(['vegetarian', 'vegan', 'jain']);
-    expect(knowledgeBase.ingredients).toHaveLength(92);
+    expect(knowledgeBase.ingredients).toHaveLength(171);
     const aliases = new Set(
       knowledgeBase.ingredients.flatMap((i) => i.aliases.map((a) => a.toLowerCase())),
     );
-    expect(aliases.size).toBe(631);
+    expect(aliases.size).toBe(1778);
     expect(knowledgeBase.qualifiers).toHaveLength(12);
     expect(knowledgeBase.ingredients.filter((i) => i.mixture).map((i) => i.id)).toEqual([
       'natural_flavors',
@@ -35,6 +35,14 @@ describe('bundled knowledge base', () => {
       'natural_color',
       'dough_conditioner',
       'gum_base',
+      'curry_powder',
+      'milk_chocolate',
+      'artificial_flavors',
+      'caramel',
+      'pasta',
+      'chili_powder',
+      'prepared_mustard',
+      'sweet_chocolate',
     ]);
   });
 });
@@ -148,12 +156,20 @@ describe('validateKnowledgeBase', () => {
 
   it('keeps qualifier and descriptor words apart from spellings and each other', () => {
     const kb = base();
-    kb.qualifiers[0]!.words.push('Salt');
-    kb.descriptors.push('vegetables');
+    kb.qualifiers[0]!.words.push('E471');
+    kb.descriptors.push('vegetables', 'salt');
     expect(validateKnowledgeBase(kb)).toEqual([
-      'qualifier veg: "Salt" is also a spelling of salt',
+      'qualifier veg: "E471" is also a spelling of monos',
       '"vegetables" is in both qualifier veg and descriptors',
+      'descriptors: "salt" is also a spelling of salt',
     ]);
+  });
+
+  it('lets a qualifier word also be the spelling of an ingredient that fits it', () => {
+    const kb = base();
+    // "Salt" is plant-only, which the "veg" qualifier (not from slaughter) allows.
+    kb.qualifiers[0]!.words.push('salt');
+    expect(validateKnowledgeBase(kb)).toEqual([]);
   });
 
   it('checks what a qualifier refers to', () => {

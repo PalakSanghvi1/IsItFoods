@@ -44,12 +44,14 @@ Run these from the repo root:
 - `npm run check`: lint, then format check, then type checks, then tests. Run it before every commit.
 - `npm test` / `npm run typecheck` / `npm run lint` / `npm run format`
 - `npm run build:ingredients`: regenerate `data/ingredients-starter.csv` from the JSON in `packages/engine/data`
+- `npm run usda:sample`: pull a random sample of US labels from USDA FoodData Central into `data/usda-sample.json` (needs `USDA_FDC_API_KEY` in `.env`)
+- `npm run coverage:ingredients`: run the sample through the parser and matcher, and rank what's still unrecognized in `data/ingredient-coverage.csv`. Rerun it after changing ingredient data or the matcher.
 
 TypeScript is pinned to 6.0 because typescript-eslint doesn't support TypeScript 7 yet.
 
 ## Conventions
 
-- TypeScript everywhere, except the existing Node script in `scripts/`.
+- TypeScript everywhere, except the existing Node script in `scripts/`. TypeScript scripts run with `tsx`.
 - The rules engine stays pure, with no network or storage access. Every change to diet rules comes with unit tests.
 - Diet definitions and ingredient entries are data, not code paths. They live in `packages/engine/data/*.json`. The "decided diet defaults" tests in `knowledge-base.test.ts` pin the defaults the owner chose, so changing a default means updating that test in the same PR.
 - Placeholders still in use: `[App name]`, `[Brand]`. Don't invent product or brand names.

@@ -13,14 +13,18 @@ const SPELLINGS: Record<string, string> = {
   fibre: 'fiber',
   yoghurt: 'yogurt',
   yoghourt: 'yogurt',
-  sulphate: 'sulfate',
-  sulphite: 'sulfite',
-  sulphur: 'sulfur',
   aluminium: 'aluminum',
   glycerine: 'glycerin',
   gelatine: 'gelatin',
   savoury: 'savory',
   liquorice: 'licorice',
+  chile: 'chili',
+  chilli: 'chili',
+  vit: 'vitamin',
+  // Common misspellings and lost characters on labels.
+  tumeric: 'turmeric',
+  carmel: 'caramel',
+  jalapeo: 'jalapeno',
 };
 
 const E_NUMBER = /^\d{3,4}[a-z]?$/i;
@@ -72,6 +76,7 @@ function normalizeWord(word: string): string {
   if (/\d/.test(word)) return word;
   let w = word.length > 3 ? singular(word) : word;
   w = w
+    .replace(/sulph/, 'sulf')
     .replace(/ised$/, 'ized')
     .replace(/iser$/, 'izer')
     .replace(/ysed$/, 'yzed')

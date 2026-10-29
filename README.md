@@ -44,3 +44,11 @@ npm run build:ingredients
 ```
 
 `npm test` checks the data itself: duplicate spellings, unknown categories, and missing defaults.
+
+To see how much of a real label the database recognizes, run the ingredient lists from a sample of US products through the parser and matcher:
+
+```bash
+npm run coverage:ingredients
+```
+
+It writes a ranked list of what's still unrecognized to `data/ingredient-coverage.csv`. `npm run usda:sample` refreshes the sample from USDA FoodData Central; it needs `USDA_FDC_API_KEY` in `.env`.

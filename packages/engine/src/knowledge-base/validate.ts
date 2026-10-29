@@ -1,5 +1,5 @@
 import { phraseKey } from '../matcher/normalize';
-import type { KnowledgeBase } from './types';
+import type { KnowledgeBase, Qualifier } from './types';
 
 /** Every problem found in the knowledge base, as readable messages. An empty list means it's valid. */
 export function validateKnowledgeBase(kb: KnowledgeBase): string[] {
@@ -69,14 +69,27 @@ export function validateKnowledgeBase(kb: KnowledgeBase): string[] {
       problems.push(`${where}: ambiguous but has no "how to resolve"`);
   }
 
-  // A word must mean one thing to the matcher: an ingredient, a qualifier, or a descriptor.
+  // A word must mean one thing to the matcher: an ingredient, a qualifier, or a descriptor. The
+  // exception is a plant name that is also a qualifier ("corn" and "corn maltodextrin"), as long as
+  // the ingredient fits what the qualifier allows.
   uniqueIds(kb.qualifiers, 'qualifier', problems);
+  const ingredientById = new Map(kb.ingredients.map((i) => [i.id, i]));
   const wordOwner = new Map<string, string>();
-  const checkWord = (word: string, owner: string) => {
+  const checkWord = (word: string, owner: string, qualifier?: Qualifier) => {
     if (word !== word.trim() || word === '') problems.push(`${owner}: badly spaced word "${word}"`);
     const key = phraseKey(word);
     const alias = aliasOwner.get(key);
-    if (alias) problems.push(`${owner}: "${word}" is also a spelling of ${alias}`);
+    const ing = alias ? ingredientById.get(alias) : undefined;
+    const fits =
+      ing &&
+      qualifier &&
+      !qualifier.appliesTo &&
+      [...(ing.alwaysContains ?? []), ...(ing.mayComeFrom ?? [])].every(
+        (c) =>
+          (!qualifier.onlyFrom || qualifier.onlyFrom.includes(c)) &&
+          !qualifier.notFrom?.includes(c),
+      );
+    if (alias && !fits) problems.push(`${owner}: "${word}" is also a spelling of ${alias}`);
     const other = wordOwner.get(key);
     if (other) problems.push(`"${word}" is in both ${other} and ${owner}`);
     else wordOwner.set(key, owner);
@@ -84,7 +97,7 @@ export function validateKnowledgeBase(kb: KnowledgeBase): string[] {
   for (const q of kb.qualifiers) {
     const where = `qualifier ${q.id}`;
     if (q.words.length === 0) problems.push(`${where}: no words`);
-    for (const word of q.words) checkWord(word, where);
+    for (const word of q.words) checkWord(word, where, q);
     if (!q.onlyFrom && !q.notFrom) problems.push(`${where}: needs onlyFrom or notFrom`);
     checkCategories(where, [...(q.onlyFrom ?? []), ...(q.notFrom ?? [])]);
     for (const id of q.appliesTo ?? []) {

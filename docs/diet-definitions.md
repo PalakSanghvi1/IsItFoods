@@ -148,9 +148,11 @@ Rules 3 and 4 are handled by the parser in `packages/engine/src/parser`. It also
 2. **Qualifiers settle the question:** vegetable, plant-based, soy, sunflower, microbial, non-animal, from algae, from lichen, organic (for cane sugar), beet.
    - The words, and what each one rules out, are in `qualifiers.json`. Beet is covered by the "beet sugar" spelling.
    - A qualifier narrows only the ingredient next to it: "soy lecithin", "lecithin (soy)", "lecithin from soy", "modified corn starch". "Soy and/or sunflower lecithin" means one of the two.
-   - It never narrows a mixture (natural flavors, spices, seasoning, glazes, natural colors, dough conditioners, gum base). In "natural flavor (soy)", the soy is an allergen note, not the only source.
-   - A qualifier that contradicts the ingredient, like "pea milk", is ignored and flagged, because it means the spelling matched the wrong thing.
-   - Descriptors like "natural", "nonfat" and "pasteurized" don't change the source. "Flavor" isn't one: a butter flavor isn't butter.
+   - It never narrows a mixture: natural and artificial flavors, spices, seasoning blends, sweetened chocolate, caramel, pasta, prepared mustard and a few others. In "natural flavor (soy)", the soy is an allergen note, not the only source.
+   - Plant names like corn, soy, rice and palm are both ingredients and qualifiers. On its own, "corn" is corn. Right before another ingredient, as in "corn maltodextrin", it says where that ingredient comes from.
+   - A plant's name says where something comes from, not how it was made. "Rice sugar" can still be filtered through bone char, and "olive extract" can still be carried in alcohol.
+   - A qualifier that contradicts the ingredient, like "vegan butter", is ignored and flagged, because it means the spelling matched the wrong thing.
+   - Descriptors like "natural", "nonfat" and "pasteurized" don't change the source. "Flavor" isn't one: "butter flavor" is read as butter plus natural flavors.
 3. **Sub-ingredients in parentheses are checked one by one** and replace the parent when they're complete. For example, "cheese (milk, salt, cultures, microbial enzymes)".
 4. **"And/or" lists and "contains one or more of" lists are alternatives.** "Lard and/or soybean oil" may come from `slaughter` or `plant`.
 5. **E-numbers and INS numbers are the same thing:** E471 = INS 471 = (471).
@@ -191,9 +193,30 @@ Every verified rule stores the ingredient text it was checked against. If a late
 7. **Low-concern ingredients stay Can't confirm.** The `typical_source_us` hint tells the user how likely the problem source really is.
 8. **Jain Standard avoids animal processing aids and dried root spices by default** (decided 2026-10-24), the same as Strict. Users can still switch either setting off. As a result, plain "sugar", "cane sugar" and US "spices" are Can't confirm for Jain Standard, and turmeric and dried ginger are No.
 
+## Defaults to confirm (2026-10-29)
+
+Adding everyday ingredients (build plan step 1.3b) needed some judgement calls. Each one uses the stricter reading until you decide:
+
+1. **Malt counts as a sprout** (`anantkay`), like the existing sprouted-grain entries, because malted grain is sprouted grain. Malted barley flour is in most US bread flour, so most bread and crackers become No for Jain, with no setting to turn it off. The alternatives are a setting, like the one for dried root spices, or treating malt as a plain grain.
+2. **Bacterial cultures count as fermented**, following the wording of the Jain setting ("cultured ingredients"). This only affects Jain Strict, where that setting is on, and makes most cheese and yogurt No there. The existing yogurt, sour cream and buttermilk entries are still plain dairy.
+3. **Cheese molds (Penicillium) are fungi**, which Jain always excludes, so a blue cheese or brie that lists its mold is No for Jain.
+4. **Leeks and chives count as onion and garlic.**
+5. **Vitamin D2 can come from yeast or mushrooms:** Can't confirm for Jain Standard, No for Jain Strict.
+6. **Many-seeded foods are still only eggplant and figs.** Guava, pomegranate, kiwi, okra and tomato are plain plants for now.
+7. **Bamboo shoots count as sprouts.**
+8. **Amino acids** (leucine, lysine and others) are Can't confirm for vegetarians, because some are made from feathers or hair.
+9. **"Chocolate" on its own is read as sweetened chocolate that may contain milk**, not as unsweetened chocolate.
+
 ## Starter ingredient list
 
-[ingredients-starter.csv](../data/ingredients-starter.csv) has 92 entries covering 631 label spellings. 44 are ambiguous. The other 48 are definite but easy to miss: hidden animal ingredients, Jain roots, and a few "sounds animal, isn't" entries that prevent false alarms.
+[ingredients-starter.csv](../data/ingredients-starter.csv) has 171 entries covering 1,778 label spellings. 59 are ambiguous. The rest are definite: the everyday ingredients most US labels use (water, salt, flours, oils, vitamins, meat and fish), hidden animal ingredients, Jain roots, and a few "sounds animal, isn't" entries that prevent false alarms.
+
+The everyday entries were picked from real labels:
+
+- `npm run usda:sample` pulls a random sample of US products from USDA FoodData Central into `data/usda-sample.json`. It needs `USDA_FDC_API_KEY` in `.env`.
+- `npm run coverage:ingredients` runs the sample through the parser and matcher, and ranks what's still unrecognized in `data/ingredient-coverage.csv`.
+
+On the 4,837-product sample from 2026-10-29, 66.7% of products have every ingredient recognized (up from 2.2% before this step), and so are 95.5% of all ingredient mentions. The rest is a long tail; most of it is composite foods like sauces and cookie pieces, which stay Incomplete unless their label lists their sub-ingredients.
 
 The source of truth is the ingredient database in [packages/engine/data](../packages/engine/data): `categories.json`, `diets.json`, `ingredients.json`, and `qualifiers.json` (qualifier and descriptor words). The CSV is generated from the ingredients so they're easy to review in Excel.
 
@@ -201,7 +224,7 @@ To change something:
 1. Edit the JSON.
 2. Run `npm run build:ingredients` to regenerate the CSV.
 
-`npm test` checks the data itself: duplicate spellings (compared the way the matcher compares them), unknown categories, missing preset defaults, qualifier words that are also ingredient spellings, and more. CI fails if the CSV is out of date.
+`npm test` checks the data itself: duplicate spellings (compared the way the matcher compares them), unknown categories, missing preset defaults, qualifier words that clash with ingredient spellings, and more. CI fails if the CSV is out of date.
 
 | Column | Meaning |
 |---|---|
@@ -213,14 +236,14 @@ To change something:
 | `vegetarian`, `vegan`, `jain_standard`, `jain_strict` | Results under the default settings. These are computed from the categories, not entered by hand. |
 | `changes_with_settings` | Which settings would change the result |
 
-Results under the default settings across all 92 entries:
+Results under the default settings across all 171 entries:
 
 | | OK | Can't confirm | No |
 |---|---|---|---|
-| Vegetarian | 48 | 32 | 12 |
-| Vegan | 40 | 29 | 23 |
-| Jain (Standard) | 21 | 41 | 30 |
-| Jain (Strict) | 9 | 41 | 42 |
+| Vegetarian | 122 | 36 | 13 |
+| Vegan | 111 | 35 | 25 |
+| Jain (Standard) | 85 | 52 | 34 |
+| Jain (Strict) | 70 | 53 | 48 |
 
 ## Sources
 
