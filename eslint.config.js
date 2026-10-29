@@ -9,7 +9,7 @@ export default defineConfig(
   js.configs.recommended,
   tseslint.configs.recommended,
   {
-    files: ['scripts/**/*.mjs', 'eslint.config.js'],
+    files: ['scripts/**/*.{mjs,ts}', 'eslint.config.js'],
     languageOptions: { globals: globals.node },
   },
   // Last, so formatting is left to Prettier.
