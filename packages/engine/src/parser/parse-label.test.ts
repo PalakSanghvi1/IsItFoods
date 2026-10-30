@@ -115,16 +115,23 @@ describe('parseLabel: minor-ingredient headers', () => {
     expect(outline(label.ingredients)).toEqual(['Water', 'Butter', 'Salt']);
   });
 
-  it('drops section headers inside the list', () => {
+  it('keeps section headers as their own items, marked as sections', () => {
     const label = parseLabel(
       'Cookies: Wheat Flour, Sugar. Vitamins and Minerals: Calcium Carbonate, Iron',
     );
-    expect(outline(label.ingredients)).toEqual([
-      'Wheat Flour',
-      'Sugar',
-      'Calcium Carbonate',
-      'Iron',
+    expect(label.ingredients.map((i) => [i.text, i.section ?? false])).toEqual([
+      ['Cookies', true],
+      ['Wheat Flour', false],
+      ['Sugar', false],
+      ['Vitamins and Minerals', true],
+      ['Calcium Carbonate', false],
+      ['Iron', false],
     ]);
+  });
+
+  it('keeps the ingredient when a missing comma runs it into a header', () => {
+    const label = parseLabel('Salt, Kosher Rennet Crust: Water');
+    expect(outline(label.ingredients)).toEqual(['Salt', 'Kosher Rennet Crust', 'Water']);
   });
 
   it('handles a header without a colon', () => {

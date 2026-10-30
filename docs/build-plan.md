@@ -110,12 +110,13 @@ The core of the app. It's pure TypeScript with no network or storage access, so 
   - Add the plain ingredients most US labels use, such as water, salt, flours, oils, vitamins, and meat and fish, so that unknowns are the exception.
   - Pick them from real labels: a random sample of US products from USDA FoodData Central, with a report that ranks what's still unrecognized.
   - *Done when:* most products in the sample have every ingredient recognized, and the judgement calls are decided by you and recorded in [diet-definitions.md](diet-definitions.md).
-  - *Status:* 66.9% of 4,837 sampled products have every ingredient recognized, up from 2.2%. The ranked list of what's left is in `data/ingredient-coverage.csv`.
-- [ ] **1.4 Verdicts** (Claude)
+  - *Status:* 64.7% of 4,837 sampled products have every ingredient recognized, up from 2.2%. The ranked list of what's left is in `data/ingredient-coverage.csv`.
+- [x] **1.4 Verdicts** (Claude)
   - A verdict per ingredient and per diet, using the settings, presets and personal overrides.
   - A product verdict where the worst ingredient decides: No, then Incomplete, then Can't confirm, then Yes.
   - Sub-ingredients override their parent.
   - *Done when:* the Cheddar Crackers example gives exactly the mockup's results for Vegetarian, Jain Standard and Jain Strict.
+  - *Status:* the example gives the mockup's verdicts: Can't confirm for vegetarians (whey and natural flavors) and No for Jain Standard (onion powder). Jain Strict, which the mockup doesn't show, is No too. The mockup shows the cheese's enzymes as verified by a brand rule; that needs step 1.5, so for now they're Can't confirm, which doesn't change any verdict.
 - [ ] **1.5 Brand and product rules** (Claude)
   - Scopes from product up to manufacturer, where the most specific wins.
   - Market (US).

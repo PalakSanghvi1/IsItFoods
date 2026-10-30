@@ -1,0 +1,279 @@
+import { describe, expect, it } from 'vitest';
+import { matchLabel } from '../matcher/match-label';
+import { parseLabel } from '../parser/parse-label';
+import { judgeLabel, type DietChoice, type IngredientVerdict } from './judge-label';
+
+const VEGETARIAN: DietChoice = { diet: 'vegetarian' };
+const VEGAN: DietChoice = { diet: 'vegan' };
+const JAIN_STANDARD: DietChoice = { diet: 'jain', preset: 'standard' };
+const JAIN_STRICT: DietChoice = { diet: 'jain', preset: 'strict' };
+
+const judge = (text: string, choice: DietChoice) =>
+  judgeLabel(matchLabel(parseLabel(text)), choice);
+const verdict = (text: string, choice: DietChoice) => judge(text, choice).verdict;
+const first = (text: string, choice: DietChoice) => judge(text, choice).ingredients[0]!;
+
+/** "text: verdict" for every ingredient that isn't a plain Yes. */
+function flagged(items: IngredientVerdict[]): string[] {
+  return items.filter((i) => i.verdict !== 'yes').map((i) => `${i.text}: ${i.verdict}`);
+}
+
+describe('judgeLabel: the Cheddar Crackers example from the mockup', () => {
+  const crackers =
+    'Enriched wheat flour (wheat flour, niacin, reduced iron, thiamine mononitrate, riboflavin, ' +
+    'folic acid), vegetable oil (soybean, palm), cheese (milk, cultures, salt, enzymes), salt, ' +
+    'whey, onion powder, natural flavors, paprika, yeast, annatto (color). Contains: Wheat, Milk.';
+
+  // The mockup shows the cheese's enzymes as verified by a [Brand] rule. Brand rules come in build
+  // plan step 1.5; until then they're Can't confirm, which leaves every verdict the same.
+  it("is Can't confirm for vegetarians: whey, natural flavors, and the cheese's enzymes", () => {
+    const result = judge(crackers, VEGETARIAN);
+    expect(result.verdict).toBe('cant_confirm');
+    expect(flagged(result.ingredients)).toEqual([
+      'cheese: cant_confirm',
+      'whey: cant_confirm',
+      'natural flavors: cant_confirm',
+    ]);
+  });
+
+  it('is No for Jain Standard because of the onion powder', () => {
+    const result = judge(crackers, JAIN_STANDARD);
+    expect(result.verdict).toBe('no');
+    expect(flagged(result.ingredients)).toEqual([
+      'cheese: cant_confirm',
+      'whey: cant_confirm',
+      'onion powder: no',
+      'natural flavors: cant_confirm',
+    ]);
+  });
+
+  it('is No for Jain Strict, which also avoids yeast', () => {
+    const result = judge(crackers, JAIN_STRICT);
+    expect(result.verdict).toBe('no');
+    expect(flagged(result.ingredients)).toEqual([
+      'cheese: cant_confirm',
+      'whey: cant_confirm',
+      'onion powder: no',
+      'natural flavors: cant_confirm',
+      'yeast: no',
+    ]);
+  });
+
+  it('traces each verdict to its categories', () => {
+    const whey = judge(crackers, VEGETARIAN).ingredients.find((i) => i.text === 'whey')!;
+    expect(whey.matches).toEqual([
+      {
+        ingredientId: 'whey',
+        verdict: 'cant_confirm',
+        excludedAlways: [],
+        excludedMaybe: ['rennet_byproduct'],
+        ruledOut: [],
+      },
+    ]);
+    const cheese = judge(crackers, VEGETARIAN).ingredients.find((i) => i.text === 'cheese')!;
+    expect(cheese.basis).toBe('sub_ingredients');
+    expect(flagged(cheese.children)).toEqual(['enzymes: cant_confirm']);
+  });
+});
+
+describe('judgeLabel: one ingredient', () => {
+  it('is No when it always contains an excluded category', () => {
+    expect(verdict('Gelatin', VEGETARIAN)).toBe('no');
+    expect(verdict('Onion Powder', JAIN_STANDARD)).toBe('no');
+    expect(verdict('Onion Powder', VEGETARIAN)).toBe('yes');
+  });
+
+  it("is Can't confirm when only some of its possible sources are excluded", () => {
+    expect(verdict('Mono- and Diglycerides', VEGETARIAN)).toBe('cant_confirm');
+    expect(verdict('Soy Lecithin', VEGAN)).toBe('yes');
+  });
+
+  it('is No when every possible source is excluded', () => {
+    // Ginger may be fresh or dried; Jain Standard avoids both.
+    expect(verdict('Ginger', JAIN_STANDARD)).toBe('no');
+  });
+
+  it('is Incomplete when it, or any word in it, is unrecognized', () => {
+    expect(verdict('Sriracha', VEGETARIAN)).toBe('incomplete');
+    expect(verdict('Cheese Sauce', VEGETARIAN)).toBe('incomplete');
+  });
+});
+
+describe('judgeLabel: the product', () => {
+  it("takes the worst ingredient: No, then Incomplete, then Can't confirm, then Yes", () => {
+    expect(verdict('Salt, Sugar', VEGETARIAN)).toBe('yes');
+    expect(verdict('Salt, Whey', VEGETARIAN)).toBe('cant_confirm');
+    expect(verdict('Whey, Sriracha', VEGETARIAN)).toBe('incomplete');
+    expect(verdict('Gelatin, Sriracha', VEGETARIAN)).toBe('no');
+  });
+
+  it('is Incomplete with nothing to judge', () => {
+    expect(verdict('', VEGETARIAN)).toBe('incomplete');
+  });
+});
+
+describe('judgeLabel: presets, settings and overrides', () => {
+  it('uses the preset defaults', () => {
+    expect(verdict('Yeast', JAIN_STANDARD)).toBe('yes');
+    expect(verdict('Yeast', JAIN_STRICT)).toBe('no');
+    expect(verdict('Distilled Vinegar', JAIN_STRICT)).toBe('no');
+    expect(verdict('Okra', JAIN_STANDARD)).toBe('yes');
+    expect(verdict('Okra', JAIN_STRICT)).toBe('no');
+    expect(verdict('Cheese Cultures', JAIN_STRICT)).toBe('yes');
+    expect(judge('Salt', { diet: 'jain' }).preset).toBe('standard');
+  });
+
+  it('applies settings the shopper changed', () => {
+    expect(verdict('Eggs', VEGETARIAN)).toBe('no');
+    expect(verdict('Eggs', { diet: 'vegetarian', settings: { veg_avoid_eggs: false } })).toBe(
+      'yes',
+    );
+    const cultured = { ...JAIN_STRICT, settings: { jain_avoid_cultured: true } };
+    expect(verdict('Cheese Cultures', cultured)).toBe('no');
+  });
+
+  it('applies category overrides, and says so', () => {
+    const allowEggs = { diet: 'jain', categories: { egg: 'allow' as const } };
+    expect(verdict('Eggs', allowEggs)).toBe('yes');
+    expect(judge('Eggs', allowEggs).allowedByOverride).toEqual(['egg']);
+    const noDairy = { diet: 'vegetarian', categories: { dairy: 'avoid' as const } };
+    expect(verdict('Milk', noDairy)).toBe('no');
+    expect(judge('Milk', noDairy).excluded).toContainEqual({ category: 'dairy', by: 'override' });
+  });
+
+  it('applies ingredient overrides, and says so', () => {
+    const onion = first('Onion Powder', {
+      ...JAIN_STANDARD,
+      ingredients: { onion_garlic: 'allow' },
+    });
+    expect(onion.verdict).toBe('yes');
+    expect(onion.matches[0]!.override).toBe('allow');
+    expect(
+      verdict('Natural Flavors', { diet: 'vegan', ingredients: { natural_flavors: 'avoid' } }),
+    ).toBe('no');
+  });
+
+  it('records why each category is excluded', () => {
+    const { excluded } = judge('Salt', JAIN_STANDARD);
+    expect(excluded).toContainEqual({ category: 'anantkay', by: 'diet' });
+    expect(excluded).toContainEqual({
+      category: 'anantkay_dried',
+      by: 'setting',
+      setting: 'jain_avoid_dried_roots',
+    });
+  });
+
+  it("rejects a diet, preset, setting, category or ingredient it doesn't know", () => {
+    expect(() => verdict('Salt', { diet: 'paleo' })).toThrow('Unknown diet "paleo"');
+    expect(() => verdict('Salt', { diet: 'jain', preset: 'loose' })).toThrow('Unknown preset');
+    expect(() => verdict('Salt', { diet: 'vegan', settings: { avoid_salt: true } })).toThrow(
+      'Unknown setting',
+    );
+    expect(() => verdict('Salt', { diet: 'vegan', categories: { meat: 'avoid' } })).toThrow(
+      'Unknown category',
+    );
+    expect(() => verdict('Salt', { diet: 'vegan', ingredients: { salty: 'avoid' } })).toThrow(
+      'Unknown ingredient',
+    );
+  });
+});
+
+describe('judgeLabel: sub-ingredients', () => {
+  it("let a composite food's full list settle what it may contain", () => {
+    const cheese = first('Cheese (Milk, Cultures, Salt, Microbial Enzymes)', VEGETARIAN);
+    expect(cheese).toMatchObject({ verdict: 'yes', basis: 'sub_ingredients' });
+    expect(verdict('Cheese (Milk, Salt, Enzymes)', VEGETARIAN)).toBe('cant_confirm');
+    expect(verdict('Seasoning (Salt, Paprika, Onion Powder)', VEGETARIAN)).toBe('yes');
+    expect(verdict('Seasoning (Salt, Paprika, Onion Powder)', JAIN_STANDARD)).toBe('no');
+  });
+
+  it('still count what the food always contains', () => {
+    // Butter is always butter, which Jain Strict avoids, whatever it's made from.
+    expect(verdict('Butter (Cream, Salt)', JAIN_STRICT)).toBe('no');
+  });
+
+  it("don't settle anything when they only name allergens", () => {
+    // "(milk)" is an allergen note: the seasoning could still contain meat.
+    expect(verdict('Seasoning (Milk)', VEGETARIAN)).toBe('cant_confirm');
+    expect(verdict('Natural Flavor (Contains Milk)', VEGAN)).toBe('no');
+    expect(verdict('Whey (Milk)', VEGETARIAN)).toBe('cant_confirm');
+  });
+
+  it("don't settle anything when the list is partial", () => {
+    expect(verdict('Spices (Including Paprika)', JAIN_STANDARD)).toBe('cant_confirm');
+  });
+
+  it("don't settle a single substance, but still count", () => {
+    const flavor = first('Natural Flavor (Smoke Flavor)', VEGETARIAN);
+    expect(flavor).toMatchObject({ verdict: 'cant_confirm', basis: 'both' });
+  });
+
+  it('say what an unrecognized ingredient is', () => {
+    const leavening = first('Leavening (Baking Soda, Monocalcium Phosphate)', VEGAN);
+    expect(leavening).toMatchObject({ verdict: 'yes', basis: 'sub_ingredients' });
+    expect(verdict('Filling (Milk)', VEGETARIAN)).toBe('incomplete');
+    expect(verdict('Filling (Salt, Sriracha)', VEGETARIAN)).toBe('incomplete');
+  });
+});
+
+describe('judgeLabel: section headers', () => {
+  it('ignores a header that names no ingredient', () => {
+    expect(verdict('Crust: Wheat Flour, Water. Filling: Sugar Snap Peas', VEGAN)).toBe('yes');
+  });
+
+  it('keeps an ingredient that a missing comma ran into a header', () => {
+    expect(verdict('Skim Milk, Salt, Kosher Rennet Crust: Water, Corn Meal', VEGETARIAN)).toBe(
+      'cant_confirm',
+    );
+    expect(verdict('Bacon Cured With: Water, Brown Sugar, Sodium Nitrite', VEGETARIAN)).toBe('no');
+  });
+});
+
+describe('judgeLabel: options', () => {
+  it('reads "and/or" as one of the options', () => {
+    const fat = first('Lard and/or Soybean Oil', VEGETARIAN);
+    expect(fat).toMatchObject({ verdict: 'cant_confirm', basis: 'options' });
+    expect(verdict('Lard or Tallow', VEGETARIAN)).toBe('no');
+    expect(verdict('Shortening (Lard and/or Hydrogenated Soybean Oil)', VEGETARIAN)).toBe(
+      'cant_confirm',
+    );
+  });
+
+  it('is Yes when every option fits', () => {
+    const oil = 'Vegetable Oil (Contains One or More of the Following: Canola Oil, Soybean Oil)';
+    expect(verdict(oil, VEGAN)).toBe('yes');
+  });
+});
+
+describe('judgeLabel: the US allergen statement', () => {
+  it("rules out milk and egg it doesn't list, but never meat", () => {
+    const result = judge('Natural Flavors, Salt. Contains: Wheat.', VEGAN);
+    expect(result.ruledOutByAllergenStatement).toEqual([
+      'dairy',
+      'butter',
+      'rennet_byproduct',
+      'egg',
+    ]);
+    expect(result.ingredients[0]!.matches[0]!.ruledOut).toEqual(['dairy', 'egg']);
+    expect(result.verdict).toBe('cant_confirm');
+  });
+
+  it('can settle an ingredient on its own', () => {
+    // Lecithin is soy or egg; with no egg in the allergen statement, it's soy.
+    expect(verdict('Lecithin, Sugar. Contains: Soy.', VEGETARIAN)).toBe('yes');
+    expect(verdict('Lecithin, Sugar', VEGETARIAN)).toBe('cant_confirm');
+    expect(verdict('Lecithin. Contains: Milk, Soy.', VEGETARIAN)).toBe('yes');
+  });
+
+  it('counts only a statement it can fully read', () => {
+    expect(verdict('Lecithin. Contains: Mollusks.', VEGETARIAN)).toBe('cant_confirm');
+  });
+});
+
+describe('judgeLabel: "may contain" warnings', () => {
+  it("never count: they're about cross-contact, not the recipe", () => {
+    const oats = 'Oats. May contain milk and eggs. Made on shared equipment with fish.';
+    expect(verdict(oats, VEGAN)).toBe('yes');
+    expect(verdict(oats, VEGETARIAN)).toBe('yes');
+  });
+});

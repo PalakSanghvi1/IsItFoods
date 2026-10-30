@@ -1,0 +1,322 @@
+import { knowledgeBase as bundledKnowledgeBase } from '../knowledge-base';
+import type { Diet, Ingredient, KnowledgeBase } from '../knowledge-base/types';
+import {
+  matchLabel,
+  type IngredientMatch,
+  type MatchedIngredient,
+  type MatchedLabel,
+} from '../matcher/match-label';
+import { phraseKey } from '../matcher/normalize';
+import { parseLabel } from '../parser/parse-label';
+import { worstVerdict, type Verdict } from '../verdict';
+
+export type Override = 'allow' | 'avoid';
+
+/** A diet as one shopper has set it up. */
+export interface DietChoice {
+  /** A diet id from the ingredient database, e.g. "vegetarian" or "jain". */
+  diet: string;
+  /** Defaults to the diet's first preset. */
+  preset?: string;
+  /** Settings the shopper changed from the preset's defaults, by setting id. */
+  settings?: Record<string, boolean>;
+  /** The shopper's own overrides for whole categories, beyond the listed settings. */
+  categories?: Record<string, Override>;
+  /** The shopper's own overrides for single ingredients, by ingredient id. */
+  ingredients?: Record<string, Override>;
+}
+
+/** A category the diet choice excludes, and why. */
+export interface ExcludedCategory {
+  category: string;
+  /** `diet`: the diet always excludes it. `setting`: a setting that's on. `override`: the shopper's own. */
+  by: 'diet' | 'setting' | 'override';
+  setting?: string;
+}
+
+export interface MatchVerdict {
+  ingredientId: string;
+  verdict: Verdict;
+  /** Categories it always contains that the diet excludes. Any of these makes it No. */
+  excludedAlways: string[];
+  /** Possible sources the diet excludes: Can't confirm, or No when that's every possible source. */
+  excludedMaybe: string[];
+  /** Possible sources ruled out because the US allergen statement doesn't list milk or egg. */
+  ruledOut: string[];
+  /** The shopper's own override for this ingredient, which decides it. */
+  override?: Override;
+}
+
+/**
+ * How an ingredient's verdict was reached:
+ * - `ingredient`: from its database entries.
+ * - `sub_ingredients`: its listed sub-ingredients, plus whatever its entries always contain.
+ * - `both`: the worst of its entries and its sub-ingredients.
+ * - `options`: one of the options in "lard and/or soybean oil".
+ * - `unrecognized`: something in it isn't in the database.
+ */
+export type VerdictBasis = 'ingredient' | 'sub_ingredients' | 'both' | 'options' | 'unrecognized';
+
+export interface IngredientVerdict {
+  text: string;
+  verdict: Verdict;
+  basis: VerdictBasis;
+  matches: MatchVerdict[];
+  unrecognized: string[];
+  /** Sub-ingredients. Parentheticals that only describe the ingredient ("soy") aren't included. */
+  children: IngredientVerdict[];
+  childrenAreAlternatives: boolean;
+}
+
+export interface DietVerdict {
+  diet: string;
+  preset: string;
+  /** The worst ingredient's verdict. */
+  verdict: Verdict;
+  excluded: ExcludedCategory[];
+  /** Categories the shopper allowed with an override. */
+  allowedByOverride: string[];
+  ingredients: IngredientVerdict[];
+  /** Possible sources the US allergen statement rules out in every ingredient. */
+  ruledOutByAllergenStatement: string[];
+}
+
+/**
+ * Decides whether a matched label fits one diet, ingredient by ingredient. The worst ingredient
+ * decides the product: No, then Incomplete, then Can't confirm, then Yes. It never says Yes while
+ * anything is unrecognized. Assumes a US label.
+ *
+ * "May contain" and shared-equipment warnings don't count: they're about cross-contact for people
+ * with allergies, not what's in the recipe.
+ */
+export function judgeLabel(
+  label: MatchedLabel,
+  choice: DietChoice,
+  kb: KnowledgeBase = bundledKnowledgeBase,
+): DietVerdict {
+  const diet = kb.diets.find((d) => d.id === choice.diet);
+  if (!diet) throw new Error(`Unknown diet "${choice.diet}"`);
+  const preset = choice.preset ?? diet.presets[0]!;
+  if (!diet.presets.includes(preset)) throw new Error(`Unknown preset "${preset}" for ${diet.id}`);
+
+  const entries = new Map(kb.ingredients.map((i) => [i.id, i]));
+  const excluded = excludedCategories(diet, preset, choice, kb);
+  for (const id of Object.keys(choice.ingredients ?? {})) {
+    if (!entries.has(id)) throw new Error(`Unknown ingredient "${id}"`);
+  }
+  const context: Context = {
+    excluded: new Set(excluded.map((e) => e.category)),
+    overrides: choice.ingredients ?? {},
+    ruledOut: allergenRuledOut(label, kb),
+    entries,
+  };
+
+  const ingredients = label.ingredients
+    .filter(isIngredient)
+    .map((i) => judgeIngredient(i, context));
+
+  return {
+    diet: diet.id,
+    preset,
+    verdict: worstVerdict(ingredients.map((i) => i.verdict)),
+    excluded,
+    allowedByOverride: Object.entries(choice.categories ?? {})
+      .filter(([, o]) => o === 'allow')
+      .map(([c]) => c),
+    ingredients,
+    ruledOutByAllergenStatement: context.ruledOut,
+  };
+}
+
+interface Context {
+  excluded: Set<string>;
+  overrides: Record<string, Override>;
+  ruledOut: string[];
+  entries: Map<string, Ingredient>;
+}
+
+function excludedCategories(
+  diet: Diet,
+  preset: string,
+  choice: DietChoice,
+  kb: KnowledgeBase,
+): ExcludedCategory[] {
+  const out = new Map<string, ExcludedCategory>();
+  for (const category of diet.excluded) out.set(category, { category, by: 'diet' });
+  for (const id of Object.keys(choice.settings ?? {})) {
+    if (!diet.settings.some((s) => s.id === id))
+      throw new Error(`Unknown setting "${id}" for ${diet.id}`);
+  }
+  for (const setting of diet.settings) {
+    if (!(choice.settings?.[setting.id] ?? setting.defaults[preset])) continue;
+    for (const category of setting.categories) {
+      out.set(category, { category, by: 'setting', setting: setting.id });
+    }
+  }
+  for (const [category, override] of Object.entries(choice.categories ?? {})) {
+    if (!kb.categories.some((c) => c.id === category))
+      throw new Error(`Unknown category "${category}"`);
+    if (override === 'allow') out.delete(category);
+    else out.set(category, { category, by: 'override' });
+  }
+  return [...out.values()];
+}
+
+// --- One ingredient ---
+
+/** Parentheticals that only describe their parent, and section headers, aren't ingredients. */
+function isIngredient(item: MatchedIngredient): boolean {
+  return item.status !== 'qualifier' && item.status !== 'section';
+}
+
+function judgeIngredient(node: MatchedIngredient, context: Context): IngredientVerdict {
+  const children = node.children.filter(isIngredient).map((c) => judgeIngredient(c, context));
+  const matches = node.matches.map((m) => judgeMatch(m, context));
+  const unrecognized = node.status === 'unknown' || node.status === 'partial';
+  const result = (verdict: Verdict, basis: VerdictBasis): IngredientVerdict => ({
+    text: node.text,
+    verdict,
+    basis,
+    matches,
+    unrecognized: node.unrecognized,
+    children,
+    childrenAreAlternatives: node.childrenAreAlternatives,
+  });
+  const own = matches.map((m) => m.verdict);
+
+  if (children.length === 0) {
+    return unrecognized
+      ? result(worstVerdict([...own, 'incomplete']), 'unrecognized')
+      : result(worstVerdict(own), 'ingredient');
+  }
+
+  const fromChildren = node.childrenAreAlternatives
+    ? oneOf(children.map((c) => c.verdict))
+    : worstVerdict(children.map((c) => c.verdict));
+  if (node.optionsInName) return result(fromChildren, 'options');
+
+  // Listed sub-ingredients settle what a composite food may contain ("cheese (milk, cultures,
+  // salt, microbial enzymes)"), and what an unrecognized one is ("leavening (baking soda)").
+  // What its entries always contain still counts.
+  const settles =
+    fromChildren !== 'incomplete' &&
+    listsEverything(node) &&
+    (node.status !== 'matched' ||
+      node.matches.every((m) => context.entries.get(m.ingredientId)?.composite));
+  if (settles) {
+    return result(worstVerdict([...matches.map(alwaysVerdict), fromChildren]), 'sub_ingredients');
+  }
+  return unrecognized
+    ? result(worstVerdict([...own, fromChildren, 'incomplete']), 'unrecognized')
+    : result(worstVerdict([...own, fromChildren]), 'both');
+}
+
+function judgeMatch(m: IngredientMatch, context: Context): MatchVerdict {
+  const override = context.overrides[m.ingredientId];
+  // The allergen statement can rule out possible sources, but never every one of them.
+  const removable = m.mayComeFrom.filter((c) => context.ruledOut.includes(c));
+  const ruledOut = removable.length < m.mayComeFrom.length ? removable : [];
+  const may = m.mayComeFrom.filter((c) => !ruledOut.includes(c));
+  const excludedAlways = m.alwaysContains.filter((c) => context.excluded.has(c));
+  const excludedMaybe = may.filter((c) => context.excluded.has(c));
+
+  let verdict: Verdict;
+  if (override) verdict = override === 'allow' ? 'yes' : 'no';
+  else if (excludedAlways.length > 0) verdict = 'no';
+  else if (may.length > 0 && excludedMaybe.length === may.length) verdict = 'no';
+  else verdict = excludedMaybe.length > 0 ? 'cant_confirm' : 'yes';
+
+  return {
+    ingredientId: m.ingredientId,
+    verdict,
+    excludedAlways,
+    excludedMaybe,
+    ruledOut,
+    ...(override && { override }),
+  };
+}
+
+/** The verdict from what an entry always contains, ignoring where it may come from. */
+function alwaysVerdict(m: MatchVerdict): Verdict {
+  if (m.override) return m.verdict;
+  return m.excludedAlways.length > 0 ? 'no' : 'yes';
+}
+
+/** One of several options: No only if every option is, and never Yes if any option isn't. */
+function oneOf(verdicts: Verdict[]): Verdict {
+  if (verdicts.every((v) => v === 'no')) return 'no';
+  if (verdicts.includes('incomplete')) return 'incomplete';
+  return verdicts.every((v) => v === 'yes') ? 'yes' : 'cant_confirm';
+}
+
+/** "including", "such as" and "contains" introduce a partial list: "spices (including paprika)". */
+const PARTIAL_LIST = /^(?:including|includes|such\s+as|incl\b|contains?)\b/i;
+
+/** The US major food allergens, which labels often add in parentheses: "whey (milk)". */
+const ALLERGENS = new Set(
+  [
+    'milk',
+    'egg',
+    'wheat',
+    'soy',
+    'soya',
+    'soybean',
+    'fish',
+    'shellfish',
+    'crustacean',
+    'crustacean shellfish',
+    'peanut',
+    'tree nut',
+    'sesame',
+    'almond',
+    'brazil nut',
+    'cashew',
+    'coconut',
+    'hazelnut',
+    'macadamia',
+    'pecan',
+    'pine nut',
+    'pistachio',
+    'walnut',
+    'shrimp',
+    'crab',
+    'lobster',
+    'crawfish',
+  ].map(phraseKey),
+);
+
+/**
+ * Whether the parentheticals list everything in the ingredient, rather than a partial list or
+ * the allergens it contains ("seasoning (milk)").
+ */
+function listsEverything(node: MatchedIngredient): boolean {
+  const children = node.children.filter(isIngredient);
+  if (children.some((c) => PARTIAL_LIST.test(c.text))) return false;
+  return !children.every((c) => ALLERGENS.has(phraseKey(c.text)));
+}
+
+// --- Label-wide evidence ---
+
+/**
+ * US law requires milk and egg to be declared, even inside flavors and enzymes. So when the label
+ * has an allergen statement we can fully read, a missing milk or egg rules those sources out. It
+ * can't rule out meat, which isn't an allergen.
+ */
+function allergenRuledOut(label: MatchedLabel, kb: KnowledgeBase): string[] {
+  if (label.contains.length === 0) return [];
+  const declared = new Set<string>();
+  let readable = true;
+  const walk = (i: MatchedIngredient) => {
+    if (i.status === 'unknown' || i.status === 'partial') readable = false;
+    for (const m of i.matches)
+      for (const c of [...m.alwaysContains, ...m.mayComeFrom]) declared.add(c);
+    i.children.forEach(walk);
+  };
+  matchLabel(parseLabel(label.contains.join(', ')), kb).ingredients.forEach(walk);
+  if (!readable) return [];
+
+  const ruledOut: string[] = [];
+  if (!declared.has('dairy')) ruledOut.push('dairy', 'butter', 'rennet_byproduct');
+  if (!declared.has('egg')) ruledOut.push('egg');
+  return ruledOut;
+}

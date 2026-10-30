@@ -17,3 +17,13 @@ export type {
   MatchedLabel,
   MatchStatus,
 } from './matcher/match-label';
+export { judgeLabel } from './judge/judge-label';
+export type {
+  DietChoice,
+  DietVerdict,
+  ExcludedCategory,
+  IngredientVerdict,
+  MatchVerdict,
+  Override,
+  VerdictBasis,
+} from './judge/judge-label';

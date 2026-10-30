@@ -27,6 +27,7 @@ describe('bundled knowledge base', () => {
     );
     expect(aliases.size).toBe(1791);
     expect(knowledgeBase.qualifiers).toHaveLength(12);
+    expect(knowledgeBase.ingredients.filter((i) => i.composite)).toHaveLength(24);
     expect(knowledgeBase.ingredients.filter((i) => i.mixture).map((i) => i.id)).toEqual([
       'natural_flavors',
       'spices',

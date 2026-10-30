@@ -15,9 +15,24 @@ Each diet lists the categories it excludes. Some exclusions are fixed and some a
 |---|---|
 | **No** | An "always" category is excluded, or every "may" option is excluded |
 | **Can't confirm** | Some "may" options are excluded and some aren't |
-| **OK** | Nothing excluded |
+| **Yes** | Nothing excluded |
+| **Incomplete** | Something in it isn't in the ingredient database |
 
-**Product verdict:** the worst ingredient decides. The order, worst first, is No, then Incomplete (an ingredient we couldn't read or match), then Can't confirm, then Yes.
+**Sub-ingredients** (label-reading rule 3):
+- A composite food, like cheese, seasoning or sweetened chocolate, is settled by its full list of sub-ingredients. "Cheese (milk, cultures, salt, microbial enzymes)" is Yes for vegetarians. What the food always contains still counts, so "butter (cream, salt)" is still butter.
+- A single substance, like whey or natural flavors, isn't settled by its parenthetical. The worse of the two counts.
+- A parenthetical that only names allergens ("seasoning (milk)") or starts a partial list ("spices (including paprika)") settles nothing.
+- An unrecognized name is settled by a full list ("leavening (baking soda)"), but not by allergens alone.
+
+**Options** (rule 4): "lard and/or soybean oil" is No only if every option is No, and Yes only if every option is Yes. Otherwise it's Can't confirm.
+
+**The US allergen statement** (rule 6): when the label has a "Contains:" statement and every allergen in it is recognized, a missing milk or egg rules out those possible sources everywhere on the label. It never rules out every possible source of an ingredient, and never rules out meat.
+
+**"May contain" and shared-equipment warnings never count** (decided 2026-10-30). They're about cross-contact for people with allergies, not what's in the recipe. The parser still pulls them out, so "may contain milk" isn't read as an ingredient.
+
+**Product verdict:** the worst ingredient decides. The order, worst first, is No, then Incomplete, then Can't confirm, then Yes.
+
+**Section headers** like "Filling:" are skipped, unless a missing comma put an ingredient in them ("salt, kosher rennet crust: water").
 
 **Brand and product rules** (the admin-verified database) replace an ingredient's "may come from" list with the confirmed source for that product. That is how a Can't confirm becomes OK or No.
 
@@ -131,7 +146,6 @@ Traditional lists of forbidden foods (abhakshya) differ between texts and betwee
 | Setting | Default | Notes |
 |---|---|---|
 | Treat "Can't confirm" as No | On | The label still reads "Can't confirm", so the user knows why. It just won't count as safe in filters and lists. |
-| "May contain" / shared-equipment warnings | Show as a note | Option: count them as Can't confirm. |
 | Market | US | Some rules depend on the market: what "spices" can include, allergen labeling, and recipes, which differ by country. |
 
 ## Personal overrides
@@ -145,7 +159,7 @@ Overrides sit on top of the shared definitions and only change that user's own v
 
 ## Label-reading rules (for the parser)
 
-Rules 3 and 4 are handled by the parser in `packages/engine/src/parser`. It also pulls out the "Contains:" and "May contain" statements. Rules 1, 2 and 5 are handled by the matcher in `packages/engine/src/matcher`, which also marks every ingredient it can't find as unknown (rule 8). Rules 6 and 7, and the verdicts themselves, come next (build plan step 1.4).
+Rules 3 and 4 are handled by the parser in `packages/engine/src/parser`. It also pulls out the "Contains:" and "May contain" statements. Rules 1, 2 and 5 are handled by the matcher in `packages/engine/src/matcher`, which also marks every ingredient it can't find as unknown (rule 8). The verdicts in `packages/engine/src/judge` apply rules 3, 4, 6 and 8 (see "How a verdict is decided"). Rule 7 is built into the "Spices (US label)" entry; other markets aren't supported yet.
 
 1. **Longest match wins.** "Cocoa butter" isn't butter, "eggplant" isn't egg, and "microbial enzymes" isn't "enzymes". Matching uses whole words, and ignores case, accents, simple plurals and British spellings.
 2. **Qualifiers settle the question:** vegetable, plant-based, soy, sunflower, microbial, non-animal, from algae, from lichen, organic (for cane sugar), beet.
@@ -223,7 +237,7 @@ The everyday entries were picked from real labels:
 - `npm run usda:sample` pulls a random sample of US products from USDA FoodData Central into `data/usda-sample.json`. It needs `USDA_FDC_API_KEY` in `.env`.
 - `npm run coverage:ingredients` runs the sample through the parser and matcher, and ranks what's still unrecognized in `data/ingredient-coverage.csv`.
 
-On the 4,837-product sample from 2026-10-29, 66.9% of products have every ingredient recognized (up from 2.2% before this step), and so are 95.5% of all ingredient mentions. The rest is a long tail; most of it is composite foods like sauces and cookie pieces, which stay Incomplete unless their label lists their sub-ingredients.
+On the 4,837-product sample from 2026-10-29, 64.7% of products have every ingredient recognized (up from 2.2% before this step), and so are 95.2% of all ingredient mentions. The rest is a long tail; most of it is composite foods like sauces and cookie pieces, which stay Incomplete unless their label lists their sub-ingredients.
 
 The source of truth is the ingredient database in [packages/engine/data](../packages/engine/data): `categories.json`, `diets.json`, `ingredients.json`, and `qualifiers.json` (qualifier and descriptor words). The CSV is generated from the ingredients so they're easy to review in Excel.
 

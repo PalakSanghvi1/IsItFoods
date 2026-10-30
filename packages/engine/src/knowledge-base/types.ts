@@ -49,6 +49,11 @@ export interface Ingredient {
    * narrows it: "soy" in "natural flavor (soy)" is an allergen note, not the only source.
    */
   mixture?: boolean;
+  /**
+   * A food made from other ingredients, like cheese or seasoning. When the label lists all its
+   * sub-ingredients, they settle where it may come from. What it always contains still counts.
+   */
+  composite?: boolean;
 }
 
 /** Words on a label that settle where an ingredient comes from, like "soy" in "soy lecithin". */
