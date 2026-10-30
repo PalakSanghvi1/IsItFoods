@@ -1,0 +1,1686 @@
+rank,name,kind,products,example
+1,sauce,leftover,51,TOMATO SAUCE 24% AND SALT
+2,crisp,leftover,42,CRISP RICE
+3,dairy,leftover,29,DAIRY PRODUCT SOURCED CHEESE CULTURE
+4,preservatives,unknown,28,PRESERVATIVES
+5,chips,leftover,21,SEMI-SWEET CHOCOLATE CHIPS
+6,fat,leftover,20,CARNAUBA WAX.â€ ADDS A TRIVIAL AMOUNT OF FAT
+7,flavored,leftover,18,BEEF FLAVORED SEASONING
+8,may,leftover,17,APPLEWOOD SMOKE FLAVOR. MAY CONTAIN SODIUM PHOSPHATE
+9,less,leftover,15,ENRICHED WHEAT FLOUR ' CONTAINS 2% OR LESS OF: PALM OIL
+10,less than,leftover,15,LESS THAN 2% OF: DUTCH COCOA POWDER
+11,mono,leftover,14,MONO-DIGLYCERIDES
+12,crisped,leftover,13,CRISPED RICE
+13,free,leftover,13,NON GMO ALUMINIUM FREE BAKING POWDER
+14,high,leftover,13,HIGH FRUCTOSE
+15,gum,leftover,12,LUCUST BEAN GUM
+16,hatch,leftover,12,SPICES INCLUDING HATCH CHILI PEPPER
+17,mineral nutrients,unknown,12,MINERAL NUTRIENTS
+18,acid,leftover,10,FRUIT ACID
+19,gravy,leftover,10,GRAVY FLAVOR BASE
+20,l,unknown,10,L
+21,mix,leftover,10,GLUTEN-FREE FLOUR MIX
+22,nte,leftover,10,Basted NTE 16% Added Solution* of Water
+23,following,leftover,9,CONTAINS LESS T5HAN 2% OF EACH OF THE FOLLOWING: VEGETABLE SHORTENING
+24,breaded,leftover,8,STARCH AND SALT. BREADED WITH: WHEAT FLOUR
+25,preserved,leftover,8,PRESERVED WITH SODIUM BENZOATE
+26,seasoned,leftover,8,SEASONED COOKED BEEF
+27,stinger,leftover,8,HONEY STINGER
+28,vegetable,leftover,8,APPLES COATED WITH A FOOD GRADE VEGETABLE
+29,an emulsifier,unknown,7,AN EMULSIFIER
+30,cookie,leftover,7,CHOCOLATE COOKIE PIECES
+31,gbi,leftover,7,BACILLUS COAGULANS GBI-30 6086
+32,root,leftover,7,KONJAC ROOT FLOUR
+33,breading set,leftover,6,BREADING SET IN VEGETABLE OIL
+34,candies,leftover,6,ORANGE & BROWN CANDIES
+35,flavored chips,leftover,6,CREAM CHEESE FLAVORED CHIPS
+36,no,leftover,6,NO NITRATES
+37,organic,unknown,6,ORGANIC
+38,organic,leftover,6,ORGANIC RED ROYAL QUINOA
+39,salad,leftover,6,POTATO SALAD SEASONING
+40,spread,leftover,6,SOUR CHERRY SPREAD
+41,swirl,leftover,6,CREAM CHEESE SWIRL
+42,all,leftover,5,ALL NATURAL SEA SALT
+43,candied,leftover,5,CANDIED PECANS
+44,colors,unknown,5,COLORS
+45,crumb,leftover,5,TOASTED WHEAT CRUMB
+46,dressing,leftover,5,ORIENTAL SESAME DRESSING
+47,each,leftover,5,CONTAINS LESS T5HAN 2% OF EACH OF THE FOLLOWING: VEGETABLE SHORTENING
+48,electrolyte,unknown,5,ELECTROLYTE
+49,flamin,leftover,5,FLAMIN' HOT SEASONING
+50,granola,leftover,5,GRANOLA - WHOLE GRAIN ROLLED OATS
+51,live,leftover,5,LIVE AND ACTIVE YOGURT CULTURES
+52,not more than,leftover,5,EXTRACTIVES OF TURMERIC & NOT MORE THAN 2% EACH CALCIUM SILICATE
+53,prebiotic fiber,unknown,5,PREBIOTIC FIBER
+54,prussiate,leftover,5,SALT WITH YELLOW PRUSSIATE OF SODA
+55,puffed,leftover,5,PUFFED RICE
+56,reduced,leftover,5,REDUCED SODIUM SOY SAUCE
+57,s,unknown,5,S
+58,silicoaluminate,leftover,5,EGG YOLK WITH SODIUM SILICOALUMINATE
+59,swimming,leftover,5,BLUE SWIMMING CRAB
+60,ultragrain,unknown,5,ULTRAGRAIN
+61,used,unknown,5,USED
+62,vegetable fiber,unknown,5,VEGETABLE FIBER
+63,vitamins and minerals++,unknown,5,VITAMINS AND MINERALS++
+64,boneless,unknown,4,BONELESS
+65,confection,leftover,4,MILK CONFECTION
+66,cracker,leftover,4,GRAHAM CRACKER BITS
+67,crystallized,leftover,4,CRYSTALLIZED LEMON
+68,di,leftover,4,DI-ALPHA-TOCOPHERYL ACETATE
+69,dihydrogen,leftover,4,DISODIUM DIHYDROGEN PYROPHOSPHATE
+70,drops,leftover,4,BROWNIE MIX AND SEMI-SWEET CHOCOLATE DROPS
+71,emulsifier,unknown,4,EMULSIFIER
+72,imitation,leftover,4,IMITATION CRAB MEAT
+73,lb. lactis,unknown,4,LB. LACTIS
+74,may contain some,unknown,4,MAY CONTAIN SOME
+75,oleoresin capsicum,unknown,4,OLEORESIN CAPSICUM
+76,organic puffed,leftover,4,ORGANIC PUFFED BROWN RICE
+77,partially,leftover,4,PARTIALLY FRIED IN CANOLA OIL
+78,propellant,leftover,4,WATER AND PROPELLANT
+79,ribbon,leftover,4,SALTY CARAMEL RIBBON
+80,selected,leftover,4,SELECTED ORGANIC ITALIAN TOMATOES IN ORGANIC TOMATO PUREE
+81,sp,leftover,4,BIFIDOBACTERIUM SP
+82,strips,leftover,4,FULLY COOKED GRILLED CHICKEN BREAST STRIPS BONELESS SKINLESS
+83,sugared,leftover,4,SUGARED EGG YOLKS
+84,topping,leftover,4,LACTIC ACID STARTER CULTURE. SPICE TOPPING: ROMANO CHEESE
+85,tops,leftover,4,ORGANIC BEET TOPS
+86,turtles,leftover,4,CARAMEL TURTLES
+87,unbleached,unknown,4,UNBLEACHED
+88,vegetarian,leftover,4,VEGETARIAN BEANS
+89,vitamin b,unknown,4,VITAMIN B
+90,vitamins,leftover,4,AMMONIUM BICARBONATE AND VITAMINS
+91,vitamins minerals,leftover,4,VITAMINS/MINERALS: VITAMIN B3
+92,wafer,unknown,4,WAFER
+93,acerola,leftover,3,ACEROLA FRUIT EXTRACT
+94,alessi,leftover,3,ALESSI EXTRA VIRGIN OLIVE OIL
+95,alpha tocpherol,leftover,3,D-ALPHA TOCPHEROL ACETATE
+96,antioxidant,unknown,3,ANTIOXIDANT
+97,applewood,leftover,3,APPLEWOOD SMOKE FLAVOR. MAY CONTAIN SODIUM PHOSPHATE
+98,arabic,leftover,3,ACACIA
+99,bellavitano,leftover,3,BELLAVITANO CHEESE
+100,bones,leftover,3,ORGANIC CHICKEN BONES & FEET
+101,buffalo,leftover,3,BUFFALO WINGS SEASONING
+102,celtic,leftover,3,CELTIC SEA SALT
+103,cereal,leftover,3,CORN CEREAL
+104,citric,unknown,3,CITRIC
+105,classic,leftover,3,CLASSIC HOT WINGS SEASONING
+106,cloride,leftover,3,AMMONIUM CLORIDE
+107,coated,leftover,3,APPLES COATED WITH A FOOD GRADE VEGETABLE
+108,coenzyme q-10,unknown,3,COENZYME Q-10
+109,cold brew,leftover,3,COLD-BREW COFFEE
+110,concord,leftover,3,CONCORD GRAPE CONCENTRATE
+111,crafted,leftover,3,CRAFTED FROM CULTURED MILK
+112,dairy product solids,unknown,3,DAIRY PRODUCT SOLIDS
+113,dough,leftover,3,NIXTAMALIZED CORN DOUGH
+114,edible,leftover,3,EDIBLE SHELLAC
+115,esters,leftover,3,DIACETYL TARTARIC ACID ESTERS OF MONODIGLYCERIDES
+116,fiber,unknown,3,FIBER
+117,flavored drops,leftover,3,GREEK YOGURT FLAVORED DROPS
+118,flow aid,unknown,3,FLOW AID
+119,fractions,leftover,3,PALM FRACTIONS
+120,frisee,unknown,3,FRISEE
+121,genoa,leftover,3,GENOA SALAMI
+122,ghost,leftover,3,GHOST PEPPERS
+123,glazed,leftover,3,VANILLA GLAZED WALNUTS
+124,gluten free,unknown,3,GLUTEN FREE
+125,gmo-free prebiotic vegetable fiber,unknown,3,GMO-FREE PREBIOTIC VEGETABLE FIBER
+126,gorgonzola,leftover,3,GORGONZOLA CHEESE
+127,granular,leftover,3,Granular Cheese
+128,guargum,unknown,3,GUARGUM
+129,hawthorn,unknown,3,HAWTHORN
+130,hearts,leftover,3,BEEF HEARTS
+131,heat,leftover,3,HEAT TREATED WHEAT FLOUR
+132,hersheys,leftover,3,HERSHEY'S COCOA PROCESSED WITH ALKALI
+133,huito,unknown,3,HUITO
+134,infused,leftover,3,INFUSED DRIED RED TART CHERRIES
+135,inverted,leftover,3,INVERTED SUCROSE
+136,ketchup,unknown,3,KETCHUP
+137,key,leftover,3,KEY LIME JUICE CONCENTRATE
+138,l. plantarum,unknown,3,L. PLANTARUM
+139,maraschino,leftover,3,MARASCHINO FLAVOR
+140,mash,leftover,3,CITRUS PEEL MASH
+141,may also,leftover,3,SODIUM NITRITE. MAY ALSO CONTAIN: SMOKE FLAVORING
+142,mini,leftover,3,MINI COCOA CHIPS
+143,mizuna,unknown,3,MIZUNA
+144,non dairy,leftover,3,NON-DAIRY COCOA BUTTER
+145,not from concentrate,unknown,3,NOT FROM CONCENTRATE
+146,ny,leftover,3,NY CHEDDAR CHEESE
+147,occurring,leftover,3,UNCURED PEPPERONI - NO NITRITES OR NITRATES ADDED EXCEPT FOR THOSE NATURALLY OCCURRING IN SEA SALT
+148,ocean mineral electrolyte,unknown,3,OCEAN MINERAL ELECTROLYTE
+149,oil,unknown,3,OIL
+150,organic amla powder,unknown,3,ORGANIC AMLA POWDER
+151,organic sprouted,leftover,3,ORGANIC SPROUTED FLAX
+152,part,leftover,3,PASTEURIZED PART-SKIMMED COW'S MILK
+153,patty,leftover,3,BEEF PATTY
+154,powers,leftover,3,GARLIC AND ONION POWERS
+155,prebrowned,leftover,3,PREBROWNED IN VEGETABLE OIL
+156,processing aid,unknown,3,PROCESSING AID
+157,propellant,unknown,3,PROPELLANT
+158,ranch,leftover,3,RANCH FLAVORING
+159,ranch dressing,leftover,3,AVOCADO RANCH DRESSING
+160,rbgh free,leftover,3,GMO-FREE AND RBGH-FREE WHEY PROTEIN CONCENTRATE
+161,red lake #40,unknown,3,RED LAKE #40
+162,red leaf,unknown,3,RED LEAF
+163,retard oxidation,leftover,3,BHA/BHT IN CORN OIL TO RETARD OXIDATION
+164,rhamnosus,unknown,3,RHAMNOSUS
+165,roast,leftover,3,HONEY ROAST COATING SEASONING
+166,rosehip,unknown,3,ROSEHIP
+167,russet,leftover,3,RUSSET POTATOES
+168,sandwich cookie,leftover,3,CHOCOLATE SANDWICH COOKIE PIECES
+169,sections,leftover,3,CHICKEN WING SECTIONS
+170,silicone,leftover,3,SILICONE DIOXIDE
+171,specks,leftover,3,VANILLA BEAN SPECKS
+172,stabilizers,unknown,3,STABILIZERS
+173,stalk,leftover,3,BROCCOLI STALK
+174,starter,unknown,3,STARTER
+175,sweeteners,unknown,3,SWEETENERS
+176,tatsoi,unknown,3,TATSOI
+177,tortilla,leftover,3,GLUTEN-FREE FLOUR TORTILLA
+178,trehalose,unknown,3,TREHALOSE
+179,typickle,leftover,3,TYPICKLE PICKLE BRINE
+180,usa,unknown,3,USA
+181,vegetal,leftover,3,VEGETAL SHORTENING
+182,vietnam,unknown,3,VIETNAM
+183,whipping,leftover,3,WHIPPING CREAM
+184,wonf,leftover,3,NATURAL FLAVOR WONF
+185,&nbsp,unknown,2,&NBSP
+186,3,unknown,2,3
+187,500mg,leftover,2,GANODERMA LUCIDUM FRUITING BODY AND MYCELIUM BLEND: 500MG
+188,acidic,leftover,2,ACIDIC SODIUM ALUMINUM PHOSPHATE
+189,acidulate,unknown,2,ACIDULATE
+190,adds,leftover,2,CARNAUBA WAX.â€ ADDS A TRIVIAL AMOUNT OF FAT
+191,adobo,leftover,2,CHIPOTLE IN ADOBO
+192,adobo sauce,leftover,2,CHIPOTLE CHILE ADOBO SAUCE
+193,african,leftover,2,AFRICAN SPICES
+194,ahi,leftover,2,AHI TUNA
+195,albacore,leftover,2,ALBACORE TUNA SALAD
+196,alfredo,leftover,2,ALFREDO CHEESE BLEND
+197,all of the following baby whole leaf varieties: green leaf,unknown,2,ALL OF THE FOLLOWING BABY WHOLE LEAF VARIETIES: GREEN LEAF
+198,all of the following baby whole leaf varieties: organic green leaf,unknown,2,ALL OF THE FOLLOWING BABY WHOLE LEAF VARIETIES: ORGANIC GREEN LEAF
+199,alum,leftover,2,AMMONIUM ALUM
+200,angus,leftover,2,ANGUS BEEF
+201,arabic,unknown,2,ARABIC
+202,aroma,leftover,2,NATURAL AROMA OF ONION AND DILL
+203,aromas,unknown,2,AROMAS
+204,as preservatives,unknown,2,AS PRESERVATIVES
+205,ascorbic,leftover,2,ASCORBIC & CITRIC ACID
+206,b,leftover,2,B-CAROTENE AS COLORING
+207,b-12,unknown,2,B-12
+208,balls,leftover,2,RICE BALLS
+209,bamboo,leftover,2,BAMBOO EXTRACT
+210,bar,leftover,2,PUMPKIN BAR
+211,barely,leftover,2,MALTED BARELY FLOUR
+212,barn,leftover,2,BARN EGG WHITE
+213,bicarbonated,leftover,2,SODIUM BICARBONATED
+214,bing,leftover,2,BING CHERRY CONCENTRATE
+215,blackcurrant,unknown,2,BLACKCURRANT
+216,bleached,unknown,2,BLEACHED
+217,boiled,leftover,2,COOKED HARD-BOILED EGG
+218,bottoms,leftover,2,ARTICHOKE BOTTOMS
+219,bovine,unknown,2,BOVINE
+220,brazil,unknown,2,BRAZIL
+221,bread,leftover,2,DARK WHEAT BREAD
+222,bse-free,unknown,2,BSE-FREE
+223,c,leftover,2,INCLUDES F.D.&C. BLUE 1 LAKE
+224,cajun,leftover,2,PEANUTS OIL AND CAJUN SPICES
+225,canada,unknown,2,CANADA
+226,canned,leftover,2,BLUEBERRIES CANNED IN SYRUP
+227,carab,leftover,2,CARAB BEAN
+228,carnuba,leftover,2,CARNUBA WAX
+229,carrageenaan,unknown,2,CARRAGEENAAN
+230,chick,leftover,2,CHICK PEAS
+231,chili's,unknown,2,CHILI'S
+232,chinese,leftover,2,CHINESE EGGPLANTS
+233,chops,leftover,2,BONE-IN PORK CHOPS
+234,cider,unknown,2,CIDER
+235,citirc acid,unknown,2,CITIRC ACID
+236,club,leftover,2,CHEDDAR CLUB CHEESE
+237,cluster,leftover,2,OAT CLUSTER
+238,com,leftover,2,YELLOW COM BICARBONATE
+239,compound,leftover,2,ROASTED BLACK SESAME COMPOUND
+240,concentrate,unknown,2,CONCENTRATE
+241,contains two percent,unknown,2,CONTAINS TWO PERCENT
+242,cracker crumb,leftover,2,GRAHAM CRACKER CRUMB
+243,creme,leftover,2,ORGANIC COCONUT CREME
+244,crispy,leftover,2,RASPBERRY CRISPY
+245,crunch,leftover,2,"""""DUNKERS"""" WHITE CHOCOLATE RICE CRUNCH: WHITE CHOCOLATE"
+246,crystalized,leftover,2,CRYSTALIZED GINGER
+247,cubes,leftover,2,PROVOLONE CHEESE CUBES
+248,cups,leftover,2,PEANUT BUTTER CUPS
+249,curls,leftover,2,NON-GMO DARK CHOCOLATE CURLS
+250,custard,leftover,2,EGG CUSTARD BASE
+251,d-ribose,unknown,2,D-Ribose
+252,de,leftover,2,CHILE DE ARBOL PEPPERS
+253,dehydrated,leftover,2,DEHYDRATED RED AND GREEN BELL PEPPERS
+254,dehydrated bakers,leftover,2,DEHYDRATED BAKER'S CHEESE
+255,delactosed,leftover,2,DELACTOSED SKIM MILK GUAR GUM
+256,delicious,leftover,2,RED DELICIOUS APPLES
+257,deluxe,leftover,2,DELUXE HAM WATER ADDED
+258,diacetyl,leftover,2,DIACETYL TARTARIC ACID ESTERS OF MONODIGLYCERIDES
+259,dietary fiber,unknown,2,DIETARY FIBER
+260,digestive,leftover,2,DIGESTIVE ENZYME BLEND
+261,dried,unknown,2,DRIED
+262,drizzled glazed,leftover,2,DRIZZLED GLAZED CORN
+263,dry,leftover,2,DRY ROASTED UNBLANCHED ALMONDS
+264,english,leftover,2,ENGLISH TOFFEE BAR
+265,enjoy life,leftover,2,ENJOY LIFE CHOCOLATE
+266,enriched,unknown,2,ENRICHED
+267,except,leftover,2,NITRATES ADDED EXCEPT FOR THAT WICH NATURALLY OCCURS IN SEA SALT
+268,finest,leftover,2,OUR REAL TEA STARTS WITH THE FINEST TEA LEAVES AND IS MADE FROM: FILTERED WATER
+269,firming,unknown,2,FIRMING
+270,five,leftover,2,PARSLEY AND FIVE OTHER SPICES
+271,flame broiled,leftover,2,FULLY COOKED FLAME BROILED CHOPPED BEEF STEAK SMOKE FLAVOR ADDED: BEEF
+272,flavored coated,leftover,2,YOGURT FLAVORED COATED RAISINS
+273,flavored ganache,leftover,2,CHOCOLATE FLAVORED GANACHE
+274,foilc acid,unknown,2,FOILC ACID
+275,for anti-foaming,unknown,2,FOR ANTI-FOAMING
+276,for anti-sticking,unknown,2,FOR ANTI-STICKING
+277,fortified,leftover,2,NONFAT DRY MILK FORTIFIED WITH VITAMINS A AND D
+278,free flow agent,unknown,2,FREE FLOW AGENT
+279,fresh pressed,leftover,2,FRESH PRESSED APPLE JUICE
+280,galactooligosaccharides,unknown,2,Galactooligosaccharides
+281,garden,leftover,2,GARDEN TOMATO & BASIL SEASONING
+282,gelatinized,leftover,2,GELATINIZED YELLOW CORN FLOUR
+283,gems,leftover,2,MILK CHOCOLATE GEMS
+284,gg,leftover,2,MICROENCAPSULATED PROBIOTIC LACTOBACILLUS RHAMNOSUS GG
+285,gluco-oligosaccharide,unknown,2,GLUCO-OLIGOSACCHARIDE
+286,glucoronolactone,unknown,2,Glucoronolactone
+287,glucuronolactone,unknown,2,Glucuronolactone
+288,glutinous,leftover,2,GLUTINOUS RICE
+289,glyceryl lacto esters,leftover,2,GLYCERYL-LACTO ESTERS OF FATTY ACIDS
+290,granny smith,leftover,2,GRANNY SMITH APPLES
+291,grass,leftover,2,LEMON GRASS
+292,green oak,unknown,2,GREEN OAK
+293,groats,leftover,2,ORGANIC BUCKWHEAT GROATS
+294,guanabana puree,unknown,2,GUANABANA PUREE
+295,haas,leftover,2,HAAS AVOCADO
+296,hatch valley,leftover,2,ROASTED HATCH VALLEY GREEN CHILES
+297,hcl,leftover,2,PYRIDOXINE HCL
+298,high fat,leftover,2,HIGH-FAT DUTCH PROCESS COCOA PROCESSED WITH POTASSIUM CARBONATE
+299,highly,leftover,2,CAPRYLIC AND CAPRIC ACID TRIGLYCERIDES FROM HIGHLY REFINED COCONUT OIL
+300,hog,leftover,2,FILLED IN HOG CASING
+301,i,leftover,2,MILK I PROTEIN ISOLATE
+302,i u,leftover,2,VITAMIN A PALMITATE AND 400 I.U
+303,idaho,leftover,2,IDAHO POTATOES
+304,if colored,unknown,2,IF COLORED
+305,if seeded,unknown,2,IF SEEDED
+306,is,leftover,2,OUR REAL TEA STARTS WITH THE FINEST TEA LEAVES AND IS MADE FROM: FILTERED WATER
+307,isobutyrate,leftover,2,SUCROSE ACETATE ISOBUTYRATE
+308,jack,leftover,2,JACK CHEESE
+309,juice concentrates,unknown,2,JUICE CONCENTRATES
+310,jurassic,leftover,2,JURASSIC SEA SALT
+311,kernal,leftover,2,PALM KERNAL OIL
+312,lacto esters,leftover,2,GLYCEROL-LACTO ESTERS OF FATTY ACIDS
+313,lactylate,leftover,2,CALCIUM STEAROYL-2-LACTYLATE
+314,leavener,unknown,2,LEAVENER
+315,less than one,leftover,2,CONTAINS LESS THAN ONE AND ONE HALF PERCENT OF SALT
+316,lolla rosa,unknown,2,LOLLA ROSA
+317,m,leftover,2,m-Inositol
+318,maasdam,leftover,2,MAASDAM CHEESE
+319,mache,unknown,2,MACHE
+320,margarine,leftover,2,PALM SOY OIL MARGARINE
+321,mechanically tenderized,leftover,2,MECHANICALLY TENDERIZED WITH UP TO 30% ADDED SOLUTION OF WATER
+322,micellar,leftover,2,MICELLAR CASEIN
+323,microencapsulated,leftover,2,MICROENCAPSULATED PROBIOTIC LACTOBACILLUS RHAMNOSUS GG
+324,min,leftover,2,FISH-MIN 70%
+325,mixed triglycerides,unknown,2,MIXED TRIGLYCERIDES
+326,mocha,leftover,2,WHITE CHOCOLATE MOCHA
+327,mollusks,unknown,2,MOLLUSKS
+328,mon,leftover,2,MON & DIGLYCERIDES
+329,mono diester of fats,unknown,2,MONO DIESTER OF FATS
+330,montmorency,leftover,2,MONTMORENCY CHERRY CONCENTRATE
+331,mortierella alpina oil,unknown,2,Mortierella Alpina Oil
+332,mountain,leftover,2,MOUNTAIN SPRING WATER
+333,must,leftover,2,MUST OF GRAPE
+334,no additives,unknown,2,NO ADDITIVES
+335,non-nutritive sweetener,unknown,2,NON-NUTRITIVE SWEETENER
+336,non-sticking agent,unknown,2,NON-STICKING AGENT
+337,not,leftover,2,NOT FROM MILK
+338,oleoresin,unknown,2,OLEORESIN
+339,on,leftover,2,SPICE EXTRACTIVES ON A DEXTROSE CARRIER
+340,one half percent,leftover,2,CONTAINS LESS THAN ONE AND ONE HALF PERCENT OF SALT
+341,organic argan oil,unknown,2,ORGANIC ARGAN OIL
+342,organic frisee,unknown,2,ORGANIC FRISEE
+343,organic green oak,unknown,2,ORGANIC GREEN OAK
+344,organic lolla rosa,unknown,2,ORGANIC LOLLA ROSA
+345,organic mache,unknown,2,ORGANIC MACHE
+346,organic mizuna,unknown,2,ORGANIC MIZUNA
+347,organic monkfruit,leftover,2,ORGANIC MONKFRUIT EXTRACT
+348,organic pasteurized low-moisture,unknown,2,ORGANIC PASTEURIZED LOW-MOISTURE
+349,organic peruvian,leftover,2,RAW & ORGANIC PERUVIAN MACA ROOT
+350,organic red leaf,unknown,2,ORGANIC RED LEAF
+351,organic red oak,unknown,2,ORGANIC RED OAK
+352,organic tango,unknown,2,ORGANIC TANGO
+353,organic tatsoi,unknown,2,ORGANIC TATSOI
+354,our,leftover,2,OUR REAL TEA STARTS WITH THE FINEST TEA LEAVES AND IS MADE FROM: FILTERED WATER
+355,our own special,leftover,2,OUR OWN SPECIAL BLEND OF SPICES
+356,pacific whiting,unknown,2,PACIFIC WHITING
+357,paracasei,unknown,2,Paracasei
+358,pasilla,leftover,2,MEXICAN PASILLA CHILI
+359,pastry,leftover,2,PASTRY FLOUR
+360,per quart,leftover,2,VITAMIN D3 ADDED PER QUART
+361,picante,leftover,2,PICANTE PROVOLONE CHEESE
+362,pickling,leftover,2,PICKLING SPICE
+363,plantarum,unknown,2,Plantarum
+364,pleoticus muelleri,unknown,2,PLEOTICUS MUELLERI
+365,polyglycerol polyricinoleic acid,leftover,2,SOY LECITHIN & POLYGLYCEROL POLYRICINOLEIC ACID
+366,polyoxyethylene sorbitan monooleate,unknown,2,POLYOXYETHYLENE SORBITAN MONOOLEATE
+367,portunus haanii,unknown,2,PORTUNUS HAANII
+368,pot roast dices,leftover,2,FULLY COOKED SEASONED ANGUS BEEF POT ROAST DICES AND MODIFIED FOOD STARCH PRODUCT CARAMEL COLOR ADDED
+369,powder,unknown,2,POWDER
+370,pre,leftover,2,PRE-COOKED YELLOW CORN MEAL
+371,prefried,leftover,2,PREFRIED IN VEGETABLE OIL
+372,preservatives added,unknown,2,PRESERVATIVES ADDED
+373,prickly,leftover,2,PRICKLY PEAR PUREE
+374,product,unknown,2,PRODUCT
+375,punch,leftover,2,NATURAL FRUIT PUNCH FLAVOR WITH OTHER NATURAL FLAVORS
+376,quartered,leftover,2,QUARTERED ARTICHOKE HEARTS
+377,rainforest alliance certified,unknown,2,RAINFOREST ALLIANCE CERTIFIED
+378,raw,unknown,2,RAW
+379,raw & organic peruvian lucuma,unknown,2,RAW & ORGANIC PERUVIAN LUCUMA
+380,rebaudiana,leftover,2,STEVIA REBAUDIANA LEAF EXTRACT
+381,red dye #40,unknown,2,RED DYE #40
+382,red oak,unknown,2,RED OAK
+383,refiners,leftover,2,REFINERS MOLASSES
+384,refinery syrup,unknown,2,REFINERY SYRUP
+385,regular,leftover,2,INGREDIENTS NOT IN REGULAR CHEDDAR CHEESE
+386,relish,leftover,2,DILL PICKLE RELISH
+387,rigate,leftover,2,COOKED PENNE RIGATE
+388,rock,leftover,2,ROCK SALT
+389,rose hip,unknown,2,ROSE HIP
+390,rowanberry,leftover,2,ROWANBERRY EXTRACT
+391,rub,leftover,2,SAUCE AND SEASONING RUB
+392,s,leftover,2,POTASSIUM SORBATE AND SODIUM BENZOATE ADDED A S PRESERVATIVES
+393,sal,leftover,2,SAL BUTTER
+394,savory,leftover,2,SAVORY CHICKEN SEASONING
+395,savory,unknown,2,SAVORY
+396,schizochytrium,unknown,2,Schizochytrium
+397,sea sat,unknown,2,SEA SAT
+398,seasalt,unknown,2,SEASALT
+399,seasoned angus,leftover,2,FULLY COOKED SEASONED ANGUS BEEF POT ROAST DICES AND MODIFIED FOOD STARCH PRODUCT CARAMEL COLOR ADDED
+400,semisweet,leftover,2,SEMISWEET DARK CHOCOLATE
+401,shell,leftover,2,SHELL CALCIUM
+402,shitake,leftover,2,SHITAKE MUSHROOMS
+403,short chain,leftover,2,SHORT-CHAIN FRUCTOOLIGOSACCHARIDES
+404,skipjack,leftover,2,SKIPJACK TUNA
+405,smoothie,leftover,2,HONEY STINGER FRUIT SMOOTHIE BLEND
+406,soft,leftover,2,SOFT RED WINTER WHEAT FLOUR
+407,special,leftover,2,SPECIAL BLEND OF HERBS & SPICES
+408,spirit,leftover,2,SPIRIT VINEGAR
+409,spp,leftover,2,Bifidobacterium Spp
+410,sprayed,leftover,2,SPRAYED WITH POTASSIUM SORBATE TO IMPROVED QUALITY
+411,sprouted,leftover,2,SPROUTED ORGANIC WHOLE GRAIN WHITE WHEAT
+412,sriracha sauce,leftover,2,HONEY SRIRACHA SAUCE
+413,stabilize,leftover,2,SALT AND FERROUS GLUCONATE ADDED TO STABILIZE COLOR
+414,starter,leftover,2,LACTIC ACID STARTER CONCENTRATE
+415,starter distillate,unknown,2,STARTER DISTILLATE
+416,starts,leftover,2,OUR REAL TEA STARTS WITH THE FINEST TEA LEAVES AND IS MADE FROM: FILTERED WATER
+417,stearoyl,leftover,2,CALCIUM STEAROYL-2-LACTYLATE
+418,style,leftover,2,PASTEURIZED PROCESS SMOKED GOUDA STYLE CHEESE
+419,sulfer,leftover,2,SULFER DIOXIDE
+420,summer,leftover,2,SUMMER BLACK TRUFFLE
+421,syrup,unknown,2,SYRUP
+422,tabasco,leftover,2,RED PEPPERS AND TABASCO PEPPERS
+423,tahitian,leftover,2,TAHITIAN VANILLA EXTRACT CINNAMON
+424,tails,leftover,2,SHRIMP TAILS : SHRIMP
+425,tango,unknown,2,TANGO
+426,tcp,unknown,2,TCP
+427,tempura,leftover,2,TEMPURA WHITE MEAT CHICKEN FRITTER
+428,tenderized,leftover,2,TENDERIZED WITH PAPAIN
+429,thai,leftover,2,THAI JASMINE WHITE RICE
+430,than standard,leftover,2,OTHER THAN STANDARD WINE XANTHAN GUM
+431,three,leftover,2,THREE CHEESES
+432,through steam distillation,leftover,2,PURIFIED WATER THROUGH STEAM DISTILLATION
+433,to16,leftover,2,Basted with up to16% Added Solution of Water
+434,triglycerides,unknown,2,TRIGLYCERIDES
+435,triple,leftover,2,TRIPLE FILTERED REVERSE OSMOSIS AERATED WATER
+436,trivial amount,leftover,2,CARNAUBA WAX.â€ ADDS A TRIVIAL AMOUNT OF FAT
+437,tuber aestivum,unknown,2,TUBER AESTIVUM
+438,two percent,leftover,2,CONTAINS TWO PERCENT OR LESS OF SALT
+439,uht,leftover,2,GRADE A UHT REDUCED FAT MILK
+440,unblanched,leftover,2,DRY ROASTED UNBLANCHED ALMONDS
+441,unfiltered,leftover,2,UNFILTERED EXTRA VIRGIN OLIVE OIL
+442,unmodified,leftover,2,UNMODIFIED POTATO STARCH
+443,unsulphured,leftover,2,unsulphured molasses
+444,using,leftover,2,PREMIUM BREWED ROOIBOS AND CHAMOMILE TEAS USING FILTERED WATER
+445,vanila,unknown,2,VANILA
+446,vitamina palmitate,leftover,2,CARRAGEENAN AND VITAMINA PALMITATE
+447,waffles,leftover,2,CHICKEN & WAFFLES SEASONING
+448,wholegrain,leftover,2,WHOLEGRAIN WHEAT FLOUR INCLUDING GERM
+449,wood,leftover,2,FILTERED WOOD SMOKE SAUCE INGREDIENTS: WATER
+450,x000d,leftover,2,MONO- AND DIGLYCERIDES._x000D_CONTAINS: EGGS
+451,xantham gum,leftover,2,XANTHAM GUM AND ARTIFICIAL FLAVOR
+452,xantham gum,unknown,2,XANTHAM GUM
+453,xylo-oligosaccharide,unknown,2,XYLO-OLIGOSACCHARIDE
+454,yambean,unknown,2,YAMBEAN
+455,yellow,unknown,2,YELLOW
+456,yellow lake #5,unknown,2,YELLOW LAKE #5
+457,"""aceto balsamico di modena igp""",unknown,1,"""ACETO BALSAMICO DI MODENA IGP"""
+458,& c,unknown,1,& C
+459,0,unknown,1,0
+460,000 i.u,unknown,1,000 I.U
+461,000 iu,unknown,1,000 IU
+462,1,unknown,1,1
+463,150d,leftover,1,CARAMEL 150D
+464,27% minimum,unknown,1,27% MINIMUM
+465,295,unknown,1,295
+466,4-dihydroxyphenyl,unknown,1,4-DIHYDROXYPHENYL
+467,5,unknown,1,5
+468,6225-103,unknown,1,6225-103
+469,6285-106,unknown,1,6285-106
+470,7-trihydroxy-4h-chromen-4-one,unknown,1,7-TRIHYDROXY-4H-CHROMEN-4-ONE
+471,a mlk derivative,unknown,1,A MLK DERIVATIVE
+472,a natural gum to hold emulsion,unknown,1,A NATURAL GUM TO HOLD EMULSION
+473,a preservative,unknown,1,A PRESERVATIVE
+474,abodo sauce,leftover,1,CHIPOTLE PEPPERS IN ABODO SAUCE
+475,acea ulfame,leftover,1,ACEÅULFAME POTASSIUM
+476,acerola,unknown,1,ACEROLA
+477,acerola juice,unknown,1,ACEROLA JUICE
+478,acheta domesticus,unknown,1,ACHETA DOMESTICUS
+479,acid pryophosphate,leftover,1,SODIUM ACID PRYOPHOSPHATE
+480,acid pyrophophate,leftover,1,SODIUM ACID PYROPHOPHATE
+481,acidifier,unknown,1,ACIDIFIER
+482,acidity,unknown,1,ACIDITY
+483,acidity,leftover,1,RED WINE VINEGAR DILUTED WITH WATER TO 5% ACIDITY AND POTASSIUM META BISULFITE
+484,acidulant,unknown,1,ACIDULANT
+485,activated charcoal,unknown,1,ACTIVATED CHARCOAL
+486,add,unknown,1,ADD
+487,added,unknown,1,ADDED
+488,added color,unknown,1,ADDED COLOR
+489,added for clarity,unknown,1,ADDED FOR CLARITY
+490,added for freshness,unknown,1,ADDED FOR FRESHNESS
+491,added for improved baking,unknown,1,ADDED FOR IMPROVED BAKING
+492,additive,leftover,1,CONTAINS MALTED BARLEY FLOUR AS A NATURAL ENZYME ADDITIVE
+493,adds an insignificant amount of fat,unknown,1,ADDS AN INSIGNIFICANT AMOUNT OF FAT
+494,adobo fresco,unknown,1,ADOBO FRESCO
+495,african birds eye,leftover,1,AFRICAN BIRD'S EYE CHILLI
+496,agaricus bisporus,unknown,1,AGARICUS BISPORUS
+497,aged over 120 days,unknown,1,AGED OVER 120 DAYS
+498,aged over 60 days,unknown,1,AGED OVER 60 DAYS
+499,airheads bites,leftover,1,AIRHEADS BITES - SUGAR
+500,airheads mini bars,leftover,1,AIRHEADS MINI BARS - SUGAR
+501,airheads pops,leftover,1,AIRHEADS POPS - SUGAR
+502,airheads xtremes bites,leftover,1,AIRHEADS XTREMES BITES - SUGAR
+503,aji,leftover,1,AJI PEPPERS
+504,aji amarillo,leftover,1,AJI AMARILLO CHILI PEPPER
+505,albacore,unknown,1,ALBACORE
+506,alfalfa,unknown,1,ALFALFA
+507,alfredo sauce,leftover,1,ALFREDO SAUCE FLAVOR
+508,alkalized,unknown,1,ALKALIZED
+509,all natural* *minimally processed,unknown,1,ALL NATURAL* *MINIMALLY PROCESSED
+510,allyl isothiocyanate,unknown,1,ALLYL ISOTHIOCYANATE
+511,almandine,leftover,1,CITRUS HERB SAUCE AND ALMANDINE
+512,almmonds,unknown,1,ALMMONDS
+513,aloe vera juice,unknown,1,ALOE VERA JUICE
+514,alpha glyceryl phosphoryl,leftover,1,ALPHA-GLYCERYL PHOSPHORYL CHOLINE
+515,alpha tacopherol,leftover,1,ALPHA-TACOPHEROL ACETATE
+516,alphatocopheryl,leftover,1,DL-ALPHATOCOPHERYL ACETATE
+517,alternative,leftover,1,VEGAN GOURMENT MOZZARELLA CHEESE ALTERNATIVE
+518,amaretto,leftover,1,NATURAL AND ARTIFICIAL AMARETTO FLAVOR
+519,amber,leftover,1,LIGHT AMBER HONEY
+520,aminos,leftover,1,COCONUT AMINOS
+521,amla,leftover,1,AMLA FRUIT EXTRACT
+522,amonium,leftover,1,AMONIUM BICARBONATE
+523,an,unknown,1,AN
+524,an anti caking agent,unknown,1,AN ANTI CAKING AGENT
+525,an anti-foam agent,unknown,1,AN ANTI-FOAM AGENT
+526,an emulsfier,unknown,1,AN EMULSFIER
+527,anatto,leftover,1,ANATTO EXTRACT
+528,angus chuck pattie,unknown,1,Angus Chuck Pattie
+529,anistar,unknown,1,ANISTAR
+530,annato,unknown,1,ANNATO
+531,annotto,leftover,1,ANNOTTO AND PURPLE CARROT JUICE
+532,anthograin,leftover,1,ANTHOGRAIN WHEAT
+533,anti caking agent e341,unknown,1,ANTI CAKING AGENT E341
+534,anti foaming agent,unknown,1,ANTI FOAMING AGENT
+535,anti-foaming,unknown,1,ANTI-FOAMING
+536,anticaking agents,unknown,1,ANTICAKING AGENTS
+537,antimicrobial,leftover,1,NATAMYCIN AS AN ANTIMICROBIAL
+538,antioxidant 220,unknown,1,ANTIOXIDANT 220
+539,antioxidantcontains,leftover,1,ANTIOXIDANTCONTAINS SULFITES
+540,antoxidant,unknown,1,ANTOXIDANT
+541,apocarotenol,unknown,1,APOCAROTENOL
+542,approximately,leftover,1,EACH BAG CONTAINS APPROXIMATELY 1/2 CUP STRAWBERRIES
+543,are not,leftover,1,THESE SOYBEANS ARE NOT FROM GENETICALLY MODIFIED ORGANISMS
+544,are polyhydric,leftover,1,MALTITOL AND SORBITOL ARE POLYHYDRIC ALCOHOLS THAT METABOLIZE SLOWER THAN SUGAR
+545,argentina,unknown,1,ARGENTINA
+546,argentinian,leftover,1,ARGENTINIAN RED SHRIMP
+547,arils,leftover,1,POMEGRANATE ARILS
+548,aromatic,leftover,1,A SPECIAL BLEND OF AROMATIC HERBS AND SPICES
+549,arriba nacional,leftover,1,ARRIBA NACIONAL CACAO PASTE
+550,artifical,leftover,1,ARTIFICAL FLAVOR
+551,artigiano,leftover,1,ARTIGIANO CHEESE
+552,artisan,leftover,1,ARTISAN WHEAT FLOUR
+553,as a anti caking agent,unknown,1,AS A ANTI CAKING AGENT
+554,as a preservative,unknown,1,AS A PRESERVATIVE
+555,ascorbic,unknown,1,ASCORBIC
+556,ascorbic aid,leftover,1,ASCORBIC AID ADDED AS A DOUGH CONDITIONER
+557,ashwaganda,leftover,1,ASHWAGANDA EXTRACT
+558,asoopeicado gumarabic,unknown,1,ASOOPEICADO GUMARABIC
+559,asorbic acid,unknown,1,ASORBIC ACID
+560,aspartate,leftover,1,ZINC ASPARTATE
+561,aspergillus flavus oryzae,leftover,1,PROTEOLYTIC ENZYME DERIVED FROM ASPERGILLUS FLAVUS ORYZAE AND FROM PAPAYA
+562,aspergillus oryzaed,unknown,1,ASPERGILLUS ORYZAED
+563,astragalus propinquus 1000mg,unknown,1,ASTRAGALUS PROPINQUUS 1000MG
+564,attached,leftover,1,PORK FAT WITH ATTACHED SKIN
+565,aurantium,leftover,1,CITRUS AURANTIUM
+566,b-1,unknown,1,B-1
+567,b-2,unknown,1,B-2
+568,b-6,unknown,1,B-6
+569,b-glucan,unknown,1,B-GLUCAN
+570,b.h.t,unknown,1,B.H.T
+571,bacillus coagulus,leftover,1,PROBIOTIC BACILLUS COAGULUS
+572,bag,leftover,1,CHEETOS FLAMIN HOT BAG OF BONES CHEESE FLAVORED SNACKS - ENRICHED CORN MEAL
+573,bakers,leftover,1,BAKER'S POTATOES
+574,baking,unknown,1,BAKING
+575,baking,leftover,1,BAKING GLAZE
+576,bark,leftover,1,CINNAMON BARK
+577,bath,leftover,1,PACKED IN A LIGHT SEA SALT BATH
+578,battered,leftover,1,BATTERED WITH WATER
+579,bayley hazen,leftover,1,BAYLEY HAZEN BLUE CHEESE
+580,be,unknown,1,BE
+581,beast,leftover,1,CHICKEN BEAST
+582,bee,leftover,1,PURE BEE HONEY WITH COMB
+583,belgian,leftover,1,BELGIAN CHOCOLATE CHIPS
+584,belvoir,leftover,1,CARBONATED BELVOIR SPRING WATER
+585,bens gourmet,leftover,1,BEN'S GOURMET CHILI SPICE BLEND
+586,benzaldehyde,unknown,1,BENZALDEHYDE
+587,bermuda,leftover,1,BERMUDA HONEY
+588,besti,leftover,1,BESTI MONK FRUIT ALLULOSE BLEND
+589,betapower betaine anhydrous,unknown,1,BETAPOWER BETAINE ANHYDROUS
+590,better,leftover,1,NATURAL BETTER FLAVOR
+591,beverage,leftover,1,SOY BEVERAGE
+592,beyond,leftover,1,PLANT BASED BEYOND BEEF
+593,bezdate,leftover,1,SODIUM BEZDATE AND POTASSIUM SORBATE PRESERVATIVES
+594,bifidum,unknown,1,BIFIDUM
+595,binder,leftover,1,SEASONED COOKED BEEF STEAK AND BINDER PRODUCT
+596,birch,leftover,1,BIRCH XYLITOL
+597,bitamin,leftover,1,BITAMIN B1
+598,bitarate,leftover,1,CHOLINE BITARATE
+599,bites,leftover,1,FULLY COOKED PORK SAUSAGE BITES
+600,bitter,leftover,1,BITTER CHOCOLATE
+601,black peeper,unknown,1,BLACK PEEPER
+602,blarney,leftover,1,DUBLINER AND BLARNEY CHEESE
+603,blended,leftover,1,BLENDED TEA
+604,bleu,leftover,1,BLEU CHEESE
+605,blue mallow flowers,unknown,1,BLUE MALLOW FLOWERS
+606,blue1,unknown,1,BLUE1
+607,bluebird,leftover,1,BLUEBIRD GRAIN ORGANIC GRAIN EMMER FARRO
+608,bnf,leftover,1,BNF RAW KOMBUCHA
+609,bock,leftover,1,BOCK BEER
+610,borubon,leftover,1,BORUBON VANILLA POD
+611,botija,leftover,1,BLACK BOTIJA OLIVES
+612,brand,leftover,1,ORGANIC WHOLE GRAIN KAMUT BRAND WHEAT FLAKES
+613,bread base,unknown,1,BREAD BASE
+614,bread mix,leftover,1,CORN BREAD MIX
+615,brioche bun,leftover,1,EGG BRIOCHE BUN
+616,brioche crouton,leftover,1,DILL PICKLE BRIOCHE CROUTON CRUMBLE
+617,brisket,leftover,1,BISON BRISKET
+618,brittle,leftover,1,PEANUT BRITTLE
+619,brownie batter,leftover,1,NATURAL AND ARTIFICIAL BROWNIE BATTER FLAVORS
+620,brownie crumbs,leftover,1,CHOCOLATE BROWNIE CRUMBS
+621,brownie mix,leftover,1,BROWNIE MIX AND SEMI-SWEET CHOCOLATE DROPS
+622,buds,leftover,1,BUTTER BUDS
+623,buffered,leftover,1,BUFFERED LACTIC ACID
+624,burgundy,leftover,1,SHERRY & BURGUNDY WINES
+625,burrito,leftover,1,BURRITO SEASONING
+626,buttercream,unknown,1,BUTTERCREAM
+627,buttercrunch,leftover,1,BUTTERCRUNCH TOFFEE WITH ALMONDS - INGREDIENTS: SUGAR
+628,butterfly,leftover,1,BUTTERFLY PEA FLOWERS
+629,butteroil,unknown,1,BUTTEROIL
+630,butylated hydroxyl anisole,unknown,1,BUTYLATED HYDROXYL ANISOLE
+631,butylric,leftover,1,BUTYLRIC FLAVOR
+632,c,unknown,1,C
+633,cabernet,leftover,1,CABERNET WINE
+634,cabernet sauvignon grave del friuli doc,leftover,1,WINE VINEGAR MADE FROM CABERNET SAUVIGNON GRAVE DEL FRIULI DOC WINE
+635,cactus,unknown,1,CACTUS
+636,cageinate,leftover,1,SODIUM CAGEINATE
+637,cairnspring mills,leftover,1,CAIRNSPRING MILLS WHEAT FLOUR
+638,cake,leftover,1,ENRICHED CAKE FLOUR
+639,calabrian,leftover,1,CALABRIAN HOT CHILI PEPPERS
+640,calamata,leftover,1,CALAMATA OLIVES
+641,canadian,leftover,1,SEMOLINA FROM CANADIAN DURUM WHEAT
+642,cancla,leftover,1,CANCLA AND PALM OIL
+643,cane mill,leftover,1,CANE MILL MOLASSES
+644,cannabidiol,unknown,1,CANNABIDIOL
+645,canthaxanthin,unknown,1,CANTHAXANTHIN
+646,capric acid triglycerides,leftover,1,CAPRYLIC AND CAPRIC ACID TRIGLYCERIDES FROM HIGHLY REFINED COCONUT OIL
+647,capric/caprylic triglycerides,unknown,1,CAPRIC/CAPRYLIC TRIGLYCERIDES
+648,caprylic,leftover,1,CAPRYLIC AND CAPRIC ACID TRIGLYCERIDES FROM HIGHLY REFINED COCONUT OIL
+649,caprylic triglyceride,unknown,1,CAPRYLIC TRIGLYCERIDE
+650,capsicum,leftover,1,EXTRACT OF CAPSICUM
+651,capsicum,unknown,1,CAPSICUM
+652,capsicum frutescens,unknown,1,CAPSICUM FRUTESCENS
+653,carn,leftover,1,MODIFIED CARN STARCH
+654,carnosyn beta,leftover,1,CARNOSYN BETA-ALANINE
+655,carom seed,unknown,1,CAROM SEED
+656,carrageeman,unknown,1,CARRAGEEMAN
+657,carrageen,unknown,1,CARRAGEEN
+658,carragenan,unknown,1,CARRAGENAN
+659,cascabel,unknown,1,CASCABEL
+660,catsup,leftover,1,CATSUP SEASONING
+661,caynne,leftover,1,CAYNNE PEPPER
+662,cellullose gum,unknown,1,CELLULLOSE GUM
+663,centers,leftover,1,CARAMEL CENTERS
+664,ceram,leftover,1,PASTEURIZED MILK AND CERAM
+665,cernel,leftover,1,PALM CERNEL OIL
+666,certified chemical free,unknown,1,CERTIFIED CHEMICAL FREE
+667,certified organic,unknown,1,CERTIFIED ORGANIC
+668,ceylon,leftover,1,PURE CEYLON BLACK TEA
+669,champignon,leftover,1,CHAMPIGNON MUSHROOMS 65%
+670,charcoal,unknown,1,CHARCOAL
+671,chargrilled,leftover,1,FULLY COOKED CHARGRILLED CHICKEN BREAST FILLET STRIPS WITH RIB MEAT
+672,cheerios,leftover,1,Vitamin D3.Apple Cinnamon Cheerios Ingredients: Whole Grain Oats
+673,cheeseburger,leftover,1,CHEESEBURGER SEASONING
+674,cheesecake,leftover,1,NATURAL CHEESECAKE FLAVOR
+675,cheetos bag,leftover,1,CHEETOS BAG OF BONES WHITE CHEDDAR CHEESE FLAVORED SNACKS - ENRICHED CORN MEAL
+676,cheetos flamin,leftover,1,CHEETOS FLAMIN HOT BAG OF BONES CHEESE FLAVORED SNACKS - ENRICHED CORN MEAL
+677,chianti,leftover,1,WINE VINEGAR MADE FROM CHIANTI WINE
+678,chilaca,leftover,1,CHILACA PEPPERS
+679,china,unknown,1,CHINA
+680,chlorhydrate,leftover,1,PYRIDOXINE CHLORHYDRATE
+681,choco,leftover,1,WHITE CHOCO MINT RIPPLE
+682,chocolatey covered praline,leftover,1,CHOCOLATEY COVERED PRALINE COCONUT
+683,chopped,unknown,1,CHOPPED
+684,chopped and formed,unknown,1,Chopped and Formed
+685,cider,leftover,1,SWEET CIDER CONCENTRATE AND SPICES
+686,cider and white,unknown,1,CIDER AND WHITE
+687,cider flavored,leftover,1,CIDER FLAVORED VINEGAR
+688,cinamon,unknown,1,CINAMON
+689,citizen cider,leftover,1,CITIZEN CIDER HARD APPLE CIDER
+690,citrae,leftover,1,SODIUM CITRAE
+691,citrci acid,unknown,1,CITRCI ACID
+692,citric,leftover,1,CITRIC AND LACTIC ACIDS
+693,class 1,unknown,1,CLASS 1
+694,clear,leftover,1,PAR-FRIED WITH CLEAR LIQUID FRYING SHORTENING
+695,cmc gum,unknown,1,CMC GUM
+696,coagulates,unknown,1,COAGULATES
+697,coated granola,leftover,1,CHOCOLATE COATED GRANOLA
+698,coca,leftover,1,COCA BUTTER
+699,coenzyme q10,unknown,1,COENZYME Q10
+700,cohnii oil,unknown,1,Cohnii Oil
+701,cold,leftover,1,COLD BREWED TEA
+702,cold extracted,leftover,1,ORGANIC 100% ITALIAN COLD EXTRACTED EXTRA VIRGIN OLIVE OIL
+703,cold press peace,leftover,1,COLD PRESS PEACE COFFEE
+704,colombian,leftover,1,COLOMBIAN COFFEE EXTRACT
+705,color retention,unknown,1,COLOR RETENTION
+706,colored with activated charcoal,unknown,1,COLORED WITH ACTIVATED CHARCOAL
+707,colori,leftover,1,FOR COLORI PRESERVATIVE CALCIUM DISODIUM EDTAL
+708,colort,leftover,1,ANNATTO AND TURMERIC EXTRACTIVES COLORT
+709,colusari,leftover,1,COLUSARI RED RICE
+710,comb,leftover,1,PURE BEE HONEY WITH COMB
+711,compost cookie,leftover,1,COMPOST COOKIE - ENRICHED FLOUR
+712,concentrate 5%,unknown,1,CONCENTRATE 5%
+713,concentrated,unknown,1,CONCENTRATED
+714,concentrated grapemust,unknown,1,CONCENTRATED GRAPEMUST
+715,condiments,leftover,1,ASAFOETIDA & CONDIMENTS
+716,conditioner,unknown,1,CONDITIONER
+717,confectioner's gaze,unknown,1,CONFECTIONER'S GAZE
+718,confectionery,leftover,1,CONFECTIONERY SHELLAC
+719,confetti,leftover,1,CONFETTI - UNBLEACHED ENRICHED FLOUR
+720,conrstarch,unknown,1,CONRSTARCH
+721,conservatives,leftover,1,POTASSIUM SORBATE AS CONSERVATIVES
+722,contain 2%,unknown,1,CONTAIN 2%
+723,contains mil,unknown,1,CONTAINS MIL
+724,contains no artificial ingredients,unknown,1,CONTAINS NO ARTIFICIAL INGREDIENTS
+725,cook,leftover,1,QUICK COOK OATS
+726,cooked must,unknown,1,COOKED MUST
+727,cookie crumb,leftover,1,CHOCOLATE COOKIE CRUMB
+728,cookie dough,leftover,1,CHOCOLATE CHIP COOKIE DOUGH
+729,cookie ripple,leftover,1,CHOCOLATE COOKIE RIPPLE
+730,coq10,unknown,1,COQ10
+731,cornflake,leftover,1,CANDY CANE CHOCOLATE CHIP CORNFLAKE - ENRICHED FLOUR
+732,cornflake choc chip marsh,leftover,1,CORNFLAKE CHOC. CHIP MARSH. - ENRICHED FLOUR
+733,cornflour,unknown,1,CORNFLOUR
+734,cornflowers,leftover,1,HIBISCUS CORNFLOWERS. BLUEBERRIES
+735,corr,unknown,1,CORR
+736,costa rica,unknown,1,COSTA RICA
+737,cottenseed oil,unknown,1,COTTENSEED OIL
+738,cotton candy,leftover,1,COTTON CANDY FLAVOR
+739,cotton seed oil,unknown,1,COTTON SEED OIL
+740,covered mini marshmallows,leftover,1,MILK CHOCOLATE COVERED MINI MARSHMALLOWS
+741,crafted form,leftover,1,CRAFTED FORM CULTURED MILK
+742,cremoris,unknown,1,CREMORIS
+743,crescents,leftover,1,CHILI CRESCENTS
+744,crisped cereals,leftover,1,CRISPED CEREALS WHEAT FLOUR SUGAR
+745,crocant,leftover,1,ALMOND CROCANT
+746,cross flow micro,leftover,1,CROSS FLOW MICRO FILTERED WHEY PROTEIN ISOLATE
+747,crostini,leftover,1,WHOLE WHEAT CROSTINI
+748,crouton,leftover,1,DILL PICKLE CROUTON CRUMBLE
+749,crunchlet,leftover,1,APPLE CINNAMON CRUNCHLET
+750,crush,leftover,1,GRAPE CRUSH CONCENTRATE
+751,crust,leftover,1,GRAHAM CRUST
+752,crystals,leftover,1,ORGANIC HONEY CRYSTALS
+753,cuban press,leftover,1,CUBAN PRESS SEASONING
+754,cubanelle,leftover,1,CUBANELLE PEPPER
+755,cubed,leftover,1,CUBED BEEF STEAK
+756,cummin,unknown,1,CUMMIN
+757,cummin seed,unknown,1,CUMMIN SEED
+758,cural,leftover,1,CURAL FLAVOR
+759,custom,leftover,1,CUSTOM PROBIOTIC BLEND
+760,cut,leftover,1,ORGANIC SUPER SWEET CUT CORN
+761,cutlets,leftover,1,GRILLED CHICKEN CUTLETS
+762,cyancobalamin,unknown,1,CYANCOBALAMIN
+763,cyanocobalamint,unknown,1,CYANOCOBALAMINT
+764,cycanocobalamin,unknown,1,CYCANOCOBALAMIN
+765,cyclodextrin,unknown,1,CYCLODEXTRIN
+766,d-glucuronolactone,unknown,1,D-GLUCURONOLACTONE
+767,d.tocopherlol,unknown,1,D.TOCOPHERLOL
+768,dairy alternative,leftover,1,ORGANIC BROWN RICE DAIRY ALTERNATIVE
+769,de ionized,leftover,1,DE-IONIZED WATER
+770,decor,leftover,1,CHOCOLATE DECOR
+771,deepsea,leftover,1,PASTEURIZED RED DEEPSEA CRAB MEAT
+772,dehydrated nopal,leftover,1,DEHYDRATED NOPAL AND CHIA SEED
+773,delbrueckii sub sp,leftover,1,LACTOBACILLUS DELBRUECKII SUB SP. BULGARICUS
+774,dextrise,unknown,1,DEXTRISE
+775,di alphatocopheryl,leftover,1,DI-ALPHATOCOPHERYL ACETATE
+776,di and tripeptides,unknown,1,DI AND TRIPEPTIDES
+777,diabetics should consult their physician before incorporating new foods into their meal plan,unknown,1,DIABETICS SHOULD CONSULT THEIR PHYSICIAN BEFORE INCORPORATING NEW FOODS INTO THEIR MEAL PLAN
+778,diamond glitery sugarm,leftover,1,CARNAUBA WAX DIAMOND GLITERY SUGARM
+779,dice,leftover,1,CANDIED LEMON DICE
+780,dietary soluble fiber,unknown,1,DIETARY SOLUBLE FIBER
+781,digezyme digestive,leftover,1,SEA SALT AND DIGEZYME DIGESTIVE ENZYME BLEND
+782,diglyceides,leftover,1,MONO AND DIGLYCEIDES WITH CITRIC ACID
+783,digylcerides,leftover,1,MONO- AND DIGYLCERIDES OF FATTY ACIDS
+784,dil,leftover,1,FULLY REFINED SOYBEAN DIL YEAST WHEAT GLUTEN
+785,dillweeed oil,unknown,1,DILLWEEED OIL
+786,diluted,leftover,1,RED WINE VINEGAR DILUTED WITH WATER TO 5% ACIDITY AND POTASSIUM META BISULFITE
+787,dilweed oil,unknown,1,DILWEED OIL
+788,dioxode,leftover,1,TITANIUM DIOXODE
+789,dip,leftover,1,CARAMEL DIP
+790,distilled mono-glycerides,unknown,1,DISTILLED MONO-GLYCERIDES
+791,double,leftover,1,DOUBLE CHOCOLATE CHIP COOKIES
+792,dried blush,leftover,1,DRIED BLUSH BELL PEPPERS
+793,dried maine,leftover,1,DRIED MAINE BLUEBERRIES
+794,dried pasilla,leftover,1,DRIED PASILLA CHILI PODS
+795,dried sea buckthorn,unknown,1,DRIED SEA BUCKTHORN
+796,dried seedless besna,unknown,1,DRIED SEEDLESS BESNA
+797,dried shave,leftover,1,DRIED SHAVE BONITO
+798,drink,unknown,1,DRINK
+799,drinking,leftover,1,NATURAL PURE DRINKING WATER
+800,drizzle,leftover,1,PEANUT DRIZZLE
+801,droplets,leftover,1,DROPLETS CHOCOLATE
+802,dubliner,leftover,1,DUBLINER AND BLARNEY CHEESE
+803,dulce de leche,leftover,1,DULCE DE LECHE SALT VARIEGATE
+804,dunkers,leftover,1,"""""DUNKERS"""" WHITE CHOCOLATE RICE CRUNCH: WHITE CHOCOLATE"
+805,duroc,leftover,1,Duroc Fresh pork tenderloins
+806,dusted,leftover,1,DUSTED WITH CORN & POTATO STARCH
+807,dye,leftover,1,YELLOW 5 DYE
+808,e 524,unknown,1,E 524
+809,e-500,unknown,1,E-500
+810,e-503,unknown,1,E-503
+811,e170,unknown,1,E170
+812,e223-n usa: ins 223,unknown,1,E223-N USA: INS 223
+813,e466,unknown,1,E466
+814,eaa,leftover,1,EAA BLEND L-LEUCINE
+815,each bag,leftover,1,EACH BAG CONTAINS APPROXIMATELY 1/2 CUP STRAWBERRIES
+816,echinacea,unknown,1,ECHINACEA
+817,ecuadorian,unknown,1,ECUADORIAN
+818,edtal,leftover,1,FOR COLORI PRESERVATIVE CALCIUM DISODIUM EDTAL
+819,elbow,leftover,1,COOKED ELBOW MACARONI
+820,elderflower,leftover,1,ELDERFLOWER EXTRACT
+821,electrolyte sources,unknown,1,ELECTROLYTE SOURCES
+822,eleuthero,unknown,1,ELEUTHERO
+823,eleutherococcus senticosus,leftover,1,ELEUTHEROCOCCUS SENTICOSUS EXTRACT
+824,eleutherococcus senticosus 1000mg,unknown,1,ELEUTHEROCOCCUS SENTICOSUS 1000MG
+825,emmentaler,leftover,1,REDUCED FAT EMMENTALER CHEESE
+826,emmenthal,leftover,1,EMMENTHAL CHEESE
+827,emulsifer,leftover,1,SOY LECITHIN AS EMULSIFER
+828,emulsifying,leftover,1,EMULSIFYING SALTS
+829,encased,leftover,1,ENCASED IN PORK CASING
+830,enchilada,leftover,1,Chicken Enchilada
+831,engraulidae,unknown,1,ENGRAULIDAE
+832,enhancer,leftover,1,NATURAL FLAVOR ENHANCER
+833,erthorbate,leftover,1,SODIUM ERTHORBATE
+834,erythor bate,leftover,1,SODIUM ERYTHOR BATE
+835,erythorate,leftover,1,SODIUM ERYTHORATE
+836,erythrobate,leftover,1,SODIUM ERYTHROBATE
+837,ess,leftover,1,OR ESS OF MONO- & DIGLYCERIDES
+838,etractive,leftover,1,ORGANIC SPICE ETRACTIVE
+839,evaoporated,leftover,1,EVAOPORATED CANE JUICE
+840,evap,leftover,1,EVAP. MILK
+841,evapoated,leftover,1,EVAPOATED MILK
+842,evaporated cane,unknown,1,EVAPORATED CANE
+843,evergreen,leftover,1,EVERGREEN BLACKBERRY
+844,everything,leftover,1,EVERYTHING SEASONING
+845,everything bagel,leftover,1,EVERYTHING BAGEL SEASONING
+846,evian,leftover,1,EVIAN NATURAL SPRING WATER
+847,except those,leftover,1,NITRATES ADDED EXCEPT THOSE NATURALLY OCCURRING IN CELERY POWDER
+848,excess consumption may result in a laxative effect,unknown,1,EXCESS CONSUMPTION MAY RESULT IN A LAXATIVE EFFECT
+849,excipients,unknown,1,EXCIPIENTS
+850,expeller pressed,unknown,1,EXPELLER PRESSED
+851,extend,leftover,1,POTASSIUM SORBATE TO EXTEND FRESHNESS
+852,extreme dark,unknown,1,EXTREME DARK
+853,extruded,leftover,1,EXTRUDED RICE DECOR
+854,eye,leftover,1,BLACK-EYE PEAS
+855,f,leftover,1,INCLUDES F.D.&C. BLUE 1 LAKE
+856,f.d,unknown,1,F.D
+857,faba,leftover,1,FABA BEAN PROTEIN CONCENTRATE
+858,fair trade certified by fair trade usa,unknown,1,FAIR TRADE CERTIFIED BY FAIR TRADE USA
+859,fair trade ingredients total 7.29% of product,unknown,1,FAIR TRADE INGREDIENTS TOTAL 7.29% OF PRODUCT
+860,fajita seasoned,leftover,1,FAJITA SEASONED CHICKEN THIGHS
+861,farina,leftover,1,WHEAT FARINA
+862,farina,unknown,1,FARINA
+863,fat reduced from 8g to 5g,unknown,1,FAT REDUCED FROM 8G TO 5G
+864,fcc,unknown,1,FCC
+865,fd&c,unknown,1,FD&C
+866,fd&c blue,unknown,1,FD&C BLUE
+867,fd&c red40,unknown,1,FD&C RED40
+868,fd&c yellow #7,unknown,1,FD&C YELLOW #7
+869,fe,leftover,1,fe&c yellow #5 and fd&c blue #1
+870,feet,leftover,1,ORGANIC CHICKEN BONES & FEET
+871,ferndale farmstead,leftover,1,FERNDALE FARMSTEAD MOZZARELLA CHEESE
+872,filet,leftover,1,SKINLESS CHICKEN BREAST FILET WITH RIB MEAT
+873,filled,leftover,1,FILLED IN HOG CASING
+874,fillet strips,leftover,1,CHICKEN BREAST FILLET STRIPS WITH RIB MEAT
+875,fillets,leftover,1,ANCHOVY FILLETS
+876,filtrated,leftover,1,ULTRA FILTRATED WHEY PROTEIN CONCENTRATE
+877,fine,leftover,1,FINE GROUND DURUM WHEAT SEMOLINA
+878,finely,leftover,1,FINELY CHOPPED CHICKEN BREAST JERKY
+879,firming aid,unknown,1,FIRMING AID
+880,first,leftover,1,FIRST AND SECOND CHICKEN WINGS SECTIONS
+881,fl,leftover,1,WHEAT FL
+882,flame,leftover,1,SWEET FLAME ROASTED PEPPERS
+883,flamebroiled,leftover,1,FULLY COOKED FLAMEBROILED CHOPPED BEEF STEAK: BEEF
+884,flandr,leftover,1,MONO-AND DIGLYCERIDES NATURAL AND ARTIFICIAL FLANDR
+885,flash,leftover,1,FLASH FRIED IN SOYBEAN OIL TO SET BREADING
+886,flat,leftover,1,Flat iron steak
+887,flavedo,leftover,1,LEMON FLAVEDO MOLASSES
+888,flavored candy wafers,leftover,1,VANILLA FLAVORED CANDY WAFERS
+889,flavored cofectionery,leftover,1,YOGURT FLAVORED COFECTIONERY COATING
+890,flavored compound,leftover,1,MILK CHOCOLATE FLAVORED COMPOUND
+891,flavored confectionery,leftover,1,YOGURT FLAVORED CONFECTIONERY COATING
+892,flavored cookies,leftover,1,CHOCOLATE FLAVORED COOKIES
+893,flavored granola,leftover,1,APPLE CINNAMON FLAVORED GRANOLA
+894,flavored sauce,leftover,1,CHEESE FLAVORED SAUCE WATER
+895,flavored snacks,leftover,1,CHEETOS BAG OF BONES WHITE CHEDDAR CHEESE FLAVORED SNACKS - ENRICHED CORN MEAL
+896,flavored vinaigrette dressing,leftover,1,CHAMPAGNE FLAVORED VINAIGRETTE DRESSING
+897,flavored wafer,leftover,1,CHOCOLATE-FLAVORED WAFER
+898,flavorless,unknown,1,FLAVORLESS
+899,flavoured sauce,leftover,1,OYSTER FLAVOURED SAUCE
+900,flaxmeal,unknown,1,FLAXMEAL
+901,fleur de sel,unknown,1,FLEUR DE SEL
+902,flores,leftover,1,SANDWICH 3 FLORES: WHEAT FLOUR
+903,florida squeezed,leftover,1,PURE FLORIDA SQUEEZED ORANGE JUICE
+904,flouyr,leftover,1,ENRICHED WHEAT FLOUYR
+905,flow agents,unknown,1,FLOW AGENTS
+906,flower pollen,unknown,1,FLOWER POLLEN
+907,folic adic,unknown,1,FOLIC ADIC
+908,folicacid,unknown,1,FOLICACID
+909,fondant,leftover,1,FONDANT SUGAR
+910,fondo,leftover,1,FONDO ICING SUGAR
+911,food color red,unknown,1,FOOD COLOR RED
+912,food grade,unknown,1,FOOD GRADE
+913,food strach-modified,unknown,1,FOOD STRACH-MODIFIED
+914,foodstarch-modified,unknown,1,FOODSTARCH-MODIFIED
+915,for anti-clumping,unknown,1,FOR ANTI-CLUMPING
+916,for color retent on,unknown,1,FOR COLOR RETENT ON
+917,for color retention,unknown,1,FOR COLOR RETENTION
+918,for color stability,unknown,1,FOR COLOR STABILITY
+919,for consistency,unknown,1,FOR CONSISTENCY
+920,fortitified,leftover,1,FORTITIFIED WHEAT FLOUR
+921,four,leftover,1,SOY FOUR LEAVENING
+922,four mated,leftover,1,WHEAT FOUR MATED BARLEY FLOUR
+923,fractional,leftover,1,FRACTIONAL PALM OIL
+924,fresh elderflowers 8%,unknown,1,FRESH ELDERFLOWERS 8%
+925,fresh ghost,leftover,1,FRESH GHOST PEPPERS
+926,fresh mozz,unknown,1,FRESH MOZZ
+927,fresh sauteed,leftover,1,FRESH SAUTEED ONIONS
+928,freshly,leftover,1,FRESHLY BREWED BLACK TEA
+929,freshly squeezed,leftover,1,FRESHLY SQUEEZED LIME JUICE
+930,fritter,leftover,1,TEMPURA WHITE MEAT CHICKEN FRITTER
+931,frosted cheerios,leftover,1,Vitamin D3.Frosted Cheerios Ingredients: Whole Grain Oats
+932,frosted crisp,leftover,1,FROSTED CRISP RICE
+933,frosting swirl,leftover,1,CREAM CHEESE FROSTING SWIRL
+934,frutose,unknown,1,FRUTOSE
+935,frying,leftover,1,PAR-FRIED WITH CLEAR LIQUID FRYING SHORTENING
+936,ft,leftover,1,WHITE TEA*FT
+937,fudge,leftover,1,CHOCOLATE FUDGE
+938,fudge crackle,leftover,1,CHOCOLATE FUDGE CRACKLE
+939,fudge ribbon,leftover,1,CARAMEL FUDGE RIBBON
+940,fudge variegate,leftover,1,CHOCOLATE ALMOND FUDGE VARIEGATE
+941,fuji,leftover,1,FUJI APPLE
+942,full,leftover,1,FULL CREAM MILK
+943,fusilli,leftover,1,FUSILLI : WATER
+944,ganoderma lucidum fruiting body,leftover,1,GANODERMA LUCIDUM FRUITING BODY AND MYCELIUM BLEND: 500MG
+945,garcinia cambogia,leftover,1,GARCINIA CAMBOGIA EXTRACT
+946,gaur gum,unknown,1,GAUR GUM
+947,gbi-30 6086,unknown,1,GBI-30 6086
+948,gel lite,leftover,1,DUTCH GEL LITE PECTIN
+949,gemelli,leftover,1,COOKED GEMELLI PASTA
+950,genetically,leftover,1,THESE SOYBEANS ARE NOT FROM GENETICALLY MODIFIED ORGANISMS
+951,gentian,unknown,1,GENTIAN
+952,gentian root,leftover,1,GENTIAN ROOT EXTRACT
+953,gherkins,unknown,1,GHERKINS
+954,giar gum,unknown,1,GIAR GUM
+955,ginko biloba,leftover,1,GINKO BILOBA EXTRACT
+956,glutamate,leftover,1,SODIUM GLUTAMATE
+957,glyceryl,unknown,1,GLYCERYL
+958,glyceryl stearate,unknown,1,GLYCERYL STEARATE
+959,gm,leftover,1,GUAR GM
+960,gochujang,leftover,1,GOCHUJANG FERMENTED RED PEPPER PASTE
+961,grade a dark color,unknown,1,GRADE A DARK COLOR
+962,grains of paradise,unknown,1,GRAINS OF PARADISE
+963,grand,leftover,1,GRAND COCOA AND DUTCH PROCESSED COCOA
+964,grandis,leftover,1,CITRUS AURANTIUM CITRUS GRANDIS STANDARDIZED FOR NARINGIN
+965,granular,unknown,1,GRANULAR
+966,grass finished,leftover,1,GRASS-FED AND GRASS-FINISHED BEEF
+967,green and red tango,unknown,1,GREEN AND RED TANGO
+968,green bell epper,unknown,1,GREEN BELL EPPER
+969,green chilis,unknown,1,GREEN CHILIS
+970,grounded,leftover,1,GROUNDED COFFEE
+971,gu,leftover,1,XANTHAN GU
+972,guanabanas,leftover,1,GUANABANA'S PECTIN
+973,guanalate,leftover,1,DISODIUM GUANALATE & INOSINATE
+974,guayusa,leftover,1,BREWED GUAYUSA TEA
+975,guittard,leftover,1,GUITTARD SEMI-SWEET CHOCOLATE CHIPS AND SOYA LECITHIN
+976,gum,unknown,1,GUM
+977,gumacacia,unknown,1,GUMACACIA
+978,hamburger,unknown,1,HAMBURGER
+979,harvest,leftover,1,HARVEST APPLE DRESSING
+980,hci,leftover,1,PYRIDOXINE HCI METHYLCOBALAMIN
+981,heat-treated after culturing,unknown,1,HEAT-TREATED AFTER CULTURING
+982,heather,unknown,1,HEATHER
+983,heavy cram,unknown,1,HEAVY CRAM
+984,herbal,leftover,1,BREWED HERBAL TEA
+985,hexameta,unknown,1,HEXAMETA
+986,hexmetaphosphate,leftover,1,SODIUM HEXMETAPHOSPHATE
+987,hickory,leftover,1,HICKORY SMOKED SALT
+988,hidroxide,leftover,1,MAGNESIUM HIDROXIDE
+989,high cleic,leftover,1,HIGH CLEIC CANOLA OIL
+990,high dh,leftover,1,MICRO PEPTIDES FROM HIGH-DH HYDROLYZED WHEY PROTEIN
+991,high frutose,leftover,1,HIGH FRUTOSE CORN SYRUP
+992,high oieic,leftover,1,HIGH OIEIC SOYBEAN OIL
+993,highest quality,leftover,1,HIGHEST QUALITY INGREDIENTS - BUTTERMILK
+994,himalyan,leftover,1,HIMALYAN SEA SALT
+995,hoagie patty,leftover,1,COOKED BEEF HOAGIE PATTY : BEEF
+996,hoisin dip,leftover,1,GINGER HOISIN DIP
+997,honeysuckle,unknown,1,HONEYSUCKLE
+998,hot,unknown,1,HOT
+999,hour,leftover,1,MALT BARLEY HOUR
+1000,husk,leftover,1,PSYLLIUM SEED HUSK
+1001,husk seed,unknown,1,HUSK SEED
+1002,hydration,leftover,1,WATER FOR HYDRATION
+1003,hydrochloride,leftover,1,Thiamine Chloride Hydrochloride
+1004,hydrogen,leftover,1,SODIUM AND AMMONIUM HYDROGEN CARBONATE
+1005,hydrogenatedsoybean oil,unknown,1,HYDROGENATEDSOYBEAN OIL
+1006,hydrolized,leftover,1,HYDROLIZED SOY
+1007,hydrolysates syrup,unknown,1,HYDROLYSATES SYRUP
+1008,hydroxypropylcellulose,unknown,1,HYDROXYPROPYLCELLULOSE
+1009,iced cupcakes also,leftover,1,CHOCOLATE ICED CUPCAKES ALSO CONTAIN COCOA
+1010,ichiban teriyaki,leftover,1,ICHIBAN TERIYAKI CHICKEN
+1011,icing,leftover,1,MILK CHOCOLATE ICING
+1012,icolor,leftover,1,RED CABBAGE CONCENTRATE ICOLOR
+1013,if,leftover,1,ACESULFAME POTASSIUM.IF BERRY BLUE: NATURAL & ARTIFICIAL FLAVOR
+1014,ilex paraguariensis,unknown,1,ILEX PARAGUARIENSIS
+1015,illipe,leftover,1,ILLIPE BUTTER
+1016,improved baking,leftover,1,ENZYME ADDED FOR IMPROVED BAKING
+1017,improved quality,leftover,1,SPRAYED WITH POTASSIUM SORBATE TO IMPROVED QUALITY
+1018,including 8.5% hatch green chilej,unknown,1,INCLUDING 8.5% HATCH GREEN CHILEJ
+1019,including atch,unknown,1,INCLUDING ATCH
+1020,including organic parika,unknown,1,INCLUDING ORGANIC PARIKA
+1021,including papprika,unknown,1,INCLUDING PAPPRIKA
+1022,india,unknown,1,INDIA
+1023,infantis,leftover,1,BIFIDOBACTERIUM INFANTIS CULTURES
+1024,infusion,leftover,1,ORGANIC LEMON JUICE FRESH ORGANIC ROOT GINGER INFUSION
+1025,insoinate,leftover,1,DISODIUM INSOINATE
+1026,integral,leftover,1,INTEGRAL RICE
+1027,interested,leftover,1,INTERESTED SOYBEAN OIL
+1028,interesterfied,leftover,1,INTERESTERFIED SOYBEAN OIL
+1029,intestines,leftover,1,Fresh pork intestines
+1030,invent,leftover,1,INVENT SUGAR
+1031,invert,leftover,1,INVERT BEET
+1032,invert syrp,unknown,1,INVERT SYRP
+1033,ionic trace minerals,unknown,1,IONIC TRACE MINERALS
+1034,isea,leftover,1,SODIUM PHOSPHATE RUBBED WITH SEASONING ISEA SALT YEAST EXTRACT
+1035,isomalto-oligosacchride,unknown,1,ISOMALTO-OLIGOSACCHRIDE
+1036,isomaltulose,unknown,1,ISOMALTULOSE
+1037,italy,leftover,1,BLACK TRUFFLE FROM ITALY
+1038,ito maintain,leftover,1,NATAMYCIN ITO MAINTAIN FRESHNESS
+1039,ja,leftover,1,SODIUM CASEINATE JA MILK DERIVATIVE
+1040,jamaica,leftover,1,JAMAICA RUM
+1041,jamaican,leftover,1,JAMAICAN PIMENTO
+1042,japanese,leftover,1,JAPANESE PEPPER
+1043,jelly belly pop,leftover,1,CHERRY JELLY BELLY POP
+1044,journeyman distillery,leftover,1,JOURNEYMAN DISTILLERY BOURBON
+1045,jugo de cana,unknown,1,JUGO DE CANA
+1046,juic powder,leftover,1,LEMON JUIC POWDER
+1047,juice as prepared,unknown,1,JUICE AS PREPARED
+1048,jumbo cupcake,leftover,1,CHOCOLATE JUMBO CUPCAKE
+1049,juniper,leftover,1,JUNIPER BERRIES
+1050,just,leftover,1,JUST DRY ROASTED ALMONDS
+1051,kaniwa seeds,unknown,1,KANIWA SEEDS
+1052,kernel oil,unknown,1,KERNEL OIL
+1053,ketchup,leftover,1,TOMATO KETCHUP
+1054,key west,leftover,1,KEY WEST LIME JUICE
+1055,keylime,leftover,1,NATURAL KEYLIME FLAVOR
+1056,kimchi,leftover,1,KIMCHI FERMENTED NAPA CABBAGE
+1057,koji seed,unknown,1,KOJI SEED
+1058,korintje,leftover,1,KORINTJE CINNAMON
+1059,ksm,leftover,1,KSM-66 ORGANIC ASHWAGANDHA EXTRACT
+1060,l-cystene hydrochloride,unknown,1,L-CYSTENE HYDROCHLORIDE
+1061,l-theanine,unknown,1,L-THEANINE
+1062,l. casel,unknown,1,L. CASEL
+1063,lactic,leftover,1,LACTIC AND ACETIC ACIDS
+1064,lactic starters,unknown,1,LACTIC STARTERS
+1065,lake,unknown,1,LAKE
+1066,large,leftover,1,LARGE CARDAMOM
+1067,large virginia,leftover,1,SUPER EXTRA LARGE VIRGINIA PEANUTS
+1068,layer,leftover,1,CARAMEL LAYER
+1069,leaf,unknown,1,LEAF
+1070,leavening,unknown,1,LEAVENING
+1071,lechithin,leftover,1,SUNFLOWER LECHITHIN AND VANILLA
+1072,lecithine,leftover,1,SOY LECITHINE
+1073,lemonade,leftover,1,STRAWBERRY LEMONADE
+1074,lemonade,unknown,1,LEMONADE
+1075,less of ascorbir acid,unknown,1,LESS OF ASCORBIR ACID
+1076,less t5han,leftover,1,CONTAINS LESS T5HAN 2% OF EACH OF THE FOLLOWING: VEGETABLE SHORTENING
+1077,lesser,leftover,1,LESSER GALANGAL
+1078,lethicin,leftover,1,SOY LETHICIN
+1079,licorice,leftover,1,NATURAL BLACK LICORICE FLAVOR
+1080,licorice juice,unknown,1,LICORICE JUICE
+1081,lightly,leftover,1,LIGHTLY SALTED BUTTER
+1082,lipo,leftover,1,NATURAL GARLIC LIPO EXTRACT
+1083,lipolyzed,leftover,1,LIPOLYZED BUTTER OIL
+1084,liquor,leftover,1,ORGANIC DARK CHOCOLATE ORGANIC CACAO LIQUOR
+1085,litopenaeus vannamei,unknown,1,LITOPENAEUS VANNAMEI
+1086,little bread hen multigrain flatbed crackers,leftover,1,LITTLE BREAD HEN MULTIGRAIN FLATBED CRACKERS: BROWN RICE FLOUR
+1087,little pearls,leftover,1,LITTLE PEARLS OF MOZZARELLA CHEESE
+1088,live,unknown,1,LIVE
+1089,lmonds,unknown,1,LMONDS
+1090,loaded,leftover,1,LOADED MASHED POTATOES
+1091,locust,leftover,1,LOCUST AND CAROB BEAN GUM
+1092,lodide,leftover,1,POTASSIUM LODIDE
+1093,lodized,leftover,1,LODIZED SALT
+1094,lollo rossa,unknown,1,LOLLO ROSSA
+1095,long,leftover,1,LONG HOT PEPPER
+1096,longan,unknown,1,LONGAN
+1097,low erucic acid,leftover,1,LOW ERUCIC ACID RAPESEED OIL
+1098,low moisture,unknown,1,LOW MOISTURE
+1099,lucuma powder,unknown,1,LUCUMA POWDER
+1100,lucust,leftover,1,LUCUST BEAN GUM
+1101,lupini,leftover,1,LUPINI BEANS
+1102,lutamate,leftover,1,MONOSODIUM LUTAMATE
+1103,luxardo,leftover,1,LUXARDO CHERRIES
+1104,lymph nodes and fat,unknown,1,LYMPH NODES AND FAT
+1105,lyophilized,leftover,1,LYOPHILIZED PARSLEY
+1106,m.s.g,unknown,1,M.S.G
+1107,mac,leftover,1,BACON MAC & CHEESE SEASONING
+1108,mac n,leftover,1,CHEDDAR BACON MAC N CHEESE SEASONING
+1109,macaroon flavored,leftover,1,COCONUT MACAROON FLAVORED ALMONDS
+1110,macaroon granola,leftover,1,VANILLA MACAROON GRANOLA
+1111,macchiato,leftover,1,CARAMEL MACCHIATO
+1112,macin,leftover,1,SUGAR ENRICHED BLEACHED WHEAT FLOUR WEAT FLOUR MACIN
+1113,made with gluten free ingredients,unknown,1,MADE WITH GLUTEN FREE INGREDIENTS
+1114,maganese,unknown,1,MAGANESE
+1115,maine,leftover,1,WILD MAINE BLUEBERRIES PACKED IN WATER
+1116,maited,leftover,1,MAITED BARLEY
+1117,makrut,leftover,1,MAKRUT LIME LEAVES
+1118,maldon,leftover,1,MALDON SALT
+1119,malic,unknown,1,MALIC
+1120,malicacid,unknown,1,MALICACID
+1121,mallow,unknown,1,MALLOW
+1122,maltic,unknown,1,MALTIC
+1123,maltodextin,leftover,1,MALTODEXTIN & HONEY
+1124,maltodextrine,unknown,1,MALTODEXTRINE
+1125,mangnese,unknown,1,MANGNESE
+1126,mangosteen,leftover,1,MANGOSTEEN EXTRACT
+1127,manzanilla,leftover,1,RIPE MANZANILLA OLIVES
+1128,maqui,leftover,1,MAQUI BERRY
+1129,marasca,leftover,1,MARASCA CHERRY JUICE
+1130,marble liquor,unknown,1,MARBLE LIQUOR
+1131,marigold,unknown,1,MARIGOLD
+1132,marionberries,unknown,1,MARIONBERRIES
+1133,marionberry puree,unknown,1,MARIONBERRY PUREE
+1134,marks,leftover,1,WHITE CHICKEN STRIPS WITH GRILL MARKS ADDED
+1135,marmalade,leftover,1,ORANGE MARMALADE
+1136,marshmallow,leftover,1,ARTIFICIAL MARSHMALLOW FLAVOR
+1137,marshmallow swirl,leftover,1,MARSHMALLOW SWIRL PECTIN
+1138,mass,leftover,1,CACAO MASS
+1139,matamalized,leftover,1,MATAMALIZED CORN FLOUR
+1140,may vary by season,leftover,1,RADICCHIO. INGREDIENTS MAY VARY BY SEASON
+1141,meatballs,leftover,1,MEATBALLS MADE WITH CHICKEN AND BEEF
+1142,meatloaf,leftover,1,TURKEY MEATLOAF
+1143,medium,leftover,1,MEDIUM INVERT SYRUP
+1144,merlot,leftover,1,MERLOT WINE
+1145,merlot bellavitano,leftover,1,MERLOT BELLAVITANO CHEESE
+1146,merqun,leftover,1,ORGANIC MAPLE SYRUP INFUSED WITH MERQUN
+1147,mesquite,leftover,1,MESQUITE BBQ SEASONING
+1148,meta,leftover,1,RED WINE VINEGAR DILUTED WITH WATER TO 5% ACIDITY AND POTASSIUM META BISULFITE
+1149,methyl silicone,unknown,1,METHYL SILICONE
+1150,methylcellullose,unknown,1,METHYLCELLULLOSE
+1151,mexico,unknown,1,MEXICO
+1152,mfg aid,unknown,1,MFG AID
+1153,mica,unknown,1,MICA
+1154,mica-based pearlescent pigment,unknown,1,MICA-BASED PEARLESCENT PIGMENT
+1155,micro peptides,leftover,1,MICRO PEPTIDES FROM HIGH-DH HYDROLYZED WHEY PROTEIN
+1156,milan,leftover,1,MILAN SALAMI
+1157,million year old jurassic,leftover,1,170 MILLION YEAR OLD JURASSIC SEA SALT
+1158,min. 40%,unknown,1,MIN. 40%
+1159,mineral supplement,leftover,1,CALCIUM MINERAL SUPPLEMENT
+1160,minerals,leftover,1,BACILLUS COAGULANS GBI-30 6086 ++VITAMINS AND MINERALS: CALCIUM PHOSPHATE
+1161,mini double,leftover,1,MINI DOUBLE CHOCOLATE CHIP COOKIES
+1162,minimally processed,unknown,1,MINIMALLY PROCESSED
+1163,minimum,leftover,1,MINIMUM 28% IN MILK CHOCOLATE
+1164,mission,leftover,1,MISSION FIGS
+1165,mixture,leftover,1,MIXTURE OF PRESERVATIVES AND XANTHAN GUM
+1166,mizithra,leftover,1,MIZITHRA CHEESE
+1167,mlikfat,unknown,1,MLIKFAT
+1168,mlk,leftover,1,MLK CHOCOLATE
+1169,mltodextrin,unknown,1,MLTODEXTRIN
+1170,mochi dough,leftover,1,STABILIZER MOCHI DOUGH INGREDIENTS: CANE SUGAR
+1171,modena,leftover,1,BALSAMIC VINEGAR OF MODENA 39%
+1172,modified cornflour,unknown,1,MODIFIED CORNFLOUR
+1173,modihed,leftover,1,MODIHED FOOD STARCH
+1174,mojo rub,leftover,1,MOJO RUB CITRUS BLEND
+1175,molassas,unknown,1,MOLASSAS
+1176,molluscan,leftover,1,MOLLUSCAN SHELLFISH
+1177,monnitrate,leftover,1,IRON THIAMIN MONNITRATE
+1178,mono,unknown,1,MONO
+1179,mono & deglycerides,unknown,1,MONO & DEGLYCERIDES
+1180,mono and diglcerides,unknown,1,MONO AND DIGLCERIDES
+1181,mono esters,leftover,1,PROPYLENE GLYCOL MONO ESTERS
+1182,mono-diglyecerides,unknown,1,MONO-DIGLYECERIDES
+1183,monodiglycerides,leftover,1,DIACETYL TARTARIC ACID ESTERS OF MONODIGLYCERIDES
+1184,monoglycel ester,unknown,1,MONOGLYCEL ESTER
+1185,monohydrochloride,leftover,1,L-LYSINE MONOHYDROCHLORIDE
+1186,monomtrate,leftover,1,THIAMINE MONOMTRATE
+1187,mononitrat,leftover,1,THIAMIN MONONITRAT
+1188,mononitrite,leftover,1,THIAMIN MONONITRITE
+1189,mononitrte,leftover,1,THIAMIN MONONITRTE
+1190,monophosphate,leftover,1,CALCIUM MONOPHOSPHATE
+1191,monosodic glutamate,unknown,1,MONOSODIC GLUTAMATE
+1192,monosodum glutamate,unknown,1,MONOSODUM GLUTAMATE
+1193,monosoidum glutamate,unknown,1,MONOSOIDUM GLUTAMATE
+1194,monosterate,leftover,1,MONOSTERATE AND POLYSORBATE-60
+1195,monterey,leftover,1,NATURAL AMERICAN AND MONTEREY PEPPER JACK CHEESES
+1196,monterey,unknown,1,MONTEREY
+1197,monterey chill powder,unknown,1,MONTEREY CHILL POWDER
+1198,montery jack,leftover,1,FANCY SHREDDED MILD CHEDDAR & MONTERY JACK CHEESES
+1199,mora,leftover,1,MORA CHILI PEPPERS
+1200,more,leftover,1,SCAN HERE FOR MORE COCOA
+1201,moringa leaf,unknown,1,MORINGA LEAF
+1202,morita,leftover,1,CHIPOTLE MORITA PEPPER
+1203,morsels,leftover,1,NESTLE TOLL HOUSE SEMI-SWEET CHOCOLATE MORSELS
+1204,mother,leftover,1,ORGANIC APPLE CIDER VINEGAR WITH THE 'MOTHER' OF VINEGAR
+1205,ms minis,leftover,1,M&M'S MINIS MILK CHOCOLATE CANDIES
+1206,mulato,unknown,1,MULATO
+1207,mulato,leftover,1,MULATO CHILI
+1208,multigrain,leftover,1,MULTIGRAIN & BEAN CRISPS
+1209,multigrain topping,leftover,1,9 GRAIN BREAD WITH MULTIGRAIN TOPPING: WATER
+1210,n,leftover,1,DISODIUM INOSINATE.N
+1211,n acetyl,leftover,1,N-ACETYL-L-TYROSINE
+1212,n ethyl,leftover,1,N-ETHYL-L-GLUTAMINE
+1213,nacin,unknown,1,NACIN
+1214,napa,leftover,1,NAPA CABBAGE
+1215,naringin,leftover,1,CITRUS AURANTIUM CITRUS GRANDIS STANDARDIZED FOR NARINGIN
+1216,natural acids,unknown,1,NATURAL ACIDS
+1217,natural and artificial falvors,unknown,1,NATURAL AND ARTIFICIAL FALVORS
+1218,natural coloring,unknown,1,NATURAL COLORING
+1219,natural falvors,unknown,1,NATURAL FALVORS
+1220,natural flandri,unknown,1,NATURAL FLANDRI
+1221,natural smoked,unknown,1,NATURAL SMOKED
+1222,naturally occurring mineral,unknown,1,NATURALLY OCCURRING MINERAL
+1223,navel,leftover,1,NAVEL ORANGE PEEL
+1224,nestle toll house,leftover,1,NESTLE TOLL HOUSE SEMI-SWEET CHOCOLATE MORSELS
+1225,new,leftover,1,NEW MEXICAN HOT RED CHILE PUREE
+1226,new mexico,leftover,1,NEW MEXICO CHILE
+1227,niacine,unknown,1,NIACINE
+1228,niacn,unknown,1,NIACN
+1229,nigari,unknown,1,NIGARI
+1230,nitritre,leftover,1,SODIUM NITRITRE
+1231,nixtamalized,leftover,1,NIXTAMALIZED CORN DOUGH
+1232,no antibiotics,leftover,1,NO ANTIBIOTICS ADDED DARK MEAT CHICKEN
+1233,no artificial ingredients,unknown,1,NO ARTIFICIAL INGREDIENTS
+1234,no chlorofluorcarbons,unknown,1,NO CHLOROFLUORCARBONS
+1235,no greater than,leftover,1,XANTHAN GUM WITH NO GREATER THAN 2% PARTIALLY HYDROGENATED VEGETABLE OIL
+1236,no more than,leftover,1,NO MORE THAN 2% SILICON DIOXIDE ADDED TO REVENT CAKING
+1237,no other ingredients,unknown,1,no other ingredients
+1238,no preservatives,unknown,1,NO PRESERVATIVES
+1239,no trans,leftover,1,NON-HYDROGENATED AND NO-TRANS PALM OIL
+1240,non,leftover,1,NON-ALKALIZED COCOA
+1241,non alkalinized,unknown,1,NON ALKALINIZED
+1242,non genetically,leftover,1,NON GENETICALLY MODIFIED CORNSTARCH
+1243,none,unknown,1,NONE
+1244,nonpareils,unknown,1,NONPAREILS
+1245,nopales cactus,unknown,1,NOPALES CACTUS
+1246,northern,leftover,1,NORTHERN BEANS
+1247,northwest,leftover,1,PREMIUM NORTHWEST BLACK CHERRIES
+1248,norwegian,leftover,1,NORWEGIAN KELP
+1249,not found,leftover,1,Ingredients Not Found In Regular Mozzarella Cheese
+1250,not less than 31% soluble solids,unknown,1,Not Less Than 31% Soluble Solids
+1251,o,leftover,1,WHEY POWDER O
+1252,oak,leftover,1,OAK SMOKED BEETROOT
+1253,occuring,leftover,1,NATURALLY OCCURING COLOR EXTRACT
+1254,occurs,leftover,1,NITRATES ADDED EXCEPT FOR THAT WICH NATURALLY OCCURS IN SEA SALT
+1255,oi,leftover,1,LEMON OI
+1256,oi chill,leftover,1,SESAME OI. CHILL
+1257,oila,leftover,1,SUNFLOWER OILâ€
+1258,oill,leftover,1,PALM OILL
+1259,oleic,leftover,1,OLEIC SUNFLOWER OIL
+1260,oleopaprika,unknown,1,OLEOPAPRIKA
+1261,oleoresin garam masala,unknown,1,OLEORESIN GARAM MASALA
+1262,oleoreson,leftover,1,PAPRIKA OLEORESON
+1263,oleorsin capsicum,unknown,1,OLEORSIN CAPSICUM
+1264,on on powder,leftover,1,GARLIC POWDER. ON ON POWDER
+1265,oncorhynchus gorbuscha,unknown,1,ONCORHYNCHUS GORBUSCHA
+1266,organic acerola,leftover,1,ORGANIC ACEROLA CHERRY EXTRACT
+1267,organic acerola powder,unknown,1,ORGANIC ACEROLA POWDER
+1268,organic amfissa,leftover,1,ORGANIC AMFISSA OLIVES
+1269,organic and non,unknown,1,ORGANIC AND NON
+1270,organic ashwagandha,leftover,1,KSM-66 ORGANIC ASHWAGANDHA EXTRACT
+1271,organic bar b q,leftover,1,ORGANIC BAR-B-Q SEASONING
+1272,organic birch sap,unknown,1,ORGANIC BIRCH SAP
+1273,organic broccoletti,unknown,1,ORGANIC BROCCOLETTI
+1274,organic cat bran,unknown,1,ORGANIC CAT BRAN
+1275,organic cold brew,leftover,1,ORGANIC COLD BREW COFFEE CONCENTRATE
+1276,organic direct trade,leftover,1,ORGANIC DIRECT TRADE COCOA BUTTER
+1277,organic kaniwa,unknown,1,ORGANIC KANIWA
+1278,organic mangosteen puree,unknown,1,ORGANIC MANGOSTEEN PUREE
+1279,organic matt,leftover,1,ORGANIC MATT DURUM WHEAT SEMOLINA
+1280,organic mesquite,unknown,1,ORGANIC MESQUITE
+1281,organic morello,leftover,1,ORGANIC MORELLO CHERRIES
+1282,organic moringa oleifera,leftover,1,ORGANIC MORINGA OLEIFERA LEAVES WITH ORGANIC ROOIBOS LEAVES
+1283,organic nettle,unknown,1,ORGANIC NETTLE
+1284,organic partially,leftover,1,Organic Partially Hydrolyzed Whey Protein
+1285,organic piri-piri,unknown,1,ORGANIC PIRI-PIRI
+1286,organic quillaja,leftover,1,ORGANIC QUILLAJA EXTRACT
+1287,organic ramn seeds,unknown,1,ORGANIC RAMN SEEDS
+1288,organic salba,leftover,1,ORGANIC SALBA CHIA SEED
+1289,organic sarsaparilla root,unknown,1,ORGANIC SARSAPARILLA ROOT
+1290,organic seasoned,leftover,1,ORGANIC SEASONED RICE VINEGAR DRESSING
+1291,organic stoneground,leftover,1,ORGANIC STONEGROUND BLUE CORN MASA FLOUR
+1292,organic super,leftover,1,ORGANIC SUPER SWEET CUT CORN
+1293,organic turkish,leftover,1,CERTIFIED 100% ORGANIC TURKISH BAY LEAVES
+1294,organic vegd3 powder,unknown,1,ORGANIC VEGD3 POWDER
+1295,organic vegetables jorganic,leftover,1,ORGANIC VEGETABLES JORGANIC CARROT
+1296,organic y,leftover,1,ORGANIC Y LECITHIN
+1297,organicapples,unknown,1,ORGANICAPPLES
+1298,organisms,leftover,1,THESE SOYBEANS ARE NOT FROM GENETICALLY MODIFIED ORGANISMS
+1299,orgnic,leftover,1,ORGNIC MOLASSES
+1300,oriental,leftover,1,ORIENTAL SESAME DRESSING
+1301,origanum vulgare,leftover,1,CONTAINS FERMENTED ORIGANUM VULGARE
+1302,orthoposphate,leftover,1,FERRIC ORTHOPOSPHATE
+1303,our,unknown,1,OUR
+1304,oven,leftover,1,Oven Roasted Chicken With Natural Juices
+1305,oven roast,leftover,1,OVEN ROAST BEEF
+1306,oxyde,leftover,1,MAGNESIUM OXYDE
+1307,p,unknown,1,P
+1308,packet,leftover,1,SALT PACKET
+1309,pak choi,leftover,1,PAK CHOI CABBAGE
+1310,palimtate,leftover,1,VITAMIN A PALIMTATE
+1311,palmfat,unknown,1,PALMFAT
+1312,palminate,leftover,1,VITAMIN A PALMINATE
+1313,palmitate,unknown,1,PALMITATE
+1314,palmoil,unknown,1,PALMOIL
+1315,palmol,unknown,1,PALMOL
+1316,palmolein,unknown,1,PALMOLEIN
+1317,panak,leftover,1,PANAK GINSENG ROOT EXTRACT
+1318,panca,leftover,1,PANCA PEPPER
+1319,pangasius,unknown,1,PANGASIUS
+1320,panko crumbs,unknown,1,PANKO CRUMBS
+1321,par,leftover,1,PAR-FRIED WITH CLEAR LIQUID FRYING SHORTENING
+1322,paracasei,leftover,1,LACTOBACILLUS PARACASEI
+1323,parella,unknown,1,PARELLA
+1324,parfried,leftover,1,PARFRIED IN VEGETABLE OIL
+1325,part haanii,unknown,1,PART HAANII
+1326,partially delactosed,leftover,1,PARTIALLY DELACTOSED WHEY
+1327,partially hydrogenated cotton seed oil,unknown,1,PARTIALLY HYDROGENATED COTTON SEED OIL
+1328,partskim,leftover,1,PASTEURIZED PARTSKIM MILK
+1329,pasilla,unknown,1,PASILLA
+1330,passata,leftover,1,TOMATO PASSATA
+1331,past,leftover,1,PAST. CREAM
+1332,paste,unknown,1,PASTE
+1333,pasturized,leftover,1,PASTURIZED CREAM
+1334,paullinia cupana,unknown,1,PAULLINIA CUPANA
+1335,pe tsai,leftover,1,PE-TSAI CABBAGE
+1336,peacans,leftover,1,PEACANS BLENDS RAISINS
+1337,pearl,leftover,1,PEARL ONION
+1338,pegans,unknown,1,PEGANS
+1339,pekoe,leftover,1,ORANGE PEKOE AND PEKOE CUT BLACK TEA
+1340,pekoe cut,leftover,1,ORANGE PEKOE AND PEKOE CUT BLACK TEA
+1341,penaeus vannamei,unknown,1,PENAEUS VANNAMEI
+1342,penicillium requeforti,unknown,1,PENICILLIUM REQUEFORTI
+1343,penicillium roquefort ii,unknown,1,PENICILLIUM ROQUEFORT II
+1344,peptides,leftover,1,WHEY PEPTIDES
+1345,per serving,leftover,1,MSG PER SERVING
+1346,peruvian,leftover,1,PERUVIAN MACA ROOT
+1347,peruvian lucuma,unknown,1,PERUVIAN LUCUMA
+1348,ph regulator,unknown,1,PH REGULATOR
+1349,phenylketonurics,leftover,1,BLUE 1.*PHENYLKETONURICS: CONTAINS PHENYLALANINE
+1350,philippines,unknown,1,PHILIPPINES
+1351,pho,leftover,1,PHO SPICE BLEND
+1352,phospate,leftover,1,MONOCALCIUM PHOSPATE
+1353,phosphated,leftover,1,PHOSPHATED MONO & DIGLYCERIDES
+1354,phosphatel,leftover,1,BAKING SODA MONOCALCIUM PHOSPHATEL WHEAT STARCH
+1355,phospphosric acid,unknown,1,PHOSPPHOSRIC ACID
+1356,piccante,leftover,1,PICCANTE SALAMI
+1357,pie crust,leftover,1,PUMPKIN PUREE PIE CRUST PIECES
+1358,pie flavored,leftover,1,CHERRY PIE FLAVORED SEASONING
+1359,pie swirl,leftover,1,PUMPKIN PIE SWIRL
+1360,pig ears,unknown,1,PIG EARS
+1361,pigeon,leftover,1,GREEN PIGEON PEAS
+1362,pigment,leftover,1,NATURAL ORANGE PIGMENT
+1363,pink lemonade,unknown,1,PINK LEMONADE
+1364,pinot grigio emilia igt,leftover,1,WINE VINEGAR MADE FROM PINOT GRIGIO EMILIA IGT WINE
+1365,pinot noir,leftover,1,PINOT NOIR RED GRAPE SKIN EXTRACT
+1366,piquin,leftover,1,ARBOL AND PIQUIN
+1367,plain,leftover,1,PLAIN LOW-FAT YOGURT
+1368,plamitate,leftover,1,VITAMIN A PLAMITATE
+1369,plant,leftover,1,PLANT BASED BEYOND BEEF
+1370,plant extratives,unknown,1,PLANT EXTRATIVES
+1371,please see pouch,unknown,1,PLEASE SEE POUCH
+1372,polyglycerol,leftover,1,SORBITAN TRISTEARATE AND POLYGLYCEROL
+1373,polyvinylpyrrolidone,unknown,1,POLYVINYLPYRROLIDONE
+1374,pop,leftover,1,WHOLE GRAIN NON-GMO POP CORN
+1375,popcom,leftover,1,BROWN SUGAR POPCOM BUTTER
+1376,portabello,leftover,1,PORTABELLO MUSHROOM
+1377,portunus pelagicus,unknown,1,PORTUNUS PELAGICUS
+1378,portwine,unknown,1,PORTWINE
+1379,potable,leftover,1,POTABLE WATER
+1380,powde,leftover,1,GARLIC POWDE
+1381,powder,leftover,1,ORGANIC BEET ROOT JUICE POWDER
+1382,prebiotic dietary,leftover,1,PREBIOTIC DIETARY TAPIOCA FIBER
+1383,prebiotic soluble fiber,unknown,1,PREBIOTIC SOLUBLE FIBER
+1384,pregelatinized,leftover,1,PREGELATINIZED RICE FLOUR
+1385,preserved by,leftover,1,VEGETABLE OIL PRESERVED BY TBHQ
+1386,preserves,leftover,1,FIG PRESERVES
+1387,pressed,leftover,1,PRESSED BARLEY
+1388,pretzel bun,leftover,1,HONEY TURKEY PRETZEL BUN
+1389,pretzels,leftover,1,PRETZELS ENRICHED WHEAT FLOUR
+1390,pro,leftover,1,PRO VITAMIN A
+1391,processsed with alkali,unknown,1,PROCESSSED WITH ALKALI
+1392,product of brazil,unknown,1,PRODUCT OF BRAZIL
+1393,propinate,leftover,1,CALCIUM PROPINATE
+1394,propionibacterium freudenreichii shermanii,unknown,1,PROPIONIBACTERIUM FREUDENREICHII SHERMANII
+1395,proplylene glycol,unknown,1,PROPLYLENE GLYCOL
+1396,proprietary,leftover,1,SODIUM BICARBONATE PROPRIETARY BLEND OF OILS
+1397,proprietary blend of oils,unknown,1,PROPRIETARY BLEND OF OILS
+1398,proprionate,leftover,1,CALCIUM PROPRIONATE
+1399,protein,unknown,1,PROTEIN
+1400,proteolytic,leftover,1,PROTEOLYTIC ENZYME DERIVED FROM ASPERGILLUS FLAVUS ORYZAE AND FROM PAPAYA
+1401,proto,leftover,1,PROTO WHEY PROTEIN BLEND
+1402,provides tartness,unknown,1,PROVIDES TARTNESS
+1403,puffs,leftover,1,ORGANIC AMARANTH PUFFS
+1404,pyrphosphate,leftover,1,SODIUM PYRPHOSPHATE
+1405,quillaia,leftover,1,QUILLAIA EXTRACT
+1406,quillaja,leftover,1,QUILLAJA EXTRACT
+1407,quinine hydrochloride,unknown,1,QUININE HYDROCHLORIDE
+1408,r,unknown,1,R
+1409,r s,leftover,1,CASHEWS R/S
+1410,rain,leftover,1,RAIN WATER
+1411,rains,unknown,1,RAINS
+1412,raised without antibiotics,leftover,1,ALL-NATURAL* CHICKEN RAISED WITHOUT ANTIBIOTICS
+1413,raising agents,unknown,1,RAISING AGENTS
+1414,ramn seed,unknown,1,RAMN SEED
+1415,ramon seed,unknown,1,RAMON SEED
+1416,rated,leftover,1,FIRE RATED TOMATOES
+1417,raw & organic yacon syrup,unknown,1,RAW & ORGANIC YACON SYRUP
+1418,raw organic,unknown,1,RAW ORGANIC
+1419,receded,leftover,1,RECEDED COCOA POWDER
+1420,red,unknown,1,RED
+1421,red and green oak,unknown,1,RED AND GREEN OAK
+1422,red fd&c # 40,unknown,1,RED FD&C # 40
+1423,red3,unknown,1,RED3
+1424,reddi sponge,leftover,1,REDDI-SPONGE DOUGH CONDITIONER
+1425,reduce,leftover,1,CALCIUM STEARATE ADDED TO REDUCE CAKING
+1426,reduced acid,leftover,1,REDUCED ACID PINEAPPLE JUICE
+1427,reduced ron,unknown,1,REDUCED RON
+1428,refined palmolein oil,unknown,1,REFINED PALMOLEIN OIL
+1429,refinery,leftover,1,REFINERY SUGAR SYRUP
+1430,refried,leftover,1,REFRIED BEANS
+1431,replacer,leftover,1,GLUTEN/SOY FREE EGG REPLACER
+1432,responsibly,leftover,1,RESPONSIBLY-SOURCED PALM FRUIT OIL
+1433,retard,leftover,1,POTASSIUM SORBATE TO RETARD MOLD
+1434,retard spoilage,leftover,1,CALCIUM PROPIONATE AND SODIUM BENZOATE TO RETARD SPOILAGE
+1435,revel,leftover,1,STRAWBERRY/BANANA REVEL
+1436,revent,leftover,1,NO MORE THAN 2% SILICON DIOXIDE ADDED TO REVENT CAKING
+1437,reverse osmosis,leftover,1,REVERSE OSMOSIS SPARKLING WATER
+1438,reverse osmosis aerated,leftover,1,TRIPLE FILTERED REVERSE OSMOSIS AERATED WATER
+1439,rhaponticum,leftover,1,RHAPONTICUM EXTRACT
+1440,rhodiola rosea,leftover,1,RHODIOLA ROSEA EXTRACT
+1441,rib lifter,unknown,1,RIB LIFTER
+1442,riboaflavin,unknown,1,RIBOAFLAVIN
+1443,riboflan,unknown,1,RIBOFLAN
+1444,ridge mountain,leftover,1,BLUE RIDGE MOUNTAIN WATER
+1445,riesling,leftover,1,RIESLING WHITE GRAPE JUICE CONCENTRATE
+1446,rings,leftover,1,MILD PEPPER RINGS
+1447,rio,leftover,1,CONCENTRATED RIO RED GRAPEFRUIT JUICE
+1448,ripple,leftover,1,WHITE CHOCO MINT RIPPLE
+1449,roasetd,leftover,1,ROASETD EGGPLANT
+1450,roasted u.s,unknown,1,ROASTED U.S
+1451,roboflavin,unknown,1,ROBOFLAVIN
+1452,robust taste,unknown,1,ROBUST TASTE
+1453,rocky mountain,leftover,1,ROCKY MOUNTAIN SALT
+1454,rocotta,leftover,1,ROCOTTA CHEESE
+1455,roiled,leftover,1,FLOUR ROILED OATS
+1456,root powder,leftover,1,BEET ROOT POWDER
+1457,roots,unknown,1,ROOTS
+1458,roqueforti,unknown,1,ROQUEFORTI
+1459,rose oil,unknown,1,ROSE OIL
+1460,rose petal,leftover,1,ROSE PETAL EXTRACT
+1461,rosebuds,unknown,1,ROSEBUDS
+1462,rosehip shells,unknown,1,ROSEHIP SHELLS
+1463,royal,leftover,1,ORGANIC RED ROYAL QUINOA
+1464,royal gala,leftover,1,ROYAL GALA APPLES
+1465,rspo,leftover,1,RSPO PALM OIL
+1466,rubbed,leftover,1,SODIUM PHOSPHATE RUBBED WITH SEASONING ISEA SALT YEAST EXTRACT
+1467,russete coco powder,unknown,1,RUSSETE COCO POWDER
+1468,saccharomyces boulardii,unknown,1,SACCHAROMYCES BOULARDII
+1469,saccharomyces cerevisiae,leftover,1,GLYCEROL AND INVERTASE FROM SACCHAROMYCES CEREVISIAE
+1470,saccharomyces cerevisiae,unknown,1,SACCHAROMYCES CEREVISIAE
+1471,sacha inchi,unknown,1,SACHA INCHI
+1472,sago,leftover,1,MODIFIED SAGO STARCH
+1473,sait,leftover,1,MUSTARD SEED SAIT TURMERIC PAPRIKA SPICE NATURAL FLAVORS
+1474,salivary glands,leftover,1,PORK SALIVARY GLANDS
+1475,salsa roja,leftover,1,Cooked Diced Pork with Juices and Salsa Roja
+1476,salsalito,leftover,1,SALSALITO ROASTED TURKEY BREAST
+1477,salty,leftover,1,SALTY CARAMEL RIBBON
+1478,saly,unknown,1,SALY
+1479,sand,leftover,1,SAND GINGER
+1480,sandwich,leftover,1,SANDWICH 3 FLORES: WHEAT FLOUR
+1481,sanguinello,leftover,1,SANGUINELLO BLOOD ORANGE JUICE 16% SUGAR
+1482,sardina pilchardus,unknown,1,SARDINA PILCHARDUS
+1483,sassafras,unknown,1,SASSAFRAS
+1484,sauce bechamel,leftover,1,GARLIC WINE SAUCE BECHAMEL
+1485,sauce habenero,leftover,1,CHILI SAUCE HABENERO PEPPERS
+1486,sauce mix,leftover,1,ORGANIC CHEESE SAUCE MIX
+1487,sauce powder,leftover,1,CAYENNE PEPPER SAUCE POWDER
+1488,sauteed,leftover,1,SAUTEED MUSHROOMS AND ONIONS
+1489,sauvignon blanc,leftover,1,SAUVIGNON BLANC GRAPE SEED EXTRACT
+1490,savory ground,unknown,1,SAVORY GROUND
+1491,savoy,leftover,1,SAVOY CABBAGE
+1492,scan here,leftover,1,SCAN HERE FOR MORE COCOA
+1493,scotch bonnet,leftover,1,SCOTCH BONNET PEPPER
+1494,seasame oil,unknown,1,SEASAME OIL
+1495,seatangle flake,unknown,1,SEATANGLE FLAKE
+1496,sebastes marinus,unknown,1,SEBASTES MARINUS
+1497,second,leftover,1,FIRST AND SECOND CHICKEN WINGS SECTIONS
+1498,separation,leftover,1,STARCH ADDED FOR SLICE SEPARATION
+1499,set breading,leftover,1,FLASH FRIED IN SOYBEAN OIL TO SET BREADING
+1500,seven,leftover,1,SEVEN WHOLE GRAINS AND SESAME BLEND
+1501,shaped,leftover,1,ITALIAN PEAR-SHAPED TOMATOES
+1502,sheanut,leftover,1,PALM AND SHEANUT OIL
+1503,sheanut oil,unknown,1,SHEANUT OIL
+1504,shoes,leftover,1,SHOES AND SPICE EXTRACTS
+1505,shortcake,leftover,1,STRAWBERRY SHORTCAKE BASE
+1506,shot,unknown,1,SHOT
+1507,shreds,leftover,1,RAW & ORGANIC COCONUT SHREDS
+1508,sichuan style,leftover,1,SICHUAN-STYLE CHILE BEAN SAUCE
+1509,silico,leftover,1,SILICO DIOXIDE
+1510,single origin,unknown,1,SINGLE ORIGIN
+1511,sirloin,leftover,1,BEEF SIRLOIN
+1512,skip jack,leftover,1,SKIP JACK TUNA
+1513,slat,unknown,1,SLAT
+1514,slices,unknown,1,SLICES
+1515,snacks,leftover,1,FRUIT SNACKS
+1516,snow,leftover,1,SNOW CRAB
+1517,soapwort,leftover,1,SOAPWORT EXTRACT
+1518,sodiumpropionate,leftover,1,SORBIC ACID AND SODIUMPROPIONATE
+1519,soft tofee,unknown,1,SOFT TOFEE
+1520,solids,unknown,1,SOLIDS
+1521,sorbian monostearate,unknown,1,SORBIAN MONOSTEARATE
+1522,sorbitan,unknown,1,SORBITAN
+1523,sorbitan,leftover,1,LECITHIN AND SORBITAN
+1524,sorbitan monoesterate,unknown,1,SORBITAN MONOESTERATE
+1525,sorbitan triesterate,unknown,1,SORBITAN TRIESTERATE
+1526,sorbnate,leftover,1,POTASSIUM SORBNATE
+1527,sortitan monostearate,unknown,1,SORTITAN MONOSTEARATE
+1528,sour dough,leftover,1,SOUR DOUGH CRUSHED ORANGES
+1529,sour sop pulp,unknown,1,SOUR SOP PULP
+1530,soylecithin,unknown,1,SOYLECITHIN
+1531,sprinkles,leftover,1,GLUTEN FREE CHOCOLATE CHIPS AND SPRINKLES
+1532,squares,leftover,1,WHEAT SQUARES
+1533,sriracha flavored sauce,leftover,1,HONEY SRIRACHA FLAVORED SAUCE
+1534,ssugar,unknown,1,SSUGAR
+1535,stabilized,leftover,1,Stabilized Rice Bran
+1536,stabilizing agents,unknown,1,STABILIZING AGENTS
+1537,standar,leftover,1,STANDAR DEXTROSE
+1538,standardized for hesperidin,unknown,1,STANDARDIZED FOR HESPERIDIN
+1539,standardized for synephrine,unknown,1,STANDARDIZED FOR SYNEPHRINE
+1540,star,leftover,1,STAR ANISEED
+1541,starcb,leftover,1,MODIFIED CORN STARCB SOYBEAN OIL AND LESS THAN 2% TRICALCIUM PHOSPHATE
+1542,started,leftover,1,LACTIC ACID STARTED CULTURE
+1543,stearolyl lactylate,leftover,1,SODIUM STEAROLYL LACTYLATE
+1544,stearoyllactylate,leftover,1,SODIUM STEAROYLLACTYLATE
+1545,stem,leftover,1,STEM GINGER
+1546,strach,leftover,1,CORN STRACH
+1547,strained,leftover,1,STRAINED YOGURT
+1548,strch,leftover,1,CORN STRCH
+1549,stroganoff sauce,leftover,1,BEEF STROGANOFF SAUCE BASE
+1550,substitute,leftover,1,SALT SUBSTITUTE
+1551,sugari,unknown,1,SUGARI
+1552,suger,unknown,1,SUGER
+1553,sulfating agent,unknown,1,SULFATING AGENT
+1554,suma root,leftover,1,SUMA ROOT EXTRACT
+1555,sun flower oil,unknown,1,SUN FLOWER OIL
+1556,sunflowr oil,unknown,1,SUNFLOWR OIL
+1557,suntheanine,unknown,1,SUNTHEANINE
+1558,super,leftover,1,SUPER EXTRA LARGE VIRGINIA PEANUTS
+1559,sustainably,leftover,1,SUSTAINABLY SOURCED PALM KERNEL & PALM OIL
+1560,sustains freshness,unknown,1,SUSTAINS FRESHNESS
+1561,sweetened with nonnutritive sweeteners,unknown,1,SWEETENED WITH NONNUTRITIVE SWEETENERS
+1562,swiss,unknown,1,SWISS
+1563,szechuan,leftover,1,ROASTED SZECHUAN PEPPER
+1564,szechuan wok,leftover,1,INCLUDING NATURAL SZECHUAN WOK TYPE FLAVOR
+1565,tamerind concentrate,unknown,1,TAMERIND CONCENTRATE
+1566,tamerino ext,leftover,1,TAMERINO EXT. SOY LECITHIN
+1567,tanzania,unknown,1,TANZANIA
+1568,tartar,unknown,1,TARTAR
+1569,tartar,leftover,1,CREAM OR TARTAR
+1570,tarter,leftover,1,CREAM OF TARTER
+1571,tcp,leftover,1,SPICES AND TCP
+1572,tellicherry,leftover,1,TELLICHERRY PEPPER
+1573,tenderizer,leftover,1,NATURAL SMOKE FLAVOR AND TENDERIZER
+1574,tenderizer,unknown,1,TENDERIZER
+1575,tenders,leftover,1,CHICKEN BREAST MEAT TENDERS
+1576,tequila,unknown,1,TEQUILA
+1577,teriyaki sauce,unknown,1,TERIYAKI SAUCE
+1578,tetra,leftover,1,TETRA SODIUM PYROPHOSPHATE
+1579,tetrsodium,leftover,1,TETRSODIUM PYROPHOSPHATE
+1580,texas,leftover,1,FILTERED TEXAS WATER
+1581,textured vegetable protein,unknown,1,TEXTURED VEGETABLE PROTEIN
+1582,th following,unknown,1,TH FOLLOWING
+1583,thaimin,leftover,1,THAIMIN MONONITRATE
+1584,thamin,leftover,1,THAMIN MONONITRATE
+1585,thamine,leftover,1,THAMINE MONONITRATE
+1586,that metabolize slower than,leftover,1,MALTITOL AND SORBITOL ARE POLYHYDRIC ALCOHOLS THAT METABOLIZE SLOWER THAN SUGAR
+1587,that wich,leftover,1,NITRATES ADDED EXCEPT FOR THAT WICH NATURALLY OCCURS IN SEA SALT
+1588,theanine powder,leftover,1,FILTERED CARBONATED WATER L-THEANINE POWDER
+1589,thermophillus,unknown,1,THERMOPHILLUS
+1590,these,leftover,1,THESE SOYBEANS ARE NOT FROM GENETICALLY MODIFIED ORGANISMS
+1591,thiosulfate,leftover,1,SODIUM THIOSULFATE
+1592,those,leftover,1,UNCURED PEPPERONI - NO NITRITES OR NITRATES ADDED EXCEPT FOR THOSE NATURALLY OCCURRING IN SEA SALT
+1593,tidbits,leftover,1,Pineapple Tidbits
+1594,tificial,leftover,1,AN TIFICIAL FLAVORING
+1595,tikka masala,leftover,1,TIKKA MASALA SEASONING
+1596,tilde,unknown,1,tilde
+1597,tilia flowers,unknown,1,TILIA FLOWERS
+1598,tocopheryl,leftover,1,SUNFLOWER OIL WITH TOCOPHERYL
+1599,tomatoe juices,unknown,1,TOMATOE JUICES
+1600,tongue,leftover,1,BEEF TONGUE TRIMMINGS
+1601,topped,leftover,1,TOPPED WITH ROLLED OATS
+1602,tortellini,leftover,1,COOKED CHEESE TORTELLINI
+1603,trametes versicolor fruiting body,leftover,1,TRAMETES VERSICOLOR FRUITING BODY AND MYCELIUM BLEND: 500MG
+1604,trans free,leftover,1,TRANS FREE SHORTENING
+1605,tri,leftover,1,TRI-COLOR QUINOA SEEDS
+1606,triacetin,unknown,1,TRIACETIN
+1607,triphosphate,leftover,1,SODIUM TRIPHOSPHATE
+1608,tripoly,unknown,1,TRIPOLY
+1609,tuscan,leftover,1,TUSCAN GARLIC HERB SEASONING
+1610,tzatziki,leftover,1,TZATZIKI SEASONING
+1611,u.s,unknown,1,U.S
+1612,u8203,leftover,1,fruit juice\u8203?
+1613,ultra-high purity hydrogen gas,unknown,1,ULTRA-HIGH PURITY HYDROGEN GAS
+1614,ultrafiltered,leftover,1,ULTRAFILTERED FAT FREE MILK
+1615,unbromated,unknown,1,UNBROMATED
+1616,unsweetend,unknown,1,UNSWEETEND
+1617,unsweetend,leftover,1,UNSWEETEND CHOCOLATE
+1618,unsweetened cholate,unknown,1,UNSWEETENED CHOLATE
+1619,usp,leftover,1,VITAMIN E USP
+1620,valencia,leftover,1,VALENCIA ORANGE OIL
+1621,vanilin,leftover,1,SALT AND VANILIN
+1622,variable proportion,leftover,1,PALM AND SUNFLOWER IN VARIABLE PROPORTION
+1623,variegate,leftover,1,DULCE DE LECHE SALT VARIEGATE
+1624,varying proportions,leftover,1,SUNFLOWER IN VARYING PROPORTIONS
+1625,veg,unknown,1,VEG
+1626,veg,leftover,1,VEG ENZYMES
+1627,vegan gourment,leftover,1,VEGAN GOURMENT MOZZARELLA CHEESE ALTERNATIVE
+1628,vegetable based colors,unknown,1,VEGETABLE BASED COLORS
+1629,vegetable coloring,unknown,1,VEGETABLE COLORING
+1630,vegetable concentrate for color,unknown,1,VEGETABLE CONCENTRATE FOR COLOR
+1631,vegetable mono acid,leftover,1,VEGETABLE MONO ACID DIGLYCERIDES
+1632,vegetable proteins,unknown,1,VEGETABLE PROTEINS
+1633,vegetable shortenind,unknown,1,VEGETABLE SHORTENIND
+1634,vegetables,unknown,1,VEGETABLES
+1635,vegetables may vary by season,unknown,1,VEGETABLES MAY VARY BY SEASON
+1636,vegetarian refried,leftover,1,VEGETARIAN REFRIED BEANS
+1637,vein,leftover,1,Beef Vein Steak
+1638,velvet,leftover,1,NATURAL RED VELVET FLAVOR
+1639,viatmin b-2,unknown,1,VIATMIN B-2
+1640,vidaliea,leftover,1,SWEET VIDALIEA ONION
+1641,vienna,leftover,1,VIENNA SAUSAGE MADE WITH CHICKEN
+1642,vinaigrette,unknown,1,VINAIGRETTE
+1643,vinaigrette,leftover,1,VINAIGRETTE*: WATER
+1644,vit. bg,unknown,1,VIT. BG
+1645,vitamin & mineral blend,unknown,1,VITAMIN & MINERAL BLEND
+1646,vitamin dj,unknown,1,VITAMIN DJ
+1647,vitamine,unknown,1,VITAMINE
+1648,vitamink,unknown,1,VITAMINK
+1649,vitamins,unknown,1,VITAMINS
+1650,vitamins & minerals added,unknown,1,VITAMINS & MINERALS ADDED
+1651,w,leftover,1,COCOA PROCESSED W/ ALKALI
+1652,wafer crumb,leftover,1,VANILLA WAFER CRUMB
+1653,wafers,leftover,1,PEANUT WAFERS
+1654,wasabia japonica,unknown,1,WASABIA JAPONICA
+1655,washington,leftover,1,WASHINGTON APPLES
+1656,waxy,leftover,1,WAXY RICE POWDER
+1657,weat,leftover,1,SUGAR ENRICHED BLEACHED WHEAT FLOUR WEAT FLOUR MACIN
+1658,well,leftover,1,WELL WATER
+1659,welsh,leftover,1,WELSH ONION FLAKE
+1660,when,leftover,1,SESAME SEEDS WHEN ADDED
+1661,while,leftover,1,WHILE DISTILLED VINEGAR
+1662,whipped,leftover,1,WHIPPED CREAM CHEESE SPREAD
+1663,whirl,leftover,1,PEANUT BUTTER WHIRL
+1664,winter,leftover,1,SOFT RED WINTER WHEAT FLOUR
+1665,wisconsin,leftover,1,CRAFTED IN WISCONSIN FROM PASTEURIZED MILK
+1666,with alkali,unknown,1,WITH ALKALI
+1667,with the 'mother',unknown,1,WITH THE 'MOTHER'
+1668,without,leftover,1,BUTTERMILK NO RAW WITHOUT SKIN
+1669,wonf,unknown,1,WONF
+1670,woodear,leftover,1,WOODEAR MUSHROOM
+1671,woodys,leftover,1,WOODY'S SEASONING
+1672,wormwood,unknown,1,WORMWOOD
+1673,x,leftover,1,X HOT NON-FAT POWDER MILK SAUCE
+1674,xantan gum,unknown,1,XANTAN GUM
+1675,xantham,unknown,1,XANTHAM
+1676,xantham,leftover,1,XANTHAM AND/OR CARAB BEAN
+1677,xanthium gum,unknown,1,XANTHIUM GUM
+1678,yarrow flower,unknown,1,YARROW FLOWER
+1679,yeah plant,leftover,1,HEMP YEAH! PLANT PROTEIN BLEND
+1680,yellow#s,unknown,1,YELLOW#S
+1681,yolk powder,unknown,1,YOLK POWDER
+1682,yolks,leftover,1,DRIED EGG YOLKS . LEMON JUICE CONCENTRATE
+1683,young,leftover,1,YOUNG COCONUT JUICE
+1684,zesty,leftover,1,ZESTY SEASONING
+1685,ziti rigati,leftover,1,ZITI RIGATI PASTA

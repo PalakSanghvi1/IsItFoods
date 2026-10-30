@@ -106,6 +106,11 @@ The core of the app. It's pure TypeScript with no network or storage access, so 
     - simple plurals and spelling variants match
   - Anything unmatched is marked unknown.
   - *Done when:* "cocoa butter" isn't butter, "eggplant" isn't egg, and "microbial enzymes" isn't "enzymes", all covered by tests.
+- [x] **1.3b Everyday ingredients** (Claude)
+  - Add the plain ingredients most US labels use, such as water, salt, flours, oils, vitamins, and meat and fish, so that unknowns are the exception.
+  - Pick them from real labels: a random sample of US products from USDA FoodData Central, with a report that ranks what's still unrecognized.
+  - *Done when:* most products in the sample have every ingredient recognized, and the judgement calls are decided by you and recorded in [diet-definitions.md](diet-definitions.md).
+  - *Status:* 66.9% of 4,837 sampled products have every ingredient recognized, up from 2.2%. The ranked list of what's left is in `data/ingredient-coverage.csv`.
 - [ ] **1.4 Verdicts** (Claude)
   - A verdict per ingredient and per diet, using the settings, presets and personal overrides.
   - A product verdict where the worst ingredient decides: No, then Incomplete, then Can't confirm, then Yes.

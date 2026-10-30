@@ -110,6 +110,23 @@ describe('parseLabel: minor-ingredient headers', () => {
     expect(outline(label.ingredients)).toEqual(['Tomatoes', 'Salt', 'Spices']);
   });
 
+  it('handles a dash after the header', () => {
+    const label = parseLabel('Water, Less Than 2% - Butter, Salt');
+    expect(outline(label.ingredients)).toEqual(['Water', 'Butter', 'Salt']);
+  });
+
+  it('drops section headers inside the list', () => {
+    const label = parseLabel(
+      'Cookies: Wheat Flour, Sugar. Vitamins and Minerals: Calcium Carbonate, Iron',
+    );
+    expect(outline(label.ingredients)).toEqual([
+      'Wheat Flour',
+      'Sugar',
+      'Calcium Carbonate',
+      'Iron',
+    ]);
+  });
+
   it('handles a header without a colon', () => {
     const label = parseLabel('Water, Contains 2% Or Less Of Salt, Sugar');
     expect(outline(label.ingredients)).toEqual(['Water', 'Salt', 'Sugar']);
@@ -129,6 +146,14 @@ describe('parseLabel: options ("and/or", "or", "one or more of")', () => {
     expect(outline(label.ingredients)).toEqual([
       'Vegetable Oil(Canola Oil | Soybean Oil | Palm Oil)',
     ]);
+  });
+
+  it('reads "may contain one or more of" inside parentheses as options, not a warning', () => {
+    const label = parseLabel(
+      'Vegetable Oil (May Contain One or More of the Following: Canola Oil, Soybean Oil)',
+    );
+    expect(outline(label.ingredients)).toEqual(['Vegetable Oil(Canola Oil | Soybean Oil)']);
+    expect(label.mayContain).toEqual([]);
   });
 
   it('reads an Oxford "or" list inside parentheses as options', () => {
@@ -167,6 +192,29 @@ describe('parseLabel: parentheticals that are not sub-ingredients', () => {
       ['Cocoa', 'processed with alkali', 0],
       ['Ascorbic Acid', 'dough conditioner', 0],
     ]);
+  });
+
+  it('reads purposes written without brackets', () => {
+    const label = parseLabel(
+      'Silicon Dioxide Added to Prevent Caking, Calcium Propionate as Preservatives, ' +
+        'Natamycin (A Natural Mold Inhibitor)',
+    );
+    expect(label.ingredients.map((i) => [i.text, i.purpose])).toEqual([
+      ['Silicon Dioxide', 'added to prevent caking'],
+      ['Calcium Propionate', 'as preservatives'],
+      ['Natamycin', 'a natural mold inhibitor'],
+    ]);
+  });
+
+  it('keeps a dilution note with its vinegar', () => {
+    const label = parseLabel('Apple Cider Vinegar, Diluted With Water to 5% Acidity, Salt');
+    expect(label.ingredients.map((i) => [i.text, i.purpose])).toEqual([
+      ['Apple Cider Vinegar', 'diluted with water to 5% acidity'],
+      ['Salt', undefined],
+    ]);
+    expect(parseLabel('Vinegar (Diluted With Water to 5% Acidity)').ingredients[0]?.purpose).toBe(
+      'diluted with water to 5% acidity',
+    );
   });
 
   it('ignores percentages, including decimals', () => {

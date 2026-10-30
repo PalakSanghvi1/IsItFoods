@@ -82,6 +82,11 @@ interface MatchIndex {
   words: Map<string, WordPhrase[]>;
   /** One-word qualifiers, which can sit inside a spelling: "corn" in "modified corn starch". */
   innerQualifiers: Map<string, Qualifier>;
+  /**
+   * Spellings that are also qualifier words, by their normalized form. "Corn" on its own is corn,
+   * but in "corn maltodextrin" it says where the maltodextrin comes from.
+   */
+  dual: Map<string, Qualifier>;
   qualifiers: Map<string, Qualifier>;
 }
 
@@ -123,10 +128,23 @@ function buildIndex(kb: KnowledgeBase): MatchIndex {
   }
   for (const word of kb.descriptors) add(words, { tokens: norms(word) });
 
+  const qualifierWords = new Map(
+    kb.qualifiers.flatMap((q) => q.words.map((w) => [norms(w).join(' '), q] as const)),
+  );
+  const dual = new Map<string, Qualifier>();
+  for (const list of aliases.values()) {
+    for (const phrase of list) {
+      const key = phrase.tokens.join(' ');
+      const qualifier = qualifierWords.get(key);
+      if (qualifier) dual.set(key, qualifier);
+    }
+  }
+
   return {
     aliases,
     words,
     innerQualifiers,
+    dual,
     qualifiers: new Map(kb.qualifiers.map((q) => [q.id, q])),
   };
 }
@@ -138,12 +156,15 @@ function norms(text: string): string[] {
 /** Words that join two things. A qualifier never reaches across them. */
 const CONNECTORS = new Set(['and', 'or', 'with', 'plus'].flatMap(norms));
 
-/** Words that only link a qualifier to what it describes: "lecithin from soy", "vegetable source". */
+/** Grammar words that never change what an ingredient is: "lecithin from soy", "peaches in juice". */
 const LINKING_WORDS = new Set(
   [
     'from',
     'of',
     'as',
+    'in',
+    'for',
+    'to',
     'source',
     'sourced',
     'derived',
@@ -151,6 +172,12 @@ const LINKING_WORDS = new Set(
     'origin',
     'contains',
     'containing',
+    'including',
+    'consist',
+    'used',
+    'includes',
+    'other',
+    'added',
     'made',
     'the',
     'a',
@@ -176,17 +203,25 @@ function matchNode(node: ParsedIngredient, index: MatchIndex): MatchedIngredient
   }
 
   // Plain parentheticals that only describe the parent: "lecithin (soy)", "enzymes (microbial)".
-  // Options split from the name itself ("soy and/or sunflower lecithin") are left alone.
-  const target = analysis.matches.at(-1);
-  if (target && !optionsFromName(node)) {
+  // Only when the parent is one ingredient and every parenthetical describes it: in "soy sauce
+  // (water, wheat, soybeans, salt)" the wheat and soybeans are sub-ingredients. Options split from
+  // the name itself ("soy and/or sunflower lecithin") are left alone.
+  const target = analysis.matches.length === 1 ? analysis.matches[0] : undefined;
+  const leaves = node.children.map((child, k) =>
+    child.children.length === 0 && children[k]!.status !== 'qualifier'
+      ? analyze(child.text, index)
+      : undefined,
+  );
+  const allDescribe = leaves.every((a, k) =>
+    a ? onlyQualifiers(a, index) !== undefined : children[k]!.status === 'qualifier',
+  );
+  if (target && allDescribe && !optionsFromName(node)) {
     const described: { qualifiers: QualifierPiece[]; joined: boolean }[] = [];
-    node.children.forEach((child, k) => {
-      if (child.children.length > 0 || children[k]!.status === 'qualifier') return;
-      const a = analyze(child.text, index);
-      if (a.matches.length > 0 || a.pieces.length === 0) return;
-      if (a.pieces.some((p) => p.kind === 'unknown')) return;
-      children[k] = describing(child);
-      described.push({ qualifiers: a.loose, joined: a.pieces.some((p) => p.kind === 'connector') });
+    leaves.forEach((a, k) => {
+      if (!a) return;
+      children[k] = describing(node.children[k]!);
+      const qualifiers = onlyQualifiers(a, index)!;
+      described.push({ qualifiers, joined: a.pieces.some((p) => p.kind === 'connector') });
     });
     const single = described.length === 1 ? described[0] : undefined;
     if (single && !single.joined) {
@@ -285,17 +320,25 @@ function analyze(text: string, index: MatchIndex): Analysis {
     tokens = [{ norm: `e${first.norm}`, raw: first.raw }];
   }
 
-  // Ingredient spellings first, longest first, then fewest skipped words, then leftmost.
-  const owner: (MatchPiece | undefined)[] = tokens.map(() => undefined);
-  const matches: MatchPiece[] = [];
-  const candidates = findAliases(tokens, index).sort(
+  // Ingredient spellings first, longest first, then fewest skipped words, then leftmost. A longer
+  // descriptor phrase wins over a spelling inside it: "flavor enhancer" isn't a flavor.
+  const owner: (MatchPiece | OtherPiece | undefined)[] = tokens.map(() => undefined);
+  const candidates = [
+    ...findAliases(tokens, index),
+    ...findDescriptorPhrases(tokens, index).map((d) => ({ ...d, phrase: undefined, inner: [] })),
+  ].sort(
     (a, b) =>
-      b.phrase.tokens.length - a.phrase.tokens.length ||
+      b.length - a.length ||
+      Number(a.phrase === undefined) - Number(b.phrase === undefined) ||
       a.end - a.start - (b.end - b.start) ||
       a.start - b.start,
   );
   for (const c of candidates) {
     if (owner.slice(c.start, c.end).some((o) => o !== undefined)) continue;
+    if (!c.phrase) {
+      owner.fill({ kind: 'neutral', start: c.start, end: c.end }, c.start, c.end);
+      continue;
+    }
     const piece: MatchPiece = {
       kind: 'match',
       start: c.start,
@@ -306,18 +349,16 @@ function analyze(text: string, index: MatchIndex): Analysis {
         texts: [tokens[i]!.raw],
       })),
     };
-    matches.push(piece);
     owner.fill(piece, c.start, c.end);
   }
-  matches.sort((a, b) => a.start - b.start);
 
   // Then qualifiers, descriptors, and the remaining words.
   const pieces: Piece[] = [];
   for (let i = 0; i < tokens.length;) {
-    const match = owner[i];
-    if (match) {
-      pieces.push(match);
-      i = match.end;
+    const owned = owner[i];
+    if (owned) {
+      pieces.push(owned);
+      i = owned.end;
       continue;
     }
     const word = (index.words.get(tokens[i]!.norm) ?? []).find((w) =>
@@ -340,22 +381,90 @@ function analyze(text: string, index: MatchIndex): Analysis {
       continue;
     }
     const norm = tokens[i]!.norm;
+    // A stray number, like the 10 in "cherry juice 10%", says nothing about the source.
     const kind = CONNECTORS.has(norm)
       ? 'connector'
-      : LINKING_WORDS.has(norm)
+      : LINKING_WORDS.has(norm) || /^\d+$/.test(norm)
         ? 'neutral'
         : 'unknown';
     pieces.push({ kind, start: i, end: i + 1 });
     i++;
   }
 
+  demoteDualWords(pieces, tokens, index);
   attachQualifiers(splitClauses(pieces));
+  const matches = pieces.filter((p): p is MatchPiece => p.kind === 'match');
   const loose = pieces.filter((p): p is QualifierPiece => p.kind === 'qualifier' && !p.group);
   return { tokens, pieces, matches, loose };
 }
 
+/**
+ * A spelling that is also a qualifier word acts as a qualifier when it sits right before an
+ * ingredient ("corn maltodextrin", "soy lecithin") or follows "from" ("lecithin from soy"), and
+ * that ingredient has sources it could narrow. Otherwise it's an ingredient of its own ("corn",
+ * "soybean oil", "coconut water", and "soybean oil sugar", where a comma went missing).
+ */
+function demoteDualWords(pieces: Piece[], tokens: Token[], index: MatchIndex): void {
+  pieces.forEach((piece, k) => {
+    if (piece.kind !== 'match') return;
+    const qualifier = index.dual.get(piece.phrase.tokens.join(' '));
+    if (!qualifier) return;
+    const before = pieces[k - 1];
+    const afterFrom = before?.kind === 'neutral' && tokens[before.start]?.norm === 'from';
+    const target =
+      nextMatch(pieces.slice(k + 1), false) ??
+      (afterFrom ? nextMatch(pieces.slice(0, k - 1).reverse()) : undefined);
+    const entry = target?.phrase.ingredient;
+    if (!entry?.mayComeFrom?.length || !appliesTo(qualifier, entry)) return;
+    if ((entry.alwaysContains ?? []).some((c) => !allows(qualifier, c))) return;
+    pieces[k] = {
+      kind: 'qualifier',
+      start: piece.start,
+      end: piece.end,
+      qualifier,
+      text: rawText(tokens, piece.start, piece.end),
+    };
+  });
+}
+
+/** The first ingredient in `pieces`, if only qualifiers (and neutral words) come before it. */
+function nextMatch(pieces: Piece[], acrossNeutral = true): MatchPiece | undefined {
+  for (const p of pieces) {
+    if (p.kind === 'match') return p;
+    if (p.kind === 'qualifier' || (acrossNeutral && p.kind === 'neutral')) continue;
+    return undefined;
+  }
+  return undefined;
+}
+
+/** The qualifiers in a name with no ingredient of its own, like "soy" or "vegetable source". */
+function onlyQualifiers(a: Analysis, index: MatchIndex): QualifierPiece[] | undefined {
+  if (a.pieces.length === 0 || a.pieces.some((p) => p.kind === 'unknown')) return undefined;
+  const qualifiers: QualifierPiece[] = [];
+  for (const p of a.pieces) {
+    if (p.kind === 'qualifier') qualifiers.push(p);
+    if (p.kind !== 'match') continue;
+    const qualifier = index.dual.get(p.phrase.tokens.join(' '));
+    if (!qualifier) return undefined;
+    qualifiers.push({
+      kind: 'qualifier',
+      start: p.start,
+      end: p.end,
+      qualifier,
+      text: rawText(a.tokens, p.start, p.end),
+    });
+  }
+  return qualifiers;
+}
+
 function findAliases(tokens: Token[], index: MatchIndex) {
-  const found: { start: number; end: number; phrase: AliasPhrase; inner: number[] }[] = [];
+  const found: {
+    start: number;
+    end: number;
+    phrase: AliasPhrase;
+    inner: number[];
+    length: number;
+  }[] = [];
   tokens.forEach((token, start) => {
     for (const phrase of index.aliases.get(token.norm) ?? []) {
       const inner: number[] = [];
@@ -375,7 +484,21 @@ function findAliases(tokens: Token[], index: MatchIndex) {
         }
         end++;
       }
-      if (ok) found.push({ start, end, phrase, inner });
+      if (ok) found.push({ start, end, phrase, inner, length: phrase.tokens.length });
+    }
+  });
+  return found;
+}
+
+/** Descriptor phrases of two or more words, which outrank a shorter spelling inside them. */
+function findDescriptorPhrases(tokens: Token[], index: MatchIndex) {
+  const found: { start: number; end: number; length: number }[] = [];
+  tokens.forEach((token, start) => {
+    for (const w of index.words.get(token.norm) ?? []) {
+      if (w.qualifier || w.tokens.length < 2) continue;
+      if (w.tokens.every((t, k) => tokens[start + k]?.norm === t)) {
+        found.push({ start, end: start + w.tokens.length, length: w.tokens.length });
+      }
     }
   });
   return found;

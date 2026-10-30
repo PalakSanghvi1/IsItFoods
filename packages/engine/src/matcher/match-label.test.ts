@@ -44,9 +44,14 @@ describe('matchLabel: the longest spelling wins', () => {
   });
 
   it('matches whole words only', () => {
-    expect(ids(first('Buttermilk'))).toEqual(['milk_derivatives']);
-    expect(first('Butternut Squash').status).toBe('unknown');
-    expect(first('Honeydew').status).toBe('unknown');
+    expect(ids(first('Buttermilk'))).toEqual(['cultured_dairy']);
+    expect(ids(first('Butternut Squash'))).toEqual(['vegetables']);
+    expect(ids(first('Honeydew'))).toEqual(['fruits']);
+  });
+
+  it('lets a longer descriptor win over a spelling inside it', () => {
+    expect(ids(first('Lactose Free Milk'))).toEqual(['milk_derivatives']);
+    expect(first('Flavor Enhancer').matches).toEqual([]);
   });
 
   it('finds every ingredient in a name', () => {
@@ -85,14 +90,20 @@ describe('matchLabel: qualifiers settle a source', () => {
   });
 
   it('reads qualifiers joined by "and" or "or" as one of them', () => {
-    const either = first('Soy and/or Sunflower Lecithin').matches[0]!;
+    const either = first('Microbial or Vegetable Enzymes').matches[0]!;
     expect(either.qualifiers).toEqual([
-      { text: 'Soy / Sunflower', ids: ['named_plant'], narrowed: true },
+      { text: 'Microbial / Vegetable', ids: ['microbial', 'plant'], narrowed: true },
     ]);
+    expect(either.mayComeFrom).toEqual(['fermentation_additive', 'plant']);
     expect(mayComeFrom('Lecithin (Soy, Sunflower)')).toEqual(['plant']);
     const both = first('Animal and Vegetable Shortening').matches[0]!;
     expect(both.mayComeFrom).toEqual(['plant', 'slaughter']);
     expect(both.qualifiers[0]!.narrowed).toBe(false);
+  });
+
+  it("doesn't let a plant's name rule out bone char or an alcohol carrier", () => {
+    expect(mayComeFrom('Rice Sugar')).toEqual(['plant', 'processing_aid']);
+    expect(mayComeFrom('Olive Extract')).toEqual(['plant', 'alcohol_trace']);
   });
 
   it('applies qualifiers only where they mean something', () => {
@@ -112,15 +123,15 @@ describe('matchLabel: qualifiers settle a source', () => {
   });
 
   it('never reaches past an unrecognized word', () => {
-    const item = first('Soy Flour Lecithin');
+    const item = first('Vegetable Zzyzx Lecithin');
     expect(item.matches[0]!.mayComeFrom).toEqual(['plant', 'egg']);
     expect(item.status).toBe('partial');
   });
 
   it('ignores a qualifier that contradicts the ingredient, and says so', () => {
-    const milk = first('Pea Milk');
-    expect(milk.matches[0]!.alwaysContains).toEqual(['dairy']);
-    expect(milk.warnings).toEqual(['"Pea" contradicts Milk derivatives, so it was ignored']);
+    const butter = first('Vegan Butter');
+    expect(butter.matches[0]!.alwaysContains).toEqual(['dairy', 'butter']);
+    expect(butter.warnings).toEqual(['"Vegan" contradicts Butter, so it was ignored']);
   });
 
   it('lets a parenthetical complete a spelling', () => {
@@ -132,10 +143,47 @@ describe('matchLabel: qualifiers settle a source', () => {
   it('leaves options split from the name as options', () => {
     const item = first('Lard and/or Soybean Oil');
     expect(summary([item])).toEqual([
-      'Lard and/or Soybean Oil: partial animal_fats',
+      'Lard and/or Soybean Oil: matched animal_fats soy',
       '  Lard: matched animal_fats',
-      '  Soybean Oil: unknown',
+      '  Soybean Oil: matched soy',
     ]);
+  });
+
+  it('only reads a parenthetical as a qualifier when every one of them describes the parent', () => {
+    expect(summary(match('Soy Sauce (Water, Wheat, Soybeans, Salt)'))).toEqual([
+      'Soy Sauce: matched soy_sauce_miso',
+      '  Water: matched water',
+      '  Wheat: matched wheat',
+      '  Soybeans: matched soy',
+      '  Salt: matched salt',
+    ]);
+  });
+});
+
+describe('matchLabel: plant names that are also qualifiers', () => {
+  it('reads a plant name on its own as the plant', () => {
+    expect(ids(first('Corn'))).toEqual(['corn']);
+    expect(ids(first('Soybean Oil'))).toEqual(['soy']);
+  });
+
+  it('reads a plant name right before an ingredient as a qualifier', () => {
+    const item = first('Corn Maltodextrin');
+    expect(ids(item)).toEqual(['maltodextrin']);
+    expect(item.matches[0]!.qualifiers).toEqual([
+      { text: 'Corn', ids: ['named_plant'], narrowed: true },
+    ]);
+    expect(mayComeFrom('Lecithin from Soybeans')).toEqual(['plant']);
+  });
+
+  it('keeps it an ingredient when the next one has nothing to narrow', () => {
+    expect(ids(first('Coconut Water'))).toEqual(['coconut', 'water']);
+    expect(ids(first('Rice Wine'))).toEqual(['rice', 'alcohol_forms']);
+  });
+
+  it("doesn't reach across other words, as when a comma is missing", () => {
+    const item = first('Soybean Oil Sugar');
+    expect(ids(item)).toEqual(['soy', 'sugar']);
+    expect(item.matches[1]!.mayComeFrom).toEqual(['plant', 'beet_sugar', 'processing_aid']);
   });
 });
 
@@ -157,7 +205,7 @@ describe('matchLabel: spellings', () => {
     expect(ids(first('Natural Flavours'))).toEqual(['natural_flavors']);
     expect(ids(first('Diglyceride'))).toEqual(['mono_diglycerides']);
     expect(ids(first('Hydrolysed Protein'))).toEqual(['hydrolyzed_protein']);
-    expect(ids(first('Yoghurt Powder'))).toEqual(['milk_derivatives']);
+    expect(ids(first('Yoghurt Powder'))).toEqual(['cultured_dairy']);
     expect(ids(first('Baker’s Yeast'))).toEqual(['yeast']);
     expect(ids(first('Fig Purée'))).toEqual(['figs']);
     expect(ids(first('MONO & DIGLYCERIDES'))).toEqual(['mono_diglycerides']);
@@ -174,28 +222,27 @@ describe('matchLabel: spellings', () => {
 
 describe('matchLabel: unknown and partial', () => {
   it("marks anything that isn't in the database as unknown", () => {
-    expect(first('Water')).toMatchObject({
+    expect(first('Sriracha')).toMatchObject({
       status: 'unknown',
       matches: [],
-      unrecognized: ['Water'],
+      unrecognized: ['Sriracha'],
     });
   });
 
   it('marks a match with leftover words as partial', () => {
-    expect(first('Garlic Salt')).toMatchObject({ status: 'partial', unrecognized: ['Salt'] });
-    expect(ids(first('Garlic Salt'))).toEqual(['onion_garlic']);
-    expect(first('Cheese Cultures').status).toBe('partial');
-    // "flavor" isn't a descriptor: a butter flavor isn't butter.
-    expect(first('Butter Flavor')).toMatchObject({ status: 'partial', unrecognized: ['Flavor'] });
+    expect(first('Cheese Sauce')).toMatchObject({ status: 'partial', unrecognized: ['Sauce'] });
+    expect(ids(first('Cheese Sauce'))).toEqual(['cheese']);
   });
 
-  it("doesn't let descriptors get in the way", () => {
+  it('reads "flavor" as a flavoring, so a butter flavor isn\'t plain butter', () => {
+    expect(ids(first('Butter Flavor'))).toEqual(['butter', 'natural_flavors']);
+  });
+
+  it("doesn't let descriptors or stray numbers get in the way", () => {
     expect(first('Dried Whey').status).toBe('matched');
     expect(first('Natural Cheddar Cheese').status).toBe('matched');
-    expect(first('Partially Hydrogenated Soybean Oil')).toMatchObject({
-      status: 'unknown',
-      unrecognized: [],
-    });
+    expect(ids(first('Partially Hydrogenated Soybean Oil'))).toEqual(['soy']);
+    expect(first('Sour Cherry Juice 10%').status).toBe('matched');
   });
 });
 
@@ -209,24 +256,24 @@ describe('matchLabel: a whole label', () => {
       ),
     );
     expect(summary(label.ingredients)).toEqual([
-      'Enriched wheat flour: unknown',
-      '  wheat flour: unknown',
-      '  niacin: unknown',
-      'vegetable oil: unknown',
-      '  soybean: unknown',
-      '  palm: unknown',
+      'Enriched wheat flour: matched wheat flour',
+      '  wheat flour: matched wheat flour',
+      '  niacin: matched b_vitamins',
+      'vegetable oil: matched vegetable_oil',
+      '  soybean: qualifier',
+      '  palm: qualifier',
       'cheese: matched cheese',
       '  milk: matched milk_derivatives',
-      '  cultures: unknown',
-      '  salt: unknown',
+      '  cultures: matched cultures',
+      '  salt: matched salt',
       '  enzymes: matched enzymes',
-      'salt: unknown',
+      'salt: matched salt',
       'whey: matched whey',
       'onion powder: matched onion_garlic',
       'natural flavors: matched natural_flavors',
-      'paprika: unknown',
+      'paprika: matched peppers',
       'yeast: matched yeast',
-      'annatto: unknown',
+      'annatto: matched annatto',
     ]);
     expect(label.ingredients.at(-1)?.purpose).toBe('color');
     expect(label.contains).toEqual(['Wheat', 'Milk']);

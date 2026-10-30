@@ -39,11 +39,12 @@ Each diet lists the categories it excludes. Some exclusions are fixed and some a
 | `beet_sugar` | Sugar refined from sugar beets | Beet sugar |
 | `fungi` | Mushrooms and other fungi (yeast has its own category) | Mushrooms, mycoprotein, truffle |
 | `yeast` | Yeast and yeast products | Yeast, yeast extract, nutritional yeast |
-| `fermented` | Fermented foods | Vinegar, soy sauce, miso, cultured dextrose |
+| `fermented` | Long or natural fermentation, often overnight or longer | Vinegar, soy sauce, miso, sourdough, pickles |
+| `cultured` | Made with added live cultures, a short controlled fermentation | Cheese and yogurt cultures, yogurt, cultured milk, cultured dextrose |
 | `fermentation_additive` | Purified additives made by microbes | Citric acid, xanthan gum, microbial enzymes, lactic acid |
 | `alcohol` | Alcohol used as an ingredient | Wine, rum, cooking wine, mirin |
 | `alcohol_trace` | Trace alcohol from flavor extracts | Vanilla and other extracts, alcohol carriers in natural flavors |
-| `many_seeded` | Many-seeded foods (a traditional Jain restriction) | Eggplant, figs |
+| `many_seeded` | Many-seeded foods (a traditional Jain restriction) | Eggplant, tomato, okra, figs, strawberries, kiwi |
 | `plant` | Every other plant | Corn, soy, wheat, cane sugar |
 | `synthetic` | Synthetic or mineral | Many vitamins, calcium carbonate |
 
@@ -68,6 +69,7 @@ Each diet lists the categories it excludes. Some exclusions are fixed and some a
 | `fungi` | ✅ | ✅ | ❌ | ❌ |
 | `yeast` | ✅ | ✅ | ⚙️ allow | ⚙️ avoid |
 | `fermented` | ✅ | ✅ | ⚙️ allow | ⚙️ avoid |
+| `cultured` | ✅ | ✅ | ⚙️ allow | ⚙️ allow |
 | `fermentation_additive` | ✅ | ✅ | ⚙️ allow | ⚙️ allow |
 | `alcohol` | ✅ | ✅ | ❌ | ❌ |
 | `alcohol_trace` | ✅ | ✅ | ⚙️ allow | ⚙️ avoid |
@@ -114,9 +116,10 @@ Traditional lists of forbidden foods (abhakshya) differ between texts and betwee
 | Avoid lanolin | Off | On |
 | Avoid animal processing aids (bone-char sugar) | On | On |
 | Avoid dried ginger, turmeric & dried root spices | On | On |
-| Avoid yeast & fermented foods (vinegar, soy sauce, cultured ingredients) | Off | On |
+| Avoid yeast & long-fermented foods (vinegar, soy sauce, sourdough) | Off | On |
+| Avoid foods made with added cultures (yogurt, cheese) | Off | Off |
 | Avoid butter | Off | On |
-| Avoid many-seeded foods (eggplant, figs) | Off | On |
+| Avoid many-seeded foods (eggplant, tomato, okra, figs, strawberries) | Off | On |
 | Avoid purified fermentation-made additives (citric acid, xanthan gum, microbial enzymes) | Off | Off* |
 
 \* Off even in Strict, because turning it on flags most packaged food.
@@ -148,9 +151,11 @@ Rules 3 and 4 are handled by the parser in `packages/engine/src/parser`. It also
 2. **Qualifiers settle the question:** vegetable, plant-based, soy, sunflower, microbial, non-animal, from algae, from lichen, organic (for cane sugar), beet.
    - The words, and what each one rules out, are in `qualifiers.json`. Beet is covered by the "beet sugar" spelling.
    - A qualifier narrows only the ingredient next to it: "soy lecithin", "lecithin (soy)", "lecithin from soy", "modified corn starch". "Soy and/or sunflower lecithin" means one of the two.
-   - It never narrows a mixture (natural flavors, spices, seasoning, glazes, natural colors, dough conditioners, gum base). In "natural flavor (soy)", the soy is an allergen note, not the only source.
-   - A qualifier that contradicts the ingredient, like "pea milk", is ignored and flagged, because it means the spelling matched the wrong thing.
-   - Descriptors like "natural", "nonfat" and "pasteurized" don't change the source. "Flavor" isn't one: a butter flavor isn't butter.
+   - It never narrows a mixture: natural and artificial flavors, spices, seasoning blends, sweetened chocolate, caramel, pasta, prepared mustard and a few others. In "natural flavor (soy)", the soy is an allergen note, not the only source.
+   - Plant names like corn, soy, rice and palm are both ingredients and qualifiers. On its own, "corn" is corn. Right before another ingredient, as in "corn maltodextrin", it says where that ingredient comes from.
+   - A plant's name says where something comes from, not how it was made. "Rice sugar" can still be filtered through bone char, and "olive extract" can still be carried in alcohol.
+   - A qualifier that contradicts the ingredient, like "vegan butter", is ignored and flagged, because it means the spelling matched the wrong thing.
+   - Descriptors like "natural", "nonfat" and "pasteurized" don't change the source. "Flavor" isn't one: "butter flavor" is read as butter plus natural flavors.
 3. **Sub-ingredients in parentheses are checked one by one** and replace the parent when they're complete. For example, "cheese (milk, salt, cultures, microbial enzymes)".
 4. **"And/or" lists and "contains one or more of" lists are alternatives.** "Lard and/or soybean oil" may come from `slaughter` or `plant`.
 5. **E-numbers and INS numbers are the same thing:** E471 = INS 471 = (471).
@@ -191,9 +196,34 @@ Every verified rule stores the ingredient text it was checked against. If a late
 7. **Low-concern ingredients stay Can't confirm.** The `typical_source_us` hint tells the user how likely the problem source really is.
 8. **Jain Standard avoids animal processing aids and dried root spices by default** (decided 2026-10-24), the same as Strict. Users can still switch either setting off. As a result, plain "sugar", "cane sugar" and US "spices" are Can't confirm for Jain Standard, and turmeric and dried ginger are No.
 
+## Decisions made (2026-10-30)
+
+Adding everyday ingredients (build plan step 1.3b) needed some judgement calls:
+
+1. **Malt is allowed.** Malt is made from grain that grows above ground, and kilning ends the sprouting, so it's a plain grain rather than a sprout. Fresh sprouts are still `anantkay`.
+2. **Added cultures are separate from long or natural fermentation.** A label never says how long something fermented, so the ingredient decides:
+   - `fermented` covers foods fermented naturally, overnight or longer: vinegar, soy sauce, miso, tempeh, sourdough, kombucha and pickles. Jain Strict avoids these (the yeast and fermented foods setting).
+   - `cultured` covers short, controlled fermentation with added cultures: cheese and yogurt cultures, yogurt, sour cream, cultured milk and cultured dextrose. Both Jain presets allow these, and a new setting lets users avoid them.
+3. **Cheese molds (Penicillium) are fungi**, which Jain always excludes, so a blue cheese or brie that lists its mold is No for Jain.
+4. **Leeks and chives count as onion and garlic.**
+5. **Vitamin D2 can come from yeast or mushrooms:** Can't confirm for Jain Standard, No for Jain Strict.
+6. **Many-seeded foods** are eggplant, figs, okra, tomato, strawberries, raspberries, blackberries, guava, kiwi, jackfruit, passion fruit and dragon fruit. Jain Strict avoids them and Jain Standard allows them, with the setting in both. Fruit or berries whose kind isn't named ("fruit juice", "mixed berries") are Can't confirm for Jain Strict. Pomegranate stays a plain plant.
+7. **Bamboo shoots count as sprouts.**
+8. **Amino acids** (leucine, lysine and others) are Can't confirm for vegetarians, because some are made from feathers or hair.
+9. **"Chocolate" on its own is read as sweetened chocolate that may contain milk**, not as unsweetened chocolate.
+
+The tests in `knowledge-base.test.ts` ("decided ingredient facts") pin these.
+
 ## Starter ingredient list
 
-[ingredients-starter.csv](../data/ingredients-starter.csv) has 92 entries covering 631 label spellings. 44 are ambiguous. The other 48 are definite but easy to miss: hidden animal ingredients, Jain roots, and a few "sounds animal, isn't" entries that prevent false alarms.
+[ingredients-starter.csv](../data/ingredients-starter.csv) has 177 entries covering 1,791 label spellings. 60 are ambiguous. The rest are definite: the everyday ingredients most US labels use (water, salt, flours, oils, vitamins, meat and fish), hidden animal ingredients, Jain roots, and a few "sounds animal, isn't" entries that prevent false alarms.
+
+The everyday entries were picked from real labels:
+
+- `npm run usda:sample` pulls a random sample of US products from USDA FoodData Central into `data/usda-sample.json`. It needs `USDA_FDC_API_KEY` in `.env`.
+- `npm run coverage:ingredients` runs the sample through the parser and matcher, and ranks what's still unrecognized in `data/ingredient-coverage.csv`.
+
+On the 4,837-product sample from 2026-10-29, 66.9% of products have every ingredient recognized (up from 2.2% before this step), and so are 95.5% of all ingredient mentions. The rest is a long tail; most of it is composite foods like sauces and cookie pieces, which stay Incomplete unless their label lists their sub-ingredients.
 
 The source of truth is the ingredient database in [packages/engine/data](../packages/engine/data): `categories.json`, `diets.json`, `ingredients.json`, and `qualifiers.json` (qualifier and descriptor words). The CSV is generated from the ingredients so they're easy to review in Excel.
 
@@ -201,7 +231,7 @@ To change something:
 1. Edit the JSON.
 2. Run `npm run build:ingredients` to regenerate the CSV.
 
-`npm test` checks the data itself: duplicate spellings (compared the way the matcher compares them), unknown categories, missing preset defaults, qualifier words that are also ingredient spellings, and more. CI fails if the CSV is out of date.
+`npm test` checks the data itself: duplicate spellings (compared the way the matcher compares them), unknown categories, missing preset defaults, qualifier words that clash with ingredient spellings, and more. CI fails if the CSV is out of date.
 
 | Column | Meaning |
 |---|---|
@@ -213,14 +243,14 @@ To change something:
 | `vegetarian`, `vegan`, `jain_standard`, `jain_strict` | Results under the default settings. These are computed from the categories, not entered by hand. |
 | `changes_with_settings` | Which settings would change the result |
 
-Results under the default settings across all 92 entries:
+Results under the default settings across all 177 entries:
 
 | | OK | Can't confirm | No |
 |---|---|---|---|
-| Vegetarian | 48 | 32 | 12 |
-| Vegan | 40 | 29 | 23 |
-| Jain (Standard) | 21 | 41 | 30 |
-| Jain (Strict) | 9 | 41 | 42 |
+| Vegetarian | 128 | 36 | 13 |
+| Vegan | 116 | 35 | 26 |
+| Jain (Standard) | 92 | 52 | 33 |
+| Jain (Strict) | 74 | 54 | 49 |
 
 ## Sources
 

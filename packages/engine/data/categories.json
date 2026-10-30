@@ -15,11 +15,15 @@
     { "id": "beet_sugar", "label": "Sugar refined from beets" },
     { "id": "fungi", "label": "Mushrooms & other fungi" },
     { "id": "yeast", "label": "Yeast & yeast extracts" },
-    { "id": "fermented", "label": "Fermented foods" },
+    { "id": "fermented", "label": "Long or natural fermentation (vinegar, soy sauce, sourdough)" },
+    { "id": "cultured", "label": "Made with added cultures (yogurt, cheese)" },
     { "id": "fermentation_additive", "label": "Purified additives made by fermentation" },
     { "id": "alcohol", "label": "Alcohol" },
     { "id": "alcohol_trace", "label": "Trace alcohol from flavor extracts" },
-    { "id": "many_seeded", "label": "Many-seeded foods (eggplant, figs)" },
+    {
+      "id": "many_seeded",
+      "label": "Many-seeded foods (eggplant, tomato, okra, figs, strawberries)"
+    },
     { "id": "plant", "label": "Other plants" },
     { "id": "synthetic", "label": "Synthetic or mineral" }
   ]
