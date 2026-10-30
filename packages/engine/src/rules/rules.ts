@@ -1,0 +1,132 @@
+import { knowledgeBase as bundledKnowledgeBase } from '../knowledge-base';
+import type { KnowledgeBase } from '../knowledge-base/types';
+
+/** Rule scopes, from most to least specific. The most specific rule wins. */
+export const RULE_SCOPES = ['product', 'product_line', 'brand', 'manufacturer'] as const;
+export type RuleScope = (typeof RULE_SCOPES)[number];
+
+/** Evidence kinds, from strongest to weakest (docs/diet-definitions.md). */
+export const EVIDENCE_KINDS = [
+  'manufacturer_statement',
+  'certification',
+  'label_qualifier',
+  'community_report',
+] as const;
+export type EvidenceKind = (typeof EVIDENCE_KINDS)[number];
+
+/**
+ * A verified fact: in this scope, this ingredient comes from these categories. It stores a fact,
+ * never a verdict; each diet decides what the categories mean.
+ */
+export interface SourceRule {
+  id: string;
+  scope: RuleScope;
+  /** The barcode, product line, brand or manufacturer it covers. */
+  scopeId: string;
+  /** "US" at launch. */
+  market: string;
+  /** The ingredient it settles, by ingredient id. */
+  ingredient: string;
+  /** Only where it appears inside this ingredient, like the enzymes in the cheese. */
+  within?: string;
+  /** Where the ingredient comes from in this scope. It replaces the ingredient's "may come from" list. */
+  comesFrom: string[];
+  /** The labels it was checked against, by barcode. */
+  verifiedLabels: { product: string; fingerprint: string }[];
+  evidence: { kind: EvidenceKind; date: string };
+}
+
+/** Where a product sits in the brand hierarchy. */
+export interface Product {
+  /** The barcode. */
+  barcode: string;
+  productLine?: string;
+  brand?: string;
+  manufacturer?: string;
+  /** Defaults to "US". */
+  market?: string;
+}
+
+/** The rules that cover one product, ready for `judgeLabel`. */
+export interface ProductRules {
+  /** Rules that apply, most specific first. */
+  rules: SourceRule[];
+  /** Rules that would apply, but were checked against an older version of this product's label. */
+  stale: SourceRule[];
+}
+
+/**
+ * The rules that cover a product: those in its scopes and market, most specific first. A rule
+ * that was checked against this product's label stops applying once the label text changes.
+ */
+export function rulesForProduct(
+  rules: readonly SourceRule[],
+  product: Product,
+  fingerprint: string,
+): ProductRules {
+  const market = product.market ?? 'US';
+  const scopeIds: Record<RuleScope, string | undefined> = {
+    product: product.barcode,
+    product_line: product.productLine,
+    brand: product.brand,
+    manufacturer: product.manufacturer,
+  };
+  const covering = rules
+    .filter((r) => r.market === market && scopeIds[r.scope] === r.scopeId)
+    .sort((a, b) => ruleRank(a) - ruleRank(b));
+  const isStale = (r: SourceRule) =>
+    r.verifiedLabels.some((l) => l.product === product.barcode && l.fingerprint !== fingerprint);
+  return { rules: covering.filter((r) => !isStale(r)), stale: covering.filter(isStale) };
+}
+
+/** Lower is more specific: by scope, then a rule for one spot ("within") before a general one. */
+export function ruleRank(rule: SourceRule): number {
+  return RULE_SCOPES.indexOf(rule.scope) * 2 + (rule.within ? 0 : 1);
+}
+
+/** Every problem found in a set of rules, as readable messages. An empty list means they're valid. */
+export function validateRules(
+  rules: readonly SourceRule[],
+  kb: KnowledgeBase = bundledKnowledgeBase,
+): string[] {
+  const problems: string[] = [];
+  const ingredients = new Set(kb.ingredients.map((i) => i.id));
+  const categories = new Set(kb.categories.map((c) => c.id));
+  const ids = new Set<string>();
+  const facts = new Map<string, SourceRule>();
+
+  for (const rule of rules) {
+    const where = `rule ${rule.id}`;
+    if (ids.has(rule.id)) problems.push(`duplicate rule id "${rule.id}"`);
+    ids.add(rule.id);
+    if (!RULE_SCOPES.includes(rule.scope)) problems.push(`${where}: unknown scope "${rule.scope}"`);
+    if (!ingredients.has(rule.ingredient))
+      problems.push(`${where}: unknown ingredient "${rule.ingredient}"`);
+    if (rule.within && !ingredients.has(rule.within))
+      problems.push(`${where}: unknown ingredient "${rule.within}"`);
+    if (rule.comesFrom.length === 0)
+      problems.push(`${where}: says nothing about where it comes from`);
+    for (const c of rule.comesFrom) {
+      if (!categories.has(c)) problems.push(`${where}: unknown category "${c}"`);
+    }
+    if (!EVIDENCE_KINDS.includes(rule.evidence.kind)) {
+      problems.push(`${where}: unknown evidence "${rule.evidence.kind}"`);
+    }
+    if (rule.verifiedLabels.length === 0)
+      problems.push(`${where}: wasn't checked against any label`);
+    if (rule.scope === 'product' && !rule.verifiedLabels.some((l) => l.product === rule.scopeId)) {
+      problems.push(`${where}: wasn't checked against its own product's label`);
+    }
+
+    // Two rules for the same spot that disagree need an admin to settle them.
+    const key = [rule.scope, rule.scopeId, rule.market, rule.ingredient, rule.within ?? ''].join(
+      '|',
+    );
+    const other = facts.get(key);
+    if (other && [...other.comesFrom].sort().join() !== [...rule.comesFrom].sort().join()) {
+      problems.push(`rules ${other.id} and ${rule.id} disagree about ${rule.ingredient}`);
+    }
+    facts.set(key, rule);
+  }
+  return problems;
+}

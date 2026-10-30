@@ -8,6 +8,7 @@ import {
 } from '../matcher/match-label';
 import { phraseKey } from '../matcher/normalize';
 import { parseLabel } from '../parser/parse-label';
+import { ruleRank, type ProductRules, type SourceRule } from '../rules/rules';
 import { worstVerdict, type Verdict } from '../verdict';
 
 export type Override = 'allow' | 'avoid';
@@ -45,6 +46,8 @@ export interface MatchVerdict {
   ruledOut: string[];
   /** The shopper's own override for this ingredient, which decides it. */
   override?: Override;
+  /** Verified brand or product rules that settled where it comes from, by rule id. */
+  rules?: string[];
 }
 
 /**
@@ -79,6 +82,8 @@ export interface DietVerdict {
   ingredients: IngredientVerdict[];
   /** Possible sources the US allergen statement rules out in every ingredient. */
   ruledOutByAllergenStatement: string[];
+  /** Rules that no longer apply because the label changed since they were checked, by rule id. */
+  staleRules: string[];
 }
 
 /**
@@ -88,10 +93,14 @@ export interface DietVerdict {
  *
  * "May contain" and shared-equipment warnings don't count: they're about cross-contact for people
  * with allergies, not what's in the recipe.
+ *
+ * Verified rules for the product (from `rulesForProduct`) replace an ingredient's "may come from"
+ * list with its confirmed source.
  */
 export function judgeLabel(
   label: MatchedLabel,
   choice: DietChoice,
+  rules: ProductRules = { rules: [], stale: [] },
   kb: KnowledgeBase = bundledKnowledgeBase,
 ): DietVerdict {
   const diet = kb.diets.find((d) => d.id === choice.diet);
@@ -109,6 +118,7 @@ export function judgeLabel(
     overrides: choice.ingredients ?? {},
     ruledOut: allergenRuledOut(label, kb),
     entries,
+    rules: rules.rules,
   };
 
   const ingredients = label.ingredients
@@ -125,6 +135,7 @@ export function judgeLabel(
       .map(([c]) => c),
     ingredients,
     ruledOutByAllergenStatement: context.ruledOut,
+    staleRules: rules.stale.map((r) => r.id),
   };
 }
 
@@ -133,6 +144,8 @@ interface Context {
   overrides: Record<string, Override>;
   ruledOut: string[];
   entries: Map<string, Ingredient>;
+  /** Most specific first. */
+  rules: SourceRule[];
 }
 
 function excludedCategories(
@@ -169,9 +182,17 @@ function isIngredient(item: MatchedIngredient): boolean {
   return item.status !== 'qualifier' && item.status !== 'section';
 }
 
-function judgeIngredient(node: MatchedIngredient, context: Context): IngredientVerdict {
-  const children = node.children.filter(isIngredient).map((c) => judgeIngredient(c, context));
-  const matches = node.matches.map((m) => judgeMatch(m, context));
+/** `within`: the ingredient ids of everything this ingredient sits inside. */
+function judgeIngredient(
+  node: MatchedIngredient,
+  context: Context,
+  within: string[] = [],
+): IngredientVerdict {
+  const inside = [...within, ...node.matches.map((m) => m.ingredientId)];
+  const children = node.children
+    .filter(isIngredient)
+    .map((c) => judgeIngredient(c, context, inside));
+  const matches = node.matches.map((m) => judgeMatch(m, context, within));
   const unrecognized = node.status === 'unknown' || node.status === 'partial';
   const result = (verdict: Verdict, basis: VerdictBasis): IngredientVerdict => ({
     text: node.text,
@@ -211,12 +232,15 @@ function judgeIngredient(node: MatchedIngredient, context: Context): IngredientV
     : result(worstVerdict([...own, fromChildren]), 'both');
 }
 
-function judgeMatch(m: IngredientMatch, context: Context): MatchVerdict {
+function judgeMatch(m: IngredientMatch, context: Context, within: string[]): MatchVerdict {
   const override = context.overrides[m.ingredientId];
+  const rules = settlingRules(m.ingredientId, within, context.rules);
+  const sources =
+    rules.length > 0 ? [...new Set(rules.flatMap((r) => r.comesFrom))] : m.mayComeFrom;
   // The allergen statement can rule out possible sources, but never every one of them.
-  const removable = m.mayComeFrom.filter((c) => context.ruledOut.includes(c));
-  const ruledOut = removable.length < m.mayComeFrom.length ? removable : [];
-  const may = m.mayComeFrom.filter((c) => !ruledOut.includes(c));
+  const removable = sources.filter((c) => context.ruledOut.includes(c));
+  const ruledOut = removable.length < sources.length ? removable : [];
+  const may = sources.filter((c) => !ruledOut.includes(c));
   const excludedAlways = m.alwaysContains.filter((c) => context.excluded.has(c));
   const excludedMaybe = may.filter((c) => context.excluded.has(c));
 
@@ -233,7 +257,20 @@ function judgeMatch(m: IngredientMatch, context: Context): MatchVerdict {
     excludedMaybe,
     ruledOut,
     ...(override && { override }),
+    ...(rules.length > 0 && { rules: rules.map((r) => r.id) }),
   };
+}
+
+/**
+ * The most specific rules for an ingredient at this spot. Rules tied for most specific all count,
+ * so if they disagree the ingredient stays Can't confirm.
+ */
+function settlingRules(ingredient: string, within: string[], rules: SourceRule[]): SourceRule[] {
+  const fitting = rules.filter(
+    (r) => r.ingredient === ingredient && (!r.within || within.includes(r.within)),
+  );
+  const best = fitting[0];
+  return best ? fitting.filter((r) => ruleRank(r) === ruleRank(best)) : [];
 }
 
 /** The verdict from what an entry always contains, ignoring where it may come from. */
