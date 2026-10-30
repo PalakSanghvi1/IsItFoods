@@ -15,6 +15,13 @@ export interface ParsedIngredient {
   children: ParsedIngredient[];
   /** True when the children are options ("one or more of", "and/or", "or"), not all present. */
   childrenAreAlternatives: boolean;
+  /** True when the name itself lists the options, as in "lard and/or soybean oil". */
+  optionsInName?: boolean;
+  /**
+   * True for a section header like "Filling:" or "Vitamins and Minerals:". It's kept, because a
+   * missing comma can put an ingredient in it: "salt, kosher rennet crust: water".
+   */
+  section?: boolean;
   /** What it's for, when a parenthetical says so, e.g. "color" or "to preserve freshness". */
   purpose?: string;
 }
@@ -148,7 +155,8 @@ function parseItem(raw: string): ParsedItem {
     alternativesMarker = true;
     s = s.replace(ALTERNATIVES_HEADER, '');
   }
-  s = s.replace(SECTION_HEADER, '');
+  const header = SECTION_HEADER.exec(s)?.[0];
+  if (header) s = s.slice(header.length);
 
   const { outside, groups } = extractGroups(s);
   const node: ParsedIngredient = {
@@ -188,10 +196,15 @@ function parseItem(raw: string): ParsedItem {
       .map((part) => ({ text: clean(part), children: [], childrenAreAlternatives: false }))
       .filter((child) => child.text !== '');
     node.childrenAreAlternatives = node.children.length > 1;
+    if (node.childrenAreAlternatives) node.optionsInName = true;
   }
 
-  if (node.text === '') return { items: node.children, alternativesMarker };
-  return { items: [node], alternativesMarker };
+  const items = node.text === '' ? node.children : [node];
+  if (header) {
+    const text = clean(header.replace(/:\s*$/, ''));
+    items.unshift({ text, children: [], childrenAreAlternatives: false, section: true });
+  }
+  return { items, alternativesMarker };
 }
 
 function isOptionSplit(node: ParsedIngredient): boolean {

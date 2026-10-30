@@ -29,8 +29,9 @@ export interface IngredientMatch {
  * - `partial`: something matched, but some words weren't recognized ("salt" in "garlic salt").
  * - `unknown`: nothing in the ingredient database matched.
  * - `qualifier`: a parenthetical that only describes its parent, like "soy" in "lecithin (soy)".
+ * - `section`: a section header like "Filling:" that names no ingredient.
  */
-export type MatchStatus = 'matched' | 'partial' | 'unknown' | 'qualifier';
+export type MatchStatus = 'matched' | 'partial' | 'unknown' | 'qualifier' | 'section';
 
 export interface MatchedIngredient {
   /** The ingredient as printed, without its parenthetical. */
@@ -44,6 +45,10 @@ export interface MatchedIngredient {
   warnings: string[];
   children: MatchedIngredient[];
   childrenAreAlternatives: boolean;
+  /** True when the name itself lists the options, as in "lard and/or soybean oil". */
+  optionsInName?: boolean;
+  /** True for a section header like "Filling:". It can still name an ingredient. */
+  section?: boolean;
 }
 
 export interface MatchedLabel extends Omit<ParsedLabel, 'ingredients'> {
@@ -185,11 +190,55 @@ const LINKING_WORDS = new Set(
   ].flatMap(norms),
 );
 
+/** Words that only name a part of the product in a section header: "Crust:", "Vitamins and Minerals:". */
+const HEADER_WORDS = new Set(
+  [
+    'crust',
+    'filling',
+    'topping',
+    'icing',
+    'frosting',
+    'cookie',
+    'cake',
+    'dough',
+    'batter',
+    'coating',
+    'shell',
+    'wafer',
+    'base',
+    'sauce',
+    'dressing',
+    'inclusion',
+    'cracker',
+    'bread',
+    'bun',
+    'roll',
+    'swirl',
+    'ribbon',
+    'layer',
+    'center',
+    'marinade',
+    'rub',
+    'mix',
+    'crumb',
+    'streusel',
+    'pie',
+    'bar',
+    'candy',
+    'piece',
+    'vitamin',
+    'mineral',
+    'breaded',
+    'ingredient',
+    'component',
+  ].flatMap(norms),
+);
+
 // --- One ingredient ---
 
 function matchNode(node: ParsedIngredient, index: MatchIndex): MatchedIngredient {
   const children = node.children.map((c) => matchNode(c, index));
-  let analysis = analyze(node.text, index);
+  let analysis = analyze(node.text, index, node.section ? HEADER_WORDS : undefined);
 
   // A single plain parenthetical can complete a longer spelling: "sugar (beet)" is beet sugar.
   const only = node.children.length === 1 ? node.children[0] : undefined;
@@ -215,7 +264,7 @@ function matchNode(node: ParsedIngredient, index: MatchIndex): MatchedIngredient
   const allDescribe = leaves.every((a, k) =>
     a ? onlyQualifiers(a, index) !== undefined : children[k]!.status === 'qualifier',
   );
-  if (target && allDescribe && !optionsFromName(node)) {
+  if (target && allDescribe && !node.optionsInName) {
     const described: { qualifiers: QualifierPiece[]; joined: boolean }[] = [];
     leaves.forEach((a, k) => {
       if (!a) return;
@@ -237,15 +286,25 @@ function matchNode(node: ParsedIngredient, index: MatchIndex): MatchedIngredient
   const warnings: string[] = [];
   const matches = analysis.matches.map((m) => finish(m, analysis.tokens, index, warnings));
   const unrecognized = unrecognizedWords(analysis);
+  const status: MatchStatus =
+    matches.length > 0
+      ? unrecognized.length > 0
+        ? 'partial'
+        : 'matched'
+      : node.section && unrecognized.length === 0
+        ? 'section'
+        : 'unknown';
   return {
     text: node.text,
     ...(node.purpose !== undefined && { purpose: node.purpose }),
-    status: matches.length === 0 ? 'unknown' : unrecognized.length > 0 ? 'partial' : 'matched',
+    ...(node.section && { section: true }),
+    status,
     matches,
     unrecognized,
     warnings,
     children,
     childrenAreAlternatives: node.childrenAreAlternatives,
+    ...(node.optionsInName && { optionsInName: true }),
   };
 }
 
@@ -260,13 +319,6 @@ function describing(node: ParsedIngredient): MatchedIngredient {
     children: [],
     childrenAreAlternatives: false,
   };
-}
-
-function optionsFromName(node: ParsedIngredient): boolean {
-  const name = node.text.toLowerCase();
-  return (
-    node.childrenAreAlternatives && node.children.every((c) => name.includes(c.text.toLowerCase()))
-  );
 }
 
 // --- Words in one name ---
@@ -312,7 +364,7 @@ interface Analysis {
   loose: QualifierPiece[];
 }
 
-function analyze(text: string, index: MatchIndex): Analysis {
+function analyze(text: string, index: MatchIndex, neutral?: Set<string>): Analysis {
   let tokens = tokenize(text);
   const first = tokens[0];
   // "(471)" on its own is E471.
@@ -384,7 +436,7 @@ function analyze(text: string, index: MatchIndex): Analysis {
     // A stray number, like the 10 in "cherry juice 10%", says nothing about the source.
     const kind = CONNECTORS.has(norm)
       ? 'connector'
-      : LINKING_WORDS.has(norm) || /^\d+$/.test(norm)
+      : LINKING_WORDS.has(norm) || neutral?.has(norm) || /^\d+$/.test(norm)
         ? 'neutral'
         : 'unknown';
     pieces.push({ kind, start: i, end: i + 1 });
