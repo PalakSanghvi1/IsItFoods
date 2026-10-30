@@ -92,6 +92,7 @@ The full rules are in [diet-definitions.md](diet-definitions.md). In short:
 3. **Apply the diet.** Use the shared definitions and the user's settings, then their **personal overrides**, which are stored on the device.
 4. **Score each ingredient,** then the product, where the worst ingredient decides.
 5. **Unrecognized ingredient:** the product is **Incomplete** and the ingredient goes to the admin queue.
+6. **Explain** every verdict with structured reasons in the ingredient database's own words: the entry and its hint text, the category and why the diet excludes it (always, a setting, or the shopper's override), any rule with its scope and evidence, and any words that weren't recognized. The app turns these into sentences. Nothing is generated.
 
 ## Brand and product rules
 

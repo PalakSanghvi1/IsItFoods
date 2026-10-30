@@ -10,6 +10,7 @@ import { phraseKey } from '../matcher/normalize';
 import { parseLabel } from '../parser/parse-label';
 import { ruleRank, type ProductRules, type SourceRule } from '../rules/rules';
 import { worstVerdict, type Verdict } from '../verdict';
+import { references, type EntryReason, type Reason, type References } from './reasons';
 
 export type Override = 'allow' | 'avoid';
 
@@ -38,6 +39,10 @@ export interface ExcludedCategory {
 export interface MatchVerdict {
   ingredientId: string;
   verdict: Verdict;
+  /** What the entry always contains. */
+  alwaysContains: string[];
+  /** Where it may come from, after qualifiers, rules and the allergen statement. */
+  mayComeFrom: string[];
   /** Categories it always contains that the diet excludes. Any of these makes it No. */
   excludedAlways: string[];
   /** Possible sources the diet excludes: Can't confirm, or No when that's every possible source. */
@@ -66,6 +71,8 @@ export interface IngredientVerdict {
   basis: VerdictBasis;
   matches: MatchVerdict[];
   unrecognized: string[];
+  /** Why it got its verdict, in the ingredient database's own words. Never empty. */
+  reasons: Reason[];
   /** Sub-ingredients. Parentheticals that only describe the ingredient ("soy") aren't included. */
   children: IngredientVerdict[];
   childrenAreAlternatives: boolean;
@@ -76,6 +83,8 @@ export interface DietVerdict {
   preset: string;
   /** The worst ingredient's verdict. */
   verdict: Verdict;
+  /** The ingredients that decided it. Never empty. */
+  reasons: Reason[];
   excluded: ExcludedCategory[];
   /** Categories the shopper allowed with an override. */
   allowedByOverride: string[];
@@ -113,26 +122,33 @@ export function judgeLabel(
   for (const id of Object.keys(choice.ingredients ?? {})) {
     if (!entries.has(id)) throw new Error(`Unknown ingredient "${id}"`);
   }
+  const allowedByOverride = Object.entries(choice.categories ?? {})
+    .filter(([, o]) => o === 'allow')
+    .map(([c]) => c);
   const context: Context = {
     excluded: new Set(excluded.map((e) => e.category)),
     overrides: choice.ingredients ?? {},
     ruledOut: allergenRuledOut(label, kb),
     entries,
     rules: rules.rules,
+    refs: references(kb, diet, excluded, allowedByOverride),
   };
 
   const ingredients = label.ingredients
     .filter(isIngredient)
     .map((i) => judgeIngredient(i, context));
+  const verdict = worstVerdict(ingredients.map((i) => i.verdict));
 
   return {
     diet: diet.id,
     preset,
-    verdict: worstVerdict(ingredients.map((i) => i.verdict)),
+    verdict,
+    reasons:
+      ingredients.length === 0
+        ? [{ kind: 'nothing_to_judge', verdict: 'incomplete' }]
+        : [{ kind: 'ingredients', verdict, ingredients: atVerdict(ingredients, verdict) }],
     excluded,
-    allowedByOverride: Object.entries(choice.categories ?? {})
-      .filter(([, o]) => o === 'allow')
-      .map(([c]) => c),
+    allowedByOverride,
     ingredients,
     ruledOutByAllergenStatement: context.ruledOut,
     staleRules: rules.stale.map((r) => r.id),
@@ -146,6 +162,7 @@ interface Context {
   entries: Map<string, Ingredient>;
   /** Most specific first. */
   rules: SourceRule[];
+  refs: References;
 }
 
 function excludedCategories(
@@ -194,15 +211,44 @@ function judgeIngredient(
     .map((c) => judgeIngredient(c, context, inside));
   const matches = node.matches.map((m) => judgeMatch(m, context, within));
   const unrecognized = node.status === 'unknown' || node.status === 'partial';
-  const result = (verdict: Verdict, basis: VerdictBasis): IngredientVerdict => ({
-    text: node.text,
-    verdict,
-    basis,
-    matches,
-    unrecognized: node.unrecognized,
-    children,
-    childrenAreAlternatives: node.childrenAreAlternatives,
-  });
+  const fromChildren = node.childrenAreAlternatives
+    ? oneOf(children.map((c) => c.verdict))
+    : worstVerdict(children.map((c) => c.verdict));
+
+  const result = (verdict: Verdict, basis: VerdictBasis): IngredientVerdict => {
+    // Every reason that could explain it, then the ones at its verdict.
+    const candidates: Reason[] = [];
+    if (basis !== 'options') {
+      for (const m of matches) {
+        const reason = entryReason(m, context, basis === 'sub_ingredients');
+        if (reason) candidates.push(reason);
+      }
+    }
+    if (children.length > 0) {
+      candidates.push({
+        kind: basis === 'options' ? 'options' : 'ingredients',
+        verdict: fromChildren,
+        ingredients: node.childrenAreAlternatives
+          ? children.map((c) => c.text)
+          : atVerdict(children, fromChildren),
+      });
+    }
+    if (unrecognized) {
+      const words = node.unrecognized.length > 0 ? node.unrecognized : [node.text];
+      candidates.push({ kind: 'unrecognized', verdict: 'incomplete', words });
+    }
+    const reasons = candidates.filter((r) => r.verdict === verdict);
+    return {
+      text: node.text,
+      verdict,
+      basis,
+      matches,
+      unrecognized: node.unrecognized,
+      reasons: reasons.length > 0 ? reasons : candidates,
+      children,
+      childrenAreAlternatives: node.childrenAreAlternatives,
+    };
+  };
   const own = matches.map((m) => m.verdict);
 
   if (children.length === 0) {
@@ -211,9 +257,6 @@ function judgeIngredient(
       : result(worstVerdict(own), 'ingredient');
   }
 
-  const fromChildren = node.childrenAreAlternatives
-    ? oneOf(children.map((c) => c.verdict))
-    : worstVerdict(children.map((c) => c.verdict));
   if (node.optionsInName) return result(fromChildren, 'options');
 
   // Listed sub-ingredients settle what a composite food may contain ("cheese (milk, cultures,
@@ -253,6 +296,8 @@ function judgeMatch(m: IngredientMatch, context: Context, within: string[]): Mat
   return {
     ingredientId: m.ingredientId,
     verdict,
+    alwaysContains: m.alwaysContains,
+    mayComeFrom: may,
     excludedAlways,
     excludedMaybe,
     ruledOut,
@@ -271,6 +316,57 @@ function settlingRules(ingredient: string, within: string[], rules: SourceRule[]
   );
   const best = fitting[0];
   return best ? fitting.filter((r) => ruleRank(r) === ruleRank(best)) : [];
+}
+
+/** The texts of the ingredients at this verdict. */
+function atVerdict(items: IngredientVerdict[], verdict: Verdict): string[] {
+  return items.filter((i) => i.verdict === verdict).map((i) => i.text);
+}
+
+/**
+ * Why one entry got its verdict. With `alwaysOnly`, only what it always contains counts, because
+ * its sub-ingredients settled the rest.
+ */
+function entryReason(
+  m: MatchVerdict,
+  context: Context,
+  alwaysOnly: boolean,
+): EntryReason | undefined {
+  const { refs } = context;
+  const ingredient = refs.ingredient(m.ingredientId);
+  const rules = m.rules?.map((id) => refs.rule(context.rules.find((r) => r.id === id)!));
+  const evidence = {
+    ...(rules && { rules }),
+    ...(m.ruledOut.length > 0 && { ruledOut: m.ruledOut.map(refs.category) }),
+  };
+  const all = [...m.alwaysContains, ...m.mayComeFrom].map(refs.category);
+  if (m.override) {
+    return {
+      kind: 'override',
+      verdict: m.verdict,
+      ingredient,
+      categories: all,
+      override: m.override,
+      ...evidence,
+    };
+  }
+  if (m.excludedAlways.length > 0) {
+    const categories = m.excludedAlways.map(refs.category);
+    return { kind: 'contains', verdict: 'no', ingredient, categories, ...evidence };
+  }
+  if (alwaysOnly) return undefined;
+  if (m.excludedMaybe.length > 0) {
+    const fitting = m.mayComeFrom.filter((c) => !m.excludedMaybe.includes(c));
+    return {
+      kind: 'may_come_from',
+      verdict: m.verdict,
+      ingredient,
+      categories: m.excludedMaybe.map(refs.category),
+      ...(fitting.length > 0 && { fittingSources: fitting.map(refs.category) }),
+      ...evidence,
+    };
+  }
+  return { kind: 'fits', verdict: 'yes', ingredient, categories: all, ...evidence };
 }
 
 /** The verdict from what an entry always contains, ignoring where it may come from. */

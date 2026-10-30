@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { judgeLabel, type DietChoice } from '../judge/judge-label';
+import { expectExplained } from '../judge/testing';
 import { matchLabel } from '../matcher/match-label';
 import { parseLabel } from '../parser/parse-label';
 import { labelFingerprint } from './fingerprint';
@@ -36,7 +37,7 @@ function rule(overrides: Partial<SourceRule> & Pick<SourceRule, 'id'>): SourceRu
 
 function judge(text: string, choice: DietChoice, rules: SourceRule[], product = crackers) {
   const productRules = rulesForProduct(rules, product, labelFingerprint(text));
-  return judgeLabel(matchLabel(parseLabel(text)), choice, productRules);
+  return expectExplained(judgeLabel(matchLabel(parseLabel(text)), choice, productRules));
 }
 
 describe('labelFingerprint', () => {
@@ -95,6 +96,21 @@ describe('judgeLabel with rules', () => {
     expect(cheese.verdict).toBe('yes');
     const enzymes = cheese.children.find((c) => c.text === 'enzymes')!;
     expect(enzymes.matches[0]).toMatchObject({ verdict: 'yes', rules: ['enzymes in cheese'] });
+    // What the mockup's "Microbial, per a verified rule for [Brand] crackers" is built from.
+    expect(enzymes.reasons).toMatchObject([
+      {
+        kind: 'fits',
+        rules: [
+          {
+            id: 'enzymes in cheese',
+            scope: 'brand',
+            scopeId: 'brand',
+            comesFrom: [{ id: 'fermentation_additive' }],
+            evidence: { kind: 'manufacturer_statement', date: '2026-03-12' },
+          },
+        ],
+      },
+    ]);
     // Whey and natural flavors still can't be confirmed.
     expect(vegetarian.verdict).toBe('cant_confirm');
     expect(judge(CRACKERS, JAIN_STANDARD, [cheeseEnzymes]).verdict).toBe('no');
