@@ -44,7 +44,7 @@ describe('matchLabel: the longest spelling wins', () => {
   });
 
   it('matches whole words only', () => {
-    expect(ids(first('Buttermilk'))).toEqual(['milk_derivatives']);
+    expect(ids(first('Buttermilk'))).toEqual(['cultured_dairy']);
     expect(ids(first('Butternut Squash'))).toEqual(['vegetables']);
     expect(ids(first('Honeydew'))).toEqual(['fruits']);
   });
@@ -205,7 +205,7 @@ describe('matchLabel: spellings', () => {
     expect(ids(first('Natural Flavours'))).toEqual(['natural_flavors']);
     expect(ids(first('Diglyceride'))).toEqual(['mono_diglycerides']);
     expect(ids(first('Hydrolysed Protein'))).toEqual(['hydrolyzed_protein']);
-    expect(ids(first('Yoghurt Powder'))).toEqual(['milk_derivatives']);
+    expect(ids(first('Yoghurt Powder'))).toEqual(['cultured_dairy']);
     expect(ids(first('Baker’s Yeast'))).toEqual(['yeast']);
     expect(ids(first('Fig Purée'))).toEqual(['figs']);
     expect(ids(first('MONO & DIGLYCERIDES'))).toEqual(['mono_diglycerides']);

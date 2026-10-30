@@ -19,13 +19,13 @@ describe('bundled knowledge base', () => {
   });
 
   it('has the starter contents', () => {
-    expect(knowledgeBase.categories).toHaveLength(21);
+    expect(knowledgeBase.categories).toHaveLength(22);
     expect(knowledgeBase.diets.map((d) => d.id)).toEqual(['vegetarian', 'vegan', 'jain']);
-    expect(knowledgeBase.ingredients).toHaveLength(171);
+    expect(knowledgeBase.ingredients).toHaveLength(175);
     const aliases = new Set(
       knowledgeBase.ingredients.flatMap((i) => i.aliases.map((a) => a.toLowerCase())),
     );
-    expect(aliases.size).toBe(1778);
+    expect(aliases.size).toBe(1791);
     expect(knowledgeBase.qualifiers).toHaveLength(12);
     expect(knowledgeBase.ingredients.filter((i) => i.mixture).map((i) => i.id)).toEqual([
       'natural_flavors',
@@ -80,19 +80,56 @@ describe('decided diet defaults', () => {
       jain_avoid_processing_aids: true,
       jain_avoid_dried_roots: true,
       jain_avoid_yeast_fermented: false,
+      jain_avoid_cultured: false,
       jain_avoid_butter: false,
       jain_avoid_many_seeded: false,
       jain_avoid_fermentation_additives: false,
     });
   });
 
-  it('Jain Strict avoids everything except fermentation-made additives', () => {
+  it('Jain Strict avoids everything except fermentation-made additives and added cultures', () => {
     const strict = defaults('jain', 'strict');
-    expect(strict.jain_avoid_fermentation_additives).toBe(false);
-    const others = Object.entries(strict).filter(
-      ([id]) => id !== 'jain_avoid_fermentation_additives',
-    );
+    const allowed = ['jain_avoid_fermentation_additives', 'jain_avoid_cultured'];
+    for (const id of allowed) expect(strict[id]).toBe(false);
+    const others = Object.entries(strict).filter(([id]) => !allowed.includes(id));
     expect(others.every(([, on]) => on === true)).toBe(true);
+  });
+});
+
+// The judgement calls decided in docs/diet-definitions.md ("Decisions made", 2026-10-30).
+describe('decided ingredient facts', () => {
+  const ingredient = (id: string) => {
+    const ing = knowledgeBase.ingredients.find((i) => i.id === id);
+    if (!ing) throw new Error(`no ingredient ${id}`);
+    return ing;
+  };
+
+  it('malt is a plain grain, not a sprout', () => {
+    expect(ingredient('malt').alwaysContains).toEqual(['plant']);
+  });
+
+  it('added cultures are their own category, apart from long or natural fermentation', () => {
+    expect(ingredient('cultures').alwaysContains).toEqual(['cultured']);
+    expect(ingredient('cultured_dairy').alwaysContains).toEqual(['dairy', 'cultured']);
+    expect(ingredient('cheese').alwaysContains).toEqual(['dairy', 'cultured']);
+    expect(ingredient('vinegar').alwaysContains).toEqual(['fermented']);
+    expect(ingredient('sourdough').alwaysContains).toEqual(['fermented', 'yeast']);
+  });
+
+  it('cheese molds are fungi, and leeks and chives are alliums', () => {
+    expect(ingredient('molds').alwaysContains).toEqual(['fungi']);
+    expect(ingredient('onion_garlic').aliases).toEqual(expect.arrayContaining(['leek', 'chive']));
+  });
+
+  it('okra is many-seeded, alongside eggplant and figs', () => {
+    expect(ingredient('okra').alwaysContains).toEqual(['many_seeded']);
+  });
+
+  it('keeps the other judgement calls', () => {
+    expect(ingredient('vitamin_d2').mayComeFrom).toEqual(['yeast', 'fungi']);
+    expect(ingredient('sprouts').aliases).toContain('bamboo shoots');
+    expect(ingredient('amino_acids').mayComeFrom).toContain('slaughter');
+    expect(ingredient('sweet_chocolate').aliases).toContain('chocolate');
   });
 });
 

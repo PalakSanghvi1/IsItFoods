@@ -379,7 +379,7 @@
         "asiago",
         "romano"
       ],
-      "alwaysContains": ["dairy"],
+      "alwaysContains": ["dairy", "cultured"],
       "mayComeFrom": ["slaughter", "fermentation_additive", "plant"],
       "typicalSourceUs": "Most US cheese now uses microbial or fermentation-made rennet, but labels rarely say; many European cheeses use animal rennet",
       "concern": "Medium",
@@ -392,7 +392,7 @@
       "name": "Parmigiano Reggiano",
       "group": "enzymes_cheese",
       "aliases": ["parmigiano reggiano", "parmigiano-reggiano"],
-      "alwaysContains": ["dairy", "slaughter"],
+      "alwaysContains": ["dairy", "slaughter", "cultured"],
       "typicalSourceUs": "Its official production rules require calf rennet",
       "commonIn": "Pasta sauces, pesto, crackers, seasonings"
     },
@@ -401,7 +401,7 @@
       "name": "Grana Padano",
       "group": "enzymes_cheese",
       "aliases": ["grana padano"],
-      "alwaysContains": ["dairy", "slaughter"],
+      "alwaysContains": ["dairy", "slaughter", "cultured"],
       "typicalSourceUs": "Made with animal rennet; many also use lysozyme from egg",
       "commonIn": "Pasta sauces, pesto, ready meals"
     },
@@ -417,7 +417,7 @@
         "pecorino romano",
         "italian hard cheese"
       ],
-      "alwaysContains": ["dairy"],
+      "alwaysContains": ["dairy", "cultured"],
       "mayComeFrom": ["slaughter", "fermentation_additive"],
       "typicalSourceUs": "Traditionally animal rennet; some brands use microbial",
       "concern": "High",
@@ -500,24 +500,35 @@
         "anhydrous milk fat",
         "butter oil",
         "cream",
-        "buttermilk",
         "curds",
         "ghee",
         "lactalbumin",
         "lactoglobulin",
         "lactoferrin",
         "milk protein",
-        "sour cream",
-        "yogurt powder",
         "galacto-oligosaccharides",
         "half and half",
-        "yogurt",
-        "kefir",
         "paneer"
       ],
       "alwaysContains": ["dairy"],
       "commonIn": "Everywhere",
       "notes": "Not ambiguous, but easy to miss for vegans. Ghee is fine for Jain."
+    },
+    {
+      "id": "cultured_dairy",
+      "name": "Yogurt & other cultured dairy",
+      "group": "dairy",
+      "aliases": [
+        "yogurt",
+        "yogurt powder",
+        "kefir",
+        "sour cream",
+        "buttermilk",
+        "creme fraiche",
+        "labneh",
+        "skyr"
+      ],
+      "alwaysContains": ["dairy", "cultured"]
     },
     {
       "id": "butter",
@@ -1572,14 +1583,35 @@
         "cultured corn sugar",
         "cultured wheat",
         "cultured wheat flour",
-        "fermented wheat flour",
-        "cultured",
-        "fermented",
-        "pickled",
-        "pickle"
+        "cultured"
       ],
-      "alwaysContains": ["fermented"],
+      "alwaysContains": ["cultured"],
       "commonIn": "\"Clean label\" preservatives in bread, salsa, dressings, dips"
+    },
+    {
+      "id": "fermented_ingredients",
+      "name": "Fermented & pickled ingredients",
+      "group": "fungi_fermentation",
+      "aliases": ["fermented", "fermented wheat flour", "pickled", "pickle"],
+      "alwaysContains": ["fermented"]
+    },
+    {
+      "id": "sourdough",
+      "name": "Sourdough & other wild-fermented starters",
+      "group": "fungi_fermentation",
+      "aliases": [
+        "sourdough",
+        "sourdough starter",
+        "sourdough culture",
+        "rye sour",
+        "wheat sour",
+        "levain",
+        "kombucha",
+        "kombucha culture",
+        "scoby"
+      ],
+      "alwaysContains": ["fermented", "yeast"],
+      "notes": "Fermented overnight or longer by wild yeast and bacteria."
     },
     {
       "id": "fermentation_additives",
@@ -1633,6 +1665,13 @@
       "aliases": ["fig", "figs", "fig paste", "dried figs", "fig puree"],
       "alwaysContains": ["many_seeded"],
       "commonIn": "Fig bars, fruit bars, jams"
+    },
+    {
+      "id": "okra",
+      "name": "Okra",
+      "group": "many_seeded",
+      "aliases": ["okra", "bhindi"],
+      "alwaysContains": ["many_seeded"]
     },
     {
       "id": "lactic_acid",
@@ -2374,7 +2413,7 @@
         "bifidobacterium longum",
         "bacteria"
       ],
-      "alwaysContains": ["fermented"]
+      "alwaysContains": ["cultured"]
     },
     {
       "id": "molds",
@@ -2500,7 +2539,6 @@
         "squash",
         "butternut squash",
         "pumpkin",
-        "okra",
         "artichoke",
         "artichoke hearts",
         "asparagus",
@@ -2764,7 +2802,7 @@
     },
     {
       "id": "malt",
-      "name": "Malt (sprouted grain)",
+      "name": "Malt (sprouted, kiln-dried grain)",
       "group": "grains",
       "aliases": [
         "malt",
@@ -2778,7 +2816,8 @@
         "malt flour",
         "diastatic malt"
       ],
-      "alwaysContains": ["anantkay"]
+      "alwaysContains": ["plant"],
+      "notes": "Grain grown above ground, sprouted, then dried in a kiln, which ends the sprouting. Allowed for Jain (decided 2026-10-30), unlike fresh sprouts."
     },
     {
       "id": "herbs",
