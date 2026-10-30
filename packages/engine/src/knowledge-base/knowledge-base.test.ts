@@ -21,7 +21,7 @@ describe('bundled knowledge base', () => {
   it('has the starter contents', () => {
     expect(knowledgeBase.categories).toHaveLength(22);
     expect(knowledgeBase.diets.map((d) => d.id)).toEqual(['vegetarian', 'vegan', 'jain']);
-    expect(knowledgeBase.ingredients).toHaveLength(175);
+    expect(knowledgeBase.ingredients).toHaveLength(177);
     const aliases = new Set(
       knowledgeBase.ingredients.flatMap((i) => i.aliases.map((a) => a.toLowerCase())),
     );
@@ -121,8 +121,29 @@ describe('decided ingredient facts', () => {
     expect(ingredient('onion_garlic').aliases).toEqual(expect.arrayContaining(['leek', 'chive']));
   });
 
-  it('okra is many-seeded, alongside eggplant and figs', () => {
-    expect(ingredient('okra').alwaysContains).toEqual(['many_seeded']);
+  it('the many-seeded foods are the ones decided', () => {
+    const manySeeded = knowledgeBase.ingredients
+      .filter((i) => i.alwaysContains?.includes('many_seeded'))
+      .flatMap((i) => i.aliases);
+    for (const food of [
+      'eggplant',
+      'fig',
+      'okra',
+      'strawberry',
+      'raspberry',
+      'blackberry',
+      'guava',
+      'kiwi',
+      'jackfruit',
+      'tomato',
+      'passion fruit',
+      'dragon fruit',
+    ]) {
+      expect(manySeeded).toContain(food);
+    }
+    expect(ingredient('fruits').aliases).toContain('pomegranate');
+    // Fruit or berries that aren't named might be many-seeded.
+    expect(ingredient('fruit_unspecified').mayComeFrom).toEqual(['plant', 'many_seeded']);
   });
 
   it('keeps the other judgement calls', () => {

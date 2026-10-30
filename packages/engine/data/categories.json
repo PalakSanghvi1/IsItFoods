@@ -20,7 +20,10 @@
     { "id": "fermentation_additive", "label": "Purified additives made by fermentation" },
     { "id": "alcohol", "label": "Alcohol" },
     { "id": "alcohol_trace", "label": "Trace alcohol from flavor extracts" },
-    { "id": "many_seeded", "label": "Many-seeded foods (eggplant, figs, okra)" },
+    {
+      "id": "many_seeded",
+      "label": "Many-seeded foods (eggplant, tomato, okra, figs, strawberries)"
+    },
     { "id": "plant", "label": "Other plants" },
     { "id": "synthetic", "label": "Synthetic or mineral" }
   ]

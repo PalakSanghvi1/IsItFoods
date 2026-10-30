@@ -44,7 +44,7 @@ Each diet lists the categories it excludes. Some exclusions are fixed and some a
 | `fermentation_additive` | Purified additives made by microbes | Citric acid, xanthan gum, microbial enzymes, lactic acid |
 | `alcohol` | Alcohol used as an ingredient | Wine, rum, cooking wine, mirin |
 | `alcohol_trace` | Trace alcohol from flavor extracts | Vanilla and other extracts, alcohol carriers in natural flavors |
-| `many_seeded` | Many-seeded foods (a traditional Jain restriction) | Eggplant, figs, okra |
+| `many_seeded` | Many-seeded foods (a traditional Jain restriction) | Eggplant, tomato, okra, figs, strawberries, kiwi |
 | `plant` | Every other plant | Corn, soy, wheat, cane sugar |
 | `synthetic` | Synthetic or mineral | Many vitamins, calcium carbonate |
 
@@ -119,7 +119,7 @@ Traditional lists of forbidden foods (abhakshya) differ between texts and betwee
 | Avoid yeast & long-fermented foods (vinegar, soy sauce, sourdough) | Off | On |
 | Avoid foods made with added cultures (yogurt, cheese) | Off | Off |
 | Avoid butter | Off | On |
-| Avoid many-seeded foods (eggplant, figs, okra) | Off | On |
+| Avoid many-seeded foods (eggplant, tomato, okra, figs, strawberries) | Off | On |
 | Avoid purified fermentation-made additives (citric acid, xanthan gum, microbial enzymes) | Off | Off* |
 
 \* Off even in Strict, because turning it on flags most packaged food.
@@ -207,7 +207,7 @@ Adding everyday ingredients (build plan step 1.3b) needed some judgement calls:
 3. **Cheese molds (Penicillium) are fungi**, which Jain always excludes, so a blue cheese or brie that lists its mold is No for Jain.
 4. **Leeks and chives count as onion and garlic.**
 5. **Vitamin D2 can come from yeast or mushrooms:** Can't confirm for Jain Standard, No for Jain Strict.
-6. **Okra is many-seeded**, so Jain Strict avoids it and Jain Standard allows it. Guava, pomegranate, kiwi and tomato are plain plants for now.
+6. **Many-seeded foods** are eggplant, figs, okra, tomato, strawberries, raspberries, blackberries, guava, kiwi, jackfruit, passion fruit and dragon fruit. Jain Strict avoids them and Jain Standard allows them, with the setting in both. Fruit or berries whose kind isn't named ("fruit juice", "mixed berries") are Can't confirm for Jain Strict. Pomegranate stays a plain plant.
 7. **Bamboo shoots count as sprouts.**
 8. **Amino acids** (leucine, lysine and others) are Can't confirm for vegetarians, because some are made from feathers or hair.
 9. **"Chocolate" on its own is read as sweetened chocolate that may contain milk**, not as unsweetened chocolate.
@@ -216,7 +216,7 @@ The tests in `knowledge-base.test.ts` ("decided ingredient facts") pin these.
 
 ## Starter ingredient list
 
-[ingredients-starter.csv](../data/ingredients-starter.csv) has 175 entries covering 1,791 label spellings. 59 are ambiguous. The rest are definite: the everyday ingredients most US labels use (water, salt, flours, oils, vitamins, meat and fish), hidden animal ingredients, Jain roots, and a few "sounds animal, isn't" entries that prevent false alarms.
+[ingredients-starter.csv](../data/ingredients-starter.csv) has 177 entries covering 1,791 label spellings. 60 are ambiguous. The rest are definite: the everyday ingredients most US labels use (water, salt, flours, oils, vitamins, meat and fish), hidden animal ingredients, Jain roots, and a few "sounds animal, isn't" entries that prevent false alarms.
 
 The everyday entries were picked from real labels:
 
@@ -243,14 +243,14 @@ To change something:
 | `vegetarian`, `vegan`, `jain_standard`, `jain_strict` | Results under the default settings. These are computed from the categories, not entered by hand. |
 | `changes_with_settings` | Which settings would change the result |
 
-Results under the default settings across all 175 entries:
+Results under the default settings across all 177 entries:
 
 | | OK | Can't confirm | No |
 |---|---|---|---|
-| Vegetarian | 126 | 36 | 13 |
-| Vegan | 114 | 35 | 26 |
-| Jain (Standard) | 90 | 52 | 33 |
-| Jain (Strict) | 74 | 53 | 48 |
+| Vegetarian | 128 | 36 | 13 |
+| Vegan | 116 | 35 | 26 |
+| Jain (Standard) | 92 | 52 | 33 |
+| Jain (Strict) | 74 | 54 | 49 |
 
 ## Sources
 

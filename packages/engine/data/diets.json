@@ -109,7 +109,7 @@
         },
         {
           "id": "jain_avoid_many_seeded",
-          "label": "Avoid many-seeded foods (eggplant, figs, okra)",
+          "label": "Avoid many-seeded foods (eggplant, tomato, okra, figs, strawberries)",
           "categories": ["many_seeded"],
           "defaults": { "standard": false, "strict": true }
         },
