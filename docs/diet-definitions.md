@@ -34,7 +34,7 @@ Each diet lists the categories it excludes. Some exclusions are fixed and some a
 
 **Section headers** like "Filling:" are skipped, unless a missing comma put an ingredient in them ("salt, kosher rennet crust: water").
 
-**Brand and product rules** (the admin-verified database) replace an ingredient's "may come from" list with the confirmed source for that product. That is how a Can't confirm becomes OK or No.
+**Brand and product rules** (the admin-verified database) replace an ingredient's "may come from" list with the confirmed source for that product. That is how a Can't confirm becomes Yes or No. The most specific rule wins, and a rule stops applying when the label it was checked against changes. [architecture.md](architecture.md) has the details.
 
 ## Source categories
 

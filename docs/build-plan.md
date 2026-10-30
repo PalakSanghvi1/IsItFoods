@@ -117,11 +117,12 @@ The core of the app. It's pure TypeScript with no network or storage access, so 
   - Sub-ingredients override their parent.
   - *Done when:* the Cheddar Crackers example gives exactly the mockup's results for Vegetarian, Jain Standard and Jain Strict.
   - *Status:* the example gives the mockup's verdicts: Can't confirm for vegetarians (whey and natural flavors) and No for Jain Standard (onion powder). Jain Strict, which the mockup doesn't show, is No too. The mockup shows the cheese's enzymes as verified by a brand rule; that needs step 1.5, so for now they're Can't confirm, which doesn't change any verdict.
-- [ ] **1.5 Brand and product rules** (Claude)
+- [x] **1.5 Brand and product rules** (Claude)
   - Scopes from product up to manufacturer, where the most specific wins.
   - Market (US).
   - The label-text fingerprint check: a rule stops applying when the label text changes.
   - *Done when:* tests cover scope precedence and recipe changes.
+  - *Status:* with a brand rule for the cheese's enzymes, the Cheddar Crackers example now shows them as verified, as in the mockup.
 - [ ] **1.6 Explanations** (Claude)
   - Each result carries structured reasons: the ingredient, its category, any rule or override that applied, and the hint text. The app turns these into sentences, using the database's own wording rather than generated text.
   - *Done when:* every verdict in the tests has a reason.

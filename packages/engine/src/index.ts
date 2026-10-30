@@ -27,3 +27,12 @@ export type {
   Override,
   VerdictBasis,
 } from './judge/judge-label';
+export { labelFingerprint } from './rules/fingerprint';
+export {
+  EVIDENCE_KINDS,
+  RULE_SCOPES,
+  ruleRank,
+  rulesForProduct,
+  validateRules,
+} from './rules/rules';
+export type { EvidenceKind, Product, ProductRules, RuleScope, SourceRule } from './rules/rules';
