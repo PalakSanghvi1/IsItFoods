@@ -45,6 +45,7 @@ Run these from the repo root:
 - `npm test` / `npm run typecheck` / `npm run lint` / `npm run format`
 - `npm run build:ingredients`: regenerate `data/ingredients-starter.csv` from the JSON in `packages/engine/data`
 - `npm run usda:sample`: pull a random sample of US labels from USDA FoodData Central into `data/usda-sample.json` (needs `USDA_FDC_API_KEY` in `.env`)
+- `npm run verdict -- "ingredient list" [--diet jain-standard] [--set <setting>=off] [--all] [--json]`: check a label from the terminal and print the verdict and reasons for each diet
 - `npm run coverage:ingredients`: run the sample through the parser and matcher, and rank what's still unrecognized in `data/ingredient-coverage.csv`. Rerun it after changing ingredient data or the matcher.
 
 TypeScript is pinned to 6.0 because typescript-eslint doesn't support TypeScript 7 yet.

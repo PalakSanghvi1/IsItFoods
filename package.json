@@ -18,7 +18,8 @@
     "check": "npm run lint && npm run format:check && npm run typecheck && npm test",
     "build:ingredients": "node scripts/build-ingredients.mjs data/ingredients-starter.csv",
     "usda:sample": "tsx --env-file=.env scripts/usda-sample.ts data/usda-sample.json",
-    "coverage:ingredients": "tsx scripts/ingredient-coverage.ts data/usda-sample.json data/ingredient-coverage.csv"
+    "coverage:ingredients": "tsx scripts/ingredient-coverage.ts data/usda-sample.json data/ingredient-coverage.csv",
+    "verdict": "tsx scripts/verdict.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

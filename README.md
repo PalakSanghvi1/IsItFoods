@@ -35,6 +35,16 @@ npm run check
 3. Open a pull request: `gh pr create`
 4. Review it on GitHub, squash-merge it, and delete the branch.
 
+## Checking a label
+
+Paste an ingredient list to see the verdict and the reasons for each diet:
+
+```bash
+npm run verdict -- "Wheat flour, sugar, whey, natural flavors. Contains: Wheat, Milk."
+```
+
+Add `--diet vegetarian` (or `vegan`, `jain-standard`, `jain-strict`) to check just some diets, `--set veg_avoid_eggs=off` to change a setting, `--all` to list every ingredient, or `--file label.txt` to read the list from a file.
+
 ## Regenerating the ingredient list
 
 The ingredient database lives in `packages/engine/data`, as JSON. The CSV is generated from it so it's easy to review in Excel. After editing the JSON, run:
