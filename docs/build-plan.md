@@ -127,9 +127,10 @@ The core of the app. It's pure TypeScript with no network or storage access, so 
   - Each result carries structured reasons: the ingredient, its category, any rule or override that applied, and the hint text. The app turns these into sentences, using the database's own wording rather than generated text.
   - *Done when:* every verdict in the tests has a reason.
   - *Status:* every verdict in the tests is checked for a reason at its own verdict, and so are all 325,784 ingredient verdicts from the USDA sample across the four diet setups.
-- [ ] **1.7 Command-line checker** (Claude)
-  - `npm run check -- "ingredients text" --diet jain-standard` prints the verdict and reasons. Handy for you and for testing.
+- [x] **1.7 Command-line checker** (Claude)
+  - `npm run verdict -- "ingredients text" --diet jain-standard` prints the verdict and reasons. Handy for you and for testing.
   - *Done when:* you can check any label from your terminal.
+  - *Status:* it's `npm run verdict` rather than `npm run check`, which already runs lint and the tests. It checks all four diet setups unless you pick some, and takes `--set` to change a setting, `--all` to list every ingredient, `--file` to read the list from a file, and `--json` for the full result.
 - [ ] **1.8 Review a real-label test set** (You and Claude)
   - Run 30 or more real ingredient lists through the checker.
   - You confirm the verdicts. Wrong results become new tests, or new and corrected database entries.
