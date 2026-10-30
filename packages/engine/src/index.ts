@@ -19,6 +19,14 @@ export type {
 } from './matcher/match-label';
 export { judgeLabel } from './judge/judge-label';
 export type {
+  CategoryRef,
+  EntryReason,
+  ExcludedBy,
+  IngredientRef,
+  Reason,
+  RuleRef,
+} from './judge/reasons';
+export type {
   DietChoice,
   DietVerdict,
   ExcludedCategory,

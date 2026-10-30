@@ -123,9 +123,10 @@ The core of the app. It's pure TypeScript with no network or storage access, so 
   - The label-text fingerprint check: a rule stops applying when the label text changes.
   - *Done when:* tests cover scope precedence and recipe changes.
   - *Status:* with a brand rule for the cheese's enzymes, the Cheddar Crackers example now shows them as verified, as in the mockup.
-- [ ] **1.6 Explanations** (Claude)
+- [x] **1.6 Explanations** (Claude)
   - Each result carries structured reasons: the ingredient, its category, any rule or override that applied, and the hint text. The app turns these into sentences, using the database's own wording rather than generated text.
   - *Done when:* every verdict in the tests has a reason.
+  - *Status:* every verdict in the tests is checked for a reason at its own verdict, and so are all 325,784 ingredient verdicts from the USDA sample across the four diet setups.
 - [ ] **1.7 Command-line checker** (Claude)
   - `npm run check -- "ingredients text" --diet jain-standard` prints the verdict and reasons. Handy for you and for testing.
   - *Done when:* you can check any label from your terminal.
