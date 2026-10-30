@@ -98,6 +98,11 @@ The full rules are in [diet-definitions.md](diet-definitions.md). In short:
 - **Scope**, from most specific to least: product (barcode), product line, brand, manufacturer. Each rule also has a market (US).
 - **Fact:** ingredient X in this scope comes from source category Y.
 - Each rule stores its **evidence**, who verified it, when, and the **fingerprint of the label text** it was checked against.
+- **A rule can cover one spot**, like the enzymes in the cheese rather than every enzyme on the label.
+- **How it applies:** it replaces the ingredient's "may come from" list for that product. What the ingredient always contains still counts, and the shopper's own overrides still win.
+- **The most specific rule wins:** product, then product line, brand and manufacturer. Within a scope, a rule for one spot beats a general one. If equally specific rules disagree, they all count, so the ingredient stays Can't confirm until an admin settles it.
+- **Recipe changes:** a rule lists the labels it was checked against. When one of those products' label text changes, the rule stops applying to that product, and the ingredient goes back to Can't confirm until someone checks again. A broader rule still covers products in its scope that it wasn't checked against.
+- **Where they live:** the rules engine takes rules as input (`packages/engine/src/rules`). They'll be stored in the `rules` table in Phase 3.
 - **Evidence strength**, from strongest: a dated, product-specific statement from the manufacturer; a recognized certification; a qualifier printed on the label; community reports (shown but never used in a verdict). Some labels look like proof but aren't, for example kosher pareve. See [diet-definitions.md](diet-definitions.md).
 
 ## Corrections and review
@@ -128,7 +133,7 @@ The full rules are in [diet-definitions.md](diet-definitions.md). In short:
 | `manufacturers`, `brands`, `product_lines` | The ownership hierarchy that rule scopes use |
 | `products` | Barcode, name, brand, size, market |
 | `ingredient_snapshots` | Per product: source, captured date, raw text, parsed list, text fingerprint, photo path |
-| `rules` | Scope type and id, market, ingredient, confirmed category, evidence, status, verified by and when, verified text fingerprint |
+| `rules` | Scope type and id, market, ingredient and optional parent ingredient, confirmed categories, evidence, status, verified by and when, and the labels it was checked against (barcode and text fingerprint) |
 | `evidence` | Type, file, link, text, evidence date, AI summary |
 | `submissions` | Claim, requested scope, stricter or safer, status, submitter, reviewer, decision notes |
 | `scans` | Install or user, product, snapshot used, time. Used for history and for "this verdict changed" alerts later. |
