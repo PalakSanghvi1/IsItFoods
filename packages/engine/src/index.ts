@@ -23,9 +23,7 @@ export type {
   DietVerdict,
   ExcludedCategory,
   IngredientVerdict,
-  JudgeOptions,
   MatchVerdict,
-  MayContainVerdict,
   Override,
   VerdictBasis,
 } from './judge/judge-label';

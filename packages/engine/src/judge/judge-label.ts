@@ -26,14 +26,6 @@ export interface DietChoice {
   ingredients?: Record<string, Override>;
 }
 
-export interface JudgeOptions {
-  /**
-   * "May contain" and shared-equipment warnings: shown as a note (the default), or counted as
-   * Can't confirm when they name something the diet excludes.
-   */
-  mayContain?: 'note' | 'cant_confirm';
-}
-
 /** A category the diet choice excludes, and why. */
 export interface ExcludedCategory {
   category: string;
@@ -76,12 +68,6 @@ export interface IngredientVerdict {
   childrenAreAlternatives: boolean;
 }
 
-export interface MayContainVerdict {
-  text: string;
-  /** Can't confirm when it names something the diet excludes; Incomplete when it isn't recognized. */
-  verdict: Verdict;
-}
-
 export interface DietVerdict {
   diet: string;
   preset: string;
@@ -91,7 +77,6 @@ export interface DietVerdict {
   /** Categories the shopper allowed with an override. */
   allowedByOverride: string[];
   ingredients: IngredientVerdict[];
-  mayContain: MayContainVerdict[];
   /** Possible sources the US allergen statement rules out in every ingredient. */
   ruledOutByAllergenStatement: string[];
 }
@@ -100,11 +85,13 @@ export interface DietVerdict {
  * Decides whether a matched label fits one diet, ingredient by ingredient. The worst ingredient
  * decides the product: No, then Incomplete, then Can't confirm, then Yes. It never says Yes while
  * anything is unrecognized. Assumes a US label.
+ *
+ * "May contain" and shared-equipment warnings don't count: they're about cross-contact for people
+ * with allergies, not what's in the recipe.
  */
 export function judgeLabel(
   label: MatchedLabel,
   choice: DietChoice,
-  options: JudgeOptions = {},
   kb: KnowledgeBase = bundledKnowledgeBase,
 ): DietVerdict {
   const diet = kb.diets.find((d) => d.id === choice.diet);
@@ -127,26 +114,16 @@ export function judgeLabel(
   const ingredients = label.ingredients
     .filter(isIngredient)
     .map((i) => judgeIngredient(i, context));
-  const mayContain = label.mayContain.map((text) => ({
-    text,
-    verdict: mayContainVerdict(text, context, kb),
-  }));
-  // A "may contain" warning is only ever a doubt, never a No.
-  const doubts =
-    options.mayContain === 'cant_confirm'
-      ? mayContain.filter((m) => m.verdict !== 'yes').map((): Verdict => 'cant_confirm')
-      : [];
 
   return {
     diet: diet.id,
     preset,
-    verdict: worstVerdict([...ingredients.map((i) => i.verdict), ...doubts]),
+    verdict: worstVerdict(ingredients.map((i) => i.verdict)),
     excluded,
     allowedByOverride: Object.entries(choice.categories ?? {})
       .filter(([, o]) => o === 'allow')
       .map(([c]) => c),
     ingredients,
-    mayContain,
     ruledOutByAllergenStatement: context.ruledOut,
   };
 }
@@ -342,15 +319,4 @@ function allergenRuledOut(label: MatchedLabel, kb: KnowledgeBase): string[] {
   if (!declared.has('dairy')) ruledOut.push('dairy', 'butter', 'rennet_byproduct');
   if (!declared.has('egg')) ruledOut.push('egg');
   return ruledOut;
-}
-
-function mayContainVerdict(text: string, context: Context, kb: KnowledgeBase): Verdict {
-  const items = matchLabel(parseLabel(text), kb).ingredients;
-  if (items.length === 0 || items.some((i) => i.status === 'unknown' || i.status === 'partial')) {
-    return 'incomplete';
-  }
-  const categories = items.flatMap((i) =>
-    i.matches.flatMap((m) => [...m.alwaysContains, ...m.mayComeFrom]),
-  );
-  return categories.some((c) => context.excluded.has(c)) ? 'cant_confirm' : 'yes';
 }

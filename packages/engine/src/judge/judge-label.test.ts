@@ -1,20 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { matchLabel } from '../matcher/match-label';
 import { parseLabel } from '../parser/parse-label';
-import {
-  judgeLabel,
-  type DietChoice,
-  type IngredientVerdict,
-  type JudgeOptions,
-} from './judge-label';
+import { judgeLabel, type DietChoice, type IngredientVerdict } from './judge-label';
 
 const VEGETARIAN: DietChoice = { diet: 'vegetarian' };
 const VEGAN: DietChoice = { diet: 'vegan' };
 const JAIN_STANDARD: DietChoice = { diet: 'jain', preset: 'standard' };
 const JAIN_STRICT: DietChoice = { diet: 'jain', preset: 'strict' };
 
-const judge = (text: string, choice: DietChoice, options?: JudgeOptions) =>
-  judgeLabel(matchLabel(parseLabel(text)), choice, options);
+const judge = (text: string, choice: DietChoice) =>
+  judgeLabel(matchLabel(parseLabel(text)), choice);
 const verdict = (text: string, choice: DietChoice) => judge(text, choice).verdict;
 const first = (text: string, choice: DietChoice) => judge(text, choice).ingredients[0]!;
 
@@ -276,16 +271,9 @@ describe('judgeLabel: the US allergen statement', () => {
 });
 
 describe('judgeLabel: "may contain" warnings', () => {
-  const oats = 'Oats. May contain milk.';
-
-  it('shows them as a note by default', () => {
-    const result = judge(oats, VEGAN);
-    expect(result.verdict).toBe('yes');
-    expect(result.mayContain).toEqual([{ text: 'milk', verdict: 'cant_confirm' }]);
-  });
-
-  it("can count them as Can't confirm", () => {
-    expect(judge(oats, VEGAN, { mayContain: 'cant_confirm' }).verdict).toBe('cant_confirm');
-    expect(judge(oats, JAIN_STANDARD, { mayContain: 'cant_confirm' }).verdict).toBe('yes');
+  it("never count: they're about cross-contact, not the recipe", () => {
+    const oats = 'Oats. May contain milk and eggs. Made on shared equipment with fish.';
+    expect(verdict(oats, VEGAN)).toBe('yes');
+    expect(verdict(oats, VEGETARIAN)).toBe('yes');
   });
 });

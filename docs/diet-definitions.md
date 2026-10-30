@@ -28,7 +28,7 @@ Each diet lists the categories it excludes. Some exclusions are fixed and some a
 
 **The US allergen statement** (rule 6): when the label has a "Contains:" statement and every allergen in it is recognized, a missing milk or egg rules out those possible sources everywhere on the label. It never rules out every possible source of an ingredient, and never rules out meat.
 
-**"May contain" warnings** are shown as a note. With the app-wide option, any that name something the diet excludes count as Can't confirm.
+**"May contain" and shared-equipment warnings never count** (decided 2026-10-30). They're about cross-contact for people with allergies, not what's in the recipe. The parser still pulls them out, so "may contain milk" isn't read as an ingredient.
 
 **Product verdict:** the worst ingredient decides. The order, worst first, is No, then Incomplete, then Can't confirm, then Yes.
 
@@ -146,7 +146,6 @@ Traditional lists of forbidden foods (abhakshya) differ between texts and betwee
 | Setting | Default | Notes |
 |---|---|---|
 | Treat "Can't confirm" as No | On | The label still reads "Can't confirm", so the user knows why. It just won't count as safe in filters and lists. |
-| "May contain" / shared-equipment warnings | Show as a note | Option: count them as Can't confirm. |
 | Market | US | Some rules depend on the market: what "spices" can include, allergen labeling, and recipes, which differ by country. |
 
 ## Personal overrides
