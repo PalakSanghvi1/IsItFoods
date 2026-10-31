@@ -235,8 +235,9 @@ The tests in `knowledge-base.test.ts` ("decided ingredient facts") pin these.
 From the real-label review (build plan step 1.8):
 
 1. **Honey is a setting for Jain.** Both presets avoid honey and other bee products (beeswax, royal jelly, propolis, bee pollen) by default, and users who accept honey can turn it off. Vegan always avoids them, and vegetarian always allows them.
+2. **"Plant-based" on the package still isn't proof.** A plant-based oat drink fortified with vitamin A palmitate stays Can't confirm for vegetarian and vegan, because the vitamin can be coated in gelatin or made from fish liver oil. A statement from the maker or a vegan certification can settle it, as a verified rule for that product.
 
-The "decided diet defaults" tests in `knowledge-base.test.ts` pin this.
+The "decided diet defaults" tests in `knowledge-base.test.ts` pin the first. The reviewed labels in `label-review.test.ts` pin the second, along with every other verdict from the review.
 
 ## Starter ingredient list
 

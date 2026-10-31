@@ -131,10 +131,11 @@ The core of the app. It's pure TypeScript with no network or storage access, so 
   - `npm run verdict -- "ingredients text" --diet jain-standard` prints the verdict and reasons. Handy for you and for testing.
   - *Done when:* you can check any label from your terminal.
   - *Status:* it's `npm run verdict` rather than `npm run check`, which already runs lint and the tests. It checks all four diet setups unless you pick some, and takes `--set` to change a setting, `--all` to list every ingredient, `--file` to read the list from a file, and `--json` for the full result.
-- [ ] **1.8 Review a real-label test set** (You and Claude)
+- [x] **1.8 Review a real-label test set** (You and Claude)
   - Run 30 or more real ingredient lists through the checker.
   - You confirm the verdicts. Wrong results become new tests, or new and corrected database entries.
   - *Done when:* you agree with every verdict, and none of them says "Yes" when it shouldn't.
+  - *Status:* 30 USDA labels, one per kind of food, are in `data/label-review/usda-set-1.json`, and `label-review.test.ts` pins all 120 verdicts. Before the review, fixes for section headers, sauces, bases, breads and a dozen spellings made every ingredient on them recognized. In the review you confirmed 118 verdicts. You made honey a Jain setting, and kept "plant-based" as not proof, so the other two stand as well.
 
 ## Phase 2: Label-reading test (alongside Phase 1)
 

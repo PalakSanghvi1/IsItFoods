@@ -2,7 +2,7 @@
  "source": "USDA FoodData Central sample (data/usda-sample.json), one product per kind of food",
  "picked": "2026-10-30",
  "reviewed": "2026-10-31",
- "status": "Reviewed by the owner on the review page. Every verdict is confirmed except those under \"disputed\", which wait for a decision.",
+ "status": "Reviewed by the owner on the review page. Every verdict is confirmed.",
  "labels": [
   {
    "fdcId": 2162337,
@@ -327,13 +327,6 @@
     "vegan": "cant_confirm",
     "jain-standard": "cant_confirm",
     "jain-strict": "no"
-   },
-   "disputed": {
-    "diets": [
-     "vegetarian",
-     "vegan"
-    ],
-    "note": "Marked wrong: the product name says plant-based and non-dairy, and the owner says it is confirmed vegan, so the vitamin A palmitate must be from a vegan source."
    }
   },
   {
