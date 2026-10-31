@@ -25,21 +25,26 @@ const SPELLINGS: Record<string, string> = {
   tumeric: 'turmeric',
   carmel: 'caramel',
   jalapeo: 'jalapeno',
+  oleoreson: 'oleoresin',
 };
+
+/** Single letters joined by periods: "M.S.G." is "MSG". */
+const DOTTED_ABBREVIATION = /\b[a-z](?:\.[a-z])+\b\.?/gi;
 
 const E_NUMBER = /^\d{3,4}[a-z]?$/i;
 const JOINED_INS = /^ins(\d{3,4}[a-z]?)$/;
 
 /**
  * Splits label text into words, normalized so that spelling differences don't block a match:
- * case, accents, apostrophes, hyphens, simple plurals, British spellings, and E-number formats
- * ("E 471", "E-471", "INS 471" and "E471" are all `e471`).
+ * case, accents, apostrophes, hyphens, simple plurals, British spellings, dotted abbreviations
+ * ("M.S.G."), and E-number formats ("E 471", "E-471", "INS 471" and "E471" are all `e471`).
  */
 export function tokenize(text: string): Token[] {
   const words = text
     .normalize('NFKD')
     .replace(/[̀-ͯ]/g, '')
     .replace(/['’‘`]/g, '')
+    .replace(DOTTED_ABBREVIATION, (m) => m.replace(/\./g, ''))
     .replace(/&/g, ' and ')
     .split(/[^A-Za-z0-9]+/)
     .filter((w) => w !== '');

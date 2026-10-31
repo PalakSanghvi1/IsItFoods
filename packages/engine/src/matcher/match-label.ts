@@ -241,7 +241,8 @@ function matchNode(node: ParsedIngredient, index: MatchIndex): MatchedIngredient
   let analysis = analyze(node.text, index, node.section ? HEADER_WORDS : undefined);
 
   // A single plain parenthetical can complete a longer spelling: "sugar (beet)" is beet sugar.
-  const only = node.children.length === 1 ? node.children[0] : undefined;
+  // A section header's children are a list, not parentheticals.
+  const only = node.children.length === 1 && !node.section ? node.children[0] : undefined;
   if (only && only.children.length === 0 && !node.childrenAreAlternatives) {
     const combined = analyze(`${node.text} ${only.text}`, index);
     const boundary = analysis.tokens.length;
@@ -264,7 +265,7 @@ function matchNode(node: ParsedIngredient, index: MatchIndex): MatchedIngredient
   const allDescribe = leaves.every((a, k) =>
     a ? onlyQualifiers(a, index) !== undefined : children[k]!.status === 'qualifier',
   );
-  if (target && allDescribe && !node.optionsInName) {
+  if (target && allDescribe && !node.optionsInName && !node.section) {
     const described: { qualifiers: QualifierPiece[]; joined: boolean }[] = [];
     leaves.forEach((a, k) => {
       if (!a) return;

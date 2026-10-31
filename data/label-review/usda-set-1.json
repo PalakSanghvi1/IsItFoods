@@ -1,0 +1,398 @@
+{
+ "source": "USDA FoodData Central sample (data/usda-sample.json), one product per kind of food",
+ "picked": "2026-10-30",
+ "reviewed": "2026-10-31",
+ "status": "Reviewed by the owner on the review page. Every verdict is confirmed.",
+ "labels": [
+  {
+   "fdcId": 2162337,
+   "kind": "bread",
+   "description": "BAKER'S OATS WHOLE GRAIN BREAD, BAKER'S OATS",
+   "brandOwner": "Gold Medal Bakery Inc.",
+   "ingredients": "WATER, WHOLE WHEAT FLOUR, WHEAT FLOUR (WHEAT FLOUR, MALTED BARLEY FLOUR), WHEAT GLUTEN, WHOLE OAT GROATS, WHOLE OAT FLOUR, HONEY, CONTAINS 2% OR LESS OF: CANOLA OIL, OAT FLAKES, BROWN SUGAR, YEAST, SUGAR, CRACKED OATS, CULTURED WHEAT FLOUR, QUINOA FLAKES, ROLLED OATS, SALT, TOASTED STEEL CUT OATS, VINEGAR, OAT BRAN, WHEAT STARCH, SOY LECITHIN, SPICES, ASCORBIC ACID, ENZYMES.",
+   "verdicts": {
+    "vegetarian": "cant_confirm",
+    "vegan": "no",
+    "jain-standard": "no",
+    "jain-strict": "no"
+   }
+  },
+  {
+   "fdcId": 1884950,
+   "kind": "crackers",
+   "description": "ARTISAN-BAKED HORS D'OEUVRE CRACKERS",
+   "brandOwner": "Urban Oven, LLC",
+   "ingredients": "UNBLEACHED ENRICHED WHEAT FLOUR (WHEAT FLOUR, NIACIN, REDUCED IRON, THIAMIN, MONONITRATE, RIBOFLAVIN, ENZYME, FOLIC ACID), WHOLE MILK, EXTRA VIRGIN OLIVE OIL, FILTERED WATER, SUGAR, UNSALTED BUTTER, SALT, SEA SALT.",
+   "verdicts": {
+    "vegetarian": "cant_confirm",
+    "vegan": "no",
+    "jain-standard": "cant_confirm",
+    "jain-strict": "no"
+   }
+  },
+  {
+   "fdcId": 1862884,
+   "kind": "cookies",
+   "description": "ANTIOXIDANTS WHOLE GRAIN COOKIE MIX, DOUBLE CHOCOLATE CHUNK",
+   "brandOwner": "The Silver Palate, Inc.",
+   "ingredients": "SUGAR, SEMI-SWEET CHOCOLATE CHUNKS (SUGAR, CHOCOLATE LIQUOR, COCOA BUTTER, EMULSIFIER [LECITHIN], ARTIFICIAL FLAVOR), WHOLE WHEAT FLOUR, COCOA, SORGHUM BRAN, SOYBEAN OIL, CONTAINS 2% OR LESS OF THE FOLLOWING: NATURAL FLAVOR, SALT, LEAVENING (BAKING SODA).",
+   "verdicts": {
+    "vegetarian": "cant_confirm",
+    "vegan": "cant_confirm",
+    "jain-standard": "cant_confirm",
+    "jain-strict": "cant_confirm"
+   }
+  },
+  {
+   "fdcId": 1877320,
+   "kind": "chocolate",
+   "description": "CHA-CHING, ASSORTED SUGAR WAFERS, STRAWBERRY, VANILLA & CHOCOLATE, STRAWBERRY, VANILLA & CHOCOLATE",
+   "brandOwner": "Delhaize America, Inc.",
+   "ingredients": "ENRICHED WHEAT FLOUR (WHEAT FLOUR, NIACIN, IRON, THIAMIN MONONITRATE, RIBOFLAVIN, FOLIC ACID), SUGAR, DEXTROSE, PALM OIL WITH TBHQ ADDED FOR FRESHNESS, CONTAINS 2% OR LESS OF: CORNSTARCH, COCOA, SALT, BAKING SODA, ARTIFICIAL COLORS (RED 3, RED 40, YELLOW 6, YELLOW 5, BLUE 1), SOY LECITHIN, ARTIFICIAL STRAWBERRY FLAVOR, ARTIFICIAL VANILLA FLAVOR, CITRIC ACID.",
+   "verdicts": {
+    "vegetarian": "cant_confirm",
+    "vegan": "cant_confirm",
+    "jain-standard": "cant_confirm",
+    "jain-strict": "no"
+   }
+  },
+  {
+   "fdcId": 2640312,
+   "kind": "gummies",
+   "description": "BLUE RASPBERRY GUMMY REMOTE, BLUE RASPBERRY",
+   "brandOwner": "Maud Borup, Inc.",
+   "ingredients": "CORN SYRUP, SUGAR, WATER, GELATIN, CITRIC ACID, ARTIFICIAL FLAVOR, FRUIT PECTIN, VEGETABLE OIL (COCONUT, CANOLA) & CARNAUBA LEAF WAX (TO PREVENT STICKING), BLUE 1, CANOLA OIL, SOY LECITHIN, ROSEMARY EXTRACT.",
+   "verdicts": {
+    "vegetarian": "no",
+    "vegan": "no",
+    "jain-standard": "no",
+    "jain-strict": "no"
+   }
+  },
+  {
+   "fdcId": 2488120,
+   "kind": "cereal",
+   "description": "CINNI-MINI CRUNCH CEREAL",
+   "brandOwner": "Hannaford Bros. Co.",
+   "ingredients": "WHOLE GRAIN WHEAT, SUGAR, RICE FLOUR, CANOLA OIL, FRUCTOSE, DEXTROSE, MALTODEXTRIN, SALT, CALCIUM CARBONATE, CINNAMON, SOY LECITHIN, TRISODIUM PHOSPHATE, CARAMEL AND ANNATTO EXTRACT (COLOR), NATURAL FLAVOR, ROSEMARY EXTRACT (ANTIOXIDANT). VITAMINS AND MINERALS: FERRIC ORTHOPHOSPHATE (SOURCE OF IRON), NIACINAMIDE (VITAMIN B3), ZINC OXIDE, THIAMIN MONONITRATE (VITAMIN B1), CALCIUM PANTOTHENATE (VITAMIN B5), PYRIDOXINE HYDROCHLORIDE (VITAMIN B6), FOLIC ACID.",
+   "verdicts": {
+    "vegetarian": "cant_confirm",
+    "vegan": "cant_confirm",
+    "jain-standard": "cant_confirm",
+    "jain-strict": "cant_confirm"
+   }
+  },
+  {
+   "fdcId": 2145083,
+   "kind": "chips",
+   "description": "BARBECUE SWEET HEAT THIN & CRISPY POTATO CHIPS, BARBECUE",
+   "brandOwner": "UTZ Quality Foods, LLC",
+   "ingredients": "POTATOES, VEGETABLE OIL (MAY CONTAIN ONE OR MORE OF THE FOLLOWING: COTTONSEED OIL, PALM OIL, CORN OIL, CANOLA OIL, AND/OR SOYBEAN OIL), SALT, SUGAR, TORULA YEAST WITH NATURAL SMOKE FLAVOR, DEXTROSE, BROWN SUGAR, SPICES, MONOSODIUM GLUTAMATE, ONION POWDER, GARLIC POWDER, EXTRACTIVES OF PAPRIKA, SESAME OIL, SPICE EXTRACTIVE.",
+   "verdicts": {
+    "vegetarian": "yes",
+    "vegan": "cant_confirm",
+    "jain-standard": "no",
+    "jain-strict": "no"
+   }
+  },
+  {
+   "fdcId": 2055545,
+   "kind": "cheese",
+   "description": "ALMONTA, LIGHT-YOGURT GOURMET CHEESE SPREAD",
+   "brandOwner": "Hochland & Company",
+   "ingredients": "PASTEURIZED MILK AND CREAM, 42% YOGURT (PASTEURIZED MILK, YOGURT CULTURE), SALT, LOCUST BEAN GUM, CHEESE CULTURES, MICROBIAL RENNET.",
+   "verdicts": {
+    "vegetarian": "yes",
+    "vegan": "no",
+    "jain-standard": "yes",
+    "jain-strict": "yes"
+   }
+  },
+  {
+   "fdcId": 2637929,
+   "kind": "yogurt",
+   "description": "PRETZEL TRIO A BLEND OF DARK CHOCOLATE, MILK CHOCOLATE & YOGURT COATED PRETZELS, PRETZEL TRIO",
+   "brandOwner": "Meijer, Inc.",
+   "ingredients": "DARK CHOCOLATE (SUGAR, CHOCOLATE LIQUOR PROCESSED WITH ALKALI, COCOA BUTTER, MILKFAT [MILK], SOY LECITHIN [AN EMULSIFIER], AND VANILLA), MILK CHOCOLATE (SUGAR, COCOA BUTTER, CHOCOLATE LIQUOR, MILK, SOY LECITHIN, VANILLA), YOGURT COATING (SUGAR, VEGETABLE OILS [PALM KERNEL, PALM], WHEY, YOGURT POWDER [NON FAT MILK, LACTIC ACID], SOY LECITHIN [AN EMULSIFIER], SALT AND VANILLA), PRETZELS (UNBLEACHED ENRICHED WHEAT FLOUR [FLOUR, NIACIN, REDUCED IRON, THIAMINE MONONITRATE-B1, RIBOFLAVIN-B2, FOLIC ACID], MALT, SALT, SOYBEAN OIL OR CANOLA OIL AND YEAST).",
+   "verdicts": {
+    "vegetarian": "cant_confirm",
+    "vegan": "no",
+    "jain-standard": "cant_confirm",
+    "jain-strict": "cant_confirm"
+   }
+  },
+  {
+   "fdcId": 2577594,
+   "kind": "ice cream",
+   "description": "ICE CREAM BARS",
+   "brandOwner": "Mars, Inc.",
+   "ingredients": "SKIM MILK, SUGAR, CREAM, COCONUT OIL, CORN SYRUP, WHEAT FLOUR, MILK, PALM OIL, LACTOSE LESS THAN 2% OF: WHEY, CHOCOLATE, COCOA POWDER, MILKFAT, CANOLA OIL, SALT, SOY LECITHIN, MONO AND DIGLYCERIDES, CAROB BEAN GUM, HONEY, MOLASSES, GUAR GUM, CARRAGEENAN, BAKING SODA, NATURAL ARTIFICIAL FLAVORS, ANNATTO EXTRACT.",
+   "verdicts": {
+    "vegetarian": "cant_confirm",
+    "vegan": "no",
+    "jain-standard": "no",
+    "jain-strict": "no"
+   }
+  },
+  {
+   "fdcId": 1594095,
+   "kind": "juice or drink",
+   "description": "FRUTZ SPARKLING WATER AND JUICE BEVERAGE, SPARKLING POMEGRANATE",
+   "brandOwner": "Pepsi-Cola North America Inc.",
+   "ingredients": "SPARKLING WATER, APPLE JUICE CONCENTRATE, SUGAR, POMEGRANATE JUICE CONCENTRATE, NATURAL FLAVOR, CITRIC ACID, BLACK CARROT JUICE CONCENTRATE (COLOR), PURIFIED STEVIA LEAF EXTRACT.",
+   "verdicts": {
+    "vegetarian": "cant_confirm",
+    "vegan": "cant_confirm",
+    "jain-standard": "no",
+    "jain-strict": "no"
+   }
+  },
+  {
+   "fdcId": 2520579,
+   "kind": "pizza or frozen meal",
+   "description": "Healthy Choice Cafe Steamers Frozen Dinner, Tortellini Primavera Parmesan, 9.5 Ounce, 9.5 OZ",
+   "brandOwner": "Conagra Brands Inc",
+   "ingredients": "COOKED CHEESE TORTELLINI (WATER, WHOLE GRAIN WHEAT FLOUR [ULTRAGRAIN], DURUM WHEAT FLOUR, RICOTTA CHEESE [PASTEURIZED WHEY, MILK FAT, MILK], PARMESAN CHEESE [PASTEURIZED PART SKIM MILK, CHEESE CULTURE, SALT, ENZYMES], ROMANO CHEESE [PASTEURIZED COW'S MILK, CHEESE CULTURE, SALT, ENZYMES], BAKED WHEAT FLOUR [WHEAT FLOUR, SUGAR, SOYBEAN OIL, YEAST], WHOLE EGGS, PROVOLONE CHEESE [PASTEURIZED WHOLE MILK, CHEESE CULTURE, SALT, ENZYMES], SALT, BLACK PEPPER), WATER, TOMATOES, ZUCCHINI, RED BELL PEPPERS, CARROTS, TOMATO PUREE, TOMATO PASTE, CONTAINS 2% OR LESS OF: ONIONS, OLIVE OIL, SUGAR, MODIFIED CORN STARCH, GARLIC, PARMESAN CHEESE (PART-SKIM MILK, CHEESE CULTURE, SALT, ENZYMES), SPICES, SALT. CONTAINS: EGG, MILK, WHEAT.",
+   "verdicts": {
+    "vegetarian": "no",
+    "vegan": "no",
+    "jain-standard": "no",
+    "jain-strict": "no"
+   }
+  },
+  {
+   "fdcId": 2578558,
+   "kind": "pasta",
+   "description": "LOBSTER FLAVOR KING NOODLE, LOBSTER",
+   "brandOwner": "Serendipity 3, Inc.",
+   "ingredients": "NOODLE : WHEAT FLOUR, PALM OIL,MODIFIED POTATO STARCH, SALT, GUAR GUM, SOUP BASE : SALT, M.S.G., SUGAR, RED PEPPER POWDER, GLUCOSE, SHRIMP POWDER, CRAB SEASONING POWDER, LOBSTER SEASONING POWDER, DRIED VEGETABLES : WELSH ONION FLAKE, DRIED FISH FLAKE, SEATANGLE FLAKE, CARROT FLAKE",
+   "verdicts": {
+    "vegetarian": "no",
+    "vegan": "no",
+    "jain-standard": "no",
+    "jain-strict": "no"
+   }
+  },
+  {
+   "fdcId": 2154772,
+   "kind": "sauce",
+   "description": "AHI TUNA POKE WITH SAUCE",
+   "brandOwner": "RiceWrap Foods Corporation",
+   "ingredients": "TUNA INGREDIENTS: AHI TUNA, FILTERED WOOD SMOKE (TO PROMOTE COLOR RETENTION) SAUCE INGREDIENTS: WATER, SOY SAUCE (WATER, WHEAT, SOYBEANS, SALT) SUGAR, SALT, SESAME OIL, MODIFIED FOOD STARCH, DISTILLED VINEGAR GARLIC, GINGER, PAPRIKA OLEORESON (COLOR), XANTHAN GUM, PINEAPPLE JUICE CONCENTRATE, LEMON JUICE CONCENTRATE, LIME JUICE CONCENTRATE",
+   "verdicts": {
+    "vegetarian": "no",
+    "vegan": "no",
+    "jain-standard": "no",
+    "jain-strict": "no"
+   }
+  },
+  {
+   "fdcId": 2598965,
+   "kind": "soup",
+   "description": "BROCCOLI CHEDDAR SOUP, BROCCOLI; CHEDDAR",
+   "brandOwner": "Blount Seafood Corporation ",
+   "ingredients": "MILK, CHICKEN STOCK (CHICKEN BASE [CHICKEN MEAT INCLUDING CHICKEN JUICES, SALT, CHICKEN FAT, YEAST EXTRACT, SUGAR, NATURAL FLAVOR, POTATO FLOUR, CARROT POWDER, TURMERIC]), WATER, BROCCOLI, PASTEURIZED PROCESS CHEDDAR CHEESE (CHEDDAR CHEESE [PASTEURIZED MILK, CHEESE CULTURE, SALT, ENZYMES], WHEY, WHEY PROTEIN CONCENTRATE, SKIM MILK, SODIUM CITRATE, SALT, MILKFAT, LACTIC ACID, OLEORESIN PAPRIKA [FOR COLOR], ANNATTO [FOR COLOR]), HEAVY CREAM, CARROTS, CORN STARCH, CONTAINS 2% OR LESS OF: ONIONS, SEASONING (WHEAT FLOUR, SALT, SPICE), BUTTER (CREAM, SALT), DIJON MUSTARD (WATER, MUSTARD SEED, VINEGAR, SALT, RED PEPPER), NISIN PREPARATION AND HOT PEPPER SAUCE (DISTILLED VINEGAR, RED PEPPER, SALT)",
+   "verdicts": {
+    "vegetarian": "no",
+    "vegan": "no",
+    "jain-standard": "no",
+    "jain-strict": "no"
+   }
+  },
+  {
+   "fdcId": 2110002,
+   "kind": "dressing",
+   "description": "BLUE CHEESE DRESSING",
+   "brandOwner": "Raley's",
+   "ingredients": "SOYBEAN OIL, WATER, BLUE CHEESE CHUNKS [WATER, BLUE CHEESE (CULTURED PASTEURIZED MILK, SALT, ENZYMES), PARTIALLY HYDROGENATED SOYBEAN OIL, SODIUM AND CALCIUM CASEINATES, SALT, NATURAL FLAVOR, LACTIC ACID, CELLULOSE GUM, DISODIUM PHOSPHATE, POTASSIUM SORBATE (AS A PRESERVATIVE), XANTHAN GUM, LOCUST BEAN GUM, CALCIUM CHLORIDE, WHEY], DISTILLED VINEGAR, SUGAR, CONTAINS LESS THAN 2% SALT, EGG YOLK, ARTIFICIAL FLAVOR, XANTHAN GUM, PHOSPHORIC ACID, PROPYLENE GLYCOL ALGINATE, YEAST EXTRACT, ARTIFICIAL COLOR, POTASSIUM SORBATE AND SODIUM BENZOATE (AS PRESERVATIVES), CALCIUM DISODIUM EDTA TO PROTECT FLAVOR, SPICE, GREEN ONION*, MODIFIED GUM ARABIC, DISODIUM INOSINATE, DISODIUM GUANYLATE.",
+   "verdicts": {
+    "vegetarian": "no",
+    "vegan": "no",
+    "jain-standard": "no",
+    "jain-strict": "no"
+   }
+  },
+  {
+   "fdcId": 2560092,
+   "kind": "bar",
+   "description": "MILK CHOCOLATE TOFFEE BAR, MILK CHOCOLATE",
+   "brandOwner": "Leaf, Inc.",
+   "ingredients": "MILK CHOCOLATE [SUGAR; COCOA BUTTER; CHOCOLATE; SKIM MILK; MILK FAT; LACTOSE; SALT; LECITHIN (SOY); NATURAL FLAVOR], SUGAR, VEGETABLE OIL [PALM OIL; SUNFLOWER OIL], DAIRY BUTTER (MILK), ALMONDS, CONTAINS 2% OR LESS OF: SALT: CHOCOLATE: LECITHIN (SOY)",
+   "verdicts": {
+    "vegetarian": "cant_confirm",
+    "vegan": "no",
+    "jain-standard": "cant_confirm",
+    "jain-strict": "no"
+   }
+  },
+  {
+   "fdcId": 2096897,
+   "kind": "beans",
+   "description": "7 LAYER BEAN DIP",
+   "brandOwner": "Renaissance Food Group, LLC",
+   "ingredients": "VEGETARIAN REFRIED BEANS (COOKED BEANS, WATER, LESS THAN 2% OF: CANOLA OIL, SALT, DISTILLED VINEGAR, CHILE PEPPER, ONION POWDER, SPICES, GARLIC POWDER, NATURAL FLAVOR), PICO DE GALLO (TOMATOES, YELLOW ONION, JALAPENO PEPPER, CILANTRO), CHEDDAR CHEESE (PASTEURIZED MILK, CHEESE CULTURES, SALT, ENZYMES, ANNATTO VEGETABLE COLOR [IF COLORED], POTATO STARCH, CORN STARCH, CELLULOSE [ANTI-CAKING AGENTS]), HASS AVOCADO, SOUR CREAM (GRADE A PASTEURIZED CULTURED CREAM, MILK, WHEY, MODIFIED FOOD STARCH, SODIUM PHOSPHATE, GUAR GUM, CARRAGEENAN, CALCIUM SULFATE AND LOCUST BEAN GUM), BLACK OLIVES (RIPE OLIVES, WATER, SALT, FERROUS GLUCONATE ADDED TO STABILIZE COLOR), GREEN ONION.",
+   "verdicts": {
+    "vegetarian": "cant_confirm",
+    "vegan": "no",
+    "jain-standard": "no",
+    "jain-strict": "no"
+   }
+  },
+  {
+   "fdcId": 1049021,
+   "kind": "nuts",
+   "description": "DARK CHOCOLATE ALMONDS, DARK CHOCOLATE",
+   "brandOwner": "HEALTH MATTERS AMERICA INC.",
+   "ingredients": "ORGANIC DARK CHOCOLATE (RAW CANE SUGAR, COCOA MASS, COCOA BUTTER, COCOA POWDER), ORGANIC ALMONDS",
+   "verdicts": {
+    "vegetarian": "yes",
+    "vegan": "yes",
+    "jain-standard": "yes",
+    "jain-strict": "yes"
+   }
+  },
+  {
+   "fdcId": 2324034,
+   "kind": "spice blend",
+   "description": "S&B, JAPANESE SEASONING & SOUP MIX",
+   "brandOwner": "S & B Shokuhin Company Ltd",
+   "ingredients": "SALT, POWDERED SOY SAUCE (SOY SAUCE [SOYBEANS, WHEAT, SALT], DEXTRIN), MONOSODIUM GLUTAMATE, GLUCOSE, POWDERED YEAST EXTRACT, POWDERED SEAWEED EXTRACT, CARAMEL, CORN OIL, GUAR GUM, DISODIUM INOSINATE, DISODIUM GUANYLATE",
+   "verdicts": {
+    "vegetarian": "cant_confirm",
+    "vegan": "cant_confirm",
+    "jain-standard": "cant_confirm",
+    "jain-strict": "no"
+   }
+  },
+  {
+   "fdcId": 2659098,
+   "kind": "tortilla",
+   "description": "TORTILLA STYLE LOADED TACO FLAVOR PROTEIN CHIPS",
+   "brandOwner": "Quest Nutrition, LLC",
+   "ingredients": "PROTEIN BLEND (MILK PROTEIN ISOLATE, WHEY PROTEIN ISOLATE), VEGETABLE OIL (SUNFLOWER, CANOLA, AND/OR SOYBEAN OIL), CALCIUM CASEINATE, CORN STARCH, NATURAL FLAVORS, PSYLLIUM HUSK, CONTAINS LESS THAN 2% OF THE FOLLOWING: SALT, SOLUBLE CORN FIBER, SOUR CREAM (CREAM, NON-FAT MILK, CULTURES), CHEDDAR CHEESE POWDER (CULTURED MILK, SALT, ENZYMES), BUTTERMILK POWDER, ONION POWDER, TOMATO POWDER, GARLIC POWDER, GREEN BELL PEPPER, PAPRIKA, SPICE, CHIA SEED, YEAST, TURMERIC OLEORESIN (COLOR), PAPRIKA EXTRACT (COLOR), ACACIA GUM, LECITHIN (SUNFLOWER, CANOLA, AND/OR SOY LECITHIN), CALCIUM CARBONATE, YEAST EXTRACT, STEVIA SWEETENER",
+   "verdicts": {
+    "vegetarian": "cant_confirm",
+    "vegan": "no",
+    "jain-standard": "no",
+    "jain-strict": "no"
+   }
+  },
+  {
+   "fdcId": 2388288,
+   "kind": "salsa or dip",
+   "description": "CHOCOLATE MOUSSE CASHEW DIP, CHOCOLATE MOUSSE",
+   "brandOwner": "Next Phase Enterprises",
+   "ingredients": "CASHEW PUREE (WATER, CASHEWS), AGAVE NECTAR, SUNFLOWER OIL, WATER, DATE PASTE, NATURAL FLAVOR, COCOA POWDER, CHICKPEAS, COCONUT MILK POWDER (COCONUT MILK POWDER, TAPIOCA MALTODEXTRIN, ACACIA GUM), BROWN SUGAR, LEMON JUICE CONCENTRATE, GUAR GUM, CORN STARCH, SEA SALT, NISIN (MAINTAINS FRESHNESS).",
+   "verdicts": {
+    "vegetarian": "cant_confirm",
+    "vegan": "cant_confirm",
+    "jain-standard": "no",
+    "jain-strict": "no"
+   }
+  },
+  {
+   "fdcId": 2192667,
+   "kind": "candy",
+   "description": "ORIGINAL, CHERRY, LEMONADE, ORANGE, STRAWBERRY, LIME MOUTH-PUCKERING CANDY, ORIGINAL, CHERRY, LEMONADE, ORANGE, STRAWBERRY, LIME",
+   "brandOwner": "The Promotion In Motion Companies, Inc.",
+   "ingredients": "SUGAR, CORN SYRUP, MODIFIED CORN STARCH, GELATIN, FUMARIC ACID, CITRIC ACID, MALIC ACID, NATURAL AND ARTIFICIAL FLAVORS, SODIUM CITRATE, YELLOW 5, RED 40, BLUE 1, AND TITANIUM DIOXIDE.",
+   "verdicts": {
+    "vegetarian": "no",
+    "vegan": "no",
+    "jain-standard": "no",
+    "jain-strict": "no"
+   }
+  },
+  {
+   "fdcId": 2574567,
+   "kind": "peanut butter or spread",
+   "description": "MILK CHOCOLATE & PEANUT BUTTER MINIATURES CUP, MILK CHOCOLATE & PEANUT BUTTER",
+   "brandOwner": "The Hershey Company",
+   "ingredients": "MILK CHOCOLATE (SUGAR, COCOA BUTTER, CHOCOLATE, SKIM MILK, MILK FAT, LACTOSE, LECITHIN (SOY), PGPR), PEANUTS, SUGAR, DEXTROSE, SALT, TBHQ & CITRIC ACID (TO MAINTAIN FRESHNESS).",
+   "verdicts": {
+    "vegetarian": "cant_confirm",
+    "vegan": "no",
+    "jain-standard": "cant_confirm",
+    "jain-strict": "cant_confirm"
+   }
+  },
+  {
+   "fdcId": 2543610,
+   "kind": "plant-based",
+   "description": "ORIGINAL PLANT BASED OAT NON-DAIRY OAT BEVERAGE, ORIGINAL",
+   "brandOwner": "Glencourt Inc.",
+   "ingredients": "OAT BLEND (WATER, OATS), HIGH OLEIC CANOLA OIL, CALCIUM CARBONATE, DIPOTASSIUM PHOSPHATE, SALT, VITAMIN B12, ZINC, VITAMIN B2 (RIBOFLAVIN), VITAMIN A PALMITATE, VITAMIN D2.",
+   "verdicts": {
+    "vegetarian": "cant_confirm",
+    "vegan": "cant_confirm",
+    "jain-standard": "cant_confirm",
+    "jain-strict": "no"
+   }
+  },
+  {
+   "fdcId": 2624609,
+   "kind": "sausage or deli",
+   "description": "HOMESTYLE TURKEY MEATBALLS, HOMESTYLE TURKEY",
+   "brandOwner": "Target Stores",
+   "ingredients": "TURKEY, WATER, EGG WHITE, BREAD CRUMBS (WHEAT FLOUR, SALT, YEAST), PARMESAN CHEESE (PASTEURIZED PART-SKIM MILK, SALT, CHEESE CULTURES, ENZYMES), DEHYDRATED ONIONS, DRIED CANE SUGAR, SALT, GARLIC POWDER, BLACK PEPPER, PARSLEY.",
+   "verdicts": {
+    "vegetarian": "no",
+    "vegan": "no",
+    "jain-standard": "no",
+    "jain-strict": "no"
+   }
+  },
+  {
+   "fdcId": 2094633,
+   "kind": "baking mix",
+   "description": "AUTUMN FEST TRAIL MIX",
+   "brandOwner": "Aurora Products",
+   "ingredients": "ALMONDS CINNAMON TOASTED [ALMONDS (SUGAR, ORGANIC HONEY, CINNAMON, SEA SALT)], DRIED CRANBERRIES (SUGAR, SUNFLOWER OIL), WALNUTS, PEPITAS, PECANS.",
+   "verdicts": {
+    "vegetarian": "yes",
+    "vegan": "no",
+    "jain-standard": "no",
+    "jain-strict": "no"
+   }
+  },
+  {
+   "fdcId": 2604771,
+   "kind": "pickles or olives",
+   "description": "POLISH DELI STYLE SOUR BRINED PICKLES",
+   "brandOwner": "Live the Dream Management Group",
+   "ingredients": "LIGHT SALTED CUCUMBERS (CUCUMBERS, SALT, SPICES), BRINE (WATER, SALT SPICES) DILL, GARLIC, HORSERADISH",
+   "verdicts": {
+    "vegetarian": "yes",
+    "vegan": "yes",
+    "jain-standard": "no",
+    "jain-strict": "no"
+   }
+  },
+  {
+   "fdcId": 2425632,
+   "kind": "tea or coffee",
+   "description": "COFFEE LATTE COFFEE BEVERAGE, COFFEE",
+   "brandOwner": "Wakefern Food Corporation",
+   "ingredients": "REDUCED FAT MILK, COLD BREW COFFEE (COFFEE, WATER), SUGAR, POTASSIUM PHOSPHATE, PECTIN, TRISODIUM CITRATE, NATURAL FLAVOR, MONO AND DIGLYCERIDES.",
+   "verdicts": {
+    "vegetarian": "cant_confirm",
+    "vegan": "no",
+    "jain-standard": "cant_confirm",
+    "jain-strict": "cant_confirm"
+   }
+  },
+  {
+   "fdcId": 2593040,
+   "kind": "frozen vegetables",
+   "description": "MEDIUM PICKLED VEGETABLES, MEDIUM PICKLED",
+   "brandOwner": "Fresh Innovations, LLC",
+   "ingredients": "CARROTS, VINEGAR, WATER, JALAPENO PEPPERS, CAULIFLOWER, ONION, SALT, SPICES, CALCIUM CHLORIDE.",
+   "verdicts": {
+    "vegetarian": "yes",
+    "vegan": "yes",
+    "jain-standard": "no",
+    "jain-strict": "no"
+   }
+  }
+ ]
+}

@@ -211,6 +211,12 @@ describe('matchLabel: spellings', () => {
     expect(ids(first('MONO & DIGLYCERIDES'))).toEqual(['mono_diglycerides']);
   });
 
+  it('reads dotted abbreviations and common misspellings', () => {
+    expect(ids(first('M.S.G.'))).toEqual(['fermentation_additives']);
+    expect(ids(first('B.H.T.'))).toEqual(['preservatives_synthetic']);
+    expect(first('Paprika Oleoreson (Color)').status).toBe('matched');
+  });
+
   it('normalizes phrases the same way on both sides', () => {
     expect(phraseKey('Mono- & Diglycerides')).toBe(phraseKey('mono and diglyceride'));
     expect(phraseKey('Berries')).toBe(phraseKey('berry'));
@@ -230,8 +236,8 @@ describe('matchLabel: unknown and partial', () => {
   });
 
   it('marks a match with leftover words as partial', () => {
-    expect(first('Cheese Sauce')).toMatchObject({ status: 'partial', unrecognized: ['Sauce'] });
-    expect(ids(first('Cheese Sauce'))).toEqual(['cheese']);
+    expect(first('Cheese Gravy')).toMatchObject({ status: 'partial', unrecognized: ['Gravy'] });
+    expect(ids(first('Cheese Gravy'))).toEqual(['cheese']);
   });
 
   it('reads "flavor" as a flavoring, so a butter flavor isn\'t plain butter', () => {
@@ -243,6 +249,16 @@ describe('matchLabel: unknown and partial', () => {
     expect(first('Natural Cheddar Cheese').status).toBe('matched');
     expect(ids(first('Partially Hydrogenated Soybean Oil'))).toEqual(['soy']);
     expect(first('Sour Cherry Juice 10%').status).toBe('matched');
+  });
+});
+
+describe('matchLabel: section headers', () => {
+  it('reads the items under a header as a list, not as notes on it', () => {
+    // In "noodles (wheat)", the wheat would only describe the noodles.
+    const header = first('Noodles: Wheat');
+    expect(header).toMatchObject({ section: true, status: 'matched' });
+    expect(summary(header.children)).toEqual(['Wheat: matched wheat']);
+    expect(first('Vitamins and Minerals: Iron').status).toBe('section');
   });
 });
 

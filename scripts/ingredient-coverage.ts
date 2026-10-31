@@ -37,9 +37,11 @@ for (const food of sample.foods) {
 
   // An ingredient is recognized when it matched and so did its sub-ingredients, or when it didn't
   // match but its sub-ingredients say what it is ("enriched flour (wheat flour, niacin, ...)").
+  // A section header is judged by the items under it.
   const recognized = (item: MatchedIngredient): boolean => {
-    if (item.status === 'qualifier' || item.status === 'section') return true;
+    if (item.status === 'qualifier') return true;
     const children = item.children.map(recognized).every(Boolean);
+    if (item.status === 'section') return children;
     mentions++;
     const ok =
       (item.status === 'matched' && children) ||
