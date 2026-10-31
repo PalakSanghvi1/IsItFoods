@@ -80,6 +80,7 @@ describe('decided diet defaults', () => {
 
   it('Jain Standard matches the decided defaults', () => {
     expect(defaults('jain', 'standard')).toEqual({
+      jain_avoid_honey: true,
       jain_avoid_rennet_byproducts: true,
       jain_avoid_beet_sugar: false,
       jain_avoid_trace_alcohol: false,

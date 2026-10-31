@@ -51,8 +51,14 @@
       "id": "jain",
       "label": "Jain",
       "presets": ["standard", "strict"],
-      "excluded": ["slaughter", "egg", "insect", "bee", "anantkay", "fungi", "alcohol"],
+      "excluded": ["slaughter", "egg", "insect", "anantkay", "fungi", "alcohol"],
       "settings": [
+        {
+          "id": "jain_avoid_honey",
+          "label": "Avoid honey & other bee products (beeswax, royal jelly)",
+          "categories": ["bee"],
+          "defaults": { "standard": true, "strict": true }
+        },
         {
           "id": "jain_avoid_rennet_byproducts",
           "label": "Avoid whey/lactose from animal-rennet cheese",

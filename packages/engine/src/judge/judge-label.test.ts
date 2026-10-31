@@ -136,6 +136,21 @@ describe('judgeLabel: presets, settings and overrides', () => {
     expect(verdict('Cheese Cultures', cultured)).toBe('no');
   });
 
+  it('avoids honey for Jain by default, with a setting to allow it', () => {
+    for (const preset of [JAIN_STANDARD, JAIN_STRICT]) {
+      expect(verdict('Honey', preset)).toBe('no');
+      expect(verdict('Honey', { ...preset, settings: { jain_avoid_honey: false } })).toBe('yes');
+    }
+    expect(first('Honey', JAIN_STANDARD).reasons).toMatchObject([
+      {
+        kind: 'contains',
+        categories: [{ id: 'bee', excludedBy: { by: 'setting', setting: 'jain_avoid_honey' } }],
+      },
+    ]);
+    // Vegan always avoids it.
+    expect(verdict('Honey', VEGAN)).toBe('no');
+  });
+
   it('applies category overrides, and says so', () => {
     const allowEggs = { diet: 'jain', categories: { egg: 'allow' as const } };
     expect(verdict('Eggs', allowEggs)).toBe('yes');

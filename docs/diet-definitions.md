@@ -76,7 +76,7 @@ Each diet lists the categories it excludes. Some exclusions are fixed and some a
 | `butter` | ✅ | ❌ | ⚙️ allow | ⚙️ avoid |
 | `rennet_byproduct` | ⚙️ avoid | ❌ | ⚙️ avoid | ⚙️ avoid |
 | `insect` | ❌ | ❌ | ❌ | ❌ |
-| `bee` | ✅ | ❌ | ❌ | ❌ |
+| `bee` | ✅ | ❌ | ⚙️ avoid | ⚙️ avoid |
 | `wool` | ✅ | ⚙️ avoid | ⚙️ allow | ⚙️ avoid |
 | `processing_aid` | ⚙️ allow | ⚙️ avoid | ⚙️ avoid | ⚙️ avoid |
 | `anantkay` | ✅ | ✅ | ❌ | ❌ |
@@ -115,7 +115,7 @@ No animal-derived ingredients at all. That means everything vegetarian excludes,
 
 Vegetarian without eggs, plus:
 
-- no honey or bee products
+- no honey or other bee products (a setting, on by default)
 - no roots, bulbs, tubers, or sprouts (anantkay)
 - no mushrooms or other fungi
 - no alcohol (trace alcohol from flavor extracts is a setting)
@@ -126,6 +126,7 @@ Traditional lists of forbidden foods (abhakshya) differ between texts and betwee
 
 | Setting | Standard | Strict |
 |---|---|---|
+| Avoid honey & other bee products (beeswax, royal jelly) | On | On |
 | Avoid whey/lactose from animal-rennet cheese | On | On |
 | Avoid trace alcohol from flavor extracts (vanilla extract) | Off | On |
 | Avoid sugar refined from beets | Off | On |
@@ -228,6 +229,14 @@ Adding everyday ingredients (build plan step 1.3b) needed some judgement calls:
 9. **"Chocolate" on its own is read as sweetened chocolate that may contain milk**, not as unsweetened chocolate.
 
 The tests in `knowledge-base.test.ts` ("decided ingredient facts") pin these.
+
+## Decisions made (2026-10-31)
+
+From the real-label review (build plan step 1.8):
+
+1. **Honey is a setting for Jain.** Both presets avoid honey and other bee products (beeswax, royal jelly, propolis, bee pollen) by default, and users who accept honey can turn it off. Vegan always avoids them, and vegetarian always allows them.
+
+The "decided diet defaults" tests in `knowledge-base.test.ts` pin this.
 
 ## Starter ingredient list
 
