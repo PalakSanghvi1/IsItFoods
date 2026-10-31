@@ -25,7 +25,7 @@ describe('bundled knowledge base', () => {
     const aliases = new Set(
       knowledgeBase.ingredients.flatMap((i) => i.aliases.map((a) => a.toLowerCase())),
     );
-    expect(aliases.size).toBe(1828);
+    expect(aliases.size).toBe(1888);
     expect(knowledgeBase.qualifiers).toHaveLength(12);
     expect(knowledgeBase.ingredients.filter((i) => i.composite)).toHaveLength(31);
     expect(knowledgeBase.ingredients.filter((i) => i.mixture).map((i) => i.id)).toEqual([

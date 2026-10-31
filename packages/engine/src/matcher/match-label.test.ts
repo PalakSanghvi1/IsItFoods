@@ -198,6 +198,13 @@ describe('matchLabel: E-numbers', () => {
       '  E322: matched lecithin',
     ]);
   });
+
+  it('reads several bare numbers joined by "&", as Indian labels write them', () => {
+    expect(summary(match('Thickeners (508 & 412)'))).toEqual([
+      'Thickeners: unknown',
+      '  508 & 412: matched mineral_salts plant_gums',
+    ]);
+  });
 });
 
 describe('matchLabel: spellings', () => {
@@ -215,6 +222,10 @@ describe('matchLabel: spellings', () => {
     expect(ids(first('M.S.G.'))).toEqual(['fermentation_additives']);
     expect(ids(first('B.H.T.'))).toEqual(['preservatives_synthetic']);
     expect(first('Paprika Oleoreson (Color)').status).toBe('matched');
+  });
+
+  it('ignores trademark marks, which Unicode would otherwise spell out as letters', () => {
+    expect(first('Organic Protein Blend™ (Pea Protein)').unrecognized).toEqual([]);
   });
 
   it('normalizes phrases the same way on both sides', () => {
@@ -259,6 +270,11 @@ describe('matchLabel: section headers', () => {
     expect(header).toMatchObject({ section: true, status: 'matched' });
     expect(summary(header.children)).toEqual(['Wheat: matched wheat']);
     expect(first('Vitamins and Minerals: Iron').status).toBe('section');
+  });
+
+  it('reads words like "sauce" in a header as part of the product, unless they name more', () => {
+    expect(first('Sauce Ingredients: Water').status).toBe('section');
+    expect(ids(first('Soy Sauce: Water, Soybeans, Salt'))).toEqual(['soy_sauce_miso']);
   });
 });
 

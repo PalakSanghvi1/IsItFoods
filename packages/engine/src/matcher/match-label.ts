@@ -367,10 +367,10 @@ interface Analysis {
 
 function analyze(text: string, index: MatchIndex, neutral?: Set<string>): Analysis {
   let tokens = tokenize(text);
-  const first = tokens[0];
-  // "(471)" on its own is E471.
-  if (tokens.length === 1 && first && isBareENumber(first.norm)) {
-    tokens = [{ norm: `e${first.norm}`, raw: first.raw }];
+  // "(471)" on its own is E471, and "(508 & 412)" is E508 and E412.
+  const numbers = tokens.filter((t) => isBareENumber(t.norm));
+  if (numbers.length > 0 && numbers.length === tokens.filter((t) => t.norm !== 'and').length) {
+    tokens = tokens.map((t) => (isBareENumber(t.norm) ? { norm: `e${t.norm}`, raw: t.raw } : t));
   }
 
   // Ingredient spellings first, longest first, then fewest skipped words, then leftmost. A longer
@@ -388,6 +388,11 @@ function analyze(text: string, index: MatchIndex, neutral?: Set<string>): Analys
   );
   for (const c of candidates) {
     if (owner.slice(c.start, c.end).some((o) => o !== undefined)) continue;
+    // In a section header, a spelling made only of words like "sauce" or "minerals" names a part of
+    // the product. "Soy Sauce:" still names soy sauce.
+    if (c.phrase && neutral && tokens.slice(c.start, c.end).every((t) => neutral.has(t.norm))) {
+      continue;
+    }
     if (!c.phrase) {
       owner.fill({ kind: 'neutral', start: c.start, end: c.end }, c.start, c.end);
       continue;

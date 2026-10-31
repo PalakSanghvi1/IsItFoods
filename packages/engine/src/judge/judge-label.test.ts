@@ -375,6 +375,16 @@ describe('judgeLabel: section headers', () => {
   });
 });
 
+describe('judgeLabel: label test set findings', () => {
+  it("doesn't read sunflower butter as dairy butter", () => {
+    expect(verdict('Sunflower Butter (Sunflower Seeds)', VEGAN)).toBe('yes');
+  });
+
+  it('keeps a misprinted "May contains" warning out of the verdict', () => {
+    expect(verdict('Wheat Flour, Salt. May contains traces of egg.', VEGETARIAN)).toBe('yes');
+  });
+});
+
 describe('judgeLabel: foods that need their sub-ingredients', () => {
   it("can't confirm a sauce, base, bread or filled pasta on its own", () => {
     for (const text of [

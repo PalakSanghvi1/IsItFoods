@@ -26,6 +26,7 @@ const SPELLINGS: Record<string, string> = {
   carmel: 'caramel',
   jalapeo: 'jalapeno',
   oleoreson: 'oleoresin',
+  natue: 'nature',
 };
 
 /** Single letters joined by periods: "M.S.G." is "MSG". */
@@ -41,6 +42,8 @@ const JOINED_INS = /^ins(\d{3,4}[a-z]?)$/;
  */
 export function tokenize(text: string): Token[] {
   const words = text
+    // Before NFKD, which would turn "Blend™" into "BlendTM".
+    .replace(/[™®©]/g, ' ')
     .normalize('NFKD')
     .replace(/[̀-ͯ]/g, '')
     .replace(/['’‘`]/g, '')

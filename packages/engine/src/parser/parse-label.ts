@@ -45,17 +45,27 @@ const CLOSERS = new Set([')', ']', '}']);
 const INGREDIENTS_HEADER = /^\s*ingredients?\s*[:\-–—]?\s*/i;
 const FOOTNOTE = /^[*†‡]/;
 const CONTAINS_NO = /^contains\s*:?\s*no\b/i;
-// "Contains: Milk" is an allergen statement; "Contains 2% or less of" and "contains one or more of"
-// introduce more ingredients.
+// "Contains: Milk" and "Allergen Note: Contains Milk" are allergen statements; "Contains 2% or
+// less of" and "contains one or more of" introduce more ingredients.
+const ALLERGEN_LEAD =
+  /^(?:allerg(?:en|y)\s+(?:notes?|information|info|advice|statement|declaration)\s*:\s*(?:contains\s*:?\s*)?|(?:contains|allergens?)\s*:?\s*)/i;
 const CONTAINS_STATEMENT =
-  /^(?:contains|allergens?)\s*:?\s*(?=\S)(?!(?:less|not|\d|one\s+or\s+more|the\s+following|no)\b)/i;
+  /^(?:allerg(?:en|y)\s+(?:notes?|information|info|advice|statement|declaration)\s*:\s*(?:contains\s*:?\s*)?|(?:contains|allergens?)\s*:?\s*)(?=\S)(?!(?:less|not|\d|one\s+or\s+more|the\s+following|no)\b)/i;
 // "May contain one or more of the following" lists options; it isn't a cross-contact warning.
-const MAY_CONTAIN = /^may\s+contain\b(?!\s+one\s+or\s+more\b)/i;
+// "May contains" is a common misprint.
+const MAY_CONTAIN = /^may\s+contains?\b(?!\s+one\s+or\s+more\b)/i;
+/** Where the ingredients come from: "Flour and malt: origin France". */
+const ORIGIN_STATEMENT =
+  /^(?:[^,:]{1,40}:\s*)?(?:country\s+of\s+)?origins?\b|\b(?:non-)?EU\s+agriculture\b/i;
+/** "Refined sunflower oil is used as a processing aid" names an ingredient and what it's for. */
+const USED_AS_STATEMENT = /^(.+?)\s+(?:is|are)\s+(?:used|added)\s+((?:as|to|for)\s+.+)$/i;
+/** INS and E-number variants: "501(i)" is a kind of 501. */
+const INS_VARIANT = /\b(\d{3,4}[a-z]?)\s*\((?:i{1,3}|iv|vi{0,3}|ix|x)\)/gi;
 const FACILITY_STATEMENT =
   /^(?:this\s+product\s+(?:is|was)\s+)?(?:manufactured|made|produced|processed|packed|packaged|prepared)\b.*\b(?:facility|equipment|plant)\b/i;
 // A statement that starts mid-sentence, e.g. "..., Sugar CONTAINS: MILK" with no period before it.
 const STATEMENT_START =
-  /(?:contains\s*:\s*(?=\S)(?!(?:less|not|\d|one\s+or\s+more|the\s+following|no)\b)|allergens?\s*:|may\s+contain\b(?!\s+one\s+or\s+more\b)|(?:manufactured|made|produced|processed|packed|packaged)\s+(?:in|on)\s+(?:a\s+)?(?:shared\s+|the\s+same\s+)?(?:facility|equipment|plant)\b)/iy;
+  /(?:contains\s*:\s*(?=\S)(?!(?:less|not|\d|one\s+or\s+more|the\s+following|no)\b)|allergens?\s*:|may\s+contains?\b(?!\s+one\s+or\s+more\b)|(?:manufactured|made|produced|processed|packed|packaged)\s+(?:in|on)\s+(?:a\s+)?(?:shared\s+|the\s+same\s+)?(?:facility|equipment|plant)\b)/iy;
 
 const PERCENT_HEADER =
   /^(?:contains\s+)?(?:(?:less\s+than|not\s+more\s+than)\s+)?(?:\d+(?:\.\d+)?|one|two|three|four|five)(?:\s*\/\s*\d+\s+of\s+\d+(?:\.\d+)?)?\s*(?:%|percent)\s*(?:or\s+less\s+)?(?:of\b\s*)?(?:each\s+of\s+)?(?:the\s+followings?\s*)?[:\-–—]?\s*/i;
@@ -66,15 +76,15 @@ const NUMBER_ABBREVIATION = /\bno$/i;
 const LEADING_OR = /^(?:and\s*\/\s*or|or)\s+/i;
 const LEADING_AND = /^and\s+/i;
 const INNER_OR = /\s+(?:and\s*\/\s*or|or)\s+/i;
-const PERCENT_ONLY = /^\d+(?:\.\d+)?\s*%$/;
+const PERCENT_ONLY = /^\d+(?:[.,]\d+)?\s*%$/;
 const SOURCE_PREFIX = /^(?:from|as)\s+/i;
 // A purpose written without brackets: "silicon dioxide added to prevent caking".
 const TRAILING_PURPOSE =
   /\s+((?:(?:added|used)\s+)?(?:to|for)\s+(?:protect|preserve|maintain|retain|promote|prevent|help|keep|enhance|improve|stabilize|inhibit|retard|extend|ensure|reduce|control|regulate)\b.*|as\s+(?:an?\s+)?(?:preservatives?|antioxidants?|emulsifiers?|stabilizers?|thickeners?|anti-?caking\s+agents?))$/i;
-/** A section header inside the list: "Vitamins and Minerals:", "Filling:", "Cured with:". */
-const SECTION_HEADER = /^[a-z][a-z '&-]{0,40}:\s*/i;
+/** A section header inside the list: "Vitamins and Minerals:", "Filling:", "Masala *Tastemaker®:". */
+const SECTION_HEADER = /^[a-z][a-z '&*®™-]{0,40}:\s*/i;
 /** A section header straight after a closing bracket, with the comma missing. */
-const HEADER_AFTER_GROUP = /\s+(?=[a-z][a-z '&-]{0,40}:)/iy;
+const HEADER_AFTER_GROUP = /\s+(?=[a-z][a-z '&*®™-]{0,40}:)/iy;
 /** An item that's only a note on the one before: "vinegar, diluted with water to 5% acidity". */
 const NOTE_ITEM =
   /^(?:diluted\s+with\s+water\b|(?:added\s+|used\s+)?to\s+(?:protect|preserve|maintain|retain|promote|prevent|help|keep|enhance|improve|stabilize|inhibit|retard|extend|ensure|reduce|control|regulate)\b)/i;
@@ -85,7 +95,7 @@ const NOTE_ITEM =
 const AND_PERCENT_HEADER =
   /\s+and\s+(?=(?:contains\s+)?(?:(?:less\s+than|not\s+more\s+than)\s+)?\d+(?:\.\d+)?\s*(?:%|percent)\s*(?:or\s+less\s+)?of\b)|(?<!\b(?:contains?|than))(?<=[^\s,;([{])\s+(?=(?:contains\s+)?(?:(?:less\s+than|not\s+more\s+than)\s+\d+(?:\.\d+)?\s*(?:%|percent)|\d+(?:\.\d+)?\s*(?:%|percent)\s*or\s+less)\s+of\b)/gi;
 const PURPOSE =
-  /^(?:(?:a|an|as(?:\s+an?)?)\s+)?(?:natural\s+)?(?:mold\s+inhibitors?|(?:if|when)\s+(?:colou?red|used|added|present|needed)\b.*|(?:added\s+|used\s+)?to\s+\w+.*|(?:preserves?|retains?|maintains?|protects?|prevents?|promotes?)\s+\w+.*|diluted\s+with\s+water\b.*|colou?r(?:s|ing)?(?:\s+added)?|preservatives?|freshness\s+preserver|antioxidants?|emulsifiers?|leavening(?:\s+agents?)?|thickeners?|stabilizers?|anti-?caking(?:\s+agents?)?|acidulants?|acidity\s+regulators?|flavou?r\s+enhancers?|dough\s+conditioners?|firming\s+agents?|humectants?|sequestrants?|glazing\s+agents?|for\s+(?:\w+\s+)?(?:colou?r|flavou?r|tartness|freshness|texture)|to\s+\w+.*|processed\s+with\s+.+)$/i;
+  /^(?:(?:a|an|as(?:\s+an?)?)\s+)?(?:natural\s+)?(?:mold\s+inhibitors?|(?:if|when)\s+(?:colou?red|used|added|present|needed)\b.*|(?:added\s+|used\s+)?to\s+\w+.*|(?:preserves?|retains?|maintains?|protects?|prevents?|promotes?)\s+\w+.*|diluted\s+with\s+water\b.*|colou?r(?:s|ing)?(?:\s+added)?|preservatives?|freshness\s+preserver|antioxidants?|emulsifiers?|leavening(?:\s+agents?)?|thickeners?|stabilizers?|anti-?caking(?:\s+agents?)?|acidulants?|acidity\s+regulators?|flavou?r\s+enhancers?|dough\s+conditioners?|firming\s+agents?|humectants?|sequestrants?|glazing\s+agents?|processing\s+aids?|release\s+agents?|for\s+(?:\w+\s+)?(?:colou?r|flavou?r|tartness|freshness|texture)|to\s+\w+.*|processed\s+with\s+.+)$/i;
 
 export function parseLabel(raw: string): ParsedLabel {
   const label: ParsedLabel = {
@@ -95,20 +105,25 @@ export function parseLabel(raw: string): ParsedLabel {
     notes: [],
     warnings: [],
   };
-  const text = raw.replace(/\s+/g, ' ').replace(INGREDIENTS_HEADER, '').trim();
+  const text = raw
+    .replace(/\s+/g, ' ')
+    .replace(INGREDIENTS_HEADER, '')
+    .replace(INS_VARIANT, '$1')
+    .trim();
   label.warnings.push(...bracketProblems(text));
 
   const ingredientSentences: string[] = [];
   for (const sentence of splitSentences(text)) {
+    const usedAs = USED_AS_STATEMENT.exec(sentence);
     if (FOOTNOTE.test(sentence)) label.notes.push(clean(sentence, false));
-    else if (CONTAINS_NO.test(sentence)) label.notes.push(clean(sentence));
-    else if (CONTAINS_STATEMENT.test(sentence)) {
-      label.contains.push(
-        ...splitAllergens(sentence.replace(/^(?:contains|allergens?)\s*:?\s*/i, '')),
-      );
+    else if (CONTAINS_NO.test(sentence) || ORIGIN_STATEMENT.test(sentence)) {
+      label.notes.push(clean(sentence));
+    } else if (CONTAINS_STATEMENT.test(sentence)) {
+      label.contains.push(...splitAllergens(sentence.replace(ALLERGEN_LEAD, '')));
     } else if (MAY_CONTAIN.test(sentence) || FACILITY_STATEMENT.test(sentence)) {
       label.mayContain.push(...splitAllergens(stripCrossContactLead(sentence)));
-    } else ingredientSentences.push(sentence);
+    } else if (usedAs) ingredientSentences.push(`${usedAs[1]} (${usedAs[2]})`);
+    else ingredientSentences.push(sentence);
   }
 
   const list = parseList(ingredientSentences.join(', '));
@@ -334,7 +349,7 @@ function bracketProblems(text: string): string[] {
 /** "May contain traces of peanuts" and "Made in a facility that also processes peanuts" → "peanuts". */
 function stripCrossContactLead(sentence: string): string {
   if (MAY_CONTAIN.test(sentence)) {
-    return sentence.replace(/^may\s+contain\s*(?:traces?\s+of\s*)?:?\s*/i, '');
+    return sentence.replace(/^may\s+contains?\s*(?:traces?\s+of\s*)?:?\s*/i, '');
   }
   const lead =
     /\b(?:also\s+)?(?:processes|handles|uses|manufactures|packages|produces)\b\s*:?\s*|\bwith\s*:?\s*/i.exec(
