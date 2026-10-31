@@ -1,0 +1,150 @@
+{
+  "about": "Build plan step 0.4: photos of real ingredient labels, each with its ingredient list typed out exactly as printed. `text` runs from the ingredient list through any allergen and cross-contact statements printed with it. Claude drafted the lists from the photos; `checked` turns true once the owner has compared a draft with its photo.",
+  "labels": [
+    {
+      "id": "01-penne",
+      "photo": "photos/01-penne.jpg",
+      "product": "Organic penne pasta",
+      "brand": "Trader Joe's",
+      "labelFor": "US",
+      "text": "INGREDIENTS: Organic Durum Wheat Semolina. CONTAINS WHEAT.",
+      "certifications": ["Certified organic by Quality Assurance International (QAI)"],
+      "notes": "A one-ingredient list on a clear bag.",
+      "unsure": [],
+      "checked": false
+    },
+    {
+      "id": "02-masala-noodles",
+      "photo": "photos/02-masala-noodles.jpg",
+      "product": "Masala instant noodles",
+      "brand": "Maggi",
+      "labelFor": "IN",
+      "text": "INGREDIENTS Noodles: Refined wheat flour (Maida), Palm oil, Iodized salt, Wheat gluten, Thickeners (508 & 412), Acidity regulators (501(i) & 500 (ii)) and Humectant (451(i)). Masala *TASTEMAKER®: Mixed Spices (26.2%) (Onion powder, Coriander powder, Red chilli powder, Turmeric powder, Garlic powder, Cumin powder, Aniseed powder, Ginger powder, Fenugreek powder, Black pepper powder, Toasted onion powder, Clove powder, Green cardamom powder, Nutmeg powder), Hydrolysed groundnut protein, Refined wheat flour (Maida), Sugar, Starch, Palm oil, Iodized salt, Thickener (508), Acidity regulator (330), Flavour enhancer (635), Colour (150d), Mineral and Wheat gluten. Allergen Note: Contains Wheat & Nut. May contain Milk, Oats and Soy.",
+      "certifications": [],
+      "notes": "An Indian label, photographed sideways. Additives are INS numbers in brackets, with British spellings, in two sections (Noodles, and the Masala Tastemaker). The title above the list ('Instant Noodles with Seasoning*') is left out.",
+      "unsure": [],
+      "checked": false
+    },
+    {
+      "id": "03-dark-chocolate-fruit",
+      "photo": "photos/03-dark-chocolate-fruit.jpg",
+      "product": "Dark chocolate with fruit-flavored centers (açaí and blueberry)",
+      "brand": "Brookside (The Hershey Company)",
+      "labelFor": "US",
+      "text": "INGREDIENTS: SUGAR, CHOCOLATE, CORN SYRUP, COCOA BUTTER, MALTODEXTRIN, COCOA PROCESSED WITH ALKALI, MILK FAT, DEIONIZED APPLE JUICE CONCENTRATE, PECTIN, NATURAL FLAVOR, POMEGRANATE JUICE CONCENTRATE, APPLE JUICE CONCENTRATE, MALIC ACID, BLUEBERRY JUICE CONCENTRATE, LECITHIN (SOY), CANOLA OIL, ACAI PUREE CONCENTRATE, CRANBERRY JUICE CONCENTRATE, LEMON JUICE CONCENTRATE, RASPBERRY JUICE CONCENTRATE, ASCORBIC ACID, BAKING SODA, SODIUM CITRATE, SALT, CITRIC ACID, PGPR, CONFECTIONER'S GLAZE. CONTAINS: MILK, SOY. MANUFACTURED ON THE SAME EQUIPMENT THAT PROCESSES ALMONDS.",
+      "certifications": ["OU-D kosher mark (dairy)", "Gluten free"],
+      "notes": "Small print on a curved bag. The OU-D kosher mark sits right after the list.",
+      "unsure": [],
+      "checked": false
+    },
+    {
+      "id": "04-protein-bar",
+      "photo": "photos/04-protein-bar.jpg",
+      "product": "Tiramisu flavored crispy protein bar",
+      "brand": "bettergoods (Walmart)",
+      "labelFor": "US",
+      "text": "INGREDIENTS: DARK CHOCOLATE COMPOUND (SUGAR, PALM KERNEL OIL, COCOA, SUNFLOWER LECITHIN, SALT), SOY PROTEIN CRISP (SOY PROTEIN ISOLATE, TAPIOCA STARCH, SALT), POLYDEXTROSE, GLYCERIN, RICE CRISP (RICE FLOUR, SUGAR, CALCIUM CARBONATE, SALT), INULIN, SUNFLOWER BUTTER (SUNFLOWER SEEDS), UNSWEETENED CHOCOLATE, PEA PROTEIN ISOLATE, SUNFLOWER OIL, WATER, NATURAL FLAVOR, RICE PROTEIN, COFFEE EXTRACT, AGAR-AGAR. CONTAINS SOY.",
+      "certifications": [],
+      "notes": "The product name is read from the front of the box, seen in photo 06.",
+      "unsure": [],
+      "checked": false
+    },
+    {
+      "id": "05-dried-strawberries",
+      "photo": "photos/05-dried-strawberries.jpg",
+      "product": "Organic dried strawberries",
+      "brand": "bettergoods (Walmart)",
+      "labelFor": "US",
+      "text": "INGREDIENTS: ORGANIC DRIED STRAWBERRIES, ORGANIC APPLE JUICE CONCENTRATE, ORGANIC SUNFLOWER OIL. MADE IN A FACILITY THAT ALSO HANDLES ALMONDS, COCONUT, HAZELNUTS, PISTACHIOS AND WALNUTS.",
+      "certifications": [
+        "Certified organic by Kiwa BCS Öko-Garantie GmbH",
+        "The front of the pouch (seen in photos 04 and 06) has the store's own 'Vegan friendly' and gluten-free marks"
+      ],
+      "notes": "Part of the nutrition panel is under a thumb, but the list is clear.",
+      "unsure": [],
+      "checked": false
+    },
+    {
+      "id": "06-olives",
+      "photo": "photos/06-olives.jpg",
+      "product": "Pitted olives (can)",
+      "brand": "Trader Joe's",
+      "labelFor": "US",
+      "text": "INGREDIENTS OLIVES, WATER, SALT, FERROUS GLUCONATE (TO STABILIZE COLOR).",
+      "certifications": [],
+      "notes": "Below the list: 'CAUTION: Machine pitted. May contain pits or pit fragments.' That's a choking warning, not part of the ingredient list, so it's left out.",
+      "unsure": [],
+      "checked": false
+    },
+    {
+      "id": "07-protein-powder",
+      "photo": "photos/07-protein-powder.jpg",
+      "product": "Organic plant-based protein powder with 50 superfoods",
+      "brand": "Orgain",
+      "labelFor": "US",
+      "text": "INGREDIENTS: ORGAIN ORGANIC PROTEIN BLEND™ (PEA PROTEIN*, BROWN RICE PROTEIN*, MUNG BEAN PROTEIN*, CHIA SEED*), ORGAIN CREAMER BASE™ (ACACIA*, HIGH OLEIC SUNFLOWER OIL*, RICE DEXTRIN*, SUNFLOWER LECITHIN, ROSEMARY EXTRACT*), ALKALIZED COCOA*, ACACIA*, NATURAL FLAVOR*, ORGAIN ORGANIC 50 SUPERFOODS BLEND™ (MILLET*, AMARANTH*, APPLE PULP*, KALE*, QUINOA*, BUCKWHEAT*, CINNAMON*, CHIA*, QUINOA SPROUT*, AMARANTH SPROUT*, MILLET SPROUT*, GARBANZO BEAN SPROUT*, ALFALFA SPROUT*, PUMPKIN SEED SPROUT*, FLAX SPROUT*, BUCKWHEAT SPROUT*, LENTIL SPROUT*, ADZUKI SPROUT*, BROCCOLI SPROUT*, SUNFLOWER SEED SPROUT*, ACAI*, WHEAT GRASS*, BARLEY GRASS*, OAT GRASS*, PINEAPPLE*, TURMERIC*, BANANA*, CRANBERRY*, MANGO*, BEET*, BROCCOLI*, CARROT*, SPINACH*, TOMATO*, STRAWBERRY*, TART CHERRY*, GREEN BELL PEPPER*, BLACKBERRY*, BRUSSELS SPROUT*, GINGER*, GARLIC*, ONION*, WILD BLUEBERRY*, PARSLEY*, RASPBERRY*, CAULIFLOWER*, CABBAGE*, ASPARAGUS*, CELERY*, CUCUMBER*), AGAVE INULIN FIBER*, REB A (STEVIA EXTRACT)*, SEA SALT, GUAR GUM*, XANTHAN GUM, ORGANIC FOOD BASED VITAMIN C (AMLA FRUIT EXTRACT*), ORGANIC FOOD BASED B VITAMIN BLEND (GUAVA*, HOLY BASIL*, LEMON EXTRACT*), PROBIOTIC BLEND (BACILLUS COAGULANS, LACTIPLANTIBACILLUS PLANTARUM, BIFIDOBACTERIUM LONGUM, BIFIDOBACTERIUM BREVE, PEDIOCOCCUS ACIDILACTICI). *CERTIFIED ORGANIC INGREDIENTS",
+      "certifications": [
+        "USDA Organic",
+        "Certified organic by QAI",
+        "Certified Plant Based",
+        "Kosher (circled U)",
+        "Certified B Corporation"
+      ],
+      "notes": "A long list on a curved tub, with three named blends, nested brackets, and * marking the organic ingredients. Its 'Certified Plant Based' mark is a certification, not just a claim.",
+      "unsure": [],
+      "checked": false
+    },
+    {
+      "id": "08-enchilada-sauce",
+      "photo": "photos/08-enchilada-sauce.jpg",
+      "product": "Red enchilada sauce",
+      "brand": "Old El Paso (General Mills)",
+      "labelFor": "US",
+      "text": "Ingredients: Water, Tomato Puree (water, tomato paste), Modified Corn Starch. Contains 2% or less of: Sugar, Salt, Chile Pepper, Soybean Oil, Vinegar, Tomato*, Spice, Citric Acid, Hydrolyzed Corn Protein, Onion*, Natural Flavor, Vegetable Juice for Color. *DRIED",
+      "certifications": [],
+      "notes": "The * footnote says the tomato and onion are dried. 'Contains Bioengineered Food Ingredients' below the list is a separate disclosure, so it's left out.",
+      "unsure": ["The product name isn't in the photo. 'Red enchilada sauce' is a guess from the list and the can."],
+      "checked": false
+    },
+    {
+      "id": "09-herb-crackers",
+      "photo": "photos/09-herb-crackers.jpg",
+      "product": "Wheat malt and Provençal herb crackers",
+      "brand": "La Biscuiterie Bon Vivant",
+      "labelFor": "FR",
+      "text": "Ingredients: WHEAT Flour, WHEAT malt (8,8%), Rapeseed oil, modified maize starch, Ammonium bicarbonate, Sugar, WHEAT Gluten, Blend of herbs with garlic and onions (2,2%), Salt, MILK protein. Flour and malt: origin France; Provençal herbs EU/non-EU. May contains traces of sesame, egg, hazelnut and soya.",
+      "certifications": [],
+      "notes": "French and English on one bag; the English list is the one typed here. Decimal commas (8,8%), and allergens in bold capitals instead of a 'Contains:' line.",
+      "unsure": [
+        "A fold hides a few words after 'Ammonium bicarbonate'. The French list says 'ammonium and sodium bicarbonate', so the English probably says 'and sodium bicarbonate'.",
+        "The French list goes on after milk protein with dextrose and black pepper. The English part that shows ends at 'MILK protein', so check whether dextrose and black pepper are hidden by the fold.",
+        "'Provençal' before 'herbs EU/non-EU' is partly hidden."
+      ],
+      "checked": false
+    },
+    {
+      "id": "10-dried-cranberries",
+      "photo": "photos/10-dried-cranberries.jpg",
+      "product": "Dried cranberries",
+      "brand": "Ocean Spray Craisins",
+      "labelFor": "US",
+      "text": "INGREDIENTS: Dried Cranberries (sugar, cranberries). Refined sunflower oil is used as a processing aid.",
+      "certifications": [],
+      "notes": "The processing-aid sentence names an ingredient outside the list proper.",
+      "unsure": [],
+      "checked": false
+    },
+    {
+      "id": "11-kala-khatta-syrup",
+      "photo": "photos/11-kala-khatta-syrup.jpg",
+      "product": "Kala khatta syrup",
+      "brand": "Kalvert",
+      "labelFor": "IN",
+      "text": "Ingredients: Sugar, Water, Citric Acid, Contains Permitted Synthetic Food Color FD&C Red No.40 Powder, FD&C Blue No.1 Powder, FD&C YELLOW No. 5 Powder & Added Flavour (NATURAL-NATUE IDENTICAL & ARTIFICIAL FLAVOURING SUBSTANCES KALA KHATTA)",
+      "certifications": [],
+      "notes": "An Indian label on a curved bottle. 'NATUE' is the label's own misprint of 'nature'. Above the list: 'Non alcoholic sweetened beverages. Non fruit synthetic syrup.'",
+      "unsure": [],
+      "checked": false
+    }
+  ]
+}
