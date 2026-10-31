@@ -1335,15 +1335,29 @@
         "bean sprouts",
         "alfalfa sprouts",
         "sprouts",
-        "bamboo shoots",
-        "wheatgrass",
-        "wheat grass",
-        "barley grass",
-        "oat grass"
+        "bamboo shoots"
       ],
       "alwaysContains": ["anantkay"],
       "commonIn": "Sprouted-grain bread, cereals",
-      "notes": "Sprouts count as anantkay in Jain practice. Wheatgrass, barley grass and oat grass are young shoots, so they count here until the owner decides (2026-10-31)."
+      "notes": "Sprouts count as anantkay in Jain practice."
+    },
+    {
+      "id": "wheatgrass",
+      "name": "Wheatgrass",
+      "group": "grains",
+      "aliases": ["wheatgrass", "wheat grass"],
+      "alwaysContains": ["plant"],
+      "commonIn": "Green powders, protein powders, juices",
+      "notes": "The young leaves of the wheat plant. Fine for Jain, unlike sprouts (decided 2026-10-31)."
+    },
+    {
+      "id": "barley_oat_grass",
+      "name": "Barley grass & oat grass",
+      "group": "grains",
+      "aliases": ["barley grass", "oat grass"],
+      "alwaysContains": ["cereal_grass"],
+      "commonIn": "Green powders, protein powders, juices",
+      "notes": "Jain Standard allows them and Jain Strict avoids them, with a setting in both (decided 2026-10-31)."
     },
     {
       "id": "gelatin",

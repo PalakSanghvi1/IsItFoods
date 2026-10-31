@@ -120,6 +120,12 @@
           "defaults": { "standard": false, "strict": true }
         },
         {
+          "id": "jain_avoid_cereal_grasses",
+          "label": "Avoid barley grass & oat grass",
+          "categories": ["cereal_grass"],
+          "defaults": { "standard": false, "strict": true }
+        },
+        {
           "id": "jain_avoid_fermentation_additives",
           "label": "Avoid purified fermentation-made additives",
           "categories": ["fermentation_additive"],

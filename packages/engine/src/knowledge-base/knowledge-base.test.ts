@@ -19,9 +19,9 @@ describe('bundled knowledge base', () => {
   });
 
   it('has the starter contents', () => {
-    expect(knowledgeBase.categories).toHaveLength(22);
+    expect(knowledgeBase.categories).toHaveLength(23);
     expect(knowledgeBase.diets.map((d) => d.id)).toEqual(['vegetarian', 'vegan', 'jain']);
-    expect(knowledgeBase.ingredients).toHaveLength(184);
+    expect(knowledgeBase.ingredients).toHaveLength(186);
     const aliases = new Set(
       knowledgeBase.ingredients.flatMap((i) => i.aliases.map((a) => a.toLowerCase())),
     );
@@ -91,6 +91,7 @@ describe('decided diet defaults', () => {
       jain_avoid_cultured: false,
       jain_avoid_butter: false,
       jain_avoid_many_seeded: false,
+      jain_avoid_cereal_grasses: false,
       jain_avoid_fermentation_additives: false,
     });
   });
@@ -159,6 +160,13 @@ describe('decided ingredient facts', () => {
     expect(ingredient('sprouts').aliases).toContain('bamboo shoots');
     expect(ingredient('amino_acids').mayComeFrom).toContain('slaughter');
     expect(ingredient('sweet_chocolate').aliases).toContain('chocolate');
+  });
+
+  // Decided 2026-10-31, in the label test set review.
+  it('wheatgrass is a plain plant, while barley grass and oat grass have their own category', () => {
+    expect(ingredient('wheatgrass').alwaysContains).toEqual(['plant']);
+    expect(ingredient('barley_oat_grass').alwaysContains).toEqual(['cereal_grass']);
+    expect(ingredient('sprouts').aliases).not.toContain('wheatgrass');
   });
 });
 

@@ -61,6 +61,7 @@ Each diet lists the categories it excludes. Some exclusions are fixed and some a
 | `alcohol` | Alcohol used as an ingredient | Wine, rum, cooking wine, mirin |
 | `alcohol_trace` | Trace alcohol from flavor extracts | Vanilla and other extracts, alcohol carriers in natural flavors |
 | `many_seeded` | Many-seeded foods (a traditional Jain restriction) | Eggplant, tomato, okra, figs, strawberries, kiwi |
+| `cereal_grass` | Young cereal grasses, apart from wheatgrass | Barley grass, oat grass |
 | `plant` | Every other plant | Corn, soy, wheat, cane sugar |
 | `synthetic` | Synthetic or mineral | Many vitamins, calcium carbonate |
 
@@ -90,6 +91,7 @@ Each diet lists the categories it excludes. Some exclusions are fixed and some a
 | `alcohol` | ✅ | ✅ | ❌ | ❌ |
 | `alcohol_trace` | ✅ | ✅ | ⚙️ allow | ⚙️ avoid |
 | `many_seeded` | ✅ | ✅ | ⚙️ allow | ⚙️ avoid |
+| `cereal_grass` | ✅ | ✅ | ⚙️ allow | ⚙️ avoid |
 | `plant`, `synthetic` | ✅ | ✅ | ✅ | ✅ |
 
 ### Vegetarian
@@ -137,6 +139,7 @@ Traditional lists of forbidden foods (abhakshya) differ between texts and betwee
 | Avoid foods made with added cultures (yogurt, cheese) | Off | Off |
 | Avoid butter | Off | On |
 | Avoid many-seeded foods (eggplant, tomato, okra, figs, strawberries) | Off | On |
+| Avoid barley grass & oat grass | Off | On |
 | Avoid purified fermentation-made additives (citric acid, xanthan gum, microbial enzymes) | Off | Off* |
 
 \* Off even in Strict, because turning it on flags most packaged food.
@@ -239,16 +242,17 @@ The tests in `knowledge-base.test.ts` ("decided ingredient facts") pin these.
 
 ## Decisions made (2026-10-31)
 
-From the real-label review (build plan step 1.8):
+From the real-label review (build plan step 1.8) and the first label test photos (step 0.4):
 
 1. **Honey is a setting for Jain.** Both presets avoid honey and other bee products (beeswax, royal jelly, propolis, bee pollen) by default, and users who accept honey can turn it off. Vegan always avoids them, and vegetarian always allows them.
 2. **"Plant-based" on the package still isn't proof.** A plant-based oat drink fortified with vitamin A palmitate stays Can't confirm for vegetarian and vegan, because the vitamin can be coated in gelatin or made from fish liver oil. A statement from the maker or a vegan certification can settle it, as a verified rule for that product.
+3. **Wheatgrass is fine for Jain**: it's the young leaves of the wheat plant, not a sprout. **Barley grass and oat grass** are allowed in Jain Standard and avoided in Jain Strict, with a setting in both.
 
-The "decided diet defaults" tests in `knowledge-base.test.ts` pin the first. The reviewed labels in `label-review.test.ts` pin the second, along with every other verdict from the review.
+The tests in `knowledge-base.test.ts` pin the first and third. The reviewed labels in `label-review.test.ts` pin the second, along with every other verdict from the review.
 
 ## Starter ingredient list
 
-[ingredients-starter.csv](../data/ingredients-starter.csv) has 184 entries covering 1,888 label spellings. 66 are ambiguous. The rest are definite: the everyday ingredients most US labels use (water, salt, flours, oils, vitamins, meat and fish), hidden animal ingredients, Jain roots, and a few "sounds animal, isn't" entries that prevent false alarms.
+[ingredients-starter.csv](../data/ingredients-starter.csv) has 186 entries covering 1,888 label spellings. 66 are ambiguous. The rest are definite: the everyday ingredients most US labels use (water, salt, flours, oils, vitamins, meat and fish), hidden animal ingredients, Jain roots, and a few "sounds animal, isn't" entries that prevent false alarms.
 
 The everyday entries were picked from real labels:
 
@@ -275,14 +279,14 @@ To change something:
 | `vegetarian`, `vegan`, `jain_standard`, `jain_strict` | Results under the default settings. These are computed from the categories, not entered by hand. |
 | `changes_with_settings` | Which settings would change the result |
 
-Results under the default settings across all 184 entries:
+Results under the default settings across all 186 entries:
 
 | | OK | Can't confirm | No |
 |---|---|---|---|
-| Vegetarian | 129 | 42 | 13 |
-| Vegan | 117 | 41 | 26 |
-| Jain (Standard) | 92 | 58 | 34 |
-| Jain (Strict) | 74 | 60 | 50 |
+| Vegetarian | 131 | 42 | 13 |
+| Vegan | 119 | 41 | 26 |
+| Jain (Standard) | 94 | 58 | 34 |
+| Jain (Strict) | 75 | 60 | 51 |
 
 ## Sources
 

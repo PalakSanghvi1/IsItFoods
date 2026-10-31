@@ -136,6 +136,17 @@ describe('judgeLabel: presets, settings and overrides', () => {
     expect(verdict('Cheese Cultures', cultured)).toBe('no');
   });
 
+  it('allows wheatgrass for Jain, and barley and oat grass for Jain Standard only', () => {
+    for (const preset of [JAIN_STANDARD, JAIN_STRICT])
+      expect(verdict('Wheatgrass', preset)).toBe('yes');
+    for (const grass of ['Barley Grass', 'Oat Grass']) {
+      expect(verdict(grass, JAIN_STANDARD)).toBe('yes');
+      expect(verdict(grass, JAIN_STRICT)).toBe('no');
+      const allowed = { ...JAIN_STRICT, settings: { jain_avoid_cereal_grasses: false } };
+      expect(verdict(grass, allowed)).toBe('yes');
+    }
+  });
+
   it('avoids honey for Jain by default, with a setting to allow it', () => {
     for (const preset of [JAIN_STANDARD, JAIN_STRICT]) {
       expect(verdict('Honey', preset)).toBe('no');
