@@ -10,7 +10,7 @@
    "brandOwner": "Gold Medal Bakery Inc.",
    "ingredients": "WATER, WHOLE WHEAT FLOUR, WHEAT FLOUR (WHEAT FLOUR, MALTED BARLEY FLOUR), WHEAT GLUTEN, WHOLE OAT GROATS, WHOLE OAT FLOUR, HONEY, CONTAINS 2% OR LESS OF: CANOLA OIL, OAT FLAKES, BROWN SUGAR, YEAST, SUGAR, CRACKED OATS, CULTURED WHEAT FLOUR, QUINOA FLAKES, ROLLED OATS, SALT, TOASTED STEEL CUT OATS, VINEGAR, OAT BRAN, WHEAT STARCH, SOY LECITHIN, SPICES, ASCORBIC ACID, ENZYMES.",
    "verdicts": {
-    "vegetarian": "incomplete",
+    "vegetarian": "cant_confirm",
     "vegan": "no",
     "jain-standard": "no",
     "jain-strict": "no"
@@ -127,7 +127,7 @@
    "brandOwner": "Mars, Inc.",
    "ingredients": "SKIM MILK, SUGAR, CREAM, COCONUT OIL, CORN SYRUP, WHEAT FLOUR, MILK, PALM OIL, LACTOSE LESS THAN 2% OF: WHEY, CHOCOLATE, COCOA POWDER, MILKFAT, CANOLA OIL, SALT, SOY LECITHIN, MONO AND DIGLYCERIDES, CAROB BEAN GUM, HONEY, MOLASSES, GUAR GUM, CARRAGEENAN, BAKING SODA, NATURAL ARTIFICIAL FLAVORS, ANNATTO EXTRACT.",
    "verdicts": {
-    "vegetarian": "incomplete",
+    "vegetarian": "cant_confirm",
     "vegan": "no",
     "jain-standard": "no",
     "jain-strict": "no"
@@ -218,9 +218,9 @@
    "brandOwner": "Leaf, Inc.",
    "ingredients": "MILK CHOCOLATE [SUGAR; COCOA BUTTER; CHOCOLATE; SKIM MILK; MILK FAT; LACTOSE; SALT; LECITHIN (SOY); NATURAL FLAVOR], SUGAR, VEGETABLE OIL [PALM OIL; SUNFLOWER OIL], DAIRY BUTTER (MILK), ALMONDS, CONTAINS 2% OR LESS OF: SALT: CHOCOLATE: LECITHIN (SOY)",
    "verdicts": {
-    "vegetarian": "incomplete",
+    "vegetarian": "cant_confirm",
     "vegan": "no",
-    "jain-standard": "incomplete",
+    "jain-standard": "cant_confirm",
     "jain-strict": "no"
    }
   },
@@ -231,7 +231,7 @@
    "brandOwner": "Renaissance Food Group, LLC",
    "ingredients": "VEGETARIAN REFRIED BEANS (COOKED BEANS, WATER, LESS THAN 2% OF: CANOLA OIL, SALT, DISTILLED VINEGAR, CHILE PEPPER, ONION POWDER, SPICES, GARLIC POWDER, NATURAL FLAVOR), PICO DE GALLO (TOMATOES, YELLOW ONION, JALAPENO PEPPER, CILANTRO), CHEDDAR CHEESE (PASTEURIZED MILK, CHEESE CULTURES, SALT, ENZYMES, ANNATTO VEGETABLE COLOR [IF COLORED], POTATO STARCH, CORN STARCH, CELLULOSE [ANTI-CAKING AGENTS]), HASS AVOCADO, SOUR CREAM (GRADE A PASTEURIZED CULTURED CREAM, MILK, WHEY, MODIFIED FOOD STARCH, SODIUM PHOSPHATE, GUAR GUM, CARRAGEENAN, CALCIUM SULFATE AND LOCUST BEAN GUM), BLACK OLIVES (RIPE OLIVES, WATER, SALT, FERROUS GLUCONATE ADDED TO STABILIZE COLOR), GREEN ONION.",
    "verdicts": {
-    "vegetarian": "incomplete",
+    "vegetarian": "cant_confirm",
     "vegan": "no",
     "jain-standard": "no",
     "jain-strict": "no"
