@@ -161,7 +161,14 @@ Overrides sit on top of the shared definitions and only change that user's own v
 
 ## Label-reading rules (for the parser)
 
-Rules 3 and 4 are handled by the parser in `packages/engine/src/parser`. It also pulls out the "Contains:" and "May contain" statements. Rules 1, 2 and 5 are handled by the matcher in `packages/engine/src/matcher`, which also marks every ingredient it can't find as unknown (rule 8). The verdicts in `packages/engine/src/judge` apply rules 3, 4, 6 and 8 (see "How a verdict is decided"). Rule 7 is built into the "Spices (US label)" entry; other markets aren't supported yet.
+Rules 3 and 4 are handled by the parser in `packages/engine/src/parser`. It also pulls out:
+
+- allergen statements: "Contains:", and "Allergen Note:" on Indian labels
+- cross-contact warnings: "May contain", including the misprint "May contains"
+- where the ingredients come from ("Flour and malt: origin France"), which goes into the notes
+- a sentence like "Refined sunflower oil is used as a processing aid", which becomes an ingredient
+
+Rules 1, 2 and 5 are handled by the matcher in `packages/engine/src/matcher`, which also marks every ingredient it can't find as unknown (rule 8). The verdicts in `packages/engine/src/judge` apply rules 3, 4, 6 and 8 (see "How a verdict is decided"). Rule 7 is built into the "Spices (US label)" entry; other markets aren't supported yet.
 
 1. **Longest match wins.** "Cocoa butter" isn't butter, "eggplant" isn't egg, and "microbial enzymes" isn't "enzymes". Matching uses whole words, and ignores case, accents, simple plurals, British spellings, dotted abbreviations ("M.S.G.") and a few common misspellings.
 2. **Qualifiers settle the question:** vegetable, plant-based, soy, sunflower, microbial, non-animal, from algae, from lichen, organic (for cane sugar), beet.
@@ -174,7 +181,7 @@ Rules 3 and 4 are handled by the parser in `packages/engine/src/parser`. It also
    - Descriptors like "natural", "nonfat" and "pasteurized" don't change the source. "Flavor" isn't one: "butter flavor" is read as butter plus natural flavors.
 3. **Sub-ingredients in parentheses, or after a section header, are checked one by one** and replace the parent when they're complete. For example, "cheese (milk, salt, cultures, microbial enzymes)".
 4. **"And/or" lists and "contains one or more of" lists are alternatives.** "Lard and/or soybean oil" may come from `slaughter` or `plant`.
-5. **E-numbers and INS numbers are the same thing:** E471 = INS 471 = (471).
+5. **E-numbers and INS numbers are the same thing:** E471 = INS 471 = (471). A variant like "501(i)" counts as 501, and "(508 & 412)" is two numbers.
 6. **US allergen statements count as evidence.** US law requires milk, egg, fish, and shellfish to be declared even inside flavors and enzymes. So a US label with no "Contains: Milk, Egg" rules out dairy and egg in "natural flavors". It can't rule out meat, which isn't an allergen.
 7. **US "spices" can't include onion or garlic.** It can include dried ginger, turmeric, or horseradish. Outside the US, treat "spices" as possibly containing onion or garlic.
 8. **An unrecognized ingredient makes the product Incomplete** and goes to the admin queue. The AI never guesses an ingredient's status.
@@ -241,14 +248,14 @@ The "decided diet defaults" tests in `knowledge-base.test.ts` pin the first. The
 
 ## Starter ingredient list
 
-[ingredients-starter.csv](../data/ingredients-starter.csv) has 184 entries covering 1,828 label spellings. 66 are ambiguous. The rest are definite: the everyday ingredients most US labels use (water, salt, flours, oils, vitamins, meat and fish), hidden animal ingredients, Jain roots, and a few "sounds animal, isn't" entries that prevent false alarms.
+[ingredients-starter.csv](../data/ingredients-starter.csv) has 184 entries covering 1,888 label spellings. 66 are ambiguous. The rest are definite: the everyday ingredients most US labels use (water, salt, flours, oils, vitamins, meat and fish), hidden animal ingredients, Jain roots, and a few "sounds animal, isn't" entries that prevent false alarms.
 
 The everyday entries were picked from real labels:
 
 - `npm run usda:sample` pulls a random sample of US products from USDA FoodData Central into `data/usda-sample.json`. It needs `USDA_FDC_API_KEY` in `.env`.
 - `npm run coverage:ingredients` runs the sample through the parser and matcher, and ranks what's still unrecognized in `data/ingredient-coverage.csv`.
 
-On the 4,837-product sample from 2026-10-29, 67.6% of products have every ingredient recognized (2.2% before step 1.3b, and 64.7% after it), and so are 95.6% of all ingredient mentions. The rest is a long tail. A sauce, base, bread, coating or filled pasta whose label doesn't list its sub-ingredients is Can't confirm, not Incomplete.
+On the 4,837-product sample from 2026-10-29, 67.8% of products have every ingredient recognized (2.2% before step 1.3b, and 64.7% after it), and so are 95.6% of all ingredient mentions. The rest is a long tail. A sauce, base, bread, coating or filled pasta whose label doesn't list its sub-ingredients is Can't confirm, not Incomplete.
 
 The source of truth is the ingredient database in [packages/engine/data](../packages/engine/data): `categories.json`, `diets.json`, `ingredients.json`, and `qualifiers.json` (qualifier and descriptor words). The CSV is generated from the ingredients so they're easy to review in Excel.
 
