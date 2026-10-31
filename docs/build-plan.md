@@ -151,11 +151,12 @@ The core of the app. It's pure TypeScript with no network or storage access, so 
 
 ## Phase 3: Backend and product data
 
-- [ ] **3.1 Supabase project and schema** (You create the project; Claude writes the migrations)
+- [x] **3.1 Supabase project and schema** (You create the project; Claude writes the migrations)
   - The tables from [architecture.md](architecture.md), with row-level security:
     - Anonymous users can read products and the ingredient database.
     - They can only write their own scans and submissions.
   - *Done when:* migrations apply cleanly to a fresh project.
+  - *Status:* the `isitfoods` project (us-west-2) has all four migrations applied, and with no session it refuses every read and write. CI applies the migrations to a fresh database on every pull request and runs 25 access tests: what a signed-in anonymous shopper can read, and that they can write only their own scans, evidence and claims. `npm run db:push` applies new migrations. The ingredient database tables are empty until a sync script loads them from the JSON.
 - [ ] **3.2 Anonymous sign-in and rate limits** (Claude)
   - Each install gets an anonymous user.
   - Per-user limits on the AI-backed functions.
