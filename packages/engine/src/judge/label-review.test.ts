@@ -1,5 +1,5 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import reviewSet from '../../../../data/label-review/usda-set-1.json';
 import { matchLabel } from '../matcher/match-label';
 import { parseLabel } from '../parser/parse-label';
 import { judgeLabel, type DietChoice } from './judge-label';
@@ -19,9 +19,7 @@ interface ReviewedLabel {
   disputed?: { diets: string[]; note: string };
 }
 
-const set = JSON.parse(
-  readFileSync(new URL('../../../../data/label-review/usda-set-1.json', import.meta.url), 'utf8'),
-) as { labels: ReviewedLabel[] };
+const set = reviewSet as { labels: ReviewedLabel[] };
 
 const DIETS: Record<string, DietChoice> = {
   vegetarian: { diet: 'vegetarian' },
