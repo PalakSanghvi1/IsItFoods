@@ -134,6 +134,14 @@ describe('parseLabel: minor-ingredient headers', () => {
     expect(outline(label.ingredients)).toEqual(['Salt', 'Kosher Rennet Crust(Water)']);
   });
 
+  it('allows marks like * and ® in a header', () => {
+    const label = parseLabel('Noodles: Wheat Flour. Masala *Tastemaker®: Onion Powder, Salt');
+    expect(outline(label.ingredients)).toEqual([
+      'Noodles(Wheat Flour)',
+      'Masala *Tastemaker®(Onion Powder, Salt)',
+    ]);
+  });
+
   it('starts a section at a header right after a closing bracket', () => {
     const label = parseLabel(
       'Tuna Ingredients: Ahi Tuna, Filtered Wood Smoke (To Promote Color Retention) Sauce Ingredients: Water, Sugar',
@@ -288,6 +296,18 @@ describe('parseLabel: parentheticals that are not sub-ingredients', () => {
   it('ignores percentages, including decimals', () => {
     const label = parseLabel('Tomatoes (40%), Apple Juice (2.5%), Salt');
     expect(outline(label.ingredients)).toEqual(['Tomatoes', 'Apple Juice', 'Salt']);
+    // European labels write decimals with a comma.
+    expect(outline(parseLabel('Wheat Malt (8,8%), Salt').ingredients)).toEqual([
+      'Wheat Malt',
+      'Salt',
+    ]);
+  });
+
+  it('reads INS and E-number variants like "501(i)" as the number', () => {
+    const label = parseLabel('Acidity Regulators (501(i) & 500 (ii)) and Humectant (451(i))');
+    expect(outline(label.ingredients)).toEqual([
+      'Acidity Regulators and Humectant(501 & 500, 451)',
+    ]);
   });
 
   it('keeps sources and synonyms as children, dropping "from" and "as"', () => {
@@ -346,6 +366,35 @@ describe('parseLabel: statements', () => {
     const label = parseLabel('Organic Cane Sugar*, Organic Oats*, Salt. *Organic.');
     expect(outline(label.ingredients)).toEqual(['Organic Cane Sugar', 'Organic Oats', 'Salt']);
     expect(label.notes).toEqual(['*Organic']);
+  });
+
+  it('reads "May contains", a common misprint, as a warning', () => {
+    const label = parseLabel('Wheat Flour, Salt. May contains traces of sesame, egg and soya.');
+    expect(outline(label.ingredients)).toEqual(['Wheat Flour', 'Salt']);
+    expect(label.mayContain).toEqual(['sesame', 'egg', 'soya']);
+  });
+
+  it('reads an "Allergen Note:" statement', () => {
+    const label = parseLabel('Wheat Flour, Peanut Protein. Allergen Note: Contains Wheat & Nut.');
+    expect(label.contains).toEqual(['Wheat', 'Nut']);
+    expect(parseLabel('Oats. Allergy Advice: Milk, Soy.').contains).toEqual(['Milk', 'Soy']);
+  });
+
+  it('keeps where the ingredients come from out of the list', () => {
+    const label = parseLabel('Wheat Flour, Salt. Flour and malt: origin France; herbs EU/non-EU.');
+    expect(outline(label.ingredients)).toEqual(['Wheat Flour', 'Salt']);
+    expect(label.notes).toEqual(['Flour and malt: origin France; herbs EU/non-EU']);
+  });
+
+  it('reads "X is used as a processing aid" as an ingredient and what it\'s for', () => {
+    const label = parseLabel(
+      'Dried Cranberries (Sugar, Cranberries). Refined Sunflower Oil Is Used as a Processing Aid.',
+    );
+    expect(outline(label.ingredients)).toEqual([
+      'Dried Cranberries(Sugar, Cranberries)',
+      'Refined Sunflower Oil',
+    ]);
+    expect(label.ingredients[1]!.purpose).toBe('as a processing aid');
   });
 });
 

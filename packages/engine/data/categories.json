@@ -24,6 +24,7 @@
       "id": "many_seeded",
       "label": "Many-seeded foods (eggplant, tomato, okra, figs, strawberries)"
     },
+    { "id": "cereal_grass", "label": "Barley grass & oat grass" },
     { "id": "plant", "label": "Other plants" },
     { "id": "synthetic", "label": "Synthetic or mineral" }
   ]

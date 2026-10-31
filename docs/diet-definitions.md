@@ -61,6 +61,7 @@ Each diet lists the categories it excludes. Some exclusions are fixed and some a
 | `alcohol` | Alcohol used as an ingredient | Wine, rum, cooking wine, mirin |
 | `alcohol_trace` | Trace alcohol from flavor extracts | Vanilla and other extracts, alcohol carriers in natural flavors |
 | `many_seeded` | Many-seeded foods (a traditional Jain restriction) | Eggplant, tomato, okra, figs, strawberries, kiwi |
+| `cereal_grass` | Young cereal grasses, apart from wheatgrass | Barley grass, oat grass |
 | `plant` | Every other plant | Corn, soy, wheat, cane sugar |
 | `synthetic` | Synthetic or mineral | Many vitamins, calcium carbonate |
 
@@ -90,6 +91,7 @@ Each diet lists the categories it excludes. Some exclusions are fixed and some a
 | `alcohol` | ✅ | ✅ | ❌ | ❌ |
 | `alcohol_trace` | ✅ | ✅ | ⚙️ allow | ⚙️ avoid |
 | `many_seeded` | ✅ | ✅ | ⚙️ allow | ⚙️ avoid |
+| `cereal_grass` | ✅ | ✅ | ⚙️ allow | ⚙️ avoid |
 | `plant`, `synthetic` | ✅ | ✅ | ✅ | ✅ |
 
 ### Vegetarian
@@ -137,6 +139,7 @@ Traditional lists of forbidden foods (abhakshya) differ between texts and betwee
 | Avoid foods made with added cultures (yogurt, cheese) | Off | Off |
 | Avoid butter | Off | On |
 | Avoid many-seeded foods (eggplant, tomato, okra, figs, strawberries) | Off | On |
+| Avoid barley grass & oat grass | Off | On |
 | Avoid purified fermentation-made additives (citric acid, xanthan gum, microbial enzymes) | Off | Off* |
 
 \* Off even in Strict, because turning it on flags most packaged food.
@@ -161,7 +164,14 @@ Overrides sit on top of the shared definitions and only change that user's own v
 
 ## Label-reading rules (for the parser)
 
-Rules 3 and 4 are handled by the parser in `packages/engine/src/parser`. It also pulls out the "Contains:" and "May contain" statements. Rules 1, 2 and 5 are handled by the matcher in `packages/engine/src/matcher`, which also marks every ingredient it can't find as unknown (rule 8). The verdicts in `packages/engine/src/judge` apply rules 3, 4, 6 and 8 (see "How a verdict is decided"). Rule 7 is built into the "Spices (US label)" entry; other markets aren't supported yet.
+Rules 3 and 4 are handled by the parser in `packages/engine/src/parser`. It also pulls out:
+
+- allergen statements: "Contains:", and "Allergen Note:" on Indian labels
+- cross-contact warnings: "May contain", including the misprint "May contains"
+- where the ingredients come from ("Flour and malt: origin France"), which goes into the notes
+- a sentence like "Refined sunflower oil is used as a processing aid", which becomes an ingredient
+
+Rules 1, 2 and 5 are handled by the matcher in `packages/engine/src/matcher`, which also marks every ingredient it can't find as unknown (rule 8). The verdicts in `packages/engine/src/judge` apply rules 3, 4, 6 and 8 (see "How a verdict is decided"). Rule 7 is built into the "Spices (US label)" entry; other markets aren't supported yet.
 
 1. **Longest match wins.** "Cocoa butter" isn't butter, "eggplant" isn't egg, and "microbial enzymes" isn't "enzymes". Matching uses whole words, and ignores case, accents, simple plurals, British spellings, dotted abbreviations ("M.S.G.") and a few common misspellings.
 2. **Qualifiers settle the question:** vegetable, plant-based, soy, sunflower, microbial, non-animal, from algae, from lichen, organic (for cane sugar), beet.
@@ -174,7 +184,7 @@ Rules 3 and 4 are handled by the parser in `packages/engine/src/parser`. It also
    - Descriptors like "natural", "nonfat" and "pasteurized" don't change the source. "Flavor" isn't one: "butter flavor" is read as butter plus natural flavors.
 3. **Sub-ingredients in parentheses, or after a section header, are checked one by one** and replace the parent when they're complete. For example, "cheese (milk, salt, cultures, microbial enzymes)".
 4. **"And/or" lists and "contains one or more of" lists are alternatives.** "Lard and/or soybean oil" may come from `slaughter` or `plant`.
-5. **E-numbers and INS numbers are the same thing:** E471 = INS 471 = (471).
+5. **E-numbers and INS numbers are the same thing:** E471 = INS 471 = (471). A variant like "501(i)" counts as 501, and "(508 & 412)" is two numbers.
 6. **US allergen statements count as evidence.** US law requires milk, egg, fish, and shellfish to be declared even inside flavors and enzymes. So a US label with no "Contains: Milk, Egg" rules out dairy and egg in "natural flavors". It can't rule out meat, which isn't an allergen.
 7. **US "spices" can't include onion or garlic.** It can include dried ginger, turmeric, or horseradish. Outside the US, treat "spices" as possibly containing onion or garlic.
 8. **An unrecognized ingredient makes the product Incomplete** and goes to the admin queue. The AI never guesses an ingredient's status.
@@ -232,23 +242,24 @@ The tests in `knowledge-base.test.ts` ("decided ingredient facts") pin these.
 
 ## Decisions made (2026-10-31)
 
-From the real-label review (build plan step 1.8):
+From the real-label review (build plan step 1.8) and the first label test photos (step 0.4):
 
 1. **Honey is a setting for Jain.** Both presets avoid honey and other bee products (beeswax, royal jelly, propolis, bee pollen) by default, and users who accept honey can turn it off. Vegan always avoids them, and vegetarian always allows them.
 2. **"Plant-based" on the package still isn't proof.** A plant-based oat drink fortified with vitamin A palmitate stays Can't confirm for vegetarian and vegan, because the vitamin can be coated in gelatin or made from fish liver oil. A statement from the maker or a vegan certification can settle it, as a verified rule for that product.
+3. **Wheatgrass is fine for Jain**: it's the young leaves of the wheat plant, not a sprout. **Barley grass and oat grass** are allowed in Jain Standard and avoided in Jain Strict, with a setting in both.
 
-The "decided diet defaults" tests in `knowledge-base.test.ts` pin the first. The reviewed labels in `label-review.test.ts` pin the second, along with every other verdict from the review.
+The tests in `knowledge-base.test.ts` pin the first and third. The reviewed labels in `label-review.test.ts` pin the second, along with every other verdict from the review.
 
 ## Starter ingredient list
 
-[ingredients-starter.csv](../data/ingredients-starter.csv) has 184 entries covering 1,828 label spellings. 66 are ambiguous. The rest are definite: the everyday ingredients most US labels use (water, salt, flours, oils, vitamins, meat and fish), hidden animal ingredients, Jain roots, and a few "sounds animal, isn't" entries that prevent false alarms.
+[ingredients-starter.csv](../data/ingredients-starter.csv) has 186 entries covering 1,888 label spellings. 66 are ambiguous. The rest are definite: the everyday ingredients most US labels use (water, salt, flours, oils, vitamins, meat and fish), hidden animal ingredients, Jain roots, and a few "sounds animal, isn't" entries that prevent false alarms.
 
 The everyday entries were picked from real labels:
 
 - `npm run usda:sample` pulls a random sample of US products from USDA FoodData Central into `data/usda-sample.json`. It needs `USDA_FDC_API_KEY` in `.env`.
 - `npm run coverage:ingredients` runs the sample through the parser and matcher, and ranks what's still unrecognized in `data/ingredient-coverage.csv`.
 
-On the 4,837-product sample from 2026-10-29, 67.6% of products have every ingredient recognized (2.2% before step 1.3b, and 64.7% after it), and so are 95.6% of all ingredient mentions. The rest is a long tail. A sauce, base, bread, coating or filled pasta whose label doesn't list its sub-ingredients is Can't confirm, not Incomplete.
+On the 4,837-product sample from 2026-10-29, 67.8% of products have every ingredient recognized (2.2% before step 1.3b, and 64.7% after it), and so are 95.6% of all ingredient mentions. The rest is a long tail. A sauce, base, bread, coating or filled pasta whose label doesn't list its sub-ingredients is Can't confirm, not Incomplete.
 
 The source of truth is the ingredient database in [packages/engine/data](../packages/engine/data): `categories.json`, `diets.json`, `ingredients.json`, and `qualifiers.json` (qualifier and descriptor words). The CSV is generated from the ingredients so they're easy to review in Excel.
 
@@ -268,14 +279,14 @@ To change something:
 | `vegetarian`, `vegan`, `jain_standard`, `jain_strict` | Results under the default settings. These are computed from the categories, not entered by hand. |
 | `changes_with_settings` | Which settings would change the result |
 
-Results under the default settings across all 184 entries:
+Results under the default settings across all 186 entries:
 
 | | OK | Can't confirm | No |
 |---|---|---|---|
-| Vegetarian | 129 | 42 | 13 |
-| Vegan | 117 | 41 | 26 |
-| Jain (Standard) | 92 | 58 | 34 |
-| Jain (Strict) | 74 | 60 | 50 |
+| Vegetarian | 131 | 42 | 13 |
+| Vegan | 119 | 41 | 26 |
+| Jain (Standard) | 94 | 58 | 34 |
+| Jain (Strict) | 75 | 60 | 51 |
 
 ## Sources
 

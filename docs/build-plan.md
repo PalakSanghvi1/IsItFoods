@@ -85,6 +85,7 @@ One repo with npm workspaces, TypeScript everywhere, Vitest for tests, and GitHu
   - Photograph 30–50 ingredient lists from real US products. Include curved bags, small print, long lists and nested parentheses.
   - For each photo, save the correct ingredient list as text. You can type it, or have Claude draft it from the photo and correct it yourself.
   - *Done when:* at least 30 photos with checked lists are in `data/label-test/`.
+  - *Status:* 11 photos so far: 8 US labels, 2 Indian and 1 French. You checked every list against its photo, and `labels.json` also records each label's allergen and cross-contact statements and its certification marks.
 
 ## Phase 1: Rules engine
 
@@ -94,10 +95,10 @@ The core of the app. It's pure TypeScript with no network or storage access, so 
   - Move the categories, diets, settings, presets and 92 ingredients out of `scripts/build-ingredients.mjs` into versioned JSON in `packages/engine/data/`. That JSON becomes the single source of truth.
   - The CSV is still generated from it, so you can review entries in Excel.
   - *Done when:* the generated CSV is identical to today's.
-- [ ] **1.2 Ingredient list parser** (Claude)
+- [x] **1.2 Ingredient list parser** (Claude)
   - Turns label text into a tree. Handles commas, nested parentheses and brackets, "and/or" and "contains one or more of", "Contains:" and "May contain" statements, trailing periods, and capitalization.
   - *Done when:* tests cover at least 20 real label formats, including your test set's lists.
-  - *Status:* the parser is built and tested on 31 label formats. This box gets ticked once your test-set lists from step 0.4 are added as tests.
+  - *Status:* the parser has 49 tests of label formats. `label-test.test.ts` checks every list in your test set: its allergen and cross-contact statements must parse, and every ingredient must be recognized. New photos are covered as soon as they're added. Your first 11 labels led to support for Indian and European conventions: INS numbers like "501(i)", "Allergen Note:", decimal commas, and origin statements.
 - [x] **1.3 Matcher** (Claude)
   - Maps each ingredient to the database:
     - the longest match wins

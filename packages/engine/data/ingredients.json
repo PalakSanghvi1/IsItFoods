@@ -570,7 +570,10 @@
         "natural flavouring",
         "flavor",
         "natural and artificial flavor",
-        "artificial and natural flavor"
+        "artificial and natural flavor",
+        "flavoring substance",
+        "natural and nature identical flavoring substance",
+        "natural nature identical and artificial flavoring substance"
       ],
       "mayComeFrom": [
         "plant",
@@ -1339,6 +1342,24 @@
       "notes": "Sprouts count as anantkay in Jain practice."
     },
     {
+      "id": "wheatgrass",
+      "name": "Wheatgrass",
+      "group": "grains",
+      "aliases": ["wheatgrass", "wheat grass"],
+      "alwaysContains": ["plant"],
+      "commonIn": "Green powders, protein powders, juices",
+      "notes": "The young leaves of the wheat plant. Fine for Jain, unlike sprouts (decided 2026-10-31)."
+    },
+    {
+      "id": "barley_oat_grass",
+      "name": "Barley grass & oat grass",
+      "group": "grains",
+      "aliases": ["barley grass", "oat grass"],
+      "alwaysContains": ["cereal_grass"],
+      "commonIn": "Green powders, protein powders, juices",
+      "notes": "Jain Standard allows them and Jain Strict avoids them, with a setting in both (decided 2026-10-31)."
+    },
+    {
       "id": "gelatin",
       "name": "Gelatin & collagen",
       "group": "proteins_additives",
@@ -1668,7 +1689,10 @@
         "gluconic acid",
         "erythorbic acid",
         "erythorbate",
-        "glutamic acid"
+        "glutamic acid",
+        "E331",
+        "E260",
+        "E575"
       ],
       "alwaysContains": ["fermentation_additive"],
       "commonIn": "Almost everything",
@@ -1763,7 +1787,8 @@
         "sesame butter",
         "soy butter",
         "soynut butter",
-        "pumpkin seed butter"
+        "pumpkin seed butter",
+        "sunflower butter"
       ],
       "alwaysContains": ["plant"],
       "commonIn": "Chocolate, spreads, bars"
@@ -1849,7 +1874,8 @@
         "reduced iron",
         "electrolytic iron",
         "carbonyl iron",
-        "elemental iron"
+        "elemental iron",
+        "mineral"
       ],
       "alwaysContains": ["synthetic"]
     },
@@ -1909,7 +1935,22 @@
         "diphosphate",
         "dihydrogen phosphate",
         "sulfiting agent",
-        "ada"
+        "ada",
+        "E170",
+        "E339",
+        "E340",
+        "E341",
+        "E450",
+        "E451",
+        "E452",
+        "E500",
+        "E501",
+        "E503",
+        "E504",
+        "E508",
+        "E509",
+        "E516",
+        "E551"
       ],
       "alwaysContains": ["synthetic"]
     },
@@ -1931,7 +1972,8 @@
         "fumarate",
         "adipic acid",
         "succinic acid",
-        "succinate"
+        "succinate",
+        "E296"
       ],
       "alwaysContains": ["synthetic"]
     },
@@ -1959,7 +2001,14 @@
         "polydimethylsiloxane",
         "propylene glycol",
         "polyethylene glycol",
-        "benzoate of soda"
+        "benzoate of soda",
+        "E200",
+        "E202",
+        "E211",
+        "E282",
+        "E319",
+        "E320",
+        "E321"
       ],
       "alwaysContains": ["synthetic"]
     },
@@ -1987,7 +2036,10 @@
         "vegetable gum",
         "carbohydrate gum",
         "tamarind gum",
-        "locust bean"
+        "locust bean",
+        "E410",
+        "E412",
+        "E414"
       ],
       "alwaysContains": ["plant"]
     },
@@ -2011,7 +2063,9 @@
         "cellulose fiber",
         "bamboo fiber",
         "sugarcane fiber",
-        "sugar cane fiber"
+        "sugar cane fiber",
+        "E460",
+        "E466"
       ],
       "alwaysContains": ["plant"]
     },
@@ -2040,7 +2094,10 @@
         "microalgae",
         "algin",
         "sea tangle",
-        "seatangle"
+        "seatangle",
+        "E401",
+        "E406",
+        "E407"
       ],
       "alwaysContains": ["plant"]
     },
@@ -2048,7 +2105,7 @@
       "id": "pectin",
       "name": "Pectin",
       "group": "additives",
-      "aliases": ["pectin", "amidated pectin"],
+      "aliases": ["pectin", "amidated pectin", "E440"],
       "alwaysContains": ["plant"]
     },
     {
@@ -2458,7 +2515,15 @@
         "l lactis",
         "b longum",
         "bifidobacterium longum",
-        "bacteria"
+        "bacteria",
+        "lactiplantibacillus plantarum",
+        "lactobacillus plantarum",
+        "l plantarum",
+        "lactiplantibacillus",
+        "bifidobacterium breve",
+        "b breve",
+        "pediococcus acidilactici",
+        "pediococcus"
       ],
       "alwaysContains": ["cultured"]
     },
@@ -2540,7 +2605,9 @@
         "carob bean",
         "baobab",
         "apple cider",
-        "sour cherry"
+        "sour cherry",
+        "amla",
+        "indian gooseberry"
       ],
       "alwaysContains": ["plant"]
     },
@@ -2793,7 +2860,8 @@
         "couscous",
         "graham",
         "freekeh",
-        "ultragrain"
+        "ultragrain",
+        "maida"
       ],
       "alwaysContains": ["plant"]
     },
@@ -2895,7 +2963,9 @@
         "lemon balm",
         "lavender",
         "hops",
-        "milk thistle"
+        "milk thistle",
+        "holy basil",
+        "tulsi"
       ],
       "alwaysContains": ["plant"]
     },
@@ -3065,7 +3135,14 @@
       "name": "Artificial flavors",
       "group": "flavors_seasonings",
       "mixture": true,
-      "aliases": ["artificial flavor", "artificial flavoring", "imitation flavor"],
+      "aliases": [
+        "artificial flavor",
+        "artificial flavoring",
+        "imitation flavor",
+        "nature identical flavor",
+        "nature identical flavoring",
+        "nature identical flavoring substance"
+      ],
       "mayComeFrom": ["synthetic", "alcohol_trace"],
       "typicalSourceUs": "Synthetic flavor compounds, often carried in propylene glycol or alcohol",
       "concern": "Low",

@@ -31,7 +31,7 @@ An iOS app (React Native + Expo) that checks packaged foods against vegetarian, 
 
 - `packages/engine/`: the rules engine (`@isitfoods/engine`). Its TypeScript source is used directly, with no build step. `data/` holds the ingredient database, `src/knowledge-base/` loads and validates it, `src/parser/` turns label text into an ingredient tree, `src/matcher/` finds each ingredient in the database, `src/rules/` picks the verified brand and product rules that cover a product, and `src/judge/` decides the verdict for each diet.
 - `docs/`: specs
-- `data/`: generated data
+- `data/`: generated data, plus two hand-checked sets: `label-review/` (the real labels whose verdicts the owner confirmed in step 1.8) and `label-test/` (the owner's label photos with their checked ingredient lists, from step 0.4)
 - `scripts/`: tools that generate data
 
 Planned: `apps/mobile`, `apps/admin`, `supabase/`.
