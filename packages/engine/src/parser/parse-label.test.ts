@@ -115,23 +115,64 @@ describe('parseLabel: minor-ingredient headers', () => {
     expect(outline(label.ingredients)).toEqual(['Water', 'Butter', 'Salt']);
   });
 
-  it('keeps section headers as their own items, marked as sections', () => {
+  it('keeps section headers, with the items up to the next header as their children', () => {
     const label = parseLabel(
       'Cookies: Wheat Flour, Sugar. Vitamins and Minerals: Calcium Carbonate, Iron',
     );
     expect(label.ingredients.map((i) => [i.text, i.section ?? false])).toEqual([
       ['Cookies', true],
-      ['Wheat Flour', false],
-      ['Sugar', false],
       ['Vitamins and Minerals', true],
-      ['Calcium Carbonate', false],
-      ['Iron', false],
+    ]);
+    expect(outline(label.ingredients)).toEqual([
+      'Cookies(Wheat Flour, Sugar)',
+      'Vitamins and Minerals(Calcium Carbonate, Iron)',
     ]);
   });
 
   it('keeps the ingredient when a missing comma runs it into a header', () => {
     const label = parseLabel('Salt, Kosher Rennet Crust: Water');
-    expect(outline(label.ingredients)).toEqual(['Salt', 'Kosher Rennet Crust', 'Water']);
+    expect(outline(label.ingredients)).toEqual(['Salt', 'Kosher Rennet Crust(Water)']);
+  });
+
+  it('starts a section at a header right after a closing bracket', () => {
+    const label = parseLabel(
+      'Tuna Ingredients: Ahi Tuna, Filtered Wood Smoke (To Promote Color Retention) Sauce Ingredients: Water, Sugar',
+    );
+    expect(outline(label.ingredients)).toEqual([
+      'Tuna Ingredients(Ahi Tuna, Filtered Wood Smoke)',
+      'Sauce Ingredients(Water, Sugar)',
+    ]);
+    expect(label.ingredients[0]!.children[1]!.purpose).toBe('to promote color retention');
+  });
+
+  it('reads a header like "Emulsifier:" as the purpose of the ingredient after it', () => {
+    const label = parseLabel('Sugar, Emulsifier: Soy Lecithin, Acidity Regulator: Citric Acid');
+    expect(label.ingredients.map((i) => [i.text, i.purpose, i.section ?? false])).toEqual([
+      ['Sugar', undefined, false],
+      ['Soy Lecithin', 'emulsifier', false],
+      ['Citric Acid', 'acidity regulator', false],
+    ]);
+  });
+
+  it('starts a new item at a percent header when the comma before it is missing', () => {
+    const label = parseLabel('Palm Oil, Lactose Less Than 2% of: Whey, Salt');
+    expect(outline(label.ingredients)).toEqual(['Palm Oil', 'Lactose', 'Whey', 'Salt']);
+    expect(outline(parseLabel('Corn Syrup 2% or Less of Salt').ingredients)).toEqual([
+      'Corn Syrup',
+      'Salt',
+    ]);
+    // The header's own words stay with it.
+    for (const header of ['Contains Less Than 2% of:', 'Contains Less Than 2% or Less of:']) {
+      expect(outline(parseLabel(`Water, ${header} Salt`).ingredients), header).toEqual([
+        'Water',
+        'Salt',
+      ]);
+    }
+  });
+
+  it('reads a percentage written as a word', () => {
+    const label = parseLabel('Wheat Flour, Less Than Two Percent of the Following: Salt, Yeast');
+    expect(outline(label.ingredients)).toEqual(['Wheat Flour', 'Salt', 'Yeast']);
   });
 
   it('handles a header without a colon', () => {
@@ -153,6 +194,15 @@ describe('parseLabel: options ("and/or", "or", "one or more of")', () => {
     expect(outline(label.ingredients)).toEqual([
       'Vegetable Oil(Canola Oil | Soybean Oil | Palm Oil)',
     ]);
+    for (const header of [
+      'Containing One or More of the Following:',
+      'Contains One or More of the Followings:',
+    ]) {
+      expect(
+        outline(parseLabel(`Vegetable Oil (${header} Canola Oil, Palm Oil)`).ingredients),
+        header,
+      ).toEqual(['Vegetable Oil(Canola Oil | Palm Oil)']);
+    }
   });
 
   it('reads "may contain one or more of" inside parentheses as options, not a warning', () => {
@@ -201,15 +251,26 @@ describe('parseLabel: parentheticals that are not sub-ingredients', () => {
     ]);
   });
 
+  it('reads "as preservatives" and "if colored" as purposes', () => {
+    const label = parseLabel(
+      'Potassium Sorbate and Sodium Benzoate (As Preservatives), Annatto Color [If Colored]',
+    );
+    expect(label.ingredients.map((i) => [i.text, i.purpose, i.children.length])).toEqual([
+      ['Potassium Sorbate and Sodium Benzoate', 'as preservatives', 0],
+      ['Annatto Color', 'if colored', 0],
+    ]);
+  });
+
   it('reads purposes written without brackets', () => {
     const label = parseLabel(
       'Silicon Dioxide Added to Prevent Caking, Calcium Propionate as Preservatives, ' +
-        'Natamycin (A Natural Mold Inhibitor)',
+        'Natamycin (A Natural Mold Inhibitor), Ferrous Gluconate Added to Stabilize Color',
     );
     expect(label.ingredients.map((i) => [i.text, i.purpose])).toEqual([
       ['Silicon Dioxide', 'added to prevent caking'],
       ['Calcium Propionate', 'as preservatives'],
       ['Natamycin', 'a natural mold inhibitor'],
+      ['Ferrous Gluconate', 'added to stabilize color'],
     ]);
   });
 

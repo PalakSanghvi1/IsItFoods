@@ -18,8 +18,9 @@ export interface ParsedIngredient {
   /** True when the name itself lists the options, as in "lard and/or soybean oil". */
   optionsInName?: boolean;
   /**
-   * True for a section header like "Filling:" or "Vitamins and Minerals:". It's kept, because a
-   * missing comma can put an ingredient in it: "salt, kosher rennet crust: water".
+   * True for a section header like "Filling:" or "Vitamins and Minerals:". The items after it, up
+   * to the next header, are its children. It's kept, because it can name an ingredient too, such as
+   * "Noodles:", or a missing comma can put one in it: "salt, kosher rennet crust: water".
    */
   section?: boolean;
   /** What it's for, when a parenthetical says so, e.g. "color" or "to preserve freshness". */
@@ -57,9 +58,9 @@ const STATEMENT_START =
   /(?:contains\s*:\s*(?=\S)(?!(?:less|not|\d|one\s+or\s+more|the\s+following|no)\b)|allergens?\s*:|may\s+contain\b(?!\s+one\s+or\s+more\b)|(?:manufactured|made|produced|processed|packed|packaged)\s+(?:in|on)\s+(?:a\s+)?(?:shared\s+|the\s+same\s+)?(?:facility|equipment|plant)\b)/iy;
 
 const PERCENT_HEADER =
-  /^(?:contains\s+)?(?:(?:less\s+than|not\s+more\s+than)\s+)?\d+(?:\.\d+)?(?:\s*\/\s*\d+\s+of\s+\d+(?:\.\d+)?)?\s*(?:%|percent)\s*(?:or\s+less\s+)?(?:of\b\s*)?(?:each\s+of\s+)?(?:the\s+following\s*)?[:\-–—]?\s*/i;
+  /^(?:contains\s+)?(?:(?:less\s+than|not\s+more\s+than)\s+)?(?:\d+(?:\.\d+)?|one|two|three|four|five)(?:\s*\/\s*\d+\s+of\s+\d+(?:\.\d+)?)?\s*(?:%|percent)\s*(?:or\s+less\s+)?(?:of\b\s*)?(?:each\s+of\s+)?(?:the\s+followings?\s*)?[:\-–—]?\s*/i;
 const ALTERNATIVES_HEADER =
-  /^(?:may\s+)?(?:contains?\s+)?(?:one\s+or\s+more\s+of\b\s*(?:the\s+following)?|the\s+following)\s*:?\s*/i;
+  /^(?:may\s+)?(?:contains?\s+|containing\s+)?(?:one\s+or\s+more\s+of\b\s*(?:the\s+followings?)?|the\s+followings?)\s*:?\s*/i;
 /** "No." before a number, as in "FD&C Red No. 40", doesn't end a sentence. */
 const NUMBER_ABBREVIATION = /\bno$/i;
 const LEADING_OR = /^(?:and\s*\/\s*or|or)\s+/i;
@@ -69,17 +70,22 @@ const PERCENT_ONLY = /^\d+(?:\.\d+)?\s*%$/;
 const SOURCE_PREFIX = /^(?:from|as)\s+/i;
 // A purpose written without brackets: "silicon dioxide added to prevent caking".
 const TRAILING_PURPOSE =
-  /\s+((?:(?:added|used)\s+)?(?:to|for)\s+(?:protect|preserve|maintain|retain|promote|prevent|help|keep|enhance|improve)\b.*|as\s+(?:an?\s+)?(?:preservatives?|antioxidants?|emulsifiers?|stabilizers?|thickeners?|anti-?caking\s+agents?))$/i;
+  /\s+((?:(?:added|used)\s+)?(?:to|for)\s+(?:protect|preserve|maintain|retain|promote|prevent|help|keep|enhance|improve|stabilize|inhibit|retard|extend|ensure|reduce|control|regulate)\b.*|as\s+(?:an?\s+)?(?:preservatives?|antioxidants?|emulsifiers?|stabilizers?|thickeners?|anti-?caking\s+agents?))$/i;
 /** A section header inside the list: "Vitamins and Minerals:", "Filling:", "Cured with:". */
 const SECTION_HEADER = /^[a-z][a-z '&-]{0,40}:\s*/i;
+/** A section header straight after a closing bracket, with the comma missing. */
+const HEADER_AFTER_GROUP = /\s+(?=[a-z][a-z '&-]{0,40}:)/iy;
 /** An item that's only a note on the one before: "vinegar, diluted with water to 5% acidity". */
 const NOTE_ITEM =
-  /^(?:diluted\s+with\s+water\b|(?:added\s+|used\s+)?to\s+(?:protect|preserve|maintain|retain|promote|prevent|help|keep|enhance|improve)\b)/i;
-/** "Maltodextrin and less than 2% of the following: ..." starts a new item at the header. */
+  /^(?:diluted\s+with\s+water\b|(?:added\s+|used\s+)?to\s+(?:protect|preserve|maintain|retain|promote|prevent|help|keep|enhance|improve|stabilize|inhibit|retard|extend|ensure|reduce|control|regulate)\b)/i;
+/**
+ * "Maltodextrin and less than 2% of the following: ..." starts a new item at the header. So does
+ * "lactose less than 2% of: whey", where the comma is missing.
+ */
 const AND_PERCENT_HEADER =
-  /\s+and\s+(?=(?:contains\s+)?(?:(?:less\s+than|not\s+more\s+than)\s+)?\d+(?:\.\d+)?\s*(?:%|percent)\s*(?:or\s+less\s+)?of\b)/gi;
+  /\s+and\s+(?=(?:contains\s+)?(?:(?:less\s+than|not\s+more\s+than)\s+)?\d+(?:\.\d+)?\s*(?:%|percent)\s*(?:or\s+less\s+)?of\b)|(?<!\b(?:contains?|than))(?<=[^\s,;([{])\s+(?=(?:contains\s+)?(?:(?:less\s+than|not\s+more\s+than)\s+\d+(?:\.\d+)?\s*(?:%|percent)|\d+(?:\.\d+)?\s*(?:%|percent)\s*or\s+less)\s+of\b)/gi;
 const PURPOSE =
-  /^(?:(?:a|an|as\s+an?)\s+)?(?:natural\s+)?(?:mold\s+inhibitors?|(?:added\s+|used\s+)?to\s+\w+.*|(?:preserves?|retains?|maintains?|protects?|prevents?|promotes?)\s+\w+.*|diluted\s+with\s+water\b.*|colou?r(?:s|ing)?(?:\s+added)?|preservatives?|freshness\s+preserver|antioxidants?|emulsifiers?|leavening(?:\s+agents?)?|thickeners?|stabilizers?|anti-?caking(?:\s+agents?)?|acidulants?|acidity\s+regulators?|flavou?r\s+enhancers?|dough\s+conditioners?|firming\s+agents?|humectants?|sequestrants?|glazing\s+agents?|for\s+(?:\w+\s+)?(?:colou?r|flavou?r|tartness|freshness|texture)|to\s+\w+.*|processed\s+with\s+.+)$/i;
+  /^(?:(?:a|an|as(?:\s+an?)?)\s+)?(?:natural\s+)?(?:mold\s+inhibitors?|(?:if|when)\s+(?:colou?red|used|added|present|needed)\b.*|(?:added\s+|used\s+)?to\s+\w+.*|(?:preserves?|retains?|maintains?|protects?|prevents?|promotes?)\s+\w+.*|diluted\s+with\s+water\b.*|colou?r(?:s|ing)?(?:\s+added)?|preservatives?|freshness\s+preserver|antioxidants?|emulsifiers?|leavening(?:\s+agents?)?|thickeners?|stabilizers?|anti-?caking(?:\s+agents?)?|acidulants?|acidity\s+regulators?|flavou?r\s+enhancers?|dough\s+conditioners?|firming\s+agents?|humectants?|sequestrants?|glazing\s+agents?|for\s+(?:\w+\s+)?(?:colou?r|flavou?r|tartness|freshness|texture)|to\s+\w+.*|processed\s+with\s+.+)$/i;
 
 export function parseLabel(raw: string): ParsedLabel {
   const label: ParsedLabel = {
@@ -122,18 +128,35 @@ interface ParsedList {
 function parseList(text: string): ParsedList {
   const items: ParsedIngredient[] = [];
   let alternatives = false;
+  // The items after a section header are its sub-ingredients, up to the next header.
+  let section: ParsedIngredient | undefined;
   const separated = text.replace(AND_PERCENT_HEADER, ', ');
-  for (const part of splitTopLevel(separated, (t, i) => (t[i] === ',' || t[i] === ';' ? 1 : 0))) {
-    const previous = items.at(-1);
+  for (const part of splitTopLevel(separated, separatorAt)) {
+    const list = section?.children ?? items;
+    const previous = list.at(-1);
     if (previous && NOTE_ITEM.test(part.trim())) {
       previous.purpose ??= clean(part).toLowerCase();
       continue;
     }
     const parsed = parseItem(part);
-    items.push(...parsed.items);
-    alternatives ||= parsed.alternativesMarker;
+    for (const item of parsed.items) {
+      if (item.section) {
+        section = item;
+        items.push(item);
+      } else (section?.children ?? items).push(item);
+    }
+    if (section) section.childrenAreAlternatives ||= parsed.alternativesMarker;
+    else alternatives ||= parsed.alternativesMarker;
   }
   return { items, alternatives };
+}
+
+/** Commas and semicolons separate items, and so does a section header after a closing bracket. */
+function separatorAt(text: string, i: number): number {
+  if (text[i] === ',' || text[i] === ';') return 1;
+  if (!CLOSERS.has(text.charAt(i - 1))) return 0;
+  HEADER_AFTER_GROUP.lastIndex = i;
+  return HEADER_AFTER_GROUP.exec(text)?.[0].length ?? 0;
 }
 
 interface ParsedItem {
@@ -157,6 +180,9 @@ function parseItem(raw: string): ParsedItem {
   }
   const header = SECTION_HEADER.exec(s)?.[0];
   if (header) s = s.slice(header.length);
+  const headerText = header === undefined ? undefined : clean(header.replace(/:\s*$/, ''));
+  // "Emulsifier: soy lecithin" says what the next ingredient is for, rather than starting a section.
+  const purposeHeader = headerText !== undefined && PURPOSE.test(headerText);
 
   const { outside, groups } = extractGroups(s);
   const node: ParsedIngredient = {
@@ -199,10 +225,15 @@ function parseItem(raw: string): ParsedItem {
     if (node.childrenAreAlternatives) node.optionsInName = true;
   }
 
+  if (purposeHeader) node.purpose ??= headerText.toLowerCase();
   const items = node.text === '' ? node.children : [node];
-  if (header) {
-    const text = clean(header.replace(/:\s*$/, ''));
-    items.unshift({ text, children: [], childrenAreAlternatives: false, section: true });
+  if (headerText !== undefined && !purposeHeader) {
+    items.unshift({
+      text: headerText,
+      children: [],
+      childrenAreAlternatives: false,
+      section: true,
+    });
   }
   return { items, alternativesMarker };
 }

@@ -99,7 +99,7 @@ describe('judgeLabel: one ingredient', () => {
 
   it('is Incomplete when it, or any word in it, is unrecognized', () => {
     expect(verdict('Sriracha', VEGETARIAN)).toBe('incomplete');
-    expect(verdict('Cheese Sauce', VEGETARIAN)).toBe('incomplete');
+    expect(verdict('Cheese Gravy', VEGETARIAN)).toBe('incomplete');
   });
 });
 
@@ -297,8 +297,8 @@ describe("judgeLabel: reasons, in the ingredient database's words", () => {
     expect(first('Sriracha', VEGETARIAN).reasons).toEqual([
       { kind: 'unrecognized', verdict: 'incomplete', words: ['Sriracha'] },
     ]);
-    expect(first('Cheese Sauce', VEGETARIAN).reasons).toEqual([
-      { kind: 'unrecognized', verdict: 'incomplete', words: ['Sauce'] },
+    expect(first('Cheese Gravy', VEGETARIAN).reasons).toEqual([
+      { kind: 'unrecognized', verdict: 'incomplete', words: ['Gravy'] },
     ]);
   });
 
@@ -333,8 +333,13 @@ describe("judgeLabel: reasons, in the ingredient database's words", () => {
 });
 
 describe('judgeLabel: section headers', () => {
-  it('ignores a header that names no ingredient', () => {
+  it('judges a header that names no ingredient by the items under it', () => {
     expect(verdict('Crust: Wheat Flour, Water. Filling: Sugar Snap Peas', VEGAN)).toBe('yes');
+    const result = judge('Crust: Wheat Flour. Filling: Gelatin, Sugar', VEGETARIAN);
+    expect(result.ingredients.map((i) => [i.text, i.verdict])).toEqual([
+      ['Crust', 'yes'],
+      ['Filling', 'no'],
+    ]);
   });
 
   it('keeps an ingredient that a missing comma ran into a header', () => {
@@ -342,6 +347,54 @@ describe('judgeLabel: section headers', () => {
       'cant_confirm',
     );
     expect(verdict('Bacon Cured With: Water, Brown Sugar, Sodium Nitrite', VEGETARIAN)).toBe('no');
+  });
+
+  it('lets the items under a header settle the food it names', () => {
+    // Pasta can have egg, but these noodles list what they're made of.
+    expect(verdict('Noodle: Wheat Flour, Palm Oil, Salt. Soup Base: Salt, Sugar', VEGETARIAN)).toBe(
+      'yes',
+    );
+    expect(verdict('Noodle', VEGETARIAN)).toBe('cant_confirm');
+    // What the named food always contains still counts.
+    expect(verdict('Tuna Ingredients: Water, Salt', VEGETARIAN)).toBe('no');
+  });
+});
+
+describe('judgeLabel: foods that need their sub-ingredients', () => {
+  it("can't confirm a sauce, base, bread or filled pasta on its own", () => {
+    for (const text of [
+      'Hot Pepper Sauce',
+      'Vegetable Base',
+      'Bread Crumbs',
+      'Cheese Tortellini',
+    ]) {
+      expect(verdict(text, VEGETARIAN), text).toBe('cant_confirm');
+    }
+    expect(verdict('Refried Beans', VEGETARIAN)).toBe('cant_confirm');
+  });
+
+  it('settles them from the sub-ingredients', () => {
+    expect(verdict('Bread Crumbs (Wheat Flour, Salt, Yeast)', VEGETARIAN)).toBe('yes');
+    expect(verdict('Vegetarian Refried Beans (Cooked Beans, Water, Salt)', VEGETARIAN)).toBe('yes');
+    expect(verdict('Chicken Base (Chicken Meat, Salt)', VEGETARIAN)).toBe('no');
+  });
+
+  it('still judges whatever else the name says on its own', () => {
+    const sauce =
+      'Cayenne Pepper Sauce (Aged Cayenne Red Peppers, Distilled Vinegar, Salt, Garlic)';
+    expect(verdict(sauce, VEGETARIAN)).toBe('yes');
+    expect(verdict(sauce, JAIN_STANDARD)).toBe('no');
+    expect(verdict('Honey Coating (Sugar, Wheat Starch, Honey)', VEGETARIAN)).toBe('yes');
+    expect(verdict('Honey Coating (Sugar, Wheat Starch)', VEGAN)).toBe('no');
+    // A missing comma ran sugar into the soy sauce; the soy sauce's list says nothing about it.
+    const sugar = first('Soy Sauce Sugar (Water, Wheat, Soybeans, Salt)', VEGAN);
+    expect(sugar.verdict).toBe('cant_confirm');
+    expect(sugar.reasons.map((r) => r.kind)).toEqual(['may_come_from']);
+  });
+
+  it('knows pico de gallo always has tomato and onion', () => {
+    expect(verdict('Pico de Gallo', VEGAN)).toBe('yes');
+    expect(verdict('Pico de Gallo', JAIN_STANDARD)).toBe('no');
   });
 });
 

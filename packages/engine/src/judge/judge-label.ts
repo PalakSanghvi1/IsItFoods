@@ -58,7 +58,8 @@ export interface MatchVerdict {
 /**
  * How an ingredient's verdict was reached:
  * - `ingredient`: from its database entries.
- * - `sub_ingredients`: its listed sub-ingredients, plus whatever its entries always contain.
+ * - `sub_ingredients`: its listed sub-ingredients, plus whatever its entries always contain, and
+ *   any entry in its name that the sub-ingredients don't settle (the peppers in "pepper sauce").
  * - `both`: the worst of its entries and its sub-ingredients.
  * - `options`: one of the options in "lard and/or soybean oil".
  * - `unrecognized`: something in it isn't in the database.
@@ -194,9 +195,13 @@ function excludedCategories(
 
 // --- One ingredient ---
 
-/** Parentheticals that only describe their parent, and section headers, aren't ingredients. */
+/**
+ * Parentheticals that only describe their parent aren't ingredients. A section header that names
+ * no ingredient is judged by the items under it.
+ */
 function isIngredient(item: MatchedIngredient): boolean {
-  return item.status !== 'qualifier' && item.status !== 'section';
+  if (item.status === 'section') return item.children.length > 0;
+  return item.status !== 'qualifier';
 }
 
 /** `within`: the ingredient ids of everything this ingredient sits inside. */
@@ -215,12 +220,18 @@ function judgeIngredient(
     ? oneOf(children.map((c) => c.verdict))
     : worstVerdict(children.map((c) => c.verdict));
 
+  // Listed sub-ingredients settle what a composite food may contain ("cheese (milk, cultures,
+  // salt, microbial enzymes)"), and what an unrecognized one is ("leavening (baking soda)"). In
+  // "cayenne pepper sauce (...)" they settle the sauce, but the peppers are judged as usual.
+  const settledBy = (m: MatchVerdict) =>
+    node.status !== 'matched' || context.entries.get(m.ingredientId)?.composite === true;
+
   const result = (verdict: Verdict, basis: VerdictBasis): IngredientVerdict => {
     // Every reason that could explain it, then the ones at its verdict.
     const candidates: Reason[] = [];
     if (basis !== 'options') {
       for (const m of matches) {
-        const reason = entryReason(m, context, basis === 'sub_ingredients');
+        const reason = entryReason(m, context, basis === 'sub_ingredients' && settledBy(m));
         if (reason) candidates.push(reason);
       }
     }
@@ -259,16 +270,14 @@ function judgeIngredient(
 
   if (node.optionsInName) return result(fromChildren, 'options');
 
-  // Listed sub-ingredients settle what a composite food may contain ("cheese (milk, cultures,
-  // salt, microbial enzymes)"), and what an unrecognized one is ("leavening (baking soda)").
-  // What its entries always contain still counts.
+  // What a settled entry always contains still counts.
   const settles =
     fromChildren !== 'incomplete' &&
     listsEverything(node) &&
-    (node.status !== 'matched' ||
-      node.matches.every((m) => context.entries.get(m.ingredientId)?.composite));
+    (matches.length === 0 || matches.some(settledBy));
   if (settles) {
-    return result(worstVerdict([...matches.map(alwaysVerdict), fromChildren]), 'sub_ingredients');
+    const fromEntries = matches.map((m) => (settledBy(m) ? alwaysVerdict(m) : m.verdict));
+    return result(worstVerdict([...fromEntries, fromChildren]), 'sub_ingredients');
   }
   return unrecognized
     ? result(worstVerdict([...own, fromChildren, 'incomplete']), 'unrecognized')

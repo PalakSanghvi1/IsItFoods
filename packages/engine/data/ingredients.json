@@ -547,7 +547,8 @@
         "salted butter",
         "cultured butter",
         "dehydrated butter",
-        "butter powder"
+        "butter powder",
+        "dairy butter"
       ],
       "alwaysContains": ["dairy", "butter"],
       "typicalSourceUs": "Traditionally avoided by strict Jains; ghee is fine",
@@ -659,7 +660,9 @@
         "green onion",
         "green onions",
         "leek",
-        "chive"
+        "chive",
+        "welsh onion",
+        "bunching onion"
       ],
       "alwaysContains": ["anantkay"],
       "commonIn": "Chips, crackers, sauces, soups, frozen meals",
@@ -800,7 +803,11 @@
         "octopus",
         "krill",
         "shellfish",
-        "langostino"
+        "langostino",
+        "ahi",
+        "albacore",
+        "yellowfin",
+        "skipjack"
       ],
       "alwaysContains": ["slaughter"],
       "commonIn": "Dressings, sauces, Asian snacks, fortified foods"
@@ -936,6 +943,7 @@
         "natural colors",
         "natural colour",
         "natural colours",
+        "natural coloring",
         "colored with natural colors",
         "color added",
         "vegetable color"
@@ -2030,7 +2038,9 @@
         "sea moss",
         "algae",
         "microalgae",
-        "algin"
+        "algin",
+        "sea tangle",
+        "seatangle"
       ],
       "alwaysContains": ["plant"]
     },
@@ -2082,7 +2092,8 @@
         "hickory smoke",
         "hickory smoke flavor",
         "mesquite smoke",
-        "mesquite smoke flavor"
+        "mesquite smoke flavor",
+        "wood smoke"
       ],
       "alwaysContains": ["plant"]
     },
@@ -2781,7 +2792,8 @@
         "seitan",
         "couscous",
         "graham",
-        "freekeh"
+        "freekeh",
+        "ultragrain"
       ],
       "alwaysContains": ["plant"]
     },
@@ -2822,7 +2834,7 @@
       "id": "oats",
       "name": "Oats",
       "group": "grains",
-      "aliases": ["oat", "oatmeal"],
+      "aliases": ["oat", "oatmeal", "oat groat"],
       "alwaysContains": ["plant"]
     },
     {
@@ -3282,6 +3294,168 @@
       "typicalSourceUs": "Usually made by fermentation; some, like leucine, can be made from feathers or hair",
       "concern": "Low",
       "howToResolve": "Manufacturer statement; vegan certification"
+    },
+    {
+      "id": "sauce",
+      "name": "Sauce (type not stated)",
+      "group": "flavors_seasonings",
+      "mixture": true,
+      "composite": true,
+      "aliases": ["sauce"],
+      "mayComeFrom": [
+        "plant",
+        "anantkay",
+        "many_seeded",
+        "dairy",
+        "butter",
+        "cultured",
+        "egg",
+        "slaughter",
+        "yeast",
+        "fungi",
+        "fermented",
+        "fermentation_additive",
+        "alcohol"
+      ],
+      "typicalSourceUs": "Usually followed by sub-ingredients. Tomato sauces often have onion and garlic; cream and cheese sauces have dairy",
+      "concern": "High",
+      "howToResolve": "Sub-ingredients on the label; manufacturer statement",
+      "commonIn": "Frozen meals, pasta, condiments"
+    },
+    {
+      "id": "base",
+      "name": "Base or concentrate (type not stated)",
+      "group": "flavors_seasonings",
+      "mixture": true,
+      "composite": true,
+      "aliases": ["base"],
+      "mayComeFrom": [
+        "plant",
+        "anantkay",
+        "many_seeded",
+        "dairy",
+        "butter",
+        "cultured",
+        "egg",
+        "slaughter",
+        "yeast",
+        "fungi",
+        "fermented",
+        "fermentation_additive",
+        "alcohol"
+      ],
+      "typicalSourceUs": "A concentrate such as chicken base or vegetable base; usually followed by sub-ingredients",
+      "concern": "High",
+      "howToResolve": "Type named on the label; sub-ingredients",
+      "commonIn": "Soups, sauces, frozen meals"
+    },
+    {
+      "id": "bread",
+      "name": "Bread & bread crumbs (ingredients not stated)",
+      "group": "grains",
+      "mixture": true,
+      "composite": true,
+      "aliases": [
+        "bread",
+        "bread crumb",
+        "breadcrumb",
+        "panko",
+        "crouton",
+        "pretzel",
+        "bun",
+        "bagel",
+        "pita",
+        "flatbread",
+        "naan",
+        "tortilla"
+      ],
+      "mayComeFrom": [
+        "plant",
+        "yeast",
+        "fermented",
+        "dairy",
+        "butter",
+        "cultured",
+        "egg",
+        "bee",
+        "slaughter",
+        "processing_aid"
+      ],
+      "typicalSourceUs": "Flour, water, yeast and salt; some have milk, butter, eggs or honey, and flour tortillas can have lard",
+      "concern": "Medium",
+      "howToResolve": "Sub-ingredients on the label",
+      "commonIn": "Breaded foods, meatballs, stuffing, snack mixes"
+    },
+    {
+      "id": "filled_pasta",
+      "name": "Filled pasta (filling not stated)",
+      "group": "grains",
+      "mixture": true,
+      "composite": true,
+      "aliases": ["tortellini", "tortelloni", "ravioli", "agnolotti", "cappelletti"],
+      "mayComeFrom": [
+        "plant",
+        "anantkay",
+        "many_seeded",
+        "dairy",
+        "cultured",
+        "egg",
+        "slaughter",
+        "fungi",
+        "yeast",
+        "fermented"
+      ],
+      "typicalSourceUs": "Egg pasta filled with cheese, meat or vegetables",
+      "concern": "High",
+      "howToResolve": "Sub-ingredients on the label",
+      "commonIn": "Frozen meals, soups, refrigerated pasta"
+    },
+    {
+      "id": "refried_beans",
+      "name": "Refried beans (fat not stated)",
+      "group": "nuts_seeds_legumes",
+      "mixture": true,
+      "composite": true,
+      "aliases": ["refried bean"],
+      "mayComeFrom": ["plant", "anantkay", "slaughter"],
+      "typicalSourceUs": "Traditional and many canned refried beans use lard; vegetarian and fat-free ones use oil or none. Often seasoned with onion and garlic",
+      "concern": "High",
+      "howToResolve": "Sub-ingredients on the label; look for lard",
+      "commonIn": "Canned beans, burritos, frozen Mexican meals"
+    },
+    {
+      "id": "pico_de_gallo",
+      "name": "Pico de gallo",
+      "group": "produce",
+      "composite": true,
+      "aliases": ["pico de gallo"],
+      "alwaysContains": ["plant", "many_seeded", "anantkay"],
+      "typicalSourceUs": "Fresh tomato, onion, chili and cilantro",
+      "commonIn": "Burritos, bowls, dips"
+    },
+    {
+      "id": "coating",
+      "name": "Coating (ingredients not stated)",
+      "group": "colors_glazes",
+      "mixture": true,
+      "composite": true,
+      "aliases": ["coating", "confectionery coating", "compound coating"],
+      "mayComeFrom": [
+        "plant",
+        "dairy",
+        "butter",
+        "cultured",
+        "rennet_byproduct",
+        "egg",
+        "slaughter",
+        "insect",
+        "bee",
+        "processing_aid"
+      ],
+      "typicalSourceUs": "Sugar, vegetable fat and milk or yogurt powder; candy coatings can have shellac or beeswax",
+      "concern": "High",
+      "howToResolve": "Sub-ingredients on the label",
+      "commonIn": "Pretzels, bars, candy, snack mixes"
     }
   ]
 }

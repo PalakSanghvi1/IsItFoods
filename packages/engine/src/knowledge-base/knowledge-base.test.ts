@@ -21,13 +21,13 @@ describe('bundled knowledge base', () => {
   it('has the starter contents', () => {
     expect(knowledgeBase.categories).toHaveLength(22);
     expect(knowledgeBase.diets.map((d) => d.id)).toEqual(['vegetarian', 'vegan', 'jain']);
-    expect(knowledgeBase.ingredients).toHaveLength(177);
+    expect(knowledgeBase.ingredients).toHaveLength(184);
     const aliases = new Set(
       knowledgeBase.ingredients.flatMap((i) => i.aliases.map((a) => a.toLowerCase())),
     );
-    expect(aliases.size).toBe(1791);
+    expect(aliases.size).toBe(1828);
     expect(knowledgeBase.qualifiers).toHaveLength(12);
-    expect(knowledgeBase.ingredients.filter((i) => i.composite)).toHaveLength(24);
+    expect(knowledgeBase.ingredients.filter((i) => i.composite)).toHaveLength(31);
     expect(knowledgeBase.ingredients.filter((i) => i.mixture).map((i) => i.id)).toEqual([
       'natural_flavors',
       'spices',
@@ -44,6 +44,12 @@ describe('bundled knowledge base', () => {
       'chili_powder',
       'prepared_mustard',
       'sweet_chocolate',
+      'sauce',
+      'base',
+      'bread',
+      'filled_pasta',
+      'refried_beans',
+      'coating',
     ]);
   });
 });
