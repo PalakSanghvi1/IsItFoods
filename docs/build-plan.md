@@ -167,9 +167,10 @@ The core of the app. It's pure TypeScript with no network or storage access, so 
   - Creates products and ingredient snapshots with source and date.
   - *Done when:* a known US barcode returns its USDA ingredients.
   - *Status:* `npm run usda:import` loaded the October 2026 release into the project: 414,822 US products, each with its USDA ingredient list, written straight into `products` and `ingredient_snapshots` rather than a separate `usda_*` copy, to save space. It skipped 12,778 products sold outside the US, 2,343 without an ingredient list and 1,018 without a valid barcode, and merged 3,040 repeat listings. The database now uses 339 MB of the free plan's 500 MB. Barcode 00664164101852 returns Ozery Bakery's muesli buns with their USDA ingredients. In CI, the sample is imported into a local Supabase twice (the second run changes nothing), and an anonymous user looks products up by barcode through the API.
-- [ ] **3.4 Open Food Facts import** (Claude)
+- [x] **3.4 Open Food Facts import** (Claude)
   - Loads US products from the daily export into separate `off_*` tables, with attribution, using the app's User-Agent string.
   - *Done when:* a barcode missing from USDA but present in Open Food Facts is found.
+  - *Status:* `npm run off:import` loaded the 2026-11-01 export into `off_products`. That's 101,343 US products that USDA lacks, each with an ingredient list the engine can mostly read. It skipped 298,601 we already have from USDA, and 14,107 lists the engine can't read, mostly in other languages. Only the products USDA lacks are imported, to fit the free plan: the database now uses 381 MB of 500 MB, 42 MB of it this table. Barcode 00000000724807 returns Trader Joe's Organic Fat Free Cottage Cheese, which USDA doesn't have. In CI, nine real Open Food Facts rows are imported twice (the second run changes nothing), and an anonymous user finds the four that qualify.
 - [ ] **3.5 Barcode lookup function** (Claude)
   - Barcode in. Out: the product, the latest ingredient snapshot, its source and date, and whether to suggest "Check the label".
   - *Done when:* a request for a real barcode returns that.
