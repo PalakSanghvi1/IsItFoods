@@ -52,7 +52,7 @@ If we have no ingredients from any source, the app says "We don't have this prod
 | # | Source | Cost | How we use it |
 |---|---|---|---|
 | 1 | Our own database (the cache) | Free | Checked first |
-| 2 | USDA FoodData Central, Branded Foods | Free, public domain (CC0) | Import the full download (updated twice a year, April and October) and refresh from the API (updated monthly). The API searches by keyword, not barcode, and allows 1,000 requests per hour per key. |
+| 2 | USDA FoodData Central, Branded Foods | Free, public domain (CC0) | Import the full download (updated twice a year, April and October) with `npm run usda:import`. The API searches by keyword, not barcode, and allows 1,000 requests per hour per key, so lookups use our imported copy. |
 | 3 | Open Food Facts | Free (ODbL license) | Import the daily exports into separate tables, with attribution. The API allows 15 product reads per minute per IP. Its share-alike license applies if we publish a combined database. |
 | 4 | Paid API (FatSecret, Spoonacular, Nutritionix, Edamam) | Free tiers up to hundreds of dollars a month | Only if we find coverage gaps |
 | 5 | The shopper's label photo | ~$0.60 per 1,000 labels on Haiku (estimate) | Whenever the data is missing, old, or the shopper asks |
@@ -142,15 +142,16 @@ The migrations are in `supabase/migrations`, and `supabase/tests` checks who can
 | `qualifiers`, `descriptors` | The words the matcher reads: qualifiers that settle a source, and descriptors that don't change it |
 | `diets`, `diet_settings` | Diet definitions and their settings. Each diet lists its presets, and each setting has its default for every preset. |
 | `manufacturers`, `brands`, `product_lines` | The ownership hierarchy that rule scopes use |
-| `products` | Barcode, name, brand, product line, size, market. Barcodes are stored as zero-padded GTIN-14, so a 12-digit UPC and a 13-digit EAN for the same product match. |
-| `ingredient_snapshots` | Per product: source, the date the data is from, raw text, parsed list, text fingerprint, photo path. The newest is the product's current list. |
+| `products` | Barcode, name, brand and brand owner as the source printed them, brand and product line rows (once matched), size, market. Barcodes are stored as zero-padded GTIN-14 by the engine's `normalizeBarcode`, which the app uses on scans too, so a UPC-A, the 13-digit form iOS reports it as, an EAN-13 and a UPC-E all find the same product. |
+| `ingredient_snapshots` | Per product: source, the source's own id (like USDA's FDC id), the date the data is from, raw text, parsed list, text fingerprint, photo path. The newest is the product's current list. Imports keep one list per product and source, updated in place; label photos keep their history. Imported lists aren't stored parsed, because the engine parses on demand and the parsed form would take about three times the space. |
 | `rules` | Scope and scope id, market, ingredient and optional parent ingredient (`within`), confirmed categories, evidence kind and date, a link to the evidence, status, verified by and when. Only active rules count. |
 | `rule_labels` | The labels each rule was checked against: barcode and text fingerprint |
 | `evidence` | Kind (set by an admin on review), file, link, note, evidence date, AI summary, submitter |
 | `submissions` | Claim, product, requested scope, evidence, stricter or safer, status, submitter, reviewer, decision notes |
 | `scans` | User (each install, until accounts exist), product, snapshot used, time. Used for history and for "this verdict changed" alerts later. |
 | `ai_limits`, `ai_usage` | Per-shopper limits on the AI features, and each shopper's uses in the last day. Only `use_ai_quota` writes the usage. |
-| `off_*`, `usda_*` | Imported source data, kept separate from our own data (steps 3.3 and 3.4) |
+
+Imports write straight into `products` and `ingredient_snapshots`, rather than into separate copies of each source, so each list is stored once. That keeps USDA's roughly 430,000 products within the free plan's 500 MB.
 
 The ingredient database tables mirror the JSON in `packages/engine/data`, which stays the source of truth. A sync script will load them after the engine's validator has checked the JSON.
 

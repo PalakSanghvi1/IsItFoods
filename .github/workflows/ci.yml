@@ -66,3 +66,15 @@ jobs:
         run: |
           npx supabase status -o env > "$RUNNER_TEMP/supabase.env"
           npx tsx --env-file="$RUNNER_TEMP/supabase.env" scripts/check-ai-limits.ts
+
+      # The second import must change nothing.
+      - name: Import the USDA sample twice
+        run: |
+          npx tsx --env-file="$RUNNER_TEMP/supabase.env" scripts/usda-import.ts data/usda-sample.json
+          npx tsx --env-file="$RUNNER_TEMP/supabase.env" scripts/usda-import.ts data/usda-sample.json \
+            | tee "$RUNNER_TEMP/second-import.txt"
+          grep -q "Products: 0 added or changed. Ingredient lists: 0 added or changed" \
+            "$RUNNER_TEMP/second-import.txt"
+
+      - name: Check that a known barcode returns its USDA ingredients
+        run: npx tsx --env-file="$RUNNER_TEMP/supabase.env" scripts/check-product-lookup.ts
