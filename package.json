@@ -21,19 +21,24 @@
     "coverage:ingredients": "tsx scripts/ingredient-coverage.ts data/usda-sample.json data/ingredient-coverage.csv",
     "verdict": "tsx scripts/verdict.ts",
     "db:push": "tsx --env-file=.env scripts/db-push.ts",
-    "db:test": "supabase test db"
+    "db:test": "supabase test db",
+    "usda:import": "tsx --env-file=.env scripts/usda-import.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/node": "^24.19.2",
+    "@types/pg": "8.23.1",
+    "@types/yauzl": "3.4.0",
     "eslint": "^10.13.0",
     "eslint-config-prettier": "^10.1.8",
     "globals": "^17.13.0",
+    "pg": "8.23.1",
     "prettier": "^3.9.10",
     "supabase": "2.121.0",
     "tsx": "^4.23.15",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.72.1",
-    "vitest": "^5.0.5"
+    "vitest": "^5.0.5",
+    "yauzl": "3.4.0"
   }
 }

@@ -162,10 +162,11 @@ The core of the app. It's pure TypeScript with no network or storage access, so 
   - Per-user limits on the AI-backed functions.
   - *Done when:* exceeding a limit returns a clear error.
   - *Status:* anonymous sign-ins are on in the project. `use_ai_quota` enforces hourly and daily limits per shopper and feature, and every AI function will call it before calling Claude (step 3.6 is the first). In CI, `scripts/check-ai-limits.ts` signs in anonymously against a local Supabase and goes over a limit: it gets HTTP 429 with a message like "You've reached the limit of 20 label reads an hour. Try again in 12 minutes." Database tests cover the hourly and daily limits, separate counts per shopper, clearing old uses, and that shoppers can't touch the usage records.
-- [ ] **3.3 USDA import** (Claude)
-  - Downloads the Branded Foods bulk file and loads barcode, brand, name and ingredient text into `usda_*` tables.
+- [x] **3.3 USDA import** (Claude)
+  - Downloads the Branded Foods bulk file and loads barcode, brand, name and ingredient text.
   - Creates products and ingredient snapshots with source and date.
   - *Done when:* a known US barcode returns its USDA ingredients.
+  - *Status:* `npm run usda:import` loaded the October 2026 release into the project: 414,822 US products, each with its USDA ingredient list, written straight into `products` and `ingredient_snapshots` rather than a separate `usda_*` copy, to save space. It skipped 12,778 products sold outside the US, 2,343 without an ingredient list and 1,018 without a valid barcode, and merged 3,040 repeat listings. The database now uses 339 MB of the free plan's 500 MB. Barcode 00664164101852 returns Ozery Bakery's muesli buns with their USDA ingredients. In CI, the sample is imported into a local Supabase twice (the second run changes nothing), and an anonymous user looks products up by barcode through the API.
 - [ ] **3.4 Open Food Facts import** (Claude)
   - Loads US products from the daily export into separate `off_*` tables, with attribution, using the app's User-Agent string.
   - *Done when:* a barcode missing from USDA but present in Open Food Facts is found.
