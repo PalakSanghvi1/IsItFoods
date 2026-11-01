@@ -151,7 +151,7 @@ The migrations are in `supabase/migrations`, and `supabase/tests` checks who can
 | `scans` | User (each install, until accounts exist), product, snapshot used, time. Used for history and for "this verdict changed" alerts later. |
 | `ai_limits`, `ai_usage` | Per-shopper limits on the AI features, and each shopper's uses in the last day. Only `use_ai_quota` writes the usage. |
 
-Imports write straight into `products` and `ingredient_snapshots`, rather than into separate copies of each source, so each list is stored once. That keeps USDA's roughly 430,000 products within the free plan's 500 MB.
+Imports write straight into `products` and `ingredient_snapshots`, rather than into separate copies of each source, so each list is stored once. USDA's 414,822 US products take 339 MB of the free plan's 500 MB, most of it the ingredient text and the indexes that make barcode lookups fast. Open Food Facts (step 3.4) won't fit alongside it in full, so that step means importing only the products USDA lacks, or moving to the Pro plan.
 
 The ingredient database tables mirror the JSON in `packages/engine/data`, which stays the source of truth. A sync script will load them after the engine's validator has checked the JSON.
 
