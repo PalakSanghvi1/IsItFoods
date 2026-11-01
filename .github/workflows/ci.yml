@@ -76,5 +76,13 @@ jobs:
           grep -q "Products: 0 added or changed. Ingredient lists: 0 added or changed" \
             "$RUNNER_TEMP/second-import.txt"
 
-      - name: Check that a known barcode returns its USDA ingredients
+      # The second import must change nothing.
+      - name: Import the Open Food Facts sample twice
+        run: |
+          npx tsx --env-file="$RUNNER_TEMP/supabase.env" scripts/off-import.ts data/off-sample.tsv
+          npx tsx --env-file="$RUNNER_TEMP/supabase.env" scripts/off-import.ts data/off-sample.tsv \
+            | tee "$RUNNER_TEMP/second-off-import.txt"
+          grep -q "Written: 0 added or changed, 0 removed" "$RUNNER_TEMP/second-off-import.txt"
+
+      - name: Check that barcodes return their USDA or Open Food Facts ingredients
         run: npx tsx --env-file="$RUNNER_TEMP/supabase.env" scripts/check-product-lookup.ts

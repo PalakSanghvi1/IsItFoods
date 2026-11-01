@@ -19,7 +19,7 @@ import { closeSync, createReadStream, openSync, readFileSync, readSync } from 'n
 import process from 'node:process';
 import type { Readable } from 'node:stream';
 import { checkDigit, labelFingerprint, normalizeBarcode } from '@isitfoods/engine';
-import pg from 'pg';
+import { databaseClient } from './database';
 import yauzl from 'yauzl';
 
 const BATCH = 1000;
@@ -92,7 +92,7 @@ console.log(
 // --- Writing ---
 
 if (dryRun) process.exit(0);
-const client = new pg.Client(connection());
+const client = databaseClient();
 await client.connect();
 let productsWritten = 0;
 let listsWritten = 0;
@@ -246,31 +246,6 @@ function isoDate(raw: string | undefined): string | undefined {
   const us = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(raw.trim());
   if (us) return `${us[3]}-${us[1]!.padStart(2, '0')}-${us[2]!.padStart(2, '0')}`;
   return undefined;
-}
-
-/**
- * DATABASE_URL or DB_URL, or else the linked project's pooler with the password from .env. The
- * hosted connection is encrypted, but its certificate isn't checked, because Supabase signs it
- * with its own certificate authority.
- */
-function connection(): pg.ClientConfig {
-  const local = process.env.DATABASE_URL ?? process.env.DB_URL;
-  if (local) {
-    const url = new URL(local);
-    const isLocal = ['127.0.0.1', 'localhost'].includes(url.hostname);
-    return { connectionString: local, ssl: isLocal ? false : { rejectUnauthorized: false } };
-  }
-  const password = process.env.SUPABASE_DB_PASSWORD;
-  if (!password) throw new Error('Add SUPABASE_DB_PASSWORD to .env, or set DATABASE_URL.');
-  let pooler: string;
-  try {
-    pooler = readFileSync('supabase/.temp/pooler-url', 'utf8').trim();
-  } catch {
-    throw new Error('Link the project first: npx supabase link --project-ref <ref>');
-  }
-  const url = new URL(pooler);
-  url.password = password;
-  return { connectionString: url.toString(), ssl: { rejectUnauthorized: false } };
 }
 
 /** Adds new products, and updates names and brands that changed. Returns how many it wrote. */

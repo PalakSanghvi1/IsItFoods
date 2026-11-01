@@ -53,7 +53,7 @@ If we have no ingredients from any source, the app says "We don't have this prod
 |---|---|---|---|
 | 1 | Our own database (the cache) | Free | Checked first |
 | 2 | USDA FoodData Central, Branded Foods | Free, public domain (CC0) | Import the full download (updated twice a year, April and October) with `npm run usda:import`. The API searches by keyword, not barcode, and allows 1,000 requests per hour per key, so lookups use our imported copy. |
-| 3 | Open Food Facts | Free (ODbL license) | Import the daily exports into separate tables, with attribution. The API allows 15 product reads per minute per IP. Its share-alike license applies if we publish a combined database. |
+| 3 | Open Food Facts | Free (ODbL license) | Import the US products USDA lacks from the nightly export into their own table, `off_products`, with `npm run off:import`. Keeping them apart limits the license's share-alike to their data. The API is meant for one call per real scan and allows 15 product reads per minute per IP, so bulk use goes through the export. |
 | 4 | Paid API (FatSecret, Spoonacular, Nutritionix, Edamam) | Free tiers up to hundreds of dollars a month | Only if we find coverage gaps |
 | 5 | The shopper's label photo | ~$0.60 per 1,000 labels on Haiku (estimate) | Whenever the data is missing, old, or the shopper asks |
 
@@ -150,8 +150,11 @@ The migrations are in `supabase/migrations`, and `supabase/tests` checks who can
 | `submissions` | Claim, product, requested scope, evidence, stricter or safer, status, submitter, reviewer, decision notes |
 | `scans` | User (each install, until accounts exist), product, snapshot used, time. Used for history and for "this verdict changed" alerts later. |
 | `ai_limits`, `ai_usage` | Per-shopper limits on the AI features, and each shopper's uses in the last day. Only `use_ai_quota` writes the usage. |
+| `off_products` | US products from Open Food Facts that `products` lacks: barcode, Open Food Facts' own code, name, brands, ingredient list and its fingerprint, and when it was last edited there. Kept apart from our own data because of its license. |
 
-Imports write straight into `products` and `ingredient_snapshots`, rather than into separate copies of each source, so each list is stored once. USDA's 414,822 US products take 339 MB of the free plan's 500 MB, most of it the ingredient text and the indexes that make barcode lookups fast. Open Food Facts (step 3.4) won't fit alongside it in full, so that step means importing only the products USDA lacks, or moving to the Pro plan.
+Imports write straight into `products` and `ingredient_snapshots`, rather than into separate copies of each source, so each list is stored once. USDA's 414,822 US products take 339 MB of the free plan's 500 MB, most of it the ingredient text and the indexes that make barcode lookups fast. Open Food Facts wouldn't fit alongside it in full, so only the US products USDA lacks are imported, and only those whose ingredient list the engine can mostly read: 101,343 products in 42 MB, bringing the database to 381 MB.
+
+**Crediting Open Food Facts.** Its license requires credit wherever its data is used publicly. Every result that comes from `off_products` shows "Contains data from Open Food Facts, available under the Open Database License", with links to Open Food Facts and the license, and so does the About screen.
 
 The ingredient database tables mirror the JSON in `packages/engine/data`, which stays the source of truth. A sync script will load them after the engine's validator has checked the JSON.
 

@@ -32,7 +32,7 @@ An iOS app (React Native + Expo) that checks packaged foods against vegetarian, 
 - `packages/engine/`: the rules engine (`@isitfoods/engine`). Its TypeScript source is used directly, with no build step. `data/` holds the ingredient database, `src/knowledge-base/` loads and validates it, `src/parser/` turns label text into an ingredient tree, `src/matcher/` finds each ingredient in the database, `src/rules/` picks the verified brand and product rules that cover a product, and `src/judge/` decides the verdict for each diet.
 - `docs/`: specs
 - `data/`: generated data, plus two hand-checked sets: `label-review/` (the real labels whose verdicts the owner confirmed in step 1.8) and `label-test/` (the owner's label photos with their checked ingredient lists, from step 0.4)
-- `scripts/`: tools that generate data, `db-push.ts` for applying migrations, `usda-import.ts` for loading USDA data, and checks that CI runs against a local Supabase (`check-*.ts`)
+- `scripts/`: tools that generate data, `db-push.ts` for applying migrations, `usda-import.ts` and `off-import.ts` for loading product data (sharing `database.ts`), and checks that CI runs against a local Supabase (`check-*.ts`)
 - `supabase/`: the backend. `migrations/` holds the database schema, `tests/` checks who can read and write what (pgTAP), and `config.toml` configures the Supabase CLI. The hosted project is linked by its ref; the link itself stays local in `supabase/.temp/`.
 
 Planned: `apps/mobile`, `apps/admin`.
@@ -47,6 +47,7 @@ Run these from the repo root:
 - `npm run build:ingredients`: regenerate `data/ingredients-starter.csv` from the JSON in `packages/engine/data`
 - `npm run usda:sample`: pull a random sample of US labels from USDA FoodData Central into `data/usda-sample.json` (needs `USDA_FDC_API_KEY` in `.env`)
 - `npm run usda:import -- <Branded Foods JSON zip>`: load USDA's Branded Foods download into the linked Supabase project, after each release (April and October). Add `--dry-run` to read and count without writing; `data/usda-sample.json` works as a small test file.
+- `npm run off:import -- <en.openfoodfacts.org.products.csv.gz>`: load the US products USDA lacks from Open Food Facts' nightly export into `off_products`. Run it after the USDA import. Add `--dry-run` to count without writing; `data/off-sample.tsv` works as a small test file.
 - `npm run verdict -- "ingredient list" [--diet jain-standard] [--set <setting>=off] [--all] [--json]`: check a label from the terminal and print the verdict and reasons for each diet
 - `npm run coverage:ingredients`: run the sample through the parser and matcher, and rank what's still unrecognized in `data/ingredient-coverage.csv`. Rerun it after changing ingredient data or the matcher.
 - `npx supabase migration new <name>`: start a new migration in `supabase/migrations`

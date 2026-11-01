@@ -1,0 +1,198 @@
+// Loads US products from Open Food Facts that USDA lacks into off_products: the barcode, name,
+// brands and ingredient list. Run it after the USDA import, from the nightly CSV export.
+//
+// Usage:
+//   npm run off:import -- <en.openfoodfacts.org.products.csv.gz>
+//   npm run off:import -- data/off-sample.tsv            (nine real rows, for testing)
+//   npm run off:import -- <file> --dry-run               (read and count, without writing)
+//
+// Download the export from https://static.openfoodfacts.org/data/en.openfoodfacts.org.products.csv.gz
+// with a User-Agent that names the app, as Open Food Facts asks. Its data is under the Open
+// Database License, so it stays in its own table and the app credits it wherever it appears.
+//
+// What it keeps: products sold in the US, with an ingredient list and a valid barcode (stored as
+// normalizeBarcode() gives it), that aren't already in products, and whose list the engine can
+// mostly read (at least half the ingredients recognized), which leaves out lists in other
+// languages. When a barcode appears twice, the most recently edited product wins. Running it
+// again updates what changed and removes products that no longer qualify, such as ones USDA has
+// since added. It writes to the same database as `npm run usda:import`.
+import { createReadStream } from 'node:fs';
+import process from 'node:process';
+import { createInterface } from 'node:readline';
+import { createGunzip } from 'node:zlib';
+import {
+  labelFingerprint,
+  matchLabel,
+  normalizeBarcode,
+  parseLabel,
+  type MatchedIngredient,
+} from '@isitfoods/engine';
+import { databaseClient } from './database';
+
+const BATCH = 1000;
+/** The share of a list's ingredients the engine must recognize. */
+const READABLE = 0.5;
+
+interface OffProduct {
+  barcode: string;
+  code: string;
+  name: string | null;
+  brands: string | null;
+  ingredients: string;
+  lastModified: string;
+}
+
+const path = process.argv.slice(2).find((a) => !a.startsWith('--'));
+const dryRun = process.argv.includes('--dry-run');
+if (!path) {
+  console.error('Usage: npm run off:import -- <products CSV export, or data/off-sample.tsv>');
+  process.exit(1);
+}
+
+const client = databaseClient();
+await client.connect();
+try {
+  // Barcodes we already have, from USDA or a label photo.
+  const known = new Set(
+    (await client.query<{ barcode: string }>('select barcode from public.products')).rows.map(
+      (r) => r.barcode,
+    ),
+  );
+
+  // --- Reading ---
+
+  const skipped = { notUs: 0, noIngredients: 0, noBarcode: 0, known: 0, unreadable: 0, noDate: 0 };
+  let read = 0;
+  let duplicates = 0;
+  const products = new Map<string, OffProduct>();
+
+  const input = createReadStream(path);
+  const lines = createInterface({
+    input: path.endsWith('.gz') ? input.pipe(createGunzip()) : input,
+    crlfDelay: Infinity,
+  });
+  let column: Map<string, number> | undefined;
+  for await (const line of lines) {
+    if (!column) {
+      column = new Map(line.split('\t').map((name, i) => [name, i]));
+      continue;
+    }
+    read++;
+    if (read % 1_000_000 === 0) console.log(`Read ${read.toLocaleString()} products...`);
+    const fields = line.split('\t');
+    const field = (name: string) => fields[column!.get(name) ?? -1]?.trim() ?? '';
+    const product = toProduct(field);
+    if (!product) continue;
+    const seen = products.get(product.barcode);
+    if (seen) {
+      duplicates++;
+      if (product.lastModified < seen.lastModified) continue;
+    }
+    products.set(product.barcode, product);
+  }
+
+  console.log(`Read ${read.toLocaleString()} Open Food Facts products.`);
+  console.log(
+    `Skipped ${skipped.notUs.toLocaleString()} not sold in the US, ` +
+      `${skipped.noIngredients.toLocaleString()} without ingredients, ` +
+      `${skipped.noBarcode.toLocaleString()} without a valid barcode, ` +
+      `${skipped.known.toLocaleString()} we already have, ` +
+      `${skipped.unreadable.toLocaleString()} whose list the engine can't read, and ` +
+      `${skipped.noDate.toLocaleString()} without a date.`,
+  );
+  console.log(
+    `${products.size.toLocaleString()} products to keep (${duplicates.toLocaleString()} repeat listings merged).`,
+  );
+
+  // --- Writing ---
+
+  if (!dryRun) {
+    const all = [...products.values()];
+    await client.query('create temporary table seen (barcode text primary key)');
+    let written = 0;
+    for (let i = 0; i < all.length; i += BATCH) {
+      const batch = all.slice(i, i + BATCH);
+      written += await write(batch);
+      await client.query('insert into seen select unnest($1::text[])', [
+        batch.map((p) => p.barcode),
+      ]);
+    }
+    // Products that no longer qualify, such as ones USDA has since added.
+    const removed = await client.query(
+      'delete from public.off_products o where not exists (select 1 from seen s where s.barcode = o.barcode)',
+    );
+    console.log(
+      `Written: ${written.toLocaleString()} added or changed, ` +
+        `${(removed.rowCount ?? 0).toLocaleString()} removed, ` +
+        `${(all.length - written).toLocaleString()} unchanged.`,
+    );
+  }
+
+  function toProduct(field: (name: string) => string): OffProduct | undefined {
+    const barcode = normalizeBarcode(field('code'));
+    const ingredients = field('ingredients_text').replace(/\s+/g, ' ');
+    const seconds = Number(field('last_modified_t'));
+    if (!field('countries_tags').split(',').includes('en:united-states')) skipped.notUs++;
+    else if (!ingredients) skipped.noIngredients++;
+    else if (!barcode) skipped.noBarcode++;
+    else if (known.has(barcode)) skipped.known++;
+    else if (!(seconds > 0)) skipped.noDate++;
+    else if (readableShare(ingredients) < READABLE) skipped.unreadable++;
+    else {
+      return {
+        barcode,
+        code: field('code'),
+        name: field('product_name') || null,
+        brands: field('brands') || null,
+        ingredients,
+        lastModified: new Date(seconds * 1000).toISOString(),
+      };
+    }
+    return undefined;
+  }
+} finally {
+  await client.end();
+}
+
+/** The share of the list's ingredients the engine recognizes, counting those with nothing under them. */
+function readableShare(text: string): number {
+  const statuses: string[] = [];
+  const walk = (items: MatchedIngredient[]) => {
+    for (const item of items) {
+      if (item.children.length > 0) walk(item.children);
+      else if (item.status !== 'qualifier' && item.status !== 'section') statuses.push(item.status);
+    }
+  };
+  walk(matchLabel(parseLabel(text)).ingredients);
+  return statuses.length === 0
+    ? 0
+    : statuses.filter((s) => s === 'matched').length / statuses.length;
+}
+
+/** Adds new products, and updates ones Open Food Facts changed. Returns how many it wrote. */
+async function write(batch: OffProduct[]): Promise<number> {
+  const result = await client.query(
+    `insert into public.off_products
+       (barcode, code, name, brands, ingredients_text, fingerprint, last_modified)
+     select * from unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::text[],
+       $7::timestamptz[])
+     on conflict (barcode) do update
+       set code = excluded.code, name = excluded.name, brands = excluded.brands,
+           ingredients_text = excluded.ingredients_text, fingerprint = excluded.fingerprint,
+           last_modified = excluded.last_modified, imported_at = now()
+       where (off_products.code, off_products.name, off_products.brands,
+              off_products.ingredients_text, off_products.last_modified)
+         is distinct from (excluded.code, excluded.name, excluded.brands,
+              excluded.ingredients_text, excluded.last_modified)`,
+    [
+      batch.map((p) => p.barcode),
+      batch.map((p) => p.code),
+      batch.map((p) => p.name),
+      batch.map((p) => p.brands),
+      batch.map((p) => p.ingredients),
+      batch.map((p) => labelFingerprint(p.ingredients)),
+      batch.map((p) => p.lastModified),
+    ],
+  );
+  return result.rowCount ?? 0;
+}

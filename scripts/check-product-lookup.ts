@@ -1,6 +1,7 @@
-// Checks, through the real API of a local Supabase, that a known US barcode returns its USDA
-// ingredients, after `scripts/usda-import.ts` has loaded data/usda-sample.json. It signs in
-// anonymously, as every install will. CI runs it.
+// Checks, through the real API of a local Supabase, that known US barcodes return their USDA or
+// Open Food Facts ingredients, after `scripts/usda-import.ts` and `scripts/off-import.ts` have
+// loaded data/usda-sample.json and data/off-sample.tsv. It signs in anonymously, as every
+// install will. CI runs it.
 //
 // Usage:
 //   npx supabase status -o env > supabase.env
@@ -87,6 +88,38 @@ const count = await fetch(`${api}/rest/v1/products?select=barcode`, {
 });
 const total = Number(count.headers.get('content-range')?.split('/')[1]);
 check(total === 4824, 'all 4,824 sample products with a valid barcode are there', total);
+
+// Open Food Facts, after `scripts/off-import.ts` has loaded data/off-sample.tsv: nine real rows,
+// one or more per case. Contains data from Open Food Facts, available under the ODbL.
+async function inOpenFoodFacts(code: string): Promise<{ name: string }[]> {
+  const res = await fetch(
+    `${api}/rest/v1/off_products?barcode=eq.${normalizeBarcode(code) ?? code}&select=name`,
+    { headers },
+  );
+  return (await res.json()) as { name: string }[];
+}
+for (const [code, name] of [
+  ['0000111301201', 'Canola Harvest'],
+  ['0000111301263', 'Canola harvest'],
+  ['0000127534587', 'Lithuanian Rye Bread'],
+  ['0000159487776', 'Magic Stars Chocolates'],
+]) {
+  const found = await inOpenFoodFacts(code!);
+  check(
+    found.length === 1 && found[0]!.name.startsWith(name!),
+    `${name}, which USDA lacks, is found in Open Food Facts`,
+    found,
+  );
+}
+for (const [code, why] of [
+  ['0000236598784', 'is already in products, from USDA'],
+  ['0013409351505', 'has its ingredients in Norwegian'],
+  ['0000101209159', "isn't sold in the US"],
+  ['0000790310044', 'has no ingredient list'],
+]) {
+  const found = await inOpenFoodFacts(code!);
+  check(found.length === 0, `a product that ${why} isn't imported`, found);
+}
 
 if (failures > 0) {
   console.error(`\n${failures} check(s) failed.`);
