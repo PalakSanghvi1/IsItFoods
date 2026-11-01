@@ -171,9 +171,10 @@ The core of the app. It's pure TypeScript with no network or storage access, so 
   - Loads US products from the daily export into separate `off_*` tables, with attribution, using the app's User-Agent string.
   - *Done when:* a barcode missing from USDA but present in Open Food Facts is found.
   - *Status:* `npm run off:import` loaded the 2026-11-01 export into `off_products`. That's 101,343 US products that USDA lacks, each with an ingredient list the engine can mostly read. It skipped 298,601 we already have from USDA, and 14,107 lists the engine can't read, mostly in other languages. Only the products USDA lacks are imported, to fit the free plan: the database now uses 381 MB of 500 MB, 42 MB of it this table. Barcode 00000000724807 returns Trader Joe's Organic Fat Free Cottage Cheese, which USDA doesn't have. In CI, nine real Open Food Facts rows are imported twice (the second run changes nothing), and an anonymous user finds the four that qualify.
-- [ ] **3.5 Barcode lookup function** (Claude)
+- [x] **3.5 Barcode lookup function** (Claude)
   - Barcode in. Out: the product, the latest ingredient snapshot, its source and date, and whether to suggest "Check the label".
   - *Done when:* a request for a real barcode returns that.
+  - *Status:* `lookup_product(barcode)` is a database function the app calls through the API, after turning the scan into the stored form with `normalizeBarcode`. It checks `products`, then `off_products`. On the project, `00016000200067` returns Frosted Lemon Cheerios with its USDA list from May 2025 and "check the label" (from a database, and old). `00000000724807` returns Trader Joe's cottage cheese from Open Food Facts, with its credit. An unknown barcode returns "not found" and suggests photographing the label. Each call takes 100–200 ms from a home connection. Testing it showed that USDA's placeholder all-zeros barcode had been imported for one product: `normalizeBarcode` now rejects all zeros, and that product was removed, leaving 414,821.
 - [ ] **3.6 Label-reading function** (Claude)
   - Photo upload and on-device OCR text in. Calls Claude with the frozen prompt and checks the result against the OCR text, falling back to Sonnet if the check fails.
   - Stores a new snapshot, and flags rules verified against older label text.

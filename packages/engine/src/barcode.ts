@@ -2,10 +2,12 @@
  * Barcodes are stored and looked up as zero-padded GTIN-14s, so the same product matches however
  * its barcode was printed or scanned: a 12-digit UPC-A, the 13-digit form iOS reports it as, an
  * EAN-13, or a GTIN-14. A UPC-E, the short code on small packages, is expanded to its UPC-A
- * first, because that's the form product databases list.
+ * first, because that's the form product databases list. All zeros, a placeholder some product
+ * data uses, passes the check-digit math but is never a real barcode.
  */
 export function normalizeBarcode(raw: string): string | undefined {
   const digits = raw.replace(/\D/g, '');
+  if (/^0*$/.test(digits)) return undefined;
   if (digits.length === 8 && /^[01]/.test(digits)) {
     const upcA = expandUpcE(digits);
     if (isValid(upcA)) return upcA.padStart(14, '0');
