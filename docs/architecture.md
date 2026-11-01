@@ -47,6 +47,15 @@ A shopper scans a packaged food, and the app says whether it fits their diet: ve
 
 If we have no ingredients from any source, the app says "We don't have this product's ingredients yet." Then it offers the label photo, which is the only way to get a verdict in that case.
 
+**The barcode lookup** is the database function `lookup_product(barcode)`, which signed-in users call through the API. The app first turns the scanned barcode into the stored 14-digit form with the engine's `normalizeBarcode`. The function looks in `products` first (USDA data and label photos), then in `off_products` (Open Food Facts). It returns:
+
+- the product: name, brand, and the brand, product line and manufacturer ids that rule scopes use
+- the newest ingredient list, with its source and date; a newer label photo beats older USDA data
+- `check_label` and the reasons for it: `missing` (no list), `database` (from USDA or Open Food Facts), or `old` (more than about six months old)
+- the Open Food Facts credit and links, when the result comes from there
+
+The app then runs the list through the engine on the phone. The rules that can settle it come with the published ingredient database (step 3.7).
+
 ### Where ingredients come from, in order
 
 | # | Source | Cost | How we use it |

@@ -58,8 +58,8 @@ begin
   if list_source is null then
     reasons := array['missing'];
   else
-    if list_source in ('usda', 'open_food_facts') then reasons := reasons || 'database'; end if;
-    if list_date < current_date - interval '6 months' then reasons := reasons || 'old'; end if;
+    if list_source in ('usda', 'open_food_facts') then reasons := array_append(reasons, 'database'); end if;
+    if list_date < current_date - interval '6 months' then reasons := array_append(reasons, 'old'); end if;
   end if;
 
   return jsonb_build_object(
