@@ -4,7 +4,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(25);
+select plan(26);
 
 -- Two anonymous shoppers, and a little data, set up as the database owner.
 
@@ -92,11 +92,10 @@ select throws_ok(
     values ('00000000-0000-0000-0000-00000000000b', '10000000-0000-0000-0000-000000000001')$$,
   '42501', null, 'a shopper can''t record a scan for someone else');
 select is((select count(*) from public.scans), 1::bigint, 'a shopper sees only their own scans');
-select is(
-  (with deleted as (
-     delete from public.scans where user_id = '00000000-0000-0000-0000-00000000000b' returning 1
-   ) select count(*) from deleted),
-  0::bigint, 'a shopper can''t delete someone else''s scans');
+-- Row-level security hides shopper B's scan, so this deletes nothing; shopper B checks below.
+select lives_ok(
+  $$delete from public.scans where user_id = '00000000-0000-0000-0000-00000000000b'$$,
+  'a shopper''s delete runs without touching someone else''s scans');
 
 select lives_ok(
   $$insert into public.evidence (note) values ('Email from the maker')$$,
@@ -125,6 +124,8 @@ set local request.jwt.claims to
 
 select is((select count(*) from public.submissions), 0::bigint,
   'a shopper can''t see someone else''s claims');
+select is((select count(*) from public.scans), 1::bigint,
+  'a shopper''s scan survives someone else''s delete');
 
 reset role;
 
