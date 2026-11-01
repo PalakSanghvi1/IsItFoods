@@ -119,7 +119,14 @@ The full rules are in [diet-definitions.md](diet-definitions.md). In short:
 ## Accounts, security, and abuse
 
 - **The Claude API key lives only on the server.** Every AI call goes through an Edge Function.
-- **Anonymous sign-in.** Supabase signs in each install anonymously, which gives us per-device rate limits now. The anonymous account can be upgraded to a real one later without losing anything.
+- **Anonymous sign-in.** Supabase signs in each install anonymously, which gives us per-device rate limits now. The anonymous account can be upgraded to a real one later without losing anything. Supabase limits how many anonymous accounts one IP address can create (30 an hour by default).
+- **Limits on the AI features.** Each shopper can use each feature that calls Claude only so often. Every Edge Function that calls Claude first calls `use_ai_quota` as the signed-in shopper, which records the use or refuses it. A refusal comes back as HTTP 429 with a message the app can show as it is ("You've reached the limit of 20 label reads an hour. Try again in 12 minutes.") and the wait in seconds. The limits are rows in `ai_limits`, so changing one needs no deploy:
+
+  | Feature | Per hour | Per day |
+  |---|---|---|
+  | Reading a label photo | 20 | 100 |
+  | Reading a package photo | 20 | 100 |
+  | Checking a submitted claim | 10 | 30 |
 - **Apple App Attest** blocks fake clients calling the backend.
 - **Settings and personal overrides live on the device** and will sync once accounts exist.
 
@@ -142,6 +149,7 @@ The migrations are in `supabase/migrations`, and `supabase/tests` checks who can
 | `evidence` | Kind (set by an admin on review), file, link, note, evidence date, AI summary, submitter |
 | `submissions` | Claim, product, requested scope, evidence, stricter or safer, status, submitter, reviewer, decision notes |
 | `scans` | User (each install, until accounts exist), product, snapshot used, time. Used for history and for "this verdict changed" alerts later. |
+| `ai_limits`, `ai_usage` | Per-shopper limits on the AI features, and each shopper's uses in the last day. Only `use_ai_quota` writes the usage. |
 | `off_*`, `usda_*` | Imported source data, kept separate from our own data (steps 3.3 and 3.4) |
 
 The ingredient database tables mirror the JSON in `packages/engine/data`, which stays the source of truth. A sync script will load them after the engine's validator has checked the JSON.
@@ -152,6 +160,7 @@ The ingredient database tables mirror the JSON in `packages/engine/data`, which 
 - Signed-in users can read the ingredient database, products, ingredient lists, and active rules with the labels behind them. Only the backend writes these, with the service role, so nobody can rewrite a shared ingredient list directly. New label photos go through the label-reading function (step 3.6).
 - Shoppers can record, read and delete only their own scans.
 - Shoppers can submit claims and evidence and read only their own. They can't change a claim once it's submitted, set how it was decided, or attach someone else's evidence.
+- Shoppers can read the AI limits, but can't see or change the usage records.
 
 ## Build order
 
