@@ -103,7 +103,7 @@ The full rules are in [diet-definitions.md](diet-definitions.md). In short:
 - **How it applies:** it replaces the ingredient's "may come from" list for that product. What the ingredient always contains still counts, and the shopper's own overrides still win.
 - **The most specific rule wins:** product, then product line, brand and manufacturer. Within a scope, a rule for one spot beats a general one. If equally specific rules disagree, they all count, so the ingredient stays Can't confirm until an admin settles it.
 - **Recipe changes:** a rule lists the labels it was checked against. When one of those products' label text changes, the rule stops applying to that product, and the ingredient goes back to Can't confirm until someone checks again. A broader rule still covers products in its scope that it wasn't checked against.
-- **Where they live:** the rules engine takes rules as input (`packages/engine/src/rules`). They'll be stored in the `rules` table in Phase 3.
+- **Where they live:** the rules engine takes rules as input (`packages/engine/src/rules`). They're stored in the `rules` table, with the labels each was checked against in `rule_labels`.
 - **Evidence strength**, from strongest: a dated, product-specific statement from the manufacturer; a recognized certification; a qualifier printed on the label; community reports (shown but never used in a verdict). Some labels look like proof but aren't, for example kosher pareve. See [diet-definitions.md](diet-definitions.md).
 
 ## Corrections and review
@@ -123,22 +123,35 @@ The full rules are in [diet-definitions.md](diet-definitions.md). In short:
 - **Apple App Attest** blocks fake clients calling the backend.
 - **Settings and personal overrides live on the device** and will sync once accounts exist.
 
-## Database tables (first draft)
+## Database tables
+
+The migrations are in `supabase/migrations`, and `supabase/tests` checks who can read and write what. CI applies the migrations to a fresh database and runs those tests on every pull request.
 
 | Table | Holds |
 |---|---|
 | `source_categories` | The categories in the diet spec (`slaughter`, `anantkay`, ...) |
-| `ingredients` | Canonical ingredients: always-contains and may-come-from categories, typical source, concern, how to resolve |
+| `ingredient_groups`, `ingredients` | Canonical ingredients: always-contains and may-come-from categories, mixture and composite flags, typical source, concern, how to resolve |
 | `ingredient_aliases` | Label spellings and E/INS numbers, mapped to ingredients |
-| `diets`, `diet_settings`, `diet_presets` | Diet definitions, settings, and preset defaults (versioned) |
+| `qualifiers`, `descriptors` | The words the matcher reads: qualifiers that settle a source, and descriptors that don't change it |
+| `diets`, `diet_settings` | Diet definitions and their settings. Each diet lists its presets, and each setting has its default for every preset. |
 | `manufacturers`, `brands`, `product_lines` | The ownership hierarchy that rule scopes use |
-| `products` | Barcode, name, brand, size, market |
-| `ingredient_snapshots` | Per product: source, captured date, raw text, parsed list, text fingerprint, photo path |
-| `rules` | Scope type and id, market, ingredient and optional parent ingredient, confirmed categories, evidence, status, verified by and when, and the labels it was checked against (barcode and text fingerprint) |
-| `evidence` | Type, file, link, text, evidence date, AI summary |
-| `submissions` | Claim, requested scope, stricter or safer, status, submitter, reviewer, decision notes |
-| `scans` | Install or user, product, snapshot used, time. Used for history and for "this verdict changed" alerts later. |
-| `off_*`, `usda_*` | Imported source data, kept separate from our own data |
+| `products` | Barcode, name, brand, product line, size, market. Barcodes are stored as zero-padded GTIN-14, so a 12-digit UPC and a 13-digit EAN for the same product match. |
+| `ingredient_snapshots` | Per product: source, the date the data is from, raw text, parsed list, text fingerprint, photo path. The newest is the product's current list. |
+| `rules` | Scope and scope id, market, ingredient and optional parent ingredient (`within`), confirmed categories, evidence kind and date, a link to the evidence, status, verified by and when. Only active rules count. |
+| `rule_labels` | The labels each rule was checked against: barcode and text fingerprint |
+| `evidence` | Kind (set by an admin on review), file, link, note, evidence date, AI summary, submitter |
+| `submissions` | Claim, product, requested scope, evidence, stricter or safer, status, submitter, reviewer, decision notes |
+| `scans` | User (each install, until accounts exist), product, snapshot used, time. Used for history and for "this verdict changed" alerts later. |
+| `off_*`, `usda_*` | Imported source data, kept separate from our own data (steps 3.3 and 3.4) |
+
+The ingredient database tables mirror the JSON in `packages/engine/data`, which stays the source of truth. A sync script will load them after the engine's validator has checked the JSON.
+
+**Who can read and write what** (row-level security):
+
+- Every install signs in anonymously, and nothing is readable without a session.
+- Signed-in users can read the ingredient database, products, ingredient lists, and active rules with the labels behind them. Only the backend writes these, with the service role, so nobody can rewrite a shared ingredient list directly. New label photos go through the label-reading function (step 3.6).
+- Shoppers can record, read and delete only their own scans.
+- Shoppers can submit claims and evidence and read only their own. They can't change a claim once it's submitted, set how it was decided, or attach someone else's evidence.
 
 ## Build order
 

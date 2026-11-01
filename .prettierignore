@@ -4,3 +4,7 @@
 
 # Docs are formatted by hand
 *.md
+
+# Supabase CLI local state (git-ignored by supabase/.gitignore)
+/supabase/.temp/
+/supabase/.branches/

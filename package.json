@@ -19,7 +19,9 @@
     "build:ingredients": "node scripts/build-ingredients.mjs data/ingredients-starter.csv",
     "usda:sample": "tsx --env-file=.env scripts/usda-sample.ts data/usda-sample.json",
     "coverage:ingredients": "tsx scripts/ingredient-coverage.ts data/usda-sample.json data/ingredient-coverage.csv",
-    "verdict": "tsx scripts/verdict.ts"
+    "verdict": "tsx scripts/verdict.ts",
+    "db:push": "tsx --env-file=.env scripts/db-push.ts",
+    "db:test": "supabase test db"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -28,6 +30,7 @@
     "eslint-config-prettier": "^10.1.8",
     "globals": "^17.13.0",
     "prettier": "^3.9.10",
+    "supabase": "2.121.0",
     "tsx": "^4.23.15",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.72.1",

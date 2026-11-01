@@ -32,9 +32,10 @@ An iOS app (React Native + Expo) that checks packaged foods against vegetarian, 
 - `packages/engine/`: the rules engine (`@isitfoods/engine`). Its TypeScript source is used directly, with no build step. `data/` holds the ingredient database, `src/knowledge-base/` loads and validates it, `src/parser/` turns label text into an ingredient tree, `src/matcher/` finds each ingredient in the database, `src/rules/` picks the verified brand and product rules that cover a product, and `src/judge/` decides the verdict for each diet.
 - `docs/`: specs
 - `data/`: generated data, plus two hand-checked sets: `label-review/` (the real labels whose verdicts the owner confirmed in step 1.8) and `label-test/` (the owner's label photos with their checked ingredient lists, from step 0.4)
-- `scripts/`: tools that generate data
+- `scripts/`: tools that generate data, and `db-push.ts` for applying migrations
+- `supabase/`: the backend. `migrations/` holds the database schema, `tests/` checks who can read and write what (pgTAP), and `config.toml` configures the Supabase CLI. The hosted project is linked by its ref; the link itself stays local in `supabase/.temp/`.
 
-Planned: `apps/mobile`, `apps/admin`, `supabase/`.
+Planned: `apps/mobile`, `apps/admin`.
 
 ## Commands
 
@@ -47,6 +48,9 @@ Run these from the repo root:
 - `npm run usda:sample`: pull a random sample of US labels from USDA FoodData Central into `data/usda-sample.json` (needs `USDA_FDC_API_KEY` in `.env`)
 - `npm run verdict -- "ingredient list" [--diet jain-standard] [--set <setting>=off] [--all] [--json]`: check a label from the terminal and print the verdict and reasons for each diet
 - `npm run coverage:ingredients`: run the sample through the parser and matcher, and rank what's still unrecognized in `data/ingredient-coverage.csv`. Rerun it after changing ingredient data or the matcher.
+- `npx supabase migration new <name>`: start a new migration in `supabase/migrations`
+- `npm run db:push`: apply new migrations to the linked Supabase project (needs `SUPABASE_DB_PASSWORD` in `.env`). Add `-- --dry-run` to see what it would apply.
+- `npm run db:test`: run the database access tests. It needs Docker, so it usually runs in CI.
 
 TypeScript is pinned to 6.0 because typescript-eslint doesn't support TypeScript 7 yet.
 
@@ -56,6 +60,7 @@ TypeScript is pinned to 6.0 because typescript-eslint doesn't support TypeScript
 - The rules engine stays pure, with no network or storage access. Every change to diet rules comes with unit tests.
 - Diet definitions and ingredient entries are data, not code paths. They live in `packages/engine/data/*.json`. The "decided diet defaults" tests in `knowledge-base.test.ts` pin the defaults the owner chose, so changing a default means updating that test in the same PR.
 - Placeholders still in use: `[App name]`, `[Brand]`. Don't invent product or brand names.
+- Every database table enables row-level security in the migration that creates it, and `supabase/tests` covers who can read and write it. Migrations are append-only once applied to the hosted project: change the schema with a new migration.
 - Launch scope: iOS only, US only, no accounts. Every install signs in anonymously in the background; real accounts come later.
 
 ## Git workflow
