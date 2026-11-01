@@ -157,10 +157,11 @@ The core of the app. It's pure TypeScript with no network or storage access, so 
     - They can only write their own scans and submissions.
   - *Done when:* migrations apply cleanly to a fresh project.
   - *Status:* the `isitfoods` project (us-west-2) has all four migrations applied, and with no session it refuses every read and write. CI applies the migrations to a fresh database on every pull request and runs 26 access tests: what a signed-in anonymous shopper can read, and that they can write only their own scans, evidence and claims. `npm run db:push` applies new migrations. The ingredient database tables are empty until a sync script loads them from the JSON.
-- [ ] **3.2 Anonymous sign-in and rate limits** (Claude)
+- [x] **3.2 Anonymous sign-in and rate limits** (Claude)
   - Each install gets an anonymous user.
   - Per-user limits on the AI-backed functions.
   - *Done when:* exceeding a limit returns a clear error.
+  - *Status:* anonymous sign-ins are on in the project. `use_ai_quota` enforces hourly and daily limits per shopper and feature, and every AI function will call it before calling Claude (step 3.6 is the first). In CI, `scripts/check-ai-limits.ts` signs in anonymously against a local Supabase and goes over a limit: it gets HTTP 429 with a message like "You've reached the limit of 20 label reads an hour. Try again in 12 minutes." Database tests cover the hourly and daily limits, separate counts per shopper, clearing old uses, and that shoppers can't touch the usage records.
 - [ ] **3.3 USDA import** (Claude)
   - Downloads the Branded Foods bulk file and loads barcode, brand, name and ingredient text into `usda_*` tables.
   - Creates products and ingredient snapshots with source and date.

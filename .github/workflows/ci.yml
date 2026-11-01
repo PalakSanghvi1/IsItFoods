@@ -52,9 +52,17 @@ jobs:
       - name: Install
         run: npm ci
 
-      # A fresh database with every migration applied, like a new Supabase project.
-      - name: Apply the migrations to a fresh database
-        run: npx supabase db start
+      # A fresh local Supabase with every migration applied, like a new project: just the
+      # database, sign-in and the API, behind the gateway.
+      - name: Start a fresh Supabase with the migrations applied
+        run: >-
+          npx supabase start
+          -x realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
 
-      - name: Test who can read and write what
+      - name: Test who can read and write what, and the AI limits
         run: npx supabase test db
+
+      - name: Check that going over an AI limit returns a clear error
+        run: |
+          npx supabase status -o env > "$RUNNER_TEMP/supabase.env"
+          npx tsx --env-file="$RUNNER_TEMP/supabase.env" scripts/check-ai-limits.ts
