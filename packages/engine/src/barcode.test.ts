@@ -32,6 +32,11 @@ describe('normalizeBarcode', () => {
     expect(normalizeBarcode('123456789012345')).toBeUndefined();
     expect(normalizeBarcode('')).toBeUndefined();
   });
+
+  it('rejects all zeros, a placeholder that passes the check-digit math', () => {
+    expect(normalizeBarcode('000000000000')).toBeUndefined();
+    expect(normalizeBarcode('00000000000000')).toBeUndefined();
+  });
 });
 
 describe('checkDigit', () => {

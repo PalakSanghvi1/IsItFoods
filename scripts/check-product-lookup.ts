@@ -121,6 +121,54 @@ for (const [code, why] of [
   check(found.length === 0, `a product that ${why} isn't imported`, found);
 }
 
+// The barcode lookup the app calls (lookup_product), with a scanned barcode normalized first.
+interface Lookup {
+  found: boolean;
+  product: { name: string } | null;
+  ingredients: { text: string; source: string; source_date: string } | null;
+  check_label: boolean;
+  check_label_reasons: string[];
+  attribution: { text: string; url: string } | null;
+}
+async function lookUpBarcode(scanned: string): Promise<{ status: number; body: Lookup }> {
+  const res = await fetch(`${api}/rest/v1/rpc/lookup_product`, {
+    method: 'POST',
+    headers: { ...headers, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ barcode: normalizeBarcode(scanned) }),
+  });
+  return { status: res.status, body: (await res.json()) as Lookup };
+}
+
+const usdaLookup = await lookUpBarcode(`0${first.gtinUpc}`);
+check(
+  usdaLookup.status === 200 &&
+    usdaLookup.body.found &&
+    usdaLookup.body.ingredients?.source === 'usda' &&
+    usdaLookup.body.ingredients.text === first.ingredients.replace(/\s+/g, ' ').trim() &&
+    usdaLookup.body.check_label &&
+    usdaLookup.body.check_label_reasons.includes('database') &&
+    usdaLookup.body.attribution === null,
+  'the lookup returns a USDA product, its list and its date, and suggests checking the label',
+  usdaLookup,
+);
+
+const offLookup = await lookUpBarcode('0000127534587');
+check(
+  offLookup.body.found &&
+    offLookup.body.product?.name === 'Lithuanian Rye Bread' &&
+    offLookup.body.ingredients?.source === 'open_food_facts' &&
+    offLookup.body.attribution?.text.startsWith('Contains data from Open Food Facts') === true,
+  'the lookup falls back to Open Food Facts, with its credit',
+  offLookup,
+);
+
+const unknown = await lookUpBarcode('036000291452');
+check(
+  !unknown.body.found && unknown.body.check_label_reasons[0] === 'missing',
+  "an unknown barcode isn't found, and the lookup suggests photographing the label",
+  unknown,
+);
+
 if (failures > 0) {
   console.error(`\n${failures} check(s) failed.`);
   process.exit(1);
