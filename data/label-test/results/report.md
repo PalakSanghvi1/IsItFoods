@@ -1,6 +1,6 @@
 # Label-reading test
 
-Build plan step 2.1. Each photo in `data/label-test` was sent to each model with the label-reading prompt (version 1-draft (e15bfdd8), in `supabase/functions/_shared/label-reading.ts`), and each read was compared with the list you checked. Made by `scripts/label-reading-test.ts`; the reads themselves are in `reads.json`.
+Build plan step 2.1. Each photo in `data/label-test` was sent to each model with the label-reading prompt (version 1 (e15bfdd8), in `supabase/functions/_shared/label-reading.ts`), and each read was compared with the list you checked. Made by `scripts/label-reading-test.ts`; the reads themselves are in `reads.json`.
 
 11 labels. Effort is the model's thinking setting. Haiku 5.5, medium: 3 runs; Sonnet 5.5, medium: 1 run.
 

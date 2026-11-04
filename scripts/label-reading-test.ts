@@ -35,6 +35,7 @@ import {
   type Verdict,
 } from '@isitfoods/engine';
 import {
+  LABEL_PROMPT_FINGERPRINT,
   LABEL_PROMPT_VERSION,
   LABEL_READ_SCHEMA,
   LABEL_READING_INSTRUCTIONS,
@@ -46,11 +47,18 @@ const RESULTS_DIR = `${SET_DIR}/results`;
 const READS_FILE = `${RESULTS_DIR}/reads.json`;
 const REPORT_FILE = `${RESULTS_DIR}/report.md`;
 
-/** The prompt's version, plus a fingerprint of its exact wording, so reads from a draft that changed aren't mixed in. */
-const PROMPT_ID = `${LABEL_PROMPT_VERSION} (${createHash('sha256')
+/** A fingerprint of the prompt's exact wording and format. */
+const fingerprint = createHash('sha256')
   .update(LABEL_READING_INSTRUCTIONS + JSON.stringify(LABEL_READ_SCHEMA))
   .digest('hex')
-  .slice(0, 8)})`;
+  .slice(0, 8);
+if (!LABEL_PROMPT_VERSION.endsWith('-draft') && fingerprint !== LABEL_PROMPT_FINGERPRINT) {
+  fail(
+    `Prompt version ${LABEL_PROMPT_VERSION} is frozen, but its wording or format changed (fingerprint ${fingerprint}, not ${LABEL_PROMPT_FINGERPRINT}). Name the changed prompt as a new draft version in supabase/functions/_shared/label-reading.ts.`,
+  );
+}
+/** The prompt's version and fingerprint, so reads from a draft that changed aren't mixed in. */
+const PROMPT_ID = `${LABEL_PROMPT_VERSION} (${fingerprint})`;
 
 const HAIKU = 'claude-haiku-5-5';
 const SONNET = 'claude-sonnet-5-5';

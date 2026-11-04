@@ -145,10 +145,11 @@ The core of the app. It's pure TypeScript with no network or storage access, so 
   - Scores each read against your correct lists and records the cost per label.
   - *Done when:* there's a report comparing accuracy and cost for both models.
   - *Status:* `npm run label:test` writes the report to `data/label-test/results/report.md`. On the 11 photos so far, Haiku costs about $2 per 1,000 labels and Sonnet about $20. Neither gave a kinder verdict than your lists, once a read that says part of the label is unreadable asks for a clearer photo. Haiku alone asked for one on 9 of 33 reads, and with Sonnet rereading those, on 3 of 33, at about $10 per 1,000. The results are summarized in [architecture.md](architecture.md), "Reading label photos".
-- [ ] **2.2 Decide and record** (You)
+- [x] **2.2 Decide and record** (You)
   - Choose Haiku alone or Haiku with a Sonnet fallback, then freeze prompt v1.
   - Record the decision in [architecture.md](architecture.md).
   - *Done when:* the decision is in the doc.
+  - *Status:* You chose Haiku with a Sonnet fallback: Sonnet rereads a label when Haiku finds no list, says part of it is unreadable, or fails the check against the OCR text. Prompt version 1 is frozen in `supabase/functions/_shared/label-reading.ts`. The decision is in [architecture.md](architecture.md), "Reading label photos".
 
 ## Phase 3: Backend and product data
 
@@ -177,7 +178,7 @@ The core of the app. It's pure TypeScript with no network or storage access, so 
   - *Done when:* a request for a real barcode returns that.
   - *Status:* `lookup_product(barcode)` is a database function the app calls through the API, after turning the scan into the stored form with `normalizeBarcode`. It checks `products`, then `off_products`. On the project, `00016000200067` returns Frosted Lemon Cheerios with its USDA list from May 2025 and "check the label" (from a database, and old). `00000000724807` returns Trader Joe's cottage cheese from Open Food Facts, with its credit. An unknown barcode returns "not found" and suggests photographing the label. Each call takes 100–200 ms from a home connection. Testing it showed that USDA's placeholder all-zeros barcode had been imported for one product: `normalizeBarcode` now rejects all zeros, and that product was removed, leaving 414,821.
 - [ ] **3.6 Label-reading function** (Claude)
-  - Photo upload and on-device OCR text in. Calls Claude with the frozen prompt and checks the result against the OCR text, falling back to Sonnet if the check fails.
+  - Photo upload and on-device OCR text in. Calls Claude with the frozen prompt and checks the result against the OCR text, falling back to Sonnet if Haiku finds no list, says part of it is unreadable, or fails the check.
   - Stores a new snapshot, and flags rules verified against older label text.
   - *Done when:* uploading a test photo returns its structured list and stores it.
 - [ ] **3.7 Publishing the ingredient database** (Claude)

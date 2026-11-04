@@ -2,14 +2,24 @@
  * How Claude reads a label photo: the instructions and the fixed output format. The label-reading
  * test (scripts/label-reading-test.ts, build plan step 2.1) uses them now, and the label-reading
  * Edge Function (step 3.6) will use the same file, so the prompt that was tested is the one that
- * ships. Step 2.2 freezes version 1; any change after that is a new version, tested again.
+ * ships.
  *
  * Claude only transcribes. The rules engine decides every verdict (docs/architecture.md, rule 1).
  * This file has no imports, so both Node and Deno can load it.
  */
 
-/** Draft until step 2.2 freezes it. */
-export const LABEL_PROMPT_VERSION = '1-draft';
+/**
+ * Version 1 was frozen in step 2.2. Any change to the instructions or the output format is a new
+ * version: name it "2-draft" while it's being tested with `npm run label:test`, then "2" with its
+ * fingerprint once it's chosen.
+ */
+export const LABEL_PROMPT_VERSION = '1';
+
+/**
+ * The first 8 hex digits of the SHA-256 of the instructions followed by the schema as JSON.
+ * `npm run label:test` refuses to run a frozen version whose wording no longer matches it.
+ */
+export const LABEL_PROMPT_FINGERPRINT = 'e15bfdd8';
 
 export const LABEL_READING_INSTRUCTIONS = `You read photos of packaged-food labels for a shopping app that checks foods against vegetarian, vegan and Jain diets. You only transcribe what is printed. The app's own rules decide whether a food fits a diet, so never judge that, and never add, guess or correct an ingredient: a wrong read can tell someone a food is safe for them when it isn't.
 
