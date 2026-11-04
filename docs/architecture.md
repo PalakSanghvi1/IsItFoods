@@ -64,7 +64,7 @@ The app then runs the list through the engine on the phone. The rules that can s
 | 2 | USDA FoodData Central, Branded Foods | Free, public domain (CC0) | Import the full download (updated twice a year, April and October) with `npm run usda:import`. The API searches by keyword, not barcode, and allows 1,000 requests per hour per key, so lookups use our imported copy. |
 | 3 | Open Food Facts | Free (ODbL license) | Import the US products USDA lacks from the nightly export into their own table, `off_products`, with `npm run off:import`. Keeping them apart limits the license's share-alike to their data. The API is meant for one call per real scan and allows 15 product reads per minute per IP, so bulk use goes through the export. |
 | 4 | Paid API (FatSecret, Spoonacular, Nutritionix, Edamam) | Free tiers up to hundreds of dollars a month | Only if we find coverage gaps |
-| 5 | The shopper's label photo | ~$0.60 per 1,000 labels on Haiku (estimate) | Whenever the data is missing, old, or the shopper asks |
+| 5 | The shopper's label photo | ~$2 per 1,000 labels on Haiku (measured in step 2.1) | Whenever the data is missing, old, or the shopper asks |
 
 ### Ingredient data is a dated cache
 
@@ -84,8 +84,15 @@ The app then runs the list through the engine on the phone. The rules that can s
 | Check | Rules on the backend | Every ingredient Haiku returns must roughly appear in the OCR text, and parentheses must balance. Every ingredient must be recognized, or the product becomes Incomplete. |
 | Fallback | Claude Sonnet 5.5 | Retry when the check fails. If that also fails, ask for a clearer photo. |
 
-- **Cost estimate:** about $0.60 per 1,000 labels on Haiku and about $12 per 1,000 on Sonnet. That assumes roughly 2,500 tokens in and 700 out per label. Each product is read once and then cached, so later scans of it cost nothing.
-- **Still to do:** test Haiku and Sonnet on 30–50 real US labels against hand-typed correct lists, then decide whether Haiku alone is accurate enough.
+- **The prompt and output format** are in `supabase/functions/_shared/label-reading.ts`. The label-reading test uses that file, and so will the label-reading Edge Function (step 3.6), so the prompt that was tested is the one that ships.
+- **Cost, measured** on 11 photos (step 2.1): about $2 per 1,000 labels on Haiku and about $20 per 1,000 on Sonnet. A full-size phone photo is about 5,500 tokens in, and Haiku spends about 2,400 tokens thinking, most of its cost. Cropping the photo to the list on the phone would cut the input. Each product is read once and then cached, so later scans of it cost nothing.
+- **Test results** (step 2.1, `npm run label:test`, report in `data/label-test/results/report.md`):
+  - Using the model's transcription, put through our parser, was more accurate than using the model's own ingredient tree. From its tree, Haiku gave 2 wrong Yes verdicts in 33 reads; from its text, none.
+  - A read sometimes says part of the list is unreadable, because of a fold, a thumb or glare. When such a read is never better than Incomplete, and asks for a clearer photo, no setup gave a kinder verdict than the checked lists.
+  - Haiku alone asked for a clearer photo on 9 of 33 reads. With Sonnet rereading those, it asked on 3 of 33, at about $10 per 1,000 labels. Sonnet stopped at the same fold on one label every time.
+  - Haiku made a few mistakes without flagging them: it left out one ingredient once on the densest label, and read a doubled "soy protein" on another. The check against the OCR text is what would catch these.
+  - The same photo can read differently each time, so the test can repeat reads (`--runs`).
+- **Still to do (step 2.2):** choose Haiku alone or Haiku with a Sonnet fallback, then freeze prompt v1. More photos (30 is the goal for step 0.4) would make the choice firmer.
 
 ## Verdicts
 
