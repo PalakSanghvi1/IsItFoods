@@ -1,0 +1,5047 @@
+{
+  "about": "Build plan step 2.1: what each model read from each label photo in data/label-test, with tokens, cost and time. Made by scripts/label-reading-test.ts.",
+  "reads": [
+    {
+      "label": "01-penne",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "run": 1,
+      "prompt": "1-draft (e15bfdd8)",
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS: Organic Durum Wheat Semolina. CONTAINS WHEAT.",
+        "ingredients": [
+          {
+            "name": "Organic Durum Wheat Semolina",
+            "parent": null
+          }
+        ],
+        "contains": [
+          "WHEAT"
+        ],
+        "mayContain": [],
+        "certifications": [
+          "Organic certification statement: Certified Organic By Quality Assurance International (QAI)"
+        ],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5520,
+        "output": 497,
+        "thinking": 351,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.0008005,
+      "seconds": 3.6334524999999998
+    },
+    {
+      "label": "02-masala-noodles",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "run": 1,
+      "prompt": "1-draft (e15bfdd8)",
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS Noodles: Refined wheat flour (Maida), Palm oil, Iodized salt, Wheat gluten, Thickeners (508 & 412), Acidity regulators (501(i) & 500 (ii)) and Humectant (451(i)). Masala *TASTEMAKER®: Mixed Spices (26.2%) (Onion powder, Coriander powder, Red chilli powder, Turmeric powder, Garlic powder, Cumin powder, Aniseed powder, Ginger powder, Fenugreek powder, Black pepper powder, Toasted onion powder, Clove powder, Green cardamom powder, Nutmeg powder), Hydrolysed groundnut protein, Refined wheat flour (Maida), Sugar, Starch, Palm oil, Iodized salt, Thickener (508), Acidity Regulator (330), Flavour enhancer (635), Colour (150d), Mineral and Wheat gluten. Allergen Note: Contains Wheat & Nut. May contain Milk, Oats and Soy.",
+        "ingredients": [
+          {
+            "name": "Noodles",
+            "parent": null
+          },
+          {
+            "name": "Refined wheat flour",
+            "parent": 0
+          },
+          {
+            "name": "Maida",
+            "parent": 1
+          },
+          {
+            "name": "Palm oil",
+            "parent": 0
+          },
+          {
+            "name": "Iodized salt",
+            "parent": 0
+          },
+          {
+            "name": "Wheat gluten",
+            "parent": 0
+          },
+          {
+            "name": "Thickeners",
+            "parent": 0
+          },
+          {
+            "name": "508",
+            "parent": 6
+          },
+          {
+            "name": "412",
+            "parent": 6
+          },
+          {
+            "name": "Acidity regulators",
+            "parent": 0
+          },
+          {
+            "name": "501(i)",
+            "parent": 9
+          },
+          {
+            "name": "500 (ii)",
+            "parent": 9
+          },
+          {
+            "name": "Humectant",
+            "parent": 0
+          },
+          {
+            "name": "451(i)",
+            "parent": 12
+          },
+          {
+            "name": "Masala TASTEMAKER®",
+            "parent": null
+          },
+          {
+            "name": "Mixed Spices",
+            "parent": 14
+          },
+          {
+            "name": "Onion powder",
+            "parent": 15
+          },
+          {
+            "name": "Coriander powder",
+            "parent": 15
+          },
+          {
+            "name": "Red chilli powder",
+            "parent": 15
+          },
+          {
+            "name": "Turmeric powder",
+            "parent": 15
+          },
+          {
+            "name": "Garlic powder",
+            "parent": 15
+          },
+          {
+            "name": "Cumin powder",
+            "parent": 15
+          },
+          {
+            "name": "Aniseed powder",
+            "parent": 15
+          },
+          {
+            "name": "Ginger powder",
+            "parent": 15
+          },
+          {
+            "name": "Fenugreek powder",
+            "parent": 15
+          },
+          {
+            "name": "Black pepper powder",
+            "parent": 15
+          },
+          {
+            "name": "Toasted onion powder",
+            "parent": 15
+          },
+          {
+            "name": "Clove powder",
+            "parent": 15
+          },
+          {
+            "name": "Green cardamom powder",
+            "parent": 15
+          },
+          {
+            "name": "Nutmeg powder",
+            "parent": 15
+          },
+          {
+            "name": "Hydrolysed groundnut protein",
+            "parent": 14
+          },
+          {
+            "name": "Refined wheat flour",
+            "parent": 14
+          },
+          {
+            "name": "Maida",
+            "parent": 31
+          },
+          {
+            "name": "Sugar",
+            "parent": 14
+          },
+          {
+            "name": "Starch",
+            "parent": 14
+          },
+          {
+            "name": "Palm oil",
+            "parent": 14
+          },
+          {
+            "name": "Iodized salt",
+            "parent": 14
+          },
+          {
+            "name": "Thickener",
+            "parent": 14
+          },
+          {
+            "name": "508",
+            "parent": 37
+          },
+          {
+            "name": "Acidity Regulator",
+            "parent": 14
+          },
+          {
+            "name": "330",
+            "parent": 39
+          },
+          {
+            "name": "Flavour enhancer",
+            "parent": 14
+          },
+          {
+            "name": "635",
+            "parent": 41
+          },
+          {
+            "name": "Colour",
+            "parent": 14
+          },
+          {
+            "name": "150d",
+            "parent": 43
+          },
+          {
+            "name": "Mineral and Wheat gluten",
+            "parent": 14
+          }
+        ],
+        "contains": [
+          "Wheat",
+          "Nut"
+        ],
+        "mayContain": [
+          "Milk",
+          "Oats",
+          "Soy"
+        ],
+        "certifications": [],
+        "unreadable": [
+          "Left edge of the list is cut off in the photo, so the first words of the Noodles line (before 'oodles') are not fully visible",
+          "The lower-right lines of the list (around Refined wheat flour (Maida), Sugar, Starch and the Palm oil to Mineral lines) are partly covered by the thumb and their exact line breaks are uncertain"
+        ]
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5520,
+        "output": 6883,
+        "thinking": 5573,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.0039935,
+      "seconds": 28.2375833
+    },
+    {
+      "label": "03-dark-chocolate-fruit",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "run": 1,
+      "prompt": "1-draft (e15bfdd8)",
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS: SUGAR, CHOCOLATE, CORN SYRUP, COCOA BUTTER, MALTODEXTRIN, COCOA PROCESSED WITH ALKALI, MILK FAT, DEIONIZED APPLE JUICE CONCENTRATE, PECTIN, NATURAL FLAVOR, POMEGRANATE JUICE CONCENTRATE, APPLE JUICE CONCENTRATE, MALIC ACID, BLUEBERRY JUICE CONCENTRATE, LECITHIN (SOY), CANOLA OIL, ACAI PUREE CONCENTRATE, CRANBERRY JUICE CONCENTRATE, LEMON JUICE CONCENTRATE, RASPBERRY JUICE CONCENTRATE, ASCORBIC ACID, BAKING SODA, SODIUM CITRATE, SALT, CITRIC ACID, PGPR, CONFECTIONER'S GLAZE. ⓤD CONTAINS: MILK, SOY. MANUFACTURED ON THE SAME EQUIPMENT THAT PROCESSES ALMONDS.",
+        "ingredients": [
+          {
+            "name": "SUGAR",
+            "parent": null
+          },
+          {
+            "name": "CHOCOLATE",
+            "parent": null
+          },
+          {
+            "name": "CORN SYRUP",
+            "parent": null
+          },
+          {
+            "name": "COCOA BUTTER",
+            "parent": null
+          },
+          {
+            "name": "MALTODEXTRIN",
+            "parent": null
+          },
+          {
+            "name": "COCOA PROCESSED WITH ALKALI",
+            "parent": null
+          },
+          {
+            "name": "MILK FAT",
+            "parent": null
+          },
+          {
+            "name": "DEIONIZED APPLE JUICE CONCENTRATE",
+            "parent": null
+          },
+          {
+            "name": "PECTIN",
+            "parent": null
+          },
+          {
+            "name": "NATURAL FLAVOR",
+            "parent": null
+          },
+          {
+            "name": "POMEGRANATE JUICE CONCENTRATE",
+            "parent": null
+          },
+          {
+            "name": "APPLE JUICE CONCENTRATE",
+            "parent": null
+          },
+          {
+            "name": "MALIC ACID",
+            "parent": null
+          },
+          {
+            "name": "BLUEBERRY JUICE CONCENTRATE",
+            "parent": null
+          },
+          {
+            "name": "LECITHIN",
+            "parent": null
+          },
+          {
+            "name": "SOY",
+            "parent": 14
+          },
+          {
+            "name": "CANOLA OIL",
+            "parent": null
+          },
+          {
+            "name": "ACAI PUREE CONCENTRATE",
+            "parent": null
+          },
+          {
+            "name": "CRANBERRY JUICE CONCENTRATE",
+            "parent": null
+          },
+          {
+            "name": "LEMON JUICE CONCENTRATE",
+            "parent": null
+          },
+          {
+            "name": "RASPBERRY JUICE CONCENTRATE",
+            "parent": null
+          },
+          {
+            "name": "ASCORBIC ACID",
+            "parent": null
+          },
+          {
+            "name": "BAKING SODA",
+            "parent": null
+          },
+          {
+            "name": "SODIUM CITRATE",
+            "parent": null
+          },
+          {
+            "name": "SALT",
+            "parent": null
+          },
+          {
+            "name": "CITRIC ACID",
+            "parent": null
+          },
+          {
+            "name": "PGPR",
+            "parent": null
+          },
+          {
+            "name": "CONFECTIONER'S GLAZE",
+            "parent": null
+          }
+        ],
+        "contains": [
+          "MILK",
+          "SOY"
+        ],
+        "mayContain": [
+          "ALMONDS"
+        ],
+        "certifications": [
+          "Gluten-free mark (black badge reading GLUTEN FREE)",
+          "Small kosher-style symbol after CONFECTIONER'S GLAZE, a U in a circle with D, possibly an OU-D kosher mark; small and blurry, certifier not clearly readable"
+        ],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5520,
+        "output": 2785,
+        "thinking": 1605,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.0019445,
+      "seconds": 11.705922499999998
+    },
+    {
+      "label": "04-protein-bar",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "run": 1,
+      "prompt": "1-draft (e15bfdd8)",
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS: DARK CHOCOLATE COMPOUND (SUGAR, PALM KERNEL OIL, COCOA, SUNFLOWER LECITHIN, SALT), SOY PROTEIN CRISP (SOY PROTEIN ISOLATE, TAPIOCA STARCH, SALT), SOY PROTEIN POLYDEXTROSE, GLYCERIN, RICE CRISP (RICE FLOUR, SUGAR, CALCIUM CARBONATE, SALT), INULIN, SUNFLOWER BUTTER (SUNFLOWER SEEDS), UNSWEETENED CHOCOLATE, PEA PROTEIN ISOLATE, SUNFLOWER OIL, WATER, NATURAL FLAVOR, RICE PROTEIN, COFFEE EXTRACT, AGAR-AGAR. CONTAINS SOY.",
+        "ingredients": [
+          {
+            "name": "DARK CHOCOLATE COMPOUND",
+            "parent": null
+          },
+          {
+            "name": "SUGAR",
+            "parent": 0
+          },
+          {
+            "name": "PALM KERNEL OIL",
+            "parent": 0
+          },
+          {
+            "name": "COCOA",
+            "parent": 0
+          },
+          {
+            "name": "SUNFLOWER LECITHIN",
+            "parent": 0
+          },
+          {
+            "name": "SALT",
+            "parent": 0
+          },
+          {
+            "name": "SOY PROTEIN CRISP",
+            "parent": null
+          },
+          {
+            "name": "SOY PROTEIN ISOLATE",
+            "parent": 6
+          },
+          {
+            "name": "TAPIOCA STARCH",
+            "parent": 6
+          },
+          {
+            "name": "SALT",
+            "parent": 6
+          },
+          {
+            "name": "SOY PROTEIN",
+            "parent": null
+          },
+          {
+            "name": "POLYDEXTROSE",
+            "parent": null
+          },
+          {
+            "name": "GLYCERIN",
+            "parent": null
+          },
+          {
+            "name": "RICE CRISP",
+            "parent": null
+          },
+          {
+            "name": "RICE FLOUR",
+            "parent": 13
+          },
+          {
+            "name": "SUGAR",
+            "parent": 13
+          },
+          {
+            "name": "CALCIUM CARBONATE",
+            "parent": 13
+          },
+          {
+            "name": "SALT",
+            "parent": 13
+          },
+          {
+            "name": "INULIN",
+            "parent": null
+          },
+          {
+            "name": "SUNFLOWER BUTTER",
+            "parent": null
+          },
+          {
+            "name": "SUNFLOWER SEEDS",
+            "parent": 19
+          },
+          {
+            "name": "UNSWEETENED CHOCOLATE",
+            "parent": null
+          },
+          {
+            "name": "PEA PROTEIN ISOLATE",
+            "parent": null
+          },
+          {
+            "name": "SUNFLOWER OIL",
+            "parent": null
+          },
+          {
+            "name": "WATER",
+            "parent": null
+          },
+          {
+            "name": "NATURAL FLAVOR",
+            "parent": null
+          },
+          {
+            "name": "RICE PROTEIN",
+            "parent": null
+          },
+          {
+            "name": "COFFEE EXTRACT",
+            "parent": null
+          },
+          {
+            "name": "AGAR-AGAR",
+            "parent": null
+          }
+        ],
+        "contains": [
+          "soy"
+        ],
+        "mayContain": [],
+        "certifications": [],
+        "unreadable": [
+          "Punctuation between 'SOY PROTEIN' at the end of the second line and 'POLYDEXTROSE' at the start of the third line is unclear; it is transcribed without a comma and split into two entries"
+        ]
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5520,
+        "output": 3380,
+        "thinking": 2349,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.002242,
+      "seconds": 13.0811826
+    },
+    {
+      "label": "05-dried-strawberries",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "run": 1,
+      "prompt": "1-draft (e15bfdd8)",
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS: ORGANIC DRIED STRAWBERRIES, ORGANIC APPLE JUICE CONCENTRATE, ORGANIC SUNFLOWER OIL. MADE IN A FACILITY THAT ALSO HANDLES ALMONDS, COCONUT, HAZELNUTS, PISTACHIOS AND WALNUTS.",
+        "ingredients": [
+          {
+            "name": "ORGANIC DRIED STRAWBERRIES",
+            "parent": null
+          },
+          {
+            "name": "ORGANIC APPLE JUICE CONCENTRATE",
+            "parent": null
+          },
+          {
+            "name": "ORGANIC SUNFLOWER OIL",
+            "parent": null
+          }
+        ],
+        "contains": [],
+        "mayContain": [
+          "ALMONDS",
+          "COCONUT",
+          "HAZELNUTS",
+          "PISTACHIOS",
+          "WALNUTS"
+        ],
+        "certifications": [
+          "Certified Organic By Kiwa BCS OKO-Garantie GmbH (organic certification statement naming certifier Kiwa BCS OKO-Garantie GmbH)"
+        ],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5520,
+        "output": 1197,
+        "thinking": 825,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.0011505,
+      "seconds": 5.354783200000001
+    },
+    {
+      "label": "06-olives",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "run": 1,
+      "prompt": "1-draft (e15bfdd8)",
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS OLIVES, WATER, SALT, FERROUS GLUCONATE (TO STABILIZE COLOR).",
+        "ingredients": [
+          {
+            "name": "OLIVES",
+            "parent": null
+          },
+          {
+            "name": "WATER",
+            "parent": null
+          },
+          {
+            "name": "SALT",
+            "parent": null
+          },
+          {
+            "name": "FERROUS GLUCONATE",
+            "parent": null
+          }
+        ],
+        "contains": [],
+        "mayContain": [],
+        "certifications": [],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5520,
+        "output": 1136,
+        "thinking": 971,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.00112,
+      "seconds": 6.144964100000001
+    },
+    {
+      "label": "07-protein-powder",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "run": 1,
+      "prompt": "1-draft (e15bfdd8)",
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS: ORGAIN ORGANIC PROTEIN BLEND™ (PEA PROTEIN*, BROWN RICE PROTEIN*, MUNG BEAN PROTEIN*, CHIA SEED*), ORGAIN CREAMER BASE™ (ACACIA*, HIGH OLEIC SUNFLOWER OIL*, RICE DEXTRIN*, SUNFLOWER LECITHIN, ROSEMARY EXTRACT*), ALKALIZED COCOA*, ACACIA*, NATURAL FLAVOR*, ORGAIN ORGANIC 50 SUPERFOODS BLEND™ (MILLET*, AMARANTH*, APPLE PULP*, KALE*, QUINOA*, BUCKWHEAT*, CINNAMON*, CHIA*, QUINOA SPROUT*, AMARANTH SPROUT*, MILLET SPROUT*, GARBANZO BEAN SPROUT*, ALFALFA SPROUT*, BROCCOLI SPROUT*, PUMPKIN SEED SPROUT*, FLAX SPROUT*, BUCKWHEAT SPROUT*, LENTIL SPROUT*, ADZUKI SPROUT*, BANANA*, CRANBERRY*, MANGO*, BEET*, BROCCOLI*, CARROT*, SPINACH*, TOMATO*, STRAWBERRY*, TART CHERRY*, GREEN BELL PEPPER*, BLACKBERRY*, RASPBERRY*, CAULIFLOWER*, BRUSSELS SPROUT*, CABBAGE*, ASPARAGUS*, CELERY*, CUCUMBER*, GINGER*, GARLIC*, ONION*, WILD BLUEBERRY*, PARSLEY*), SEA SALT, GUAR GUM*, XANTHAN GUM, ORGANIC FOOD BASED VITAMIN C (AMLA FRUIT EXTRACT*), AGAVE INULIN FIBER*, REB A (STEVIA EXTRACT)*, ORGANIC FOOD BASED B VITAMIN BLEND (GUAVA*, HOLY BASIL*, LEMON EXTRACT*), PROBIOTIC BLEND (BACILLUS COAGULANS, LACTIPLANTIBACILLUS PLANTARUM, BIFIDOBACTERIUM LONGUM, BIFIDOBACTERIUM BREVE, PEDIOCOCCUS ACIDILACTICI). *CERTIFIED ORGANIC INGREDIENTS",
+        "ingredients": [
+          {
+            "name": "ORGAIN ORGANIC PROTEIN BLEND",
+            "parent": null
+          },
+          {
+            "name": "PEA PROTEIN",
+            "parent": 0
+          },
+          {
+            "name": "BROWN RICE PROTEIN",
+            "parent": 0
+          },
+          {
+            "name": "MUNG BEAN PROTEIN",
+            "parent": 0
+          },
+          {
+            "name": "CHIA SEED",
+            "parent": 0
+          },
+          {
+            "name": "ORGAIN CREAMER BASE",
+            "parent": null
+          },
+          {
+            "name": "ACACIA",
+            "parent": 5
+          },
+          {
+            "name": "HIGH OLEIC SUNFLOWER OIL",
+            "parent": 5
+          },
+          {
+            "name": "RICE DEXTRIN",
+            "parent": 5
+          },
+          {
+            "name": "SUNFLOWER LECITHIN",
+            "parent": 5
+          },
+          {
+            "name": "ROSEMARY EXTRACT",
+            "parent": 5
+          },
+          {
+            "name": "ALKALIZED COCOA",
+            "parent": null
+          },
+          {
+            "name": "ACACIA",
+            "parent": null
+          },
+          {
+            "name": "NATURAL FLAVOR",
+            "parent": null
+          },
+          {
+            "name": "ORGAIN ORGANIC 50 SUPERFOODS BLEND",
+            "parent": null
+          },
+          {
+            "name": "MILLET",
+            "parent": 14
+          },
+          {
+            "name": "AMARANTH",
+            "parent": 14
+          },
+          {
+            "name": "APPLE PULP",
+            "parent": 14
+          },
+          {
+            "name": "KALE",
+            "parent": 14
+          },
+          {
+            "name": "QUINOA",
+            "parent": 14
+          },
+          {
+            "name": "BUCKWHEAT",
+            "parent": 14
+          },
+          {
+            "name": "CINNAMON",
+            "parent": 14
+          },
+          {
+            "name": "CHIA",
+            "parent": 14
+          },
+          {
+            "name": "QUINOA SPROUT",
+            "parent": 14
+          },
+          {
+            "name": "AMARANTH SPROUT",
+            "parent": 14
+          },
+          {
+            "name": "MILLET SPROUT",
+            "parent": 14
+          },
+          {
+            "name": "GARBANZO BEAN SPROUT",
+            "parent": 14
+          },
+          {
+            "name": "ALFALFA SPROUT",
+            "parent": 14
+          },
+          {
+            "name": "BROCCOLI SPROUT",
+            "parent": 14
+          },
+          {
+            "name": "PUMPKIN SEED SPROUT",
+            "parent": 14
+          },
+          {
+            "name": "FLAX SPROUT",
+            "parent": 14
+          },
+          {
+            "name": "BUCKWHEAT SPROUT",
+            "parent": 14
+          },
+          {
+            "name": "LENTIL SPROUT",
+            "parent": 14
+          },
+          {
+            "name": "ADZUKI SPROUT",
+            "parent": 14
+          },
+          {
+            "name": "BANANA",
+            "parent": 14
+          },
+          {
+            "name": "CRANBERRY",
+            "parent": 14
+          },
+          {
+            "name": "MANGO",
+            "parent": 14
+          },
+          {
+            "name": "BEET",
+            "parent": 14
+          },
+          {
+            "name": "BROCCOLI",
+            "parent": 14
+          },
+          {
+            "name": "CARROT",
+            "parent": 14
+          },
+          {
+            "name": "SPINACH",
+            "parent": 14
+          },
+          {
+            "name": "TOMATO",
+            "parent": 14
+          },
+          {
+            "name": "STRAWBERRY",
+            "parent": 14
+          },
+          {
+            "name": "TART CHERRY",
+            "parent": 14
+          },
+          {
+            "name": "GREEN BELL PEPPER",
+            "parent": 14
+          },
+          {
+            "name": "BLACKBERRY",
+            "parent": 14
+          },
+          {
+            "name": "RASPBERRY",
+            "parent": 14
+          },
+          {
+            "name": "CAULIFLOWER",
+            "parent": 14
+          },
+          {
+            "name": "BRUSSELS SPROUT",
+            "parent": 14
+          },
+          {
+            "name": "CABBAGE",
+            "parent": 14
+          },
+          {
+            "name": "ASPARAGUS",
+            "parent": 14
+          },
+          {
+            "name": "CELERY",
+            "parent": 14
+          },
+          {
+            "name": "CUCUMBER",
+            "parent": 14
+          },
+          {
+            "name": "GINGER",
+            "parent": 14
+          },
+          {
+            "name": "GARLIC",
+            "parent": 14
+          },
+          {
+            "name": "ONION",
+            "parent": 14
+          },
+          {
+            "name": "WILD BLUEBERRY",
+            "parent": 14
+          },
+          {
+            "name": "PARSLEY",
+            "parent": 14
+          },
+          {
+            "name": "SEA SALT",
+            "parent": null
+          },
+          {
+            "name": "GUAR GUM",
+            "parent": null
+          },
+          {
+            "name": "XANTHAN GUM",
+            "parent": null
+          },
+          {
+            "name": "ORGANIC FOOD BASED VITAMIN C",
+            "parent": null
+          },
+          {
+            "name": "AMLA FRUIT EXTRACT",
+            "parent": 61
+          },
+          {
+            "name": "AGAVE INULIN FIBER",
+            "parent": null
+          },
+          {
+            "name": "REB A",
+            "parent": null
+          },
+          {
+            "name": "STEVIA EXTRACT",
+            "parent": 64
+          },
+          {
+            "name": "ORGANIC FOOD BASED B VITAMIN BLEND",
+            "parent": null
+          },
+          {
+            "name": "GUAVA",
+            "parent": 66
+          },
+          {
+            "name": "HOLY BASIL",
+            "parent": 66
+          },
+          {
+            "name": "LEMON EXTRACT",
+            "parent": 66
+          },
+          {
+            "name": "PROBIOTIC BLEND",
+            "parent": null
+          },
+          {
+            "name": "BACILLUS COAGULANS",
+            "parent": 70
+          },
+          {
+            "name": "LACTIPLANTIBACILLUS PLANTARUM",
+            "parent": 70
+          },
+          {
+            "name": "BIFIDOBACTERIUM LONGUM",
+            "parent": 70
+          },
+          {
+            "name": "BIFIDOBACTERIUM BREVE",
+            "parent": 70
+          },
+          {
+            "name": "PEDIOCOCCUS ACIDILACTICI",
+            "parent": 70
+          }
+        ],
+        "contains": [],
+        "mayContain": [],
+        "certifications": [
+          "USDA Organic seal",
+          "Certified Organic by QAI (certifier named in printed statement, QAI US-ORG-050)",
+          "Certified Organic seal with globe logo (QAI)",
+          "If it's Organic it's Non GMO mark",
+          "Certified B Corporation mark",
+          "Certified Plant Based mark"
+        ],
+        "unreadable": [
+          "Small blurred print in the superfoods blend, roughly between ADZUKI SPROUT and PARSLEY; some item names there may be misread"
+        ]
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5520,
+        "output": 11335,
+        "thinking": 8620,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.0062195,
+      "seconds": 37.0763429
+    },
+    {
+      "label": "08-enchilada-sauce",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "run": 1,
+      "prompt": "1-draft (e15bfdd8)",
+      "read": {
+        "found": true,
+        "text": "Ingredients: Water, Tomato Puree (water, tomato paste), Modified Corn Starch. Contains 2% or less of: Sugar, Salt, Chile Pepper, Soybean Oil, Vinegar, Tomato*, Spice, Citric Acid, Hydrolyzed Corn Protein, Onion*, Natural Flavor, Vegetable Juice for Color. *DRIED",
+        "ingredients": [
+          {
+            "name": "Water",
+            "parent": null
+          },
+          {
+            "name": "Tomato Puree",
+            "parent": null
+          },
+          {
+            "name": "water",
+            "parent": 1
+          },
+          {
+            "name": "tomato paste",
+            "parent": 1
+          },
+          {
+            "name": "Modified Corn Starch",
+            "parent": null
+          },
+          {
+            "name": "Sugar",
+            "parent": null
+          },
+          {
+            "name": "Salt",
+            "parent": null
+          },
+          {
+            "name": "Chile Pepper",
+            "parent": null
+          },
+          {
+            "name": "Soybean Oil",
+            "parent": null
+          },
+          {
+            "name": "Vinegar",
+            "parent": null
+          },
+          {
+            "name": "Tomato",
+            "parent": null
+          },
+          {
+            "name": "Spice",
+            "parent": null
+          },
+          {
+            "name": "Citric Acid",
+            "parent": null
+          },
+          {
+            "name": "Hydrolyzed Corn Protein",
+            "parent": null
+          },
+          {
+            "name": "Onion",
+            "parent": null
+          },
+          {
+            "name": "Natural Flavor",
+            "parent": null
+          },
+          {
+            "name": "Vegetable Juice for Color",
+            "parent": null
+          }
+        ],
+        "contains": [],
+        "mayContain": [],
+        "certifications": [],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5520,
+        "output": 1145,
+        "thinking": 672,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.0011245,
+      "seconds": 6.258136699999999
+    },
+    {
+      "label": "09-herb-crackers",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "run": 1,
+      "prompt": "1-draft (e15bfdd8)",
+      "read": {
+        "found": true,
+        "text": "Ingredients: WHEAT flour, WHEAT malt (8,8%), Rapeseed oil, modified maize starch, Ammonium bicarbonate, Sugar, WHEAT Gluten, Blend of Herbs with garlic and onions (2,2%), Salt, MILK protein. Flour and malt: origin France - Provence herbs EU/non-EU. May contains traces of sesame, egg, hazelnut and soya.",
+        "ingredients": [
+          {
+            "name": "WHEAT flour",
+            "parent": null
+          },
+          {
+            "name": "WHEAT malt",
+            "parent": null
+          },
+          {
+            "name": "Rapeseed oil",
+            "parent": null
+          },
+          {
+            "name": "modified maize starch",
+            "parent": null
+          },
+          {
+            "name": "Ammonium bicarbonate",
+            "parent": null
+          },
+          {
+            "name": "Sugar",
+            "parent": null
+          },
+          {
+            "name": "WHEAT Gluten",
+            "parent": null
+          },
+          {
+            "name": "Blend of Herbs with garlic and onions",
+            "parent": null
+          },
+          {
+            "name": "Salt",
+            "parent": null
+          },
+          {
+            "name": "MILK protein",
+            "parent": null
+          }
+        ],
+        "contains": [],
+        "mayContain": [
+          "sesame",
+          "egg",
+          "hazelnut",
+          "soya"
+        ],
+        "certifications": [],
+        "unreadable": [
+          "In the English ingredient list, the text between \"Ammonium bicarbonate,\" and \"Sugar,\" is hidden by the bag's edge and fold, so one or more ingredients there can't be read",
+          "The end of the \"Salt\" and \"MILK protein\" line is partly obscured by the fold",
+          "The \"Contains\" allergen statement, if printed below the cross-contact line, is cut off at the bottom edge of the bag"
+        ]
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5520,
+        "output": 2877,
+        "thinking": 2336,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.0019905,
+      "seconds": 12.141644899999998
+    },
+    {
+      "label": "10-dried-cranberries",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "run": 1,
+      "prompt": "1-draft (e15bfdd8)",
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS: Dried Cranberries (sugar, cranberries). Refined sunflower oil is used as a processing aid.",
+        "ingredients": [
+          {
+            "name": "Dried Cranberries",
+            "parent": null
+          },
+          {
+            "name": "sugar",
+            "parent": 0
+          },
+          {
+            "name": "cranberries",
+            "parent": 0
+          },
+          {
+            "name": "Refined sunflower oil",
+            "parent": null
+          }
+        ],
+        "contains": [],
+        "mayContain": [],
+        "certifications": [],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5520,
+        "output": 509,
+        "thinking": 346,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.0008065,
+      "seconds": 3.4468692999999986
+    },
+    {
+      "label": "11-kala-khatta-syrup",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "run": 1,
+      "prompt": "1-draft (e15bfdd8)",
+      "read": {
+        "found": true,
+        "text": "Ingredients: Sugar, Water, Citric Acid, Contains Permitted Synthetic Food Color FD&C Red No.40 Powder, FD&C Blue No.1 Powder, FD&C YELLOW No. 5 Powder & Added Flavour (NATURAL-NATUE IDENTICAL & ARTIFICIAL FLAVOURING SUBSTANCES KALA KHATTA)",
+        "ingredients": [
+          {
+            "name": "Sugar",
+            "parent": null
+          },
+          {
+            "name": "Water",
+            "parent": null
+          },
+          {
+            "name": "Citric Acid",
+            "parent": null
+          },
+          {
+            "name": "Contains Permitted Synthetic Food Color",
+            "parent": null
+          },
+          {
+            "name": "FD&C Red No.40 Powder",
+            "parent": 3
+          },
+          {
+            "name": "FD&C Blue No.1 Powder",
+            "parent": 3
+          },
+          {
+            "name": "FD&C YELLOW No. 5 Powder",
+            "parent": 3
+          },
+          {
+            "name": "Added Flavour",
+            "parent": null
+          },
+          {
+            "name": "NATURAL-NATUE IDENTICAL & ARTIFICIAL FLAVOURING SUBSTANCES KALA KHATTA",
+            "parent": 7
+          }
+        ],
+        "contains": [],
+        "mayContain": [],
+        "certifications": [],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5520,
+        "output": 1770,
+        "thinking": 1351,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.001437,
+      "seconds": 7.088143400000001
+    },
+    {
+      "label": "01-penne",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "run": 2,
+      "prompt": "1-draft (e15bfdd8)",
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS: Organic Durum Wheat Semolina. CONTAINS WHEAT.",
+        "ingredients": [
+          {
+            "name": "Organic Durum Wheat Semolina",
+            "parent": null
+          }
+        ],
+        "contains": [
+          "WHEAT"
+        ],
+        "mayContain": [],
+        "certifications": [
+          "Organic seal, certified by Quality Assurance International (QAI)"
+        ],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5520,
+        "output": 413,
+        "thinking": 273,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.0007585,
+      "seconds": 2.6782032
+    },
+    {
+      "label": "02-masala-noodles",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "run": 2,
+      "prompt": "1-draft (e15bfdd8)",
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS Noodles: Refined wheat flour (Maida), Palm oil, Iodized salt, Wheat gluten, Thickeners (508 & 412), Acidity regulators (501(i) & 500 (ii)) and Humectant (451(i)). Masala *TASTEMAKER®: Mixed Spices (26.2%) (Onion powder, Coriander powder, Red chilli powder, Turmeric powder, Garlic powder, Cumin powder, Aniseed powder, Ginger powder, Fenugreek powder, Black pepper powder, Toasted onion powder, Clove powder, Green cardamom powder, Nutmeg powder), Hydrolysed groundnut protein, Allergen Note: Contains Wheat & Nut. May contain Milk, Oats and Soy.",
+        "ingredients": [
+          {
+            "name": "Noodles",
+            "parent": null
+          },
+          {
+            "name": "Refined wheat flour",
+            "parent": 0
+          },
+          {
+            "name": "Maida",
+            "parent": 1
+          },
+          {
+            "name": "Palm oil",
+            "parent": 0
+          },
+          {
+            "name": "Iodized salt",
+            "parent": 0
+          },
+          {
+            "name": "Wheat gluten",
+            "parent": 0
+          },
+          {
+            "name": "Thickeners",
+            "parent": 0
+          },
+          {
+            "name": "508",
+            "parent": 6
+          },
+          {
+            "name": "412",
+            "parent": 6
+          },
+          {
+            "name": "Acidity regulators",
+            "parent": 0
+          },
+          {
+            "name": "501(i)",
+            "parent": 9
+          },
+          {
+            "name": "500(ii)",
+            "parent": 9
+          },
+          {
+            "name": "Humectant",
+            "parent": 0
+          },
+          {
+            "name": "451(i)",
+            "parent": 12
+          },
+          {
+            "name": "Masala TASTEMAKER®",
+            "parent": null
+          },
+          {
+            "name": "Mixed Spices",
+            "parent": 14
+          },
+          {
+            "name": "Onion powder",
+            "parent": 15
+          },
+          {
+            "name": "Coriander powder",
+            "parent": 15
+          },
+          {
+            "name": "Red chilli powder",
+            "parent": 15
+          },
+          {
+            "name": "Turmeric powder",
+            "parent": 15
+          },
+          {
+            "name": "Garlic powder",
+            "parent": 15
+          },
+          {
+            "name": "Cumin powder",
+            "parent": 15
+          },
+          {
+            "name": "Aniseed powder",
+            "parent": 15
+          },
+          {
+            "name": "Ginger powder",
+            "parent": 15
+          },
+          {
+            "name": "Fenugreek powder",
+            "parent": 15
+          },
+          {
+            "name": "Black pepper powder",
+            "parent": 15
+          },
+          {
+            "name": "Toasted onion powder",
+            "parent": 15
+          },
+          {
+            "name": "Clove powder",
+            "parent": 15
+          },
+          {
+            "name": "Green cardamom powder",
+            "parent": 15
+          },
+          {
+            "name": "Nutmeg powder",
+            "parent": 15
+          },
+          {
+            "name": "Hydrolysed groundnut protein",
+            "parent": 14
+          }
+        ],
+        "contains": [
+          "Wheat",
+          "Nut"
+        ],
+        "mayContain": [
+          "Milk",
+          "Oats",
+          "Soy"
+        ],
+        "certifications": [],
+        "unreadable": [
+          "Part of the Masala ingredient list between 'Hydrolysed groundnut protein' and the 'Allergen Note' is covered by the thumb and blurred by glare, so it is left out; the 'Refined' / 'Palm oil' / 'Sugar, Starch' / 'Mineral and Wheat gluten' wording in that section could not be read with certainty."
+        ]
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5520,
+        "output": 10843,
+        "thinking": 9846,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.0059735,
+      "seconds": 39.5104501
+    },
+    {
+      "label": "03-dark-chocolate-fruit",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "run": 2,
+      "prompt": "1-draft (e15bfdd8)",
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS: SUGAR, CHOCOLATE, CORN SYRUP, COCOA BUTTER, MALTODEXTRIN, COCOA PROCESSED WITH ALKALI, MILK FAT, DEIONIZED APPLE JUICE CONCENTRATE, PECTIN, NATURAL FLAVOR, POMEGRANATE JUICE CONCENTRATE, APPLE JUICE CONCENTRATE, MALIC ACID, BLUEBERRY JUICE CONCENTRATE, LECITHIN (SOY), CANOLA OIL, ACAI PUREE CONCENTRATE, CRANBERRY JUICE CONCENTRATE, LEMON JUICE CONCENTRATE, RASPBERRY JUICE CONCENTRATE, ASCORBIC ACID, BAKING SODA, SODIUM CITRATE, SALT, CITRIC ACID, PGPR, CONFECTIONER'S GLAZE. CONTAINS: MILK, SOY. MANUFACTURED ON THE SAME EQUIPMENT THAT PROCESSES ALMONDS.",
+        "ingredients": [
+          {
+            "name": "SUGAR",
+            "parent": null
+          },
+          {
+            "name": "CHOCOLATE",
+            "parent": null
+          },
+          {
+            "name": "CORN SYRUP",
+            "parent": null
+          },
+          {
+            "name": "COCOA BUTTER",
+            "parent": null
+          },
+          {
+            "name": "MALTODEXTRIN",
+            "parent": null
+          },
+          {
+            "name": "COCOA PROCESSED WITH ALKALI",
+            "parent": null
+          },
+          {
+            "name": "MILK FAT",
+            "parent": null
+          },
+          {
+            "name": "DEIONIZED APPLE JUICE CONCENTRATE",
+            "parent": null
+          },
+          {
+            "name": "PECTIN",
+            "parent": null
+          },
+          {
+            "name": "NATURAL FLAVOR",
+            "parent": null
+          },
+          {
+            "name": "POMEGRANATE JUICE CONCENTRATE",
+            "parent": null
+          },
+          {
+            "name": "APPLE JUICE CONCENTRATE",
+            "parent": null
+          },
+          {
+            "name": "MALIC ACID",
+            "parent": null
+          },
+          {
+            "name": "BLUEBERRY JUICE CONCENTRATE",
+            "parent": null
+          },
+          {
+            "name": "LECITHIN",
+            "parent": null
+          },
+          {
+            "name": "SOY",
+            "parent": 14
+          },
+          {
+            "name": "CANOLA OIL",
+            "parent": null
+          },
+          {
+            "name": "ACAI PUREE CONCENTRATE",
+            "parent": null
+          },
+          {
+            "name": "CRANBERRY JUICE CONCENTRATE",
+            "parent": null
+          },
+          {
+            "name": "LEMON JUICE CONCENTRATE",
+            "parent": null
+          },
+          {
+            "name": "RASPBERRY JUICE CONCENTRATE",
+            "parent": null
+          },
+          {
+            "name": "ASCORBIC ACID",
+            "parent": null
+          },
+          {
+            "name": "BAKING SODA",
+            "parent": null
+          },
+          {
+            "name": "SODIUM CITRATE",
+            "parent": null
+          },
+          {
+            "name": "SALT",
+            "parent": null
+          },
+          {
+            "name": "CITRIC ACID",
+            "parent": null
+          },
+          {
+            "name": "PGPR",
+            "parent": null
+          },
+          {
+            "name": "CONFECTIONER'S GLAZE",
+            "parent": null
+          }
+        ],
+        "contains": [
+          "MILK",
+          "SOY"
+        ],
+        "mayContain": [
+          "ALMONDS"
+        ],
+        "certifications": [
+          "Gluten-free mark (GLUTEN FREE badge)",
+          "Kosher symbol printed after the ingredient list, appears to be OU-D (dairy); certifier symbol only, no name printed"
+        ],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5520,
+        "output": 2995,
+        "thinking": 1846,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.0020495,
+      "seconds": 11.2901403
+    },
+    {
+      "label": "04-protein-bar",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "run": 2,
+      "prompt": "1-draft (e15bfdd8)",
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS: DARK CHOCOLATE COMPOUND (SUGAR, PALM KERNEL OIL, COCOA, SUNFLOWER LECITHIN, SALT), SOY PROTEIN CRISP (SOY PROTEIN ISOLATE, TAPIOCA STARCH, SALT), SOY PROTEIN POLYDEXTROSE, GLYCERIN, RICE CRISP (RICE FLOUR, SUGAR, CALCIUM CARBONATE, SALT), INULIN, SUNFLOWER BUTTER (SUNFLOWER SEEDS), UNSWEETENED CHOCOLATE, PEA PROTEIN ISOLATE, SUNFLOWER OIL, WATER, NATURAL FLAVOR, RICE PROTEIN, COFFEE EXTRACT, AGAR-AGAR. CONTAINS SOY.",
+        "ingredients": [
+          {
+            "name": "DARK CHOCOLATE COMPOUND",
+            "parent": null
+          },
+          {
+            "name": "SUGAR",
+            "parent": 0
+          },
+          {
+            "name": "PALM KERNEL OIL",
+            "parent": 0
+          },
+          {
+            "name": "COCOA",
+            "parent": 0
+          },
+          {
+            "name": "SUNFLOWER LECITHIN",
+            "parent": 0
+          },
+          {
+            "name": "SALT",
+            "parent": 0
+          },
+          {
+            "name": "SOY PROTEIN CRISP",
+            "parent": null
+          },
+          {
+            "name": "SOY PROTEIN ISOLATE",
+            "parent": 6
+          },
+          {
+            "name": "TAPIOCA STARCH",
+            "parent": 6
+          },
+          {
+            "name": "SALT",
+            "parent": 6
+          },
+          {
+            "name": "SOY PROTEIN",
+            "parent": null
+          },
+          {
+            "name": "POLYDEXTROSE",
+            "parent": null
+          },
+          {
+            "name": "GLYCERIN",
+            "parent": null
+          },
+          {
+            "name": "RICE CRISP",
+            "parent": null
+          },
+          {
+            "name": "RICE FLOUR",
+            "parent": 13
+          },
+          {
+            "name": "SUGAR",
+            "parent": 13
+          },
+          {
+            "name": "CALCIUM CARBONATE",
+            "parent": 13
+          },
+          {
+            "name": "SALT",
+            "parent": 13
+          },
+          {
+            "name": "INULIN",
+            "parent": null
+          },
+          {
+            "name": "SUNFLOWER BUTTER",
+            "parent": null
+          },
+          {
+            "name": "SUNFLOWER SEEDS",
+            "parent": 19
+          },
+          {
+            "name": "UNSWEETENED CHOCOLATE",
+            "parent": null
+          },
+          {
+            "name": "PEA PROTEIN ISOLATE",
+            "parent": null
+          },
+          {
+            "name": "SUNFLOWER OIL",
+            "parent": null
+          },
+          {
+            "name": "WATER",
+            "parent": null
+          },
+          {
+            "name": "NATURAL FLAVOR",
+            "parent": null
+          },
+          {
+            "name": "RICE PROTEIN",
+            "parent": null
+          },
+          {
+            "name": "COFFEE EXTRACT",
+            "parent": null
+          },
+          {
+            "name": "AGAR-AGAR",
+            "parent": null
+          }
+        ],
+        "contains": [
+          "SOY"
+        ],
+        "mayContain": [],
+        "certifications": [],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5520,
+        "output": 4483,
+        "thinking": 3519,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.0027935,
+      "seconds": 14.853487000000001
+    },
+    {
+      "label": "05-dried-strawberries",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "run": 2,
+      "prompt": "1-draft (e15bfdd8)",
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS: ORGANIC DRIED STRAWBERRIES, ORGANIC APPLE JUICE CONCENTRATE, ORGANIC SUNFLOWER OIL. MADE IN A FACILITY THAT ALSO HANDLES ALMONDS, COCONUT, HAZELNUTS, PISTACHIOS AND WALNUTS.",
+        "ingredients": [
+          {
+            "name": "ORGANIC DRIED STRAWBERRIES",
+            "parent": null
+          },
+          {
+            "name": "ORGANIC APPLE JUICE CONCENTRATE",
+            "parent": null
+          },
+          {
+            "name": "ORGANIC SUNFLOWER OIL",
+            "parent": null
+          }
+        ],
+        "contains": [],
+        "mayContain": [
+          "ALMONDS",
+          "COCONUT",
+          "HAZELNUTS",
+          "PISTACHIOS",
+          "WALNUTS"
+        ],
+        "certifications": [
+          "Organic: \"Certified Organic By Kiwa BCS OKO-Garantie GmbH\" printed on the package"
+        ],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5520,
+        "output": 1074,
+        "thinking": 722,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.001089,
+      "seconds": 4.916581899999997
+    },
+    {
+      "label": "06-olives",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "run": 2,
+      "prompt": "1-draft (e15bfdd8)",
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS OLIVES, WATER, SALT, FERROUS GLUCONATE (TO STABILIZE COLOR).",
+        "ingredients": [
+          {
+            "name": "OLIVES",
+            "parent": null
+          },
+          {
+            "name": "WATER",
+            "parent": null
+          },
+          {
+            "name": "SALT",
+            "parent": null
+          },
+          {
+            "name": "FERROUS GLUCONATE",
+            "parent": null
+          },
+          {
+            "name": "TO STABILIZE COLOR",
+            "parent": 3
+          }
+        ],
+        "contains": [],
+        "mayContain": [],
+        "certifications": [],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5520,
+        "output": 1052,
+        "thinking": 864,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.001078,
+      "seconds": 5.471286500000002
+    },
+    {
+      "label": "07-protein-powder",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "run": 2,
+      "prompt": "1-draft (e15bfdd8)",
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS: ORGAIN ORGANIC PROTEIN BLEND™ (PEA PROTEIN*, BROWN RICE PROTEIN*, MUNG BEAN PROTEIN*, CHIA SEED*), ORGAIN CREAMER BASE™ (ACACIA*, HIGH OLEIC SUNFLOWER OIL*, RICE DEXTRIN*, SUNFLOWER LECITHIN, ROSEMARY EXTRACT*), ALKALIZED COCOA*, ACACIA*, NATURAL FLAVOR*, ORGAIN ORGANIC 50 SUPERFOODS BLEND™ (MILLET*, AMARANTH*, APPLE PULP*, KALE*, QUINOA*, BUCKWHEAT*, CINNAMON*, CHIA*, QUINOA SPROUT*, AMARANTH SPROUT*, MILLET SPROUT*, GARBANZO BEAN SPROUT*, ALFALFA SPROUT*, BROCCOLI SPROUT*, PUMPKIN SEED SPROUT*, FLAX SPROUT*, BUCKWHEAT SPROUT*, LENTIL SPROUT*, ADZUKI SPROUT*, BANANA*, SUNFLOWER SEED SPROUT*, ACAI*, WHEAT GRASS*, BARLEY GRASS*, OAT GRASS*, PINEAPPLE*, TURMERIC*, GREEN BELL PEPPER*, CRANBERRY*, MANGO*, BEET*, BROCCOLI*, CARROT*, SPINACH*, TOMATO*, STRAWBERRY*, TART CHERRY*, BLACKBERRY*, CAULIFLOWER*, BRUSSELS SPROUT*, CABBAGE*, ASPARAGUS*, CELERY*, CUCUMBER*, GINGER*, GARLIC*, ONION*, WILD BLUEBERRY*, PARSLEY*, RASPBERRY*), SEA SALT, GUAR GUM*, XANTHAN GUM, ORGANIC FOOD BASED VITAMIN C (AMLA FRUIT EXTRACT*), AGAVE INULIN FIBER*, REB A (STEVIA EXTRACT)*, ORGANIC FOOD BASED B VITAMIN BLEND (GUAVA*, HOLY BASIL*, LEMON EXTRACT*), PROBIOTIC BLEND (BACILLUS COAGULANS, LACTIPLANTIBACILLUS PLANTARUM, BIFIDOBACTERIUM LONGUM, BIFIDOBACTERIUM BREVE, PEDIOCOCCUS ACIDILACTICI). *CERTIFIED ORGANIC INGREDIENTS",
+        "ingredients": [
+          {
+            "name": "ORGAIN ORGANIC PROTEIN BLEND",
+            "parent": null
+          },
+          {
+            "name": "PEA PROTEIN",
+            "parent": 0
+          },
+          {
+            "name": "BROWN RICE PROTEIN",
+            "parent": 0
+          },
+          {
+            "name": "MUNG BEAN PROTEIN",
+            "parent": 0
+          },
+          {
+            "name": "CHIA SEED",
+            "parent": 0
+          },
+          {
+            "name": "ORGAIN CREAMER BASE",
+            "parent": null
+          },
+          {
+            "name": "ACACIA",
+            "parent": 5
+          },
+          {
+            "name": "HIGH OLEIC SUNFLOWER OIL",
+            "parent": 5
+          },
+          {
+            "name": "RICE DEXTRIN",
+            "parent": 5
+          },
+          {
+            "name": "SUNFLOWER LECITHIN",
+            "parent": 5
+          },
+          {
+            "name": "ROSEMARY EXTRACT",
+            "parent": 5
+          },
+          {
+            "name": "ALKALIZED COCOA",
+            "parent": null
+          },
+          {
+            "name": "ACACIA",
+            "parent": null
+          },
+          {
+            "name": "NATURAL FLAVOR",
+            "parent": null
+          },
+          {
+            "name": "ORGAIN ORGANIC 50 SUPERFOODS BLEND",
+            "parent": null
+          },
+          {
+            "name": "MILLET",
+            "parent": 14
+          },
+          {
+            "name": "AMARANTH",
+            "parent": 14
+          },
+          {
+            "name": "APPLE PULP",
+            "parent": 14
+          },
+          {
+            "name": "KALE",
+            "parent": 14
+          },
+          {
+            "name": "QUINOA",
+            "parent": 14
+          },
+          {
+            "name": "BUCKWHEAT",
+            "parent": 14
+          },
+          {
+            "name": "CINNAMON",
+            "parent": 14
+          },
+          {
+            "name": "CHIA",
+            "parent": 14
+          },
+          {
+            "name": "QUINOA SPROUT",
+            "parent": 14
+          },
+          {
+            "name": "AMARANTH SPROUT",
+            "parent": 14
+          },
+          {
+            "name": "MILLET SPROUT",
+            "parent": 14
+          },
+          {
+            "name": "GARBANZO BEAN SPROUT",
+            "parent": 14
+          },
+          {
+            "name": "ALFALFA SPROUT",
+            "parent": 14
+          },
+          {
+            "name": "BROCCOLI SPROUT",
+            "parent": 14
+          },
+          {
+            "name": "PUMPKIN SEED SPROUT",
+            "parent": 14
+          },
+          {
+            "name": "FLAX SPROUT",
+            "parent": 14
+          },
+          {
+            "name": "BUCKWHEAT SPROUT",
+            "parent": 14
+          },
+          {
+            "name": "LENTIL SPROUT",
+            "parent": 14
+          },
+          {
+            "name": "ADZUKI SPROUT",
+            "parent": 14
+          },
+          {
+            "name": "BANANA",
+            "parent": 14
+          },
+          {
+            "name": "SUNFLOWER SEED SPROUT",
+            "parent": 14
+          },
+          {
+            "name": "ACAI",
+            "parent": 14
+          },
+          {
+            "name": "WHEAT GRASS",
+            "parent": 14
+          },
+          {
+            "name": "BARLEY GRASS",
+            "parent": 14
+          },
+          {
+            "name": "OAT GRASS",
+            "parent": 14
+          },
+          {
+            "name": "PINEAPPLE",
+            "parent": 14
+          },
+          {
+            "name": "TURMERIC",
+            "parent": 14
+          },
+          {
+            "name": "GREEN BELL PEPPER",
+            "parent": 14
+          },
+          {
+            "name": "CRANBERRY",
+            "parent": 14
+          },
+          {
+            "name": "MANGO",
+            "parent": 14
+          },
+          {
+            "name": "BEET",
+            "parent": 14
+          },
+          {
+            "name": "BROCCOLI",
+            "parent": 14
+          },
+          {
+            "name": "CARROT",
+            "parent": 14
+          },
+          {
+            "name": "SPINACH",
+            "parent": 14
+          },
+          {
+            "name": "TOMATO",
+            "parent": 14
+          },
+          {
+            "name": "STRAWBERRY",
+            "parent": 14
+          },
+          {
+            "name": "TART CHERRY",
+            "parent": 14
+          },
+          {
+            "name": "BLACKBERRY",
+            "parent": 14
+          },
+          {
+            "name": "CAULIFLOWER",
+            "parent": 14
+          },
+          {
+            "name": "BRUSSELS SPROUT",
+            "parent": 14
+          },
+          {
+            "name": "CABBAGE",
+            "parent": 14
+          },
+          {
+            "name": "ASPARAGUS",
+            "parent": 14
+          },
+          {
+            "name": "CELERY",
+            "parent": 14
+          },
+          {
+            "name": "CUCUMBER",
+            "parent": 14
+          },
+          {
+            "name": "GINGER",
+            "parent": 14
+          },
+          {
+            "name": "GARLIC",
+            "parent": 14
+          },
+          {
+            "name": "ONION",
+            "parent": 14
+          },
+          {
+            "name": "WILD BLUEBERRY",
+            "parent": 14
+          },
+          {
+            "name": "PARSLEY",
+            "parent": 14
+          },
+          {
+            "name": "RASPBERRY",
+            "parent": 14
+          },
+          {
+            "name": "SEA SALT",
+            "parent": null
+          },
+          {
+            "name": "GUAR GUM",
+            "parent": null
+          },
+          {
+            "name": "XANTHAN GUM",
+            "parent": null
+          },
+          {
+            "name": "ORGANIC FOOD BASED VITAMIN C",
+            "parent": null
+          },
+          {
+            "name": "AMLA FRUIT EXTRACT",
+            "parent": 68
+          },
+          {
+            "name": "AGAVE INULIN FIBER",
+            "parent": null
+          },
+          {
+            "name": "REB A",
+            "parent": null
+          },
+          {
+            "name": "STEVIA EXTRACT",
+            "parent": 71
+          },
+          {
+            "name": "ORGANIC FOOD BASED B VITAMIN BLEND",
+            "parent": null
+          },
+          {
+            "name": "GUAVA",
+            "parent": 73
+          },
+          {
+            "name": "HOLY BASIL",
+            "parent": 73
+          },
+          {
+            "name": "LEMON EXTRACT",
+            "parent": 73
+          },
+          {
+            "name": "PROBIOTIC BLEND",
+            "parent": null
+          },
+          {
+            "name": "BACILLUS COAGULANS",
+            "parent": 77
+          },
+          {
+            "name": "LACTIPLANTIBACILLUS PLANTARUM",
+            "parent": 77
+          },
+          {
+            "name": "BIFIDOBACTERIUM LONGUM",
+            "parent": 77
+          },
+          {
+            "name": "BIFIDOBACTERIUM BREVE",
+            "parent": 77
+          },
+          {
+            "name": "PEDIOCOCCUS ACIDILACTICI",
+            "parent": 77
+          }
+        ],
+        "contains": [],
+        "mayContain": [],
+        "certifications": [
+          "USDA Organic seal",
+          "Certified Organic by QAI US-ORG-050 (globe seal, QAI certifier)",
+          "Non-GMO seal: If it's organic it's non GMO",
+          "Certified B Corporation mark",
+          "Certified Plant Based mark",
+          "U in circle symbol (likely OU kosher)"
+        ],
+        "unreadable": [
+          "Very small print in the ORGAIN ORGANIC 50 SUPERFOODS BLEND sub-list and the vitamin, probiotic and stevia lines is hard to resolve at this photo's resolution; the order and some items there may be misread"
+        ]
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5520,
+        "output": 10795,
+        "thinking": 7835,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.0059495,
+      "seconds": 34.6530344
+    },
+    {
+      "label": "08-enchilada-sauce",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "run": 2,
+      "prompt": "1-draft (e15bfdd8)",
+      "read": {
+        "found": true,
+        "text": "Ingredients: Water, Tomato Puree (water, tomato paste), Modified Corn Starch. Contains 2% or less of: Sugar, Salt, Chile Pepper, Soybean Oil, Vinegar, Tomato*, Spice, Citric Acid, Hydrolyzed Corn Protein, Onion*, Natural Flavor, Vegetable Juice for Color. *DRIED",
+        "ingredients": [
+          {
+            "name": "Water",
+            "parent": null
+          },
+          {
+            "name": "Tomato Puree",
+            "parent": null
+          },
+          {
+            "name": "water",
+            "parent": 1
+          },
+          {
+            "name": "tomato paste",
+            "parent": 1
+          },
+          {
+            "name": "Modified Corn Starch",
+            "parent": null
+          },
+          {
+            "name": "Sugar",
+            "parent": null
+          },
+          {
+            "name": "Salt",
+            "parent": null
+          },
+          {
+            "name": "Chile Pepper",
+            "parent": null
+          },
+          {
+            "name": "Soybean Oil",
+            "parent": null
+          },
+          {
+            "name": "Vinegar",
+            "parent": null
+          },
+          {
+            "name": "Tomato",
+            "parent": null
+          },
+          {
+            "name": "Spice",
+            "parent": null
+          },
+          {
+            "name": "Citric Acid",
+            "parent": null
+          },
+          {
+            "name": "Hydrolyzed Corn Protein",
+            "parent": null
+          },
+          {
+            "name": "Onion",
+            "parent": null
+          },
+          {
+            "name": "Natural Flavor",
+            "parent": null
+          },
+          {
+            "name": "Vegetable Juice for Color",
+            "parent": null
+          }
+        ],
+        "contains": [],
+        "mayContain": [],
+        "certifications": [],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5520,
+        "output": 1116,
+        "thinking": 643,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.00111,
+      "seconds": 4.578830600000001
+    },
+    {
+      "label": "09-herb-crackers",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "run": 2,
+      "prompt": "1-draft (e15bfdd8)",
+      "read": {
+        "found": true,
+        "text": "Ingredients: WHEAT flour, WHEAT malt (8,8%), Rapeseed oil, modified maize starch, Ammonium bicarbonate, Sugar, WHEAT Gluten, Blend of Herbs with garlic and onions (2,2%), Salt, MILK protein. Flour and malt: origin France - provence herbs EU/non-EU. May contains traces of sesame, egg, hazelnut and soya.",
+        "ingredients": [
+          {
+            "name": "WHEAT flour",
+            "parent": null
+          },
+          {
+            "name": "WHEAT malt",
+            "parent": null
+          },
+          {
+            "name": "Rapeseed oil",
+            "parent": null
+          },
+          {
+            "name": "modified maize starch",
+            "parent": null
+          },
+          {
+            "name": "Ammonium bicarbonate",
+            "parent": null
+          },
+          {
+            "name": "Sugar",
+            "parent": null
+          },
+          {
+            "name": "WHEAT Gluten",
+            "parent": null
+          },
+          {
+            "name": "Blend of Herbs with garlic and onions",
+            "parent": null
+          },
+          {
+            "name": "Salt",
+            "parent": null
+          },
+          {
+            "name": "MILK protein",
+            "parent": null
+          }
+        ],
+        "contains": [],
+        "mayContain": [
+          "sesame",
+          "egg",
+          "hazelnut",
+          "soya"
+        ],
+        "certifications": [],
+        "unreadable": [
+          "Ingredient list after 'Ammonium bicarbonate' is hidden by the bag fold, so any further ingredient (possibly sodium bicarbonate) cannot be read",
+          "The word 'Herbs' in 'Blend of Herbs' is partly obscured by the fold",
+          "The end of the 'May contains' statement at the bottom edge is cut off after 'and soya'"
+        ]
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5520,
+        "output": 2674,
+        "thinking": 2154,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.001889,
+      "seconds": 11.329675100000001
+    },
+    {
+      "label": "10-dried-cranberries",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "run": 2,
+      "prompt": "1-draft (e15bfdd8)",
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS: Dried Cranberries (sugar, cranberries). Refined sunflower oil is used as a processing aid.",
+        "ingredients": [
+          {
+            "name": "Dried Cranberries",
+            "parent": null
+          },
+          {
+            "name": "sugar",
+            "parent": 0
+          },
+          {
+            "name": "cranberries",
+            "parent": 0
+          },
+          {
+            "name": "Refined sunflower oil",
+            "parent": null
+          }
+        ],
+        "contains": [],
+        "mayContain": [],
+        "certifications": [],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5520,
+        "output": 519,
+        "thinking": 356,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.0008115,
+      "seconds": 3.2226710999999995
+    },
+    {
+      "label": "11-kala-khatta-syrup",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "run": 2,
+      "prompt": "1-draft (e15bfdd8)",
+      "read": {
+        "found": true,
+        "text": "Ingredients: Sugar, Water, Citric Acid, Contains Permitted Synthetic Food Color FD&C Red No.40 Powder, FD&C Blue No.1 Powder, FD&C YELLOW No. 5 Powder & Added Flavour (NATURAL-NATUE IDENTICAL & ARTIFICIAL FLAVOURING SUBSTANCES KALA KHATTA)",
+        "ingredients": [
+          {
+            "name": "Sugar",
+            "parent": null
+          },
+          {
+            "name": "Water",
+            "parent": null
+          },
+          {
+            "name": "Citric Acid",
+            "parent": null
+          },
+          {
+            "name": "Permitted Synthetic Food Color",
+            "parent": null
+          },
+          {
+            "name": "FD&C Red No.40 Powder",
+            "parent": 3
+          },
+          {
+            "name": "FD&C Blue No.1 Powder",
+            "parent": 3
+          },
+          {
+            "name": "FD&C YELLOW No. 5 Powder",
+            "parent": 3
+          },
+          {
+            "name": "Added Flavour",
+            "parent": null
+          },
+          {
+            "name": "NATURAL-NATUE IDENTICAL",
+            "parent": 7
+          },
+          {
+            "name": "ARTIFICIAL FLAVOURING SUBSTANCES KALA KHATTA",
+            "parent": 7
+          }
+        ],
+        "contains": [],
+        "mayContain": [],
+        "certifications": [],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5520,
+        "output": 1971,
+        "thinking": 1545,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.0015375,
+      "seconds": 7.787580600000001
+    },
+    {
+      "label": "01-penne",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "run": 3,
+      "prompt": "1-draft (e15bfdd8)",
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS: Organic Durum Wheat Semolina. CONTAINS WHEAT.",
+        "ingredients": [
+          {
+            "name": "Organic Durum Wheat Semolina",
+            "parent": null
+          }
+        ],
+        "contains": [
+          "WHEAT"
+        ],
+        "mayContain": [],
+        "certifications": [
+          "Organic seal, certified by Quality Assurance International (QAI)"
+        ],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5520,
+        "output": 599,
+        "thinking": 459,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.0008515,
+      "seconds": 3.3991837000000014
+    },
+    {
+      "label": "02-masala-noodles",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "run": 3,
+      "prompt": "1-draft (e15bfdd8)",
+      "read": {
+        "found": true,
+        "text": "Ingredients Noodles: Refined wheat flour (Maida), Palm oil, Iodized salt, Wheat gluten, Thickeners (508 & 412), Acidity regulators (501(i) & 500 (ii)) and Humectant (451(i)). Masala *TASTEMAKER®: Mixed Spices (26.2%) (Onion powder, Coriander powder, Red chilli powder, Turmeric powder, Garlic powder, Cumin powder, Aniseed powder, Ginger powder, Fenugreek powder, Black pepper powder, Clove powder, Toasted onion powder, Green cardamom powder, Nutmeg powder), Hydrolysed groundnut protein, Refined palm oil, Iodized salt, Thickener (508), Acidity regulator (330), Flavour enhancer (635), Colour (150d), Mineral and Wheat gluten. Allergen Note: Contains Wheat & Nut. May contain Milk, Oats and Soy.",
+        "ingredients": [
+          {
+            "name": "Noodles",
+            "parent": null
+          },
+          {
+            "name": "Refined wheat flour",
+            "parent": 0
+          },
+          {
+            "name": "Palm oil",
+            "parent": 0
+          },
+          {
+            "name": "Iodized salt",
+            "parent": 0
+          },
+          {
+            "name": "Wheat gluten",
+            "parent": 0
+          },
+          {
+            "name": "Thickeners",
+            "parent": 0
+          },
+          {
+            "name": "508",
+            "parent": 5
+          },
+          {
+            "name": "412",
+            "parent": 5
+          },
+          {
+            "name": "Acidity regulators",
+            "parent": 0
+          },
+          {
+            "name": "501(i)",
+            "parent": 8
+          },
+          {
+            "name": "500(ii)",
+            "parent": 8
+          },
+          {
+            "name": "Humectant",
+            "parent": 0
+          },
+          {
+            "name": "451(i)",
+            "parent": 11
+          },
+          {
+            "name": "Masala TASTEMAKER",
+            "parent": null
+          },
+          {
+            "name": "Mixed Spices",
+            "parent": 13
+          },
+          {
+            "name": "Onion powder",
+            "parent": 14
+          },
+          {
+            "name": "Coriander powder",
+            "parent": 14
+          },
+          {
+            "name": "Red chilli powder",
+            "parent": 14
+          },
+          {
+            "name": "Turmeric powder",
+            "parent": 14
+          },
+          {
+            "name": "Garlic powder",
+            "parent": 14
+          },
+          {
+            "name": "Cumin powder",
+            "parent": 14
+          },
+          {
+            "name": "Aniseed powder",
+            "parent": 14
+          },
+          {
+            "name": "Ginger powder",
+            "parent": 14
+          },
+          {
+            "name": "Fenugreek powder",
+            "parent": 14
+          },
+          {
+            "name": "Black pepper powder",
+            "parent": 14
+          },
+          {
+            "name": "Clove powder",
+            "parent": 14
+          },
+          {
+            "name": "Toasted onion powder",
+            "parent": 14
+          },
+          {
+            "name": "Green cardamom powder",
+            "parent": 14
+          },
+          {
+            "name": "Nutmeg powder",
+            "parent": 14
+          },
+          {
+            "name": "Hydrolysed groundnut protein",
+            "parent": 13
+          },
+          {
+            "name": "Refined palm oil",
+            "parent": 13
+          },
+          {
+            "name": "Iodized salt",
+            "parent": 13
+          },
+          {
+            "name": "Thickener",
+            "parent": 13
+          },
+          {
+            "name": "508",
+            "parent": 32
+          },
+          {
+            "name": "Acidity regulator",
+            "parent": 13
+          },
+          {
+            "name": "330",
+            "parent": 34
+          },
+          {
+            "name": "Flavour enhancer",
+            "parent": 13
+          },
+          {
+            "name": "635",
+            "parent": 36
+          },
+          {
+            "name": "Colour",
+            "parent": 13
+          },
+          {
+            "name": "150d",
+            "parent": 38
+          }
+        ],
+        "contains": [
+          "Wheat",
+          "Nut"
+        ],
+        "mayContain": [
+          "Milk",
+          "Oats",
+          "Soy"
+        ],
+        "certifications": [],
+        "unreadable": [
+          "Lower end of the masala ingredient list, roughly from Mineral onward, is hidden by the thumb and glare, so the final ingredients after Colour (150d) and the Mineral and Wheat gluten entry could not be read with certainty"
+        ]
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5520,
+        "output": 6281,
+        "thinking": 5131,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.0036925,
+      "seconds": 22.665262199999997
+    },
+    {
+      "label": "03-dark-chocolate-fruit",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "run": 3,
+      "prompt": "1-draft (e15bfdd8)",
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS: SUGAR, CHOCOLATE, CORN SYRUP, COCOA BUTTER, MALTODEXTRIN, COCOA PROCESSED WITH ALKALI, MILK FAT, DEIONIZED APPLE JUICE CONCENTRATE, PECTIN, NATURAL FLAVOR, POMEGRANATE JUICE CONCENTRATE, APPLE JUICE CONCENTRATE, MALIC ACID, BLUEBERRY JUICE CONCENTRATE, LECITHIN (SOY), CANOLA OIL, ACAI PUREE CONCENTRATE, CRANBERRY JUICE CONCENTRATE, LEMON JUICE CONCENTRATE, RASPBERRY JUICE CONCENTRATE, ASCORBIC ACID, BAKING SODA, SODIUM CITRATE, SALT, CITRIC ACID, PGPR, CONFECTIONER'S GLAZE. CONTAINS: MILK, SOY. MANUFACTURED ON THE SAME EQUIPMENT THAT PROCESSES ALMONDS.",
+        "ingredients": [
+          {
+            "name": "SUGAR",
+            "parent": null
+          },
+          {
+            "name": "CHOCOLATE",
+            "parent": null
+          },
+          {
+            "name": "CORN SYRUP",
+            "parent": null
+          },
+          {
+            "name": "COCOA BUTTER",
+            "parent": null
+          },
+          {
+            "name": "MALTODEXTRIN",
+            "parent": null
+          },
+          {
+            "name": "COCOA PROCESSED WITH ALKALI",
+            "parent": null
+          },
+          {
+            "name": "MILK FAT",
+            "parent": null
+          },
+          {
+            "name": "DEIONIZED APPLE JUICE CONCENTRATE",
+            "parent": null
+          },
+          {
+            "name": "PECTIN",
+            "parent": null
+          },
+          {
+            "name": "NATURAL FLAVOR",
+            "parent": null
+          },
+          {
+            "name": "POMEGRANATE JUICE CONCENTRATE",
+            "parent": null
+          },
+          {
+            "name": "APPLE JUICE CONCENTRATE",
+            "parent": null
+          },
+          {
+            "name": "MALIC ACID",
+            "parent": null
+          },
+          {
+            "name": "BLUEBERRY JUICE CONCENTRATE",
+            "parent": null
+          },
+          {
+            "name": "LECITHIN",
+            "parent": null
+          },
+          {
+            "name": "SOY",
+            "parent": 14
+          },
+          {
+            "name": "CANOLA OIL",
+            "parent": null
+          },
+          {
+            "name": "ACAI PUREE CONCENTRATE",
+            "parent": null
+          },
+          {
+            "name": "CRANBERRY JUICE CONCENTRATE",
+            "parent": null
+          },
+          {
+            "name": "LEMON JUICE CONCENTRATE",
+            "parent": null
+          },
+          {
+            "name": "RASPBERRY JUICE CONCENTRATE",
+            "parent": null
+          },
+          {
+            "name": "ASCORBIC ACID",
+            "parent": null
+          },
+          {
+            "name": "BAKING SODA",
+            "parent": null
+          },
+          {
+            "name": "SODIUM CITRATE",
+            "parent": null
+          },
+          {
+            "name": "SALT",
+            "parent": null
+          },
+          {
+            "name": "CITRIC ACID",
+            "parent": null
+          },
+          {
+            "name": "PGPR",
+            "parent": null
+          },
+          {
+            "name": "CONFECTIONER'S GLAZE",
+            "parent": null
+          }
+        ],
+        "contains": [
+          "MILK",
+          "SOY"
+        ],
+        "mayContain": [
+          "ALMONDS"
+        ],
+        "certifications": [
+          "Gluten-Free mark (GLUTEN FREE in a black badge)",
+          "Kosher mark Ⓤ D (OU-D, dairy), certifier not named in the visible text"
+        ],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5520,
+        "output": 3143,
+        "thinking": 1999,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.0021235,
+      "seconds": 11.554602299999999
+    },
+    {
+      "label": "04-protein-bar",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "run": 3,
+      "prompt": "1-draft (e15bfdd8)",
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS: DARK CHOCOLATE COMPOUND (SUGAR, PALM KERNEL OIL, COCOA, SUNFLOWER LECITHIN, SALT), SOY PROTEIN CRISP (SOY PROTEIN ISOLATE, TAPIOCA STARCH, SALT), SOY PROTEIN POLYDEXTROSE, GLYCERIN, RICE CRISP (RICE FLOUR, SUGAR, CALCIUM CARBONATE, SALT), INULIN, SUNFLOWER BUTTER (SUNFLOWER SEEDS), UNSWEETENED CHOCOLATE, PEA PROTEIN ISOLATE, SUNFLOWER OIL, WATER, NATURAL FLAVOR, RICE PROTEIN, COFFEE EXTRACT, AGAR-AGAR. CONTAINS SOY.",
+        "ingredients": [
+          {
+            "name": "DARK CHOCOLATE COMPOUND",
+            "parent": null
+          },
+          {
+            "name": "SUGAR",
+            "parent": 0
+          },
+          {
+            "name": "PALM KERNEL OIL",
+            "parent": 0
+          },
+          {
+            "name": "COCOA",
+            "parent": 0
+          },
+          {
+            "name": "SUNFLOWER LECITHIN",
+            "parent": 0
+          },
+          {
+            "name": "SALT",
+            "parent": 0
+          },
+          {
+            "name": "SOY PROTEIN CRISP",
+            "parent": null
+          },
+          {
+            "name": "SOY PROTEIN ISOLATE",
+            "parent": 6
+          },
+          {
+            "name": "TAPIOCA STARCH",
+            "parent": 6
+          },
+          {
+            "name": "SALT",
+            "parent": 6
+          },
+          {
+            "name": "SOY PROTEIN",
+            "parent": null
+          },
+          {
+            "name": "POLYDEXTROSE",
+            "parent": null
+          },
+          {
+            "name": "GLYCERIN",
+            "parent": null
+          },
+          {
+            "name": "RICE CRISP",
+            "parent": null
+          },
+          {
+            "name": "RICE FLOUR",
+            "parent": 13
+          },
+          {
+            "name": "SUGAR",
+            "parent": 13
+          },
+          {
+            "name": "CALCIUM CARBONATE",
+            "parent": 13
+          },
+          {
+            "name": "SALT",
+            "parent": 13
+          },
+          {
+            "name": "INULIN",
+            "parent": null
+          },
+          {
+            "name": "SUNFLOWER BUTTER",
+            "parent": null
+          },
+          {
+            "name": "SUNFLOWER SEEDS",
+            "parent": 19
+          },
+          {
+            "name": "UNSWEETENED CHOCOLATE",
+            "parent": null
+          },
+          {
+            "name": "PEA PROTEIN ISOLATE",
+            "parent": null
+          },
+          {
+            "name": "SUNFLOWER OIL",
+            "parent": null
+          },
+          {
+            "name": "WATER",
+            "parent": null
+          },
+          {
+            "name": "NATURAL FLAVOR",
+            "parent": null
+          },
+          {
+            "name": "RICE PROTEIN",
+            "parent": null
+          },
+          {
+            "name": "COFFEE EXTRACT",
+            "parent": null
+          },
+          {
+            "name": "AGAR-AGAR",
+            "parent": null
+          }
+        ],
+        "contains": [
+          "SOY"
+        ],
+        "mayContain": [],
+        "certifications": [],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5520,
+        "output": 2920,
+        "thinking": 1956,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.002012,
+      "seconds": 10.568061500000011
+    },
+    {
+      "label": "05-dried-strawberries",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "run": 3,
+      "prompt": "1-draft (e15bfdd8)",
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS: ORGANIC DRIED STRAWBERRIES, ORGANIC APPLE JUICE CONCENTRATE, ORGANIC SUNFLOWER OIL. MADE IN A FACILITY THAT ALSO HANDLES ALMONDS, COCONUT, HAZELNUTS, PISTACHIOS AND WALNUTS.",
+        "ingredients": [
+          {
+            "name": "ORGANIC DRIED STRAWBERRIES",
+            "parent": null
+          },
+          {
+            "name": "ORGANIC APPLE JUICE CONCENTRATE",
+            "parent": null
+          },
+          {
+            "name": "ORGANIC SUNFLOWER OIL",
+            "parent": null
+          }
+        ],
+        "contains": [],
+        "mayContain": [
+          "ALMONDS",
+          "COCONUT",
+          "HAZELNUTS",
+          "PISTACHIOS",
+          "WALNUTS"
+        ],
+        "certifications": [
+          "Organic, certified by Kiwa BCS OKO-Garantie GmbH (printed as \"Certified Organic By Kiwa BCS OKO-Garantie GmbH\")"
+        ],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5520,
+        "output": 1082,
+        "thinking": 708,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.001093,
+      "seconds": 4.977270199999999
+    },
+    {
+      "label": "06-olives",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "run": 3,
+      "prompt": "1-draft (e15bfdd8)",
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS OLIVES, WATER, SALT, FERROUS GLUCONATE (TO STABILIZE COLOR).",
+        "ingredients": [
+          {
+            "name": "OLIVES",
+            "parent": null
+          },
+          {
+            "name": "WATER",
+            "parent": null
+          },
+          {
+            "name": "SALT",
+            "parent": null
+          },
+          {
+            "name": "FERROUS GLUCONATE",
+            "parent": null
+          },
+          {
+            "name": "TO STABILIZE COLOR",
+            "parent": 3
+          }
+        ],
+        "contains": [],
+        "mayContain": [],
+        "certifications": [],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5520,
+        "output": 918,
+        "thinking": 730,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.001011,
+      "seconds": 4.839093899999993
+    },
+    {
+      "label": "07-protein-powder",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "run": 3,
+      "prompt": "1-draft (e15bfdd8)",
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS: ORGAIN ORGANIC PROTEIN BLEND™ (PEA PROTEIN*, BROWN RICE PROTEIN*, MUNG BEAN PROTEIN*, CHIA SEED*), ORGAIN CREAMER BASE™ (ACACIA*, HIGH OLEIC SUNFLOWER OIL*, RICE DEXTRIN*, SUNFLOWER LECITHIN, ROSEMARY EXTRACT*), ALKALIZED COCOA*, ACACIA*, NATURAL FLAVOR*, ORGAIN ORGANIC 50 SUPERFOODS BLEND™ (MILLET*, AMARANTH*, APPLE PULP*, KALE*, QUINOA*, BUCKWHEAT*, CINNAMON*, CHIA*, QUINOA SPROUT*, AMARANTH SPROUT*, GARBANZO BEAN SPROUT*, ALFALFA SPROUT*, BROCCOLI SPROUT*, PUMPKIN SEED SPROUT*, FLAX SPROUT*, BUCKWHEAT SPROUT*, LENTIL SPROUT*, ADZUKI SPROUT*, SUNFLOWER SEED SPROUT*, ACAI*, WHEAT GRASS*, BARLEY GRASS*, OAT GRASS*, PINEAPPLE*, TURMERIC*, BANANA*, CRANBERRY*, MANGO*, BEET*, BROCCOLI*, CARROT*, SPINACH*, TOMATO*, STRAWBERRY*, TART CHERRY*, GREEN BELL PEPPER*, BLACKBERRY*, BRUSSELS SPROUT*, CAULIFLOWER*, CABBAGE*, ASPARAGUS*, CELERY*, CUCUMBER*, GINGER*, GARLIC*, ONION*, WILD BLUEBERRY*, PARSLEY*, RASPBERRY*), AGAVE INULIN FIBER*, REB A (STEVIA EXTRACT)*, SEA SALT, GUAR GUM*, XANTHAN GUM, ORGANIC FOOD BASED VITAMIN C (AMLA FRUIT EXTRACT*), ORGANIC FOOD BASED B VITAMIN BLEND (GUAVA*, HOLY BASIL*, LEMON EXTRACT*), PROBIOTIC BLEND (BACILLUS COAGULANS, LACTIPLANTIBACILLUS PLANTARUM, BIFIDOBACTERIUM LONGUM, BIFIDOBACTERIUM BREVE, PEDIOCOCCUS ACIDILACTICI). *CERTIFIED ORGANIC INGREDIENTS",
+        "ingredients": [
+          {
+            "name": "ORGAIN ORGANIC PROTEIN BLEND",
+            "parent": null
+          },
+          {
+            "name": "PEA PROTEIN",
+            "parent": 0
+          },
+          {
+            "name": "BROWN RICE PROTEIN",
+            "parent": 0
+          },
+          {
+            "name": "MUNG BEAN PROTEIN",
+            "parent": 0
+          },
+          {
+            "name": "CHIA SEED",
+            "parent": 0
+          },
+          {
+            "name": "ORGAIN CREAMER BASE",
+            "parent": null
+          },
+          {
+            "name": "ACACIA",
+            "parent": 5
+          },
+          {
+            "name": "HIGH OLEIC SUNFLOWER OIL",
+            "parent": 5
+          },
+          {
+            "name": "RICE DEXTRIN",
+            "parent": 5
+          },
+          {
+            "name": "SUNFLOWER LECITHIN",
+            "parent": 5
+          },
+          {
+            "name": "ROSEMARY EXTRACT",
+            "parent": 5
+          },
+          {
+            "name": "ALKALIZED COCOA",
+            "parent": null
+          },
+          {
+            "name": "ACACIA",
+            "parent": null
+          },
+          {
+            "name": "NATURAL FLAVOR",
+            "parent": null
+          },
+          {
+            "name": "ORGAIN ORGANIC 50 SUPERFOODS BLEND",
+            "parent": null
+          },
+          {
+            "name": "MILLET",
+            "parent": 14
+          },
+          {
+            "name": "AMARANTH",
+            "parent": 14
+          },
+          {
+            "name": "APPLE PULP",
+            "parent": 14
+          },
+          {
+            "name": "KALE",
+            "parent": 14
+          },
+          {
+            "name": "QUINOA",
+            "parent": 14
+          },
+          {
+            "name": "BUCKWHEAT",
+            "parent": 14
+          },
+          {
+            "name": "CINNAMON",
+            "parent": 14
+          },
+          {
+            "name": "CHIA",
+            "parent": 14
+          },
+          {
+            "name": "QUINOA SPROUT",
+            "parent": 14
+          },
+          {
+            "name": "AMARANTH SPROUT",
+            "parent": 14
+          },
+          {
+            "name": "GARBANZO BEAN SPROUT",
+            "parent": 14
+          },
+          {
+            "name": "ALFALFA SPROUT",
+            "parent": 14
+          },
+          {
+            "name": "BROCCOLI SPROUT",
+            "parent": 14
+          },
+          {
+            "name": "PUMPKIN SEED SPROUT",
+            "parent": 14
+          },
+          {
+            "name": "FLAX SPROUT",
+            "parent": 14
+          },
+          {
+            "name": "BUCKWHEAT SPROUT",
+            "parent": 14
+          },
+          {
+            "name": "LENTIL SPROUT",
+            "parent": 14
+          },
+          {
+            "name": "ADZUKI SPROUT",
+            "parent": 14
+          },
+          {
+            "name": "SUNFLOWER SEED SPROUT",
+            "parent": 14
+          },
+          {
+            "name": "ACAI",
+            "parent": 14
+          },
+          {
+            "name": "WHEAT GRASS",
+            "parent": 14
+          },
+          {
+            "name": "BARLEY GRASS",
+            "parent": 14
+          },
+          {
+            "name": "OAT GRASS",
+            "parent": 14
+          },
+          {
+            "name": "PINEAPPLE",
+            "parent": 14
+          },
+          {
+            "name": "TURMERIC",
+            "parent": 14
+          },
+          {
+            "name": "BANANA",
+            "parent": 14
+          },
+          {
+            "name": "CRANBERRY",
+            "parent": 14
+          },
+          {
+            "name": "MANGO",
+            "parent": 14
+          },
+          {
+            "name": "BEET",
+            "parent": 14
+          },
+          {
+            "name": "BROCCOLI",
+            "parent": 14
+          },
+          {
+            "name": "CARROT",
+            "parent": 14
+          },
+          {
+            "name": "SPINACH",
+            "parent": 14
+          },
+          {
+            "name": "TOMATO",
+            "parent": 14
+          },
+          {
+            "name": "STRAWBERRY",
+            "parent": 14
+          },
+          {
+            "name": "TART CHERRY",
+            "parent": 14
+          },
+          {
+            "name": "GREEN BELL PEPPER",
+            "parent": 14
+          },
+          {
+            "name": "BLACKBERRY",
+            "parent": 14
+          },
+          {
+            "name": "BRUSSELS SPROUT",
+            "parent": 14
+          },
+          {
+            "name": "CAULIFLOWER",
+            "parent": 14
+          },
+          {
+            "name": "CABBAGE",
+            "parent": 14
+          },
+          {
+            "name": "ASPARAGUS",
+            "parent": 14
+          },
+          {
+            "name": "CELERY",
+            "parent": 14
+          },
+          {
+            "name": "CUCUMBER",
+            "parent": 14
+          },
+          {
+            "name": "GINGER",
+            "parent": 14
+          },
+          {
+            "name": "GARLIC",
+            "parent": 14
+          },
+          {
+            "name": "ONION",
+            "parent": 14
+          },
+          {
+            "name": "WILD BLUEBERRY",
+            "parent": 14
+          },
+          {
+            "name": "PARSLEY",
+            "parent": 14
+          },
+          {
+            "name": "RASPBERRY",
+            "parent": 14
+          },
+          {
+            "name": "AGAVE INULIN FIBER",
+            "parent": null
+          },
+          {
+            "name": "REB A",
+            "parent": null
+          },
+          {
+            "name": "STEVIA EXTRACT",
+            "parent": 65
+          },
+          {
+            "name": "SEA SALT",
+            "parent": null
+          },
+          {
+            "name": "GUAR GUM",
+            "parent": null
+          },
+          {
+            "name": "XANTHAN GUM",
+            "parent": null
+          },
+          {
+            "name": "ORGANIC FOOD BASED VITAMIN C",
+            "parent": null
+          },
+          {
+            "name": "AMLA FRUIT EXTRACT",
+            "parent": 70
+          },
+          {
+            "name": "ORGANIC FOOD BASED B VITAMIN BLEND",
+            "parent": null
+          },
+          {
+            "name": "GUAVA",
+            "parent": 72
+          },
+          {
+            "name": "HOLY BASIL",
+            "parent": 72
+          },
+          {
+            "name": "LEMON EXTRACT",
+            "parent": 72
+          },
+          {
+            "name": "PROBIOTIC BLEND",
+            "parent": null
+          },
+          {
+            "name": "BACILLUS COAGULANS",
+            "parent": 76
+          },
+          {
+            "name": "LACTIPLANTIBACILLUS PLANTARUM",
+            "parent": 76
+          },
+          {
+            "name": "BIFIDOBACTERIUM LONGUM",
+            "parent": 76
+          },
+          {
+            "name": "BIFIDOBACTERIUM BREVE",
+            "parent": 76
+          },
+          {
+            "name": "PEDIOCOCCUS ACIDILACTICI",
+            "parent": 76
+          }
+        ],
+        "contains": [],
+        "mayContain": [],
+        "certifications": [
+          "USDA Organic seal",
+          "Certified Organic by QAI US-ORG-050 (QAI)",
+          "Non-GMO Project seal (If it's organic it's non GMO)",
+          "Certified B Corporation mark",
+          "Certified Plant Based mark",
+          "Kosher U symbol (OU)"
+        ],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5520,
+        "output": 11450,
+        "thinking": 8611,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.006277,
+      "seconds": 36.473479600000005
+    },
+    {
+      "label": "08-enchilada-sauce",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "run": 3,
+      "prompt": "1-draft (e15bfdd8)",
+      "read": {
+        "found": true,
+        "text": "Ingredients: Water, Tomato Puree (water, tomato paste), Modified Corn Starch. Contains 2% or less of: Sugar, Salt, Chile Pepper, Soybean Oil, Vinegar, Tomato*, Spice, Citric Acid, Hydrolyzed Corn Protein, Onion*, Natural Flavor, Vegetable Juice for Color. *DRIED",
+        "ingredients": [
+          {
+            "name": "Water",
+            "parent": null
+          },
+          {
+            "name": "Tomato Puree",
+            "parent": null
+          },
+          {
+            "name": "water",
+            "parent": 1
+          },
+          {
+            "name": "tomato paste",
+            "parent": 1
+          },
+          {
+            "name": "Modified Corn Starch",
+            "parent": null
+          },
+          {
+            "name": "Sugar",
+            "parent": null
+          },
+          {
+            "name": "Salt",
+            "parent": null
+          },
+          {
+            "name": "Chile Pepper",
+            "parent": null
+          },
+          {
+            "name": "Soybean Oil",
+            "parent": null
+          },
+          {
+            "name": "Vinegar",
+            "parent": null
+          },
+          {
+            "name": "Tomato",
+            "parent": null
+          },
+          {
+            "name": "Spice",
+            "parent": null
+          },
+          {
+            "name": "Citric Acid",
+            "parent": null
+          },
+          {
+            "name": "Hydrolyzed Corn Protein",
+            "parent": null
+          },
+          {
+            "name": "Onion",
+            "parent": null
+          },
+          {
+            "name": "Natural Flavor",
+            "parent": null
+          },
+          {
+            "name": "Vegetable Juice for Color",
+            "parent": null
+          }
+        ],
+        "contains": [],
+        "mayContain": [],
+        "certifications": [],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5520,
+        "output": 1106,
+        "thinking": 633,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.001105,
+      "seconds": 4.114306100000001
+    },
+    {
+      "label": "09-herb-crackers",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "run": 3,
+      "prompt": "1-draft (e15bfdd8)",
+      "read": {
+        "found": true,
+        "text": "Ingredients: WHEAT flour, WHEAT malt (8,8%), Rapeseed oil, modified maize starch, Ammonium bicarbonate, Sugar, WHEAT Gluten, Blend of Herbs with garlic and onions (2,2%), Salt, MILK protein. Flour and malt: origin France - provence herbs EU/non-EU. May contain traces of sesame, egg, hazelnut and soya.",
+        "ingredients": [
+          {
+            "name": "WHEAT flour",
+            "parent": null
+          },
+          {
+            "name": "WHEAT malt",
+            "parent": null
+          },
+          {
+            "name": "Rapeseed oil",
+            "parent": null
+          },
+          {
+            "name": "modified maize starch",
+            "parent": null
+          },
+          {
+            "name": "Ammonium bicarbonate",
+            "parent": null
+          },
+          {
+            "name": "Sugar",
+            "parent": null
+          },
+          {
+            "name": "WHEAT Gluten",
+            "parent": null
+          },
+          {
+            "name": "Blend of Herbs with garlic and onions",
+            "parent": null
+          },
+          {
+            "name": "Salt",
+            "parent": null
+          },
+          {
+            "name": "MILK protein",
+            "parent": null
+          }
+        ],
+        "contains": [],
+        "mayContain": [
+          "sesame",
+          "egg",
+          "hazelnut",
+          "soya"
+        ],
+        "certifications": [],
+        "unreadable": [
+          "Between 'Ammonium bicarbonate' and 'Sugar' the English text is cut off at the right edge of the bag, so any further ingredient there is unreadable",
+          "Wording of the herb blend and the 'France - provence herbs' origin note is partly obscured by the bag fold",
+          "'Salt' and 'MILK protein' are partly obscured near the fold",
+          "The end of the cross-contact statement ('hazelnut' and 'soya') is partly cut off at the bag edge"
+        ]
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5520,
+        "output": 2967,
+        "thinking": 2414,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.0020355,
+      "seconds": 12.507050100000008
+    },
+    {
+      "label": "10-dried-cranberries",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "run": 3,
+      "prompt": "1-draft (e15bfdd8)",
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS: Dried Cranberries (sugar, cranberries). Refined sunflower oil is used as a processing aid.",
+        "ingredients": [
+          {
+            "name": "Dried Cranberries",
+            "parent": null
+          },
+          {
+            "name": "sugar",
+            "parent": 0
+          },
+          {
+            "name": "cranberries",
+            "parent": 0
+          },
+          {
+            "name": "Refined sunflower oil",
+            "parent": null
+          }
+        ],
+        "contains": [],
+        "mayContain": [],
+        "certifications": [],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5520,
+        "output": 562,
+        "thinking": 390,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.000833,
+      "seconds": 3.4934556999999913
+    },
+    {
+      "label": "11-kala-khatta-syrup",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "run": 3,
+      "prompt": "1-draft (e15bfdd8)",
+      "read": {
+        "found": true,
+        "text": "Ingredients: Sugar, Water, Citric Acid, Contains Permitted Synthetic Food Color FD&C Red No.40 Powder, FD&C Blue No.1 Powder, FD&C YELLOW No. 5 Powder & Added Flavour (NATURAL-NATUE IDENTICAL & ARTIFICIAL FLAVOURING SUBSTANCES KALA KHATTA)",
+        "ingredients": [
+          {
+            "name": "Sugar",
+            "parent": null
+          },
+          {
+            "name": "Water",
+            "parent": null
+          },
+          {
+            "name": "Citric Acid",
+            "parent": null
+          },
+          {
+            "name": "Contains Permitted Synthetic Food Color",
+            "parent": null
+          },
+          {
+            "name": "FD&C Red No.40 Powder",
+            "parent": 3
+          },
+          {
+            "name": "FD&C Blue No.1 Powder",
+            "parent": 3
+          },
+          {
+            "name": "FD&C YELLOW No. 5 Powder",
+            "parent": 3
+          },
+          {
+            "name": "Added Flavour",
+            "parent": null
+          },
+          {
+            "name": "NATURAL-NATUE IDENTICAL & ARTIFICIAL FLAVOURING SUBSTANCES KALA KHATTA",
+            "parent": 7
+          }
+        ],
+        "contains": [],
+        "mayContain": [],
+        "certifications": [],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5520,
+        "output": 2044,
+        "thinking": 1625,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.001574,
+      "seconds": 8.46214820000001
+    },
+    {
+      "label": "01-penne",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "run": 1,
+      "prompt": "1-draft (e15bfdd8)",
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS: Organic Durum Wheat Semolina. CONTAINS WHEAT.",
+        "ingredients": [
+          {
+            "name": "Organic Durum Wheat Semolina",
+            "parent": null
+          }
+        ],
+        "contains": [
+          "WHEAT"
+        ],
+        "mayContain": [],
+        "certifications": [
+          "Certified Organic by Quality Assurance International (QAI)"
+        ],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-sonnet-5-5",
+      "usage": {
+        "input": 5520,
+        "output": 138,
+        "thinking": 0,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.01242,
+      "seconds": 4.0141724
+    },
+    {
+      "label": "02-masala-noodles",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "run": 1,
+      "prompt": "1-draft (e15bfdd8)",
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS Noodles: Refined wheat flour (Maida), Palm oil, Iodized salt, Wheat gluten, Thickeners (508 & 412), Acidity regulators (501(i) & 500 (i)) and Humectant (451(i)). Masala *TASTEMAKER®: Mixed Spices (26.2%) [Onion powder, Coriander powder, Red chilli powder, Turmeric powder, Garlic powder, Cumin powder, Aniseed powder, Ginger powder, Fenugreek powder, Black pepper powder, Toasted onion powder, Clove powder, Green cardamom powder, Nutmeg powder], Hydrolysed groundnut protein, Refined wheat flour (Maida), Sugar, Starch, Palm oil, Iodized salt, Thickener (508), Acidity regulator (330), Flavour enhancer (635), Colour (150d), Mineral and Wheat gluten. Allergen Note: Contains Wheat & Nut. May contain Milk, Oats and Soy.",
+        "ingredients": [
+          {
+            "name": "Noodles",
+            "parent": null
+          },
+          {
+            "name": "Refined wheat flour",
+            "parent": 0
+          },
+          {
+            "name": "Maida",
+            "parent": 1
+          },
+          {
+            "name": "Palm oil",
+            "parent": 0
+          },
+          {
+            "name": "Iodized salt",
+            "parent": 0
+          },
+          {
+            "name": "Wheat gluten",
+            "parent": 0
+          },
+          {
+            "name": "Thickeners",
+            "parent": 0
+          },
+          {
+            "name": "508",
+            "parent": 6
+          },
+          {
+            "name": "412",
+            "parent": 6
+          },
+          {
+            "name": "Acidity regulators",
+            "parent": 0
+          },
+          {
+            "name": "501(i)",
+            "parent": 9
+          },
+          {
+            "name": "500 (i)",
+            "parent": 9
+          },
+          {
+            "name": "Humectant",
+            "parent": 0
+          },
+          {
+            "name": "451(i)",
+            "parent": 12
+          },
+          {
+            "name": "Masala *TASTEMAKER®",
+            "parent": null
+          },
+          {
+            "name": "Mixed Spices",
+            "parent": 14
+          },
+          {
+            "name": "Onion powder",
+            "parent": 15
+          },
+          {
+            "name": "Coriander powder",
+            "parent": 15
+          },
+          {
+            "name": "Red chilli powder",
+            "parent": 15
+          },
+          {
+            "name": "Turmeric powder",
+            "parent": 15
+          },
+          {
+            "name": "Garlic powder",
+            "parent": 15
+          },
+          {
+            "name": "Cumin powder",
+            "parent": 15
+          },
+          {
+            "name": "Aniseed powder",
+            "parent": 15
+          },
+          {
+            "name": "Ginger powder",
+            "parent": 15
+          },
+          {
+            "name": "Fenugreek powder",
+            "parent": 15
+          },
+          {
+            "name": "Black pepper powder",
+            "parent": 15
+          },
+          {
+            "name": "Toasted onion powder",
+            "parent": 15
+          },
+          {
+            "name": "Clove powder",
+            "parent": 15
+          },
+          {
+            "name": "Green cardamom powder",
+            "parent": 15
+          },
+          {
+            "name": "Nutmeg powder",
+            "parent": 15
+          },
+          {
+            "name": "Hydrolysed groundnut protein",
+            "parent": 14
+          },
+          {
+            "name": "Refined wheat flour",
+            "parent": 14
+          },
+          {
+            "name": "Maida",
+            "parent": 31
+          },
+          {
+            "name": "Sugar",
+            "parent": 14
+          },
+          {
+            "name": "Starch",
+            "parent": 14
+          },
+          {
+            "name": "Palm oil",
+            "parent": 14
+          },
+          {
+            "name": "Iodized salt",
+            "parent": 14
+          },
+          {
+            "name": "Thickener",
+            "parent": 14
+          },
+          {
+            "name": "508",
+            "parent": 37
+          },
+          {
+            "name": "Acidity regulator",
+            "parent": 14
+          },
+          {
+            "name": "330",
+            "parent": 39
+          },
+          {
+            "name": "Flavour enhancer",
+            "parent": 14
+          },
+          {
+            "name": "635",
+            "parent": 41
+          },
+          {
+            "name": "Colour",
+            "parent": 14
+          },
+          {
+            "name": "150d",
+            "parent": 43
+          },
+          {
+            "name": "Mineral",
+            "parent": 14
+          },
+          {
+            "name": "Wheat gluten",
+            "parent": 14
+          }
+        ],
+        "contains": [
+          "Wheat",
+          "Nut"
+        ],
+        "mayContain": [
+          "Milk",
+          "Oats",
+          "Soy"
+        ],
+        "certifications": [],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-sonnet-5-5",
+      "usage": {
+        "input": 5520,
+        "output": 1203,
+        "thinking": 0,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.02307,
+      "seconds": 8.3663807
+    },
+    {
+      "label": "03-dark-chocolate-fruit",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "run": 1,
+      "prompt": "1-draft (e15bfdd8)",
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS: SUGAR, CHOCOLATE, CORN SYRUP, COCOA BUTTER, MALTODEXTRIN, COCOA PROCESSED WITH ALKALI, MILK FAT, DEIONIZED APPLE JUICE CONCENTRATE, PECTIN, NATURAL FLAVOR, POMEGRANATE JUICE CONCENTRATE, APPLE JUICE CONCENTRATE, MALIC ACID, BLUEBERRY JUICE CONCENTRATE, LECITHIN (SOY), CANOLA OIL, ACAI PUREE CONCENTRATE, CRANBERRY JUICE CONCENTRATE, LEMON JUICE CONCENTRATE, RASPBERRY JUICE CONCENTRATE, ASCORBIC ACID, BAKING SODA, SODIUM CITRATE, SALT, CITRIC ACID, PGPR, CONFECTIONER'S GLAZE. CONTAINS: MILK, SOY. MANUFACTURED ON THE SAME EQUIPMENT THAT PROCESSES ALMONDS.",
+        "ingredients": [
+          {
+            "name": "SUGAR",
+            "parent": null
+          },
+          {
+            "name": "CHOCOLATE",
+            "parent": null
+          },
+          {
+            "name": "CORN SYRUP",
+            "parent": null
+          },
+          {
+            "name": "COCOA BUTTER",
+            "parent": null
+          },
+          {
+            "name": "MALTODEXTRIN",
+            "parent": null
+          },
+          {
+            "name": "COCOA PROCESSED WITH ALKALI",
+            "parent": null
+          },
+          {
+            "name": "MILK FAT",
+            "parent": null
+          },
+          {
+            "name": "DEIONIZED APPLE JUICE CONCENTRATE",
+            "parent": null
+          },
+          {
+            "name": "PECTIN",
+            "parent": null
+          },
+          {
+            "name": "NATURAL FLAVOR",
+            "parent": null
+          },
+          {
+            "name": "POMEGRANATE JUICE CONCENTRATE",
+            "parent": null
+          },
+          {
+            "name": "APPLE JUICE CONCENTRATE",
+            "parent": null
+          },
+          {
+            "name": "MALIC ACID",
+            "parent": null
+          },
+          {
+            "name": "BLUEBERRY JUICE CONCENTRATE",
+            "parent": null
+          },
+          {
+            "name": "LECITHIN",
+            "parent": null
+          },
+          {
+            "name": "SOY",
+            "parent": 14
+          },
+          {
+            "name": "CANOLA OIL",
+            "parent": null
+          },
+          {
+            "name": "ACAI PUREE CONCENTRATE",
+            "parent": null
+          },
+          {
+            "name": "CRANBERRY JUICE CONCENTRATE",
+            "parent": null
+          },
+          {
+            "name": "LEMON JUICE CONCENTRATE",
+            "parent": null
+          },
+          {
+            "name": "RASPBERRY JUICE CONCENTRATE",
+            "parent": null
+          },
+          {
+            "name": "ASCORBIC ACID",
+            "parent": null
+          },
+          {
+            "name": "BAKING SODA",
+            "parent": null
+          },
+          {
+            "name": "SODIUM CITRATE",
+            "parent": null
+          },
+          {
+            "name": "SALT",
+            "parent": null
+          },
+          {
+            "name": "CITRIC ACID",
+            "parent": null
+          },
+          {
+            "name": "PGPR",
+            "parent": null
+          },
+          {
+            "name": "CONFECTIONER'S GLAZE",
+            "parent": null
+          }
+        ],
+        "contains": [
+          "MILK",
+          "SOY"
+        ],
+        "mayContain": [
+          "ALMONDS"
+        ],
+        "certifications": [
+          "Gluten Free mark",
+          "Circled D symbol (kosher dairy mark, certifier not legible)"
+        ],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-sonnet-5-5",
+      "usage": {
+        "input": 5520,
+        "output": 1118,
+        "thinking": 0,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.02222,
+      "seconds": 7.205862700000001
+    },
+    {
+      "label": "04-protein-bar",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "run": 1,
+      "prompt": "1-draft (e15bfdd8)",
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS: DARK CHOCOLATE COMPOUND (SUGAR, PALM KERNEL OIL, COCOA, SUNFLOWER LECITHIN, SALT), SOY PROTEIN CRISP (SOY PROTEIN ISOLATE, TAPIOCA STARCH, SALT), POLYDEXTROSE, GLYCERIN, RICE CRISP (RICE FLOUR, SUGAR, CALCIUM CARBONATE, SALT), INULIN, SUNFLOWER BUTTER (SUNFLOWER SEEDS), UNSWEETENED CHOCOLATE, PEA PROTEIN ISOLATE, SUNFLOWER OIL, WATER, NATURAL FLAVOR, RICE PROTEIN, COFFEE EXTRACT, AGAR-AGAR. CONTAINS SOY.",
+        "ingredients": [
+          {
+            "name": "DARK CHOCOLATE COMPOUND",
+            "parent": null
+          },
+          {
+            "name": "SUGAR",
+            "parent": 0
+          },
+          {
+            "name": "PALM KERNEL OIL",
+            "parent": 0
+          },
+          {
+            "name": "COCOA",
+            "parent": 0
+          },
+          {
+            "name": "SUNFLOWER LECITHIN",
+            "parent": 0
+          },
+          {
+            "name": "SALT",
+            "parent": 0
+          },
+          {
+            "name": "SOY PROTEIN CRISP",
+            "parent": null
+          },
+          {
+            "name": "SOY PROTEIN ISOLATE",
+            "parent": 6
+          },
+          {
+            "name": "TAPIOCA STARCH",
+            "parent": 6
+          },
+          {
+            "name": "SALT",
+            "parent": 6
+          },
+          {
+            "name": "POLYDEXTROSE",
+            "parent": null
+          },
+          {
+            "name": "GLYCERIN",
+            "parent": null
+          },
+          {
+            "name": "RICE CRISP",
+            "parent": null
+          },
+          {
+            "name": "RICE FLOUR",
+            "parent": 12
+          },
+          {
+            "name": "SUGAR",
+            "parent": 12
+          },
+          {
+            "name": "CALCIUM CARBONATE",
+            "parent": 12
+          },
+          {
+            "name": "SALT",
+            "parent": 12
+          },
+          {
+            "name": "INULIN",
+            "parent": null
+          },
+          {
+            "name": "SUNFLOWER BUTTER",
+            "parent": null
+          },
+          {
+            "name": "SUNFLOWER SEEDS",
+            "parent": 18
+          },
+          {
+            "name": "UNSWEETENED CHOCOLATE",
+            "parent": null
+          },
+          {
+            "name": "PEA PROTEIN ISOLATE",
+            "parent": null
+          },
+          {
+            "name": "SUNFLOWER OIL",
+            "parent": null
+          },
+          {
+            "name": "WATER",
+            "parent": null
+          },
+          {
+            "name": "NATURAL FLAVOR",
+            "parent": null
+          },
+          {
+            "name": "RICE PROTEIN",
+            "parent": null
+          },
+          {
+            "name": "COFFEE EXTRACT",
+            "parent": null
+          },
+          {
+            "name": "AGAR-AGAR",
+            "parent": null
+          }
+        ],
+        "contains": [
+          "SOY"
+        ],
+        "mayContain": [],
+        "certifications": [],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-sonnet-5-5",
+      "usage": {
+        "input": 5520,
+        "output": 935,
+        "thinking": 0,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.02039,
+      "seconds": 7.9292925
+    },
+    {
+      "label": "05-dried-strawberries",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "run": 1,
+      "prompt": "1-draft (e15bfdd8)",
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS: ORGANIC DRIED STRAWBERRIES, ORGANIC APPLE JUICE CONCENTRATE, ORGANIC SUNFLOWER OIL. MADE IN A FACILITY THAT ALSO HANDLES ALMONDS, COCONUT, HAZELNUTS, PISTACHIOS AND WALNUTS.",
+        "ingredients": [
+          {
+            "name": "ORGANIC DRIED STRAWBERRIES",
+            "parent": null
+          },
+          {
+            "name": "ORGANIC APPLE JUICE CONCENTRATE",
+            "parent": null
+          },
+          {
+            "name": "ORGANIC SUNFLOWER OIL",
+            "parent": null
+          }
+        ],
+        "contains": [],
+        "mayContain": [
+          "ALMONDS",
+          "COCONUT",
+          "HAZELNUTS",
+          "PISTACHIOS",
+          "WALNUTS"
+        ],
+        "certifications": [
+          "Certified Organic by Kiwa BCS ÖKO-Garantie GmbH"
+        ],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-sonnet-5-5",
+      "usage": {
+        "input": 5520,
+        "output": 341,
+        "thinking": 0,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.01445,
+      "seconds": 3.591846300000001
+    },
+    {
+      "label": "06-olives",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "run": 1,
+      "prompt": "1-draft (e15bfdd8)",
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS OLIVES, WATER, SALT, FERROUS GLUCONATE (TO STABILIZE COLOR).",
+        "ingredients": [
+          {
+            "name": "OLIVES",
+            "parent": null
+          },
+          {
+            "name": "WATER",
+            "parent": null
+          },
+          {
+            "name": "SALT",
+            "parent": null
+          },
+          {
+            "name": "FERROUS GLUCONATE",
+            "parent": null
+          }
+        ],
+        "contains": [],
+        "mayContain": [],
+        "certifications": [],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-sonnet-5-5",
+      "usage": {
+        "input": 5520,
+        "output": 165,
+        "thinking": 0,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.01269,
+      "seconds": 2.6717735999999994
+    },
+    {
+      "label": "07-protein-powder",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "run": 1,
+      "prompt": "1-draft (e15bfdd8)",
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS: ORGAIN ORGANIC PROTEIN BLEND™ (PEA PROTEIN*, BROWN RICE PROTEIN*, MUNG BEAN PROTEIN*, CHIA SEED*), ORGAIN CREAMER BASE™ (ACACIA*, HIGH OLEIC SUNFLOWER OIL*, RICE DEXTRIN*, SUNFLOWER LECITHIN, ROSEMARY EXTRACT*), ALKALIZED COCOA*, ACACIA*, NATURAL FLAVOR*, ORGAIN ORGANIC 50 SUPERFOODS BLEND™ (MILLET*, AMARANTH*, APPLE PULP*, KALE*, QUINOA*, BUCKWHEAT*, CINNAMON*, CHIA*, QUINOA SPROUT*, AMARANTH SPROUT*, MILLET SPROUT*, GARBANZO BEAN SPROUT*, ALFALFA SPROUT*, PUMPKIN SEED SPROUT*, FLAX SPROUT*, BUCKWHEAT SPROUT*, LENTIL SPROUT*, ADZUKI SPROUT*, BROCCOLI SPROUT*, SUNFLOWER SEED SPROUT*, ACAI*, WHEAT GRASS*, BARLEY GRASS*, OAT GRASS*, PINEAPPLE*, TURMERIC*, BANANA*, CRANBERRY*, MANGO*, BEET*, BROCCOLI*, CARROT*, SPINACH*, TOMATO*, STRAWBERRY*, TART CHERRY*, GREEN BELL PEPPER*, BLACKBERRY*, BRUSSELS SPROUT*, GINGER*, GARLIC*, ONION*, WILD BLUEBERRY*, PARSLEY*, RASPBERRY*, CAULIFLOWER*, CABBAGE*, ASPARAGUS*, CELERY*, CUCUMBER*), AGAVE INULIN FIBER*, REB A (STEVIA EXTRACT)*, SEA SALT, GUAR GUM, XANTHAN GUM, ORGANIC FOOD BASED VITAMIN C (AMLA FRUIT EXTRACT*), ORGANIC FOOD BASED B VITAMIN BLEND (GUAVA*, HOLY BASIL*, LEMON EXTRACT*), PROBIOTIC BLEND (BACILLUS COAGULANS, LACTIPLANTIBACILLUS PLANTARUM, BIFIDOBACTERIUM LONGUM, BIFIDOBACTERIUM BREVE, PEDIOCOCCUS ACIDILACTICI). *CERTIFIED ORGANIC INGREDIENTS",
+        "ingredients": [
+          {
+            "name": "ORGAIN ORGANIC PROTEIN BLEND™",
+            "parent": null
+          },
+          {
+            "name": "PEA PROTEIN",
+            "parent": 0
+          },
+          {
+            "name": "BROWN RICE PROTEIN",
+            "parent": 0
+          },
+          {
+            "name": "MUNG BEAN PROTEIN",
+            "parent": 0
+          },
+          {
+            "name": "CHIA SEED",
+            "parent": 0
+          },
+          {
+            "name": "ORGAIN CREAMER BASE™",
+            "parent": null
+          },
+          {
+            "name": "ACACIA",
+            "parent": 5
+          },
+          {
+            "name": "HIGH OLEIC SUNFLOWER OIL",
+            "parent": 5
+          },
+          {
+            "name": "RICE DEXTRIN",
+            "parent": 5
+          },
+          {
+            "name": "SUNFLOWER LECITHIN",
+            "parent": 5
+          },
+          {
+            "name": "ROSEMARY EXTRACT",
+            "parent": 5
+          },
+          {
+            "name": "ALKALIZED COCOA",
+            "parent": null
+          },
+          {
+            "name": "ACACIA",
+            "parent": null
+          },
+          {
+            "name": "NATURAL FLAVOR",
+            "parent": null
+          },
+          {
+            "name": "ORGAIN ORGANIC 50 SUPERFOODS BLEND™",
+            "parent": null
+          },
+          {
+            "name": "MILLET",
+            "parent": 14
+          },
+          {
+            "name": "AMARANTH",
+            "parent": 14
+          },
+          {
+            "name": "APPLE PULP",
+            "parent": 14
+          },
+          {
+            "name": "KALE",
+            "parent": 14
+          },
+          {
+            "name": "QUINOA",
+            "parent": 14
+          },
+          {
+            "name": "BUCKWHEAT",
+            "parent": 14
+          },
+          {
+            "name": "CINNAMON",
+            "parent": 14
+          },
+          {
+            "name": "CHIA",
+            "parent": 14
+          },
+          {
+            "name": "QUINOA SPROUT",
+            "parent": 14
+          },
+          {
+            "name": "AMARANTH SPROUT",
+            "parent": 14
+          },
+          {
+            "name": "MILLET SPROUT",
+            "parent": 14
+          },
+          {
+            "name": "GARBANZO BEAN SPROUT",
+            "parent": 14
+          },
+          {
+            "name": "ALFALFA SPROUT",
+            "parent": 14
+          },
+          {
+            "name": "PUMPKIN SEED SPROUT",
+            "parent": 14
+          },
+          {
+            "name": "FLAX SPROUT",
+            "parent": 14
+          },
+          {
+            "name": "BUCKWHEAT SPROUT",
+            "parent": 14
+          },
+          {
+            "name": "LENTIL SPROUT",
+            "parent": 14
+          },
+          {
+            "name": "ADZUKI SPROUT",
+            "parent": 14
+          },
+          {
+            "name": "BROCCOLI SPROUT",
+            "parent": 14
+          },
+          {
+            "name": "SUNFLOWER SEED SPROUT",
+            "parent": 14
+          },
+          {
+            "name": "ACAI",
+            "parent": 14
+          },
+          {
+            "name": "WHEAT GRASS",
+            "parent": 14
+          },
+          {
+            "name": "BARLEY GRASS",
+            "parent": 14
+          },
+          {
+            "name": "OAT GRASS",
+            "parent": 14
+          },
+          {
+            "name": "PINEAPPLE",
+            "parent": 14
+          },
+          {
+            "name": "TURMERIC",
+            "parent": 14
+          },
+          {
+            "name": "BANANA",
+            "parent": 14
+          },
+          {
+            "name": "CRANBERRY",
+            "parent": 14
+          },
+          {
+            "name": "MANGO",
+            "parent": 14
+          },
+          {
+            "name": "BEET",
+            "parent": 14
+          },
+          {
+            "name": "BROCCOLI",
+            "parent": 14
+          },
+          {
+            "name": "CARROT",
+            "parent": 14
+          },
+          {
+            "name": "SPINACH",
+            "parent": 14
+          },
+          {
+            "name": "TOMATO",
+            "parent": 14
+          },
+          {
+            "name": "STRAWBERRY",
+            "parent": 14
+          },
+          {
+            "name": "TART CHERRY",
+            "parent": 14
+          },
+          {
+            "name": "GREEN BELL PEPPER",
+            "parent": 14
+          },
+          {
+            "name": "BLACKBERRY",
+            "parent": 14
+          },
+          {
+            "name": "BRUSSELS SPROUT",
+            "parent": 14
+          },
+          {
+            "name": "GINGER",
+            "parent": 14
+          },
+          {
+            "name": "GARLIC",
+            "parent": 14
+          },
+          {
+            "name": "ONION",
+            "parent": 14
+          },
+          {
+            "name": "WILD BLUEBERRY",
+            "parent": 14
+          },
+          {
+            "name": "PARSLEY",
+            "parent": 14
+          },
+          {
+            "name": "RASPBERRY",
+            "parent": 14
+          },
+          {
+            "name": "CAULIFLOWER",
+            "parent": 14
+          },
+          {
+            "name": "CABBAGE",
+            "parent": 14
+          },
+          {
+            "name": "ASPARAGUS",
+            "parent": 14
+          },
+          {
+            "name": "CELERY",
+            "parent": 14
+          },
+          {
+            "name": "CUCUMBER",
+            "parent": 14
+          },
+          {
+            "name": "AGAVE INULIN FIBER",
+            "parent": null
+          },
+          {
+            "name": "REB A",
+            "parent": null
+          },
+          {
+            "name": "STEVIA EXTRACT",
+            "parent": 66
+          },
+          {
+            "name": "SEA SALT",
+            "parent": null
+          },
+          {
+            "name": "GUAR GUM",
+            "parent": null
+          },
+          {
+            "name": "XANTHAN GUM",
+            "parent": null
+          },
+          {
+            "name": "ORGANIC FOOD BASED VITAMIN C",
+            "parent": null
+          },
+          {
+            "name": "AMLA FRUIT EXTRACT",
+            "parent": 71
+          },
+          {
+            "name": "ORGANIC FOOD BASED B VITAMIN BLEND",
+            "parent": null
+          },
+          {
+            "name": "GUAVA",
+            "parent": 73
+          },
+          {
+            "name": "HOLY BASIL",
+            "parent": 73
+          },
+          {
+            "name": "LEMON EXTRACT",
+            "parent": 73
+          },
+          {
+            "name": "PROBIOTIC BLEND",
+            "parent": null
+          },
+          {
+            "name": "BACILLUS COAGULANS",
+            "parent": 77
+          },
+          {
+            "name": "LACTIPLANTIBACILLUS PLANTARUM",
+            "parent": 77
+          },
+          {
+            "name": "BIFIDOBACTERIUM LONGUM",
+            "parent": 77
+          },
+          {
+            "name": "BIFIDOBACTERIUM BREVE",
+            "parent": 77
+          },
+          {
+            "name": "PEDIOCOCCUS ACIDILACTICI",
+            "parent": 77
+          }
+        ],
+        "contains": [],
+        "mayContain": [],
+        "certifications": [
+          "USDA Organic seal",
+          "Certified Organic, Quality Assurance International (QAI) seal",
+          "Certified organic by QAI US-ORG-050",
+          "If it's organic it's non GMO mark",
+          "Certified B Corporation",
+          "Certified Plant Based seal",
+          "Kosher U in a circle (OU) mark"
+        ],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-sonnet-5-5",
+      "usage": {
+        "input": 5520,
+        "output": 4754,
+        "thinking": 1875,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.05858,
+      "seconds": 22.5125349
+    },
+    {
+      "label": "08-enchilada-sauce",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "run": 1,
+      "prompt": "1-draft (e15bfdd8)",
+      "read": {
+        "found": true,
+        "text": "Ingredients: Water, Tomato Puree (water, tomato paste), Modified Corn Starch. Contains 2% or less of: Sugar, Salt, Chile Pepper, Soybean Oil, Vinegar, Tomato*, Spice, Citric Acid, Hydrolyzed Corn Protein, Onion*, Natural Flavor, Vegetable Juice for Color. *DRIED",
+        "ingredients": [
+          {
+            "name": "Water",
+            "parent": null
+          },
+          {
+            "name": "Tomato Puree",
+            "parent": null
+          },
+          {
+            "name": "water",
+            "parent": 1
+          },
+          {
+            "name": "tomato paste",
+            "parent": 1
+          },
+          {
+            "name": "Modified Corn Starch",
+            "parent": null
+          },
+          {
+            "name": "Sugar",
+            "parent": null
+          },
+          {
+            "name": "Salt",
+            "parent": null
+          },
+          {
+            "name": "Chile Pepper",
+            "parent": null
+          },
+          {
+            "name": "Soybean Oil",
+            "parent": null
+          },
+          {
+            "name": "Vinegar",
+            "parent": null
+          },
+          {
+            "name": "Tomato",
+            "parent": null
+          },
+          {
+            "name": "Spice",
+            "parent": null
+          },
+          {
+            "name": "Citric Acid",
+            "parent": null
+          },
+          {
+            "name": "Hydrolyzed Corn Protein",
+            "parent": null
+          },
+          {
+            "name": "Onion",
+            "parent": null
+          },
+          {
+            "name": "Natural Flavor",
+            "parent": null
+          },
+          {
+            "name": "Vegetable Juice for Color",
+            "parent": null
+          }
+        ],
+        "contains": [],
+        "mayContain": [],
+        "certifications": [],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-sonnet-5-5",
+      "usage": {
+        "input": 5520,
+        "output": 473,
+        "thinking": 0,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.01577,
+      "seconds": 4.1512971
+    },
+    {
+      "label": "09-herb-crackers",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "run": 1,
+      "prompt": "1-draft (e15bfdd8)",
+      "read": {
+        "found": true,
+        "text": "Ingredients: WHEAT Flour, WHEAT malt (8,8%), Rapeseed oil, modified maize starch, Ammonium bicarbonate",
+        "ingredients": [
+          {
+            "name": "WHEAT Flour",
+            "parent": null
+          },
+          {
+            "name": "WHEAT malt",
+            "parent": null
+          },
+          {
+            "name": "Rapeseed oil",
+            "parent": null
+          },
+          {
+            "name": "modified maize starch",
+            "parent": null
+          },
+          {
+            "name": "Ammonium bicarbonate",
+            "parent": null
+          }
+        ],
+        "contains": [],
+        "mayContain": [],
+        "certifications": [],
+        "unreadable": [
+          "The English ingredient list is cut off at the right edge from after 'Ammonium bicarbonate' onward: raising agents, sodium bicarbonate, Sugar, WHEAT Gluten, Blend of herbs with garlic and onions, Salt, milk protein, dextrose and black pepper are only partly visible",
+          "The English origin note ('Flour and malt: origin France, Provence herbs EU/non-EU') is partly obscured at the right edge",
+          "The 'May contain traces of sesame, egg, hazelnut, soy' statement at the bottom is partly cut off and blurred, so its allergens cannot be read with certainty"
+        ]
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-sonnet-5-5",
+      "usage": {
+        "input": 5520,
+        "output": 407,
+        "thinking": 0,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.01511,
+      "seconds": 4.3847792000000005
+    },
+    {
+      "label": "10-dried-cranberries",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "run": 1,
+      "prompt": "1-draft (e15bfdd8)",
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS: Dried Cranberries (sugar, cranberries). Refined sunflower oil is used as a processing aid.",
+        "ingredients": [
+          {
+            "name": "Dried Cranberries",
+            "parent": null
+          },
+          {
+            "name": "sugar",
+            "parent": 0
+          },
+          {
+            "name": "cranberries",
+            "parent": 0
+          },
+          {
+            "name": "Refined sunflower oil",
+            "parent": null
+          }
+        ],
+        "contains": [],
+        "mayContain": [],
+        "certifications": [],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-sonnet-5-5",
+      "usage": {
+        "input": 5520,
+        "output": 163,
+        "thinking": 0,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.01267,
+      "seconds": 2.6365491999999993
+    },
+    {
+      "label": "11-kala-khatta-syrup",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "run": 1,
+      "prompt": "1-draft (e15bfdd8)",
+      "read": {
+        "found": true,
+        "text": "Ingredients: Sugar, Water, Citric Acid, Contains Permitted Synthetic Food Color FD&C Red No.40 Powder, FD&C Blue No.1 Powder, FD&C YELLOW No. 5 Powder & Added Flavour (NATURAL-NATUE IDENTICAL & ARTIFICIAL FLAVOURING SUBSTANCES KALA KHATTA)",
+        "ingredients": [
+          {
+            "name": "Sugar",
+            "parent": null
+          },
+          {
+            "name": "Water",
+            "parent": null
+          },
+          {
+            "name": "Citric Acid",
+            "parent": null
+          },
+          {
+            "name": "Permitted Synthetic Food Color",
+            "parent": null
+          },
+          {
+            "name": "FD&C Red No.40 Powder",
+            "parent": 3
+          },
+          {
+            "name": "FD&C Blue No.1 Powder",
+            "parent": 3
+          },
+          {
+            "name": "FD&C YELLOW No. 5 Powder",
+            "parent": 3
+          },
+          {
+            "name": "Added Flavour",
+            "parent": null
+          },
+          {
+            "name": "NATURAL-NATUE IDENTICAL & ARTIFICIAL FLAVOURING SUBSTANCES KALA KHATTA",
+            "parent": 7
+          }
+        ],
+        "contains": [],
+        "mayContain": [],
+        "certifications": [],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-sonnet-5-5",
+      "usage": {
+        "input": 5520,
+        "output": 416,
+        "thinking": 0,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.0152,
+      "seconds": 4.174302899999999
+    }
+  ]
+}

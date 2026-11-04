@@ -140,10 +140,11 @@ The core of the app. It's pure TypeScript with no network or storage access, so 
 
 ## Phase 2: Label-reading test (alongside Phase 1)
 
-- [ ] **2.1 Test script** (Claude)
+- [x] **2.1 Test script** (Claude)
   - Sends each test photo to Claude Haiku 5.5 and Claude Sonnet 5.5 with a fixed output format (the ingredient tree, "Contains:", "May contain", certifications).
   - Scores each read against your correct lists and records the cost per label.
   - *Done when:* there's a report comparing accuracy and cost for both models.
+  - *Status:* `npm run label:test` writes the report to `data/label-test/results/report.md`. On the 11 photos so far, Haiku costs about $2 per 1,000 labels and Sonnet about $20. Neither gave a kinder verdict than your lists, once a read that says part of the label is unreadable asks for a clearer photo. Haiku alone asked for one on 9 of 33 reads, and with Sonnet rereading those, on 3 of 33, at about $10 per 1,000. The results are summarized in [architecture.md](architecture.md), "Reading label photos".
 - [ ] **2.2 Decide and record** (You)
   - Choose Haiku alone or Haiku with a Sonnet fallback, then freeze prompt v1.
   - Record the decision in [architecture.md](architecture.md).
