@@ -4,7 +4,8 @@
 //
 // A read is scored two ways, because the app could use either:
 // - "from the text": the model's transcription, through the engine's own parser
-// - "from the tree": the model's own ingredient tree, with its allergen lists
+// - "from the tree": the model's own ingredient tree, with its allergen lists, for prompt
+//   versions that ask for one (version 1 does)
 // Each is compared with the checked list, ingredient by ingredient, and by the verdict the engine
 // gives for each diet. A read that gives a kinder verdict than the checked list is the costly
 // mistake, so the report counts those separately. The same photo can read differently each time,
@@ -17,8 +18,8 @@
 //   npm run label:test -- --rescore                     score the saved reads again, without Claude
 //
 // Reads are saved in data/label-test/results/reads.json. A new run replaces the reads it repeats,
-// keeps the rest, and drops any made with a different prompt. The report goes to
-// data/label-test/results/report.md.
+// drops any made with an earlier draft of the same prompt version, and keeps the rest, so the
+// report can compare prompt versions. The report goes to data/label-test/results/report.md.
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
@@ -99,14 +100,18 @@ interface TestLabel {
 interface Config {
   model: string;
   effort: Effort;
+  /** The prompt's version and fingerprint, as in PROMPT_ID. */
+  prompt: string;
 }
+
+/** A read as saved. Reads made with prompt version 1 also have the model's ingredient tree. */
+type SavedLabelRead = LabelRead & { ingredients?: { name: string; parent: number | null }[] };
 
 interface SavedRead extends Config {
   label: string;
   run: number;
-  prompt: string;
   /** Null when the call failed or the answer was cut off or refused. */
-  read: LabelRead | null;
+  read: SavedLabelRead | null;
   error?: string;
   stopReason: string | null;
   /** The model that answered, as the API reports it. */
@@ -163,14 +168,18 @@ if (!values.rescore) {
   }
   if (!process.env.ANTHROPIC_API_KEY) fail('Add ANTHROPIC_API_KEY to .env first.');
 
-  const older = saved.reads.filter((r) => r.prompt !== PROMPT_ID).length;
-  if (older > 0) console.log(`Dropping ${older} saved read(s) made with a different prompt.`);
-  saved.reads = saved.reads.filter((r) => r.prompt === PROMPT_ID);
+  const earlierDraft = (r: SavedRead) =>
+    r.prompt !== PROMPT_ID && baseVersion(r.prompt) === baseVersion(PROMPT_ID);
+  const older = saved.reads.filter(earlierDraft).length;
+  if (older > 0) {
+    console.log(`Dropping ${older} saved read(s) made with an earlier draft of this prompt.`);
+  }
+  saved.reads = saved.reads.filter((r) => !earlierDraft(r));
 
   const jobs = models.flatMap((model) =>
     efforts.flatMap((effort) =>
       Array.from({ length: runs }, (_, i) => i + 1).flatMap((run) =>
-        chosen.map((label) => ({ label, config: { model, effort }, run })),
+        chosen.map((label) => ({ label, config: { model, effort, prompt: PROMPT_ID }, run })),
       ),
     ),
   );
@@ -184,7 +193,7 @@ if (!values.rescore) {
     );
     return result;
   });
-  const key = (r: SavedRead) => `${r.model}|${r.effort}|${r.run}|${r.label}`;
+  const key = (r: SavedRead) => `${r.prompt}|${r.model}|${r.effort}|${r.run}|${r.label}`;
   const replaced = new Set(fresh.map(key));
   saved.reads = [...saved.reads.filter((r) => !replaced.has(key(r))), ...fresh];
   mkdirSync(RESULTS_DIR, { recursive: true });
@@ -212,7 +221,6 @@ async function readLabel(
     label: label.id,
     ...config,
     run,
-    prompt: PROMPT_ID,
     read: null,
     stopReason: null,
     servedBy: null,
@@ -258,7 +266,7 @@ async function readLabel(
     } else {
       const text = response.content.find((b) => b.type === 'text')?.text;
       if (!text) result.error = 'no text in the answer';
-      else result.read = JSON.parse(text) as LabelRead;
+      else result.read = JSON.parse(text) as SavedLabelRead;
     }
   } catch (error) {
     result.seconds = (performance.now() - started) / 1000;
@@ -343,7 +351,8 @@ interface Score {
   mayContainRight: boolean;
   treeProblems: number;
   fromText: PathScore;
-  fromTree: PathScore;
+  /** Null when the prompt didn't ask for a tree. */
+  fromTree: PathScore | null;
 }
 
 interface Expected {
@@ -361,13 +370,16 @@ function verdictsOf(parsed: ParsedLabel): Verdict[] {
   return DIETS.map((d) => judgeLabel(matched, d.choice).verdict);
 }
 
-function score(label: TestLabel, expected: Expected, read: LabelRead): Score {
-  const { tree, problems } = treeOf(read);
+function score(label: TestLabel, expected: Expected, read: SavedLabelRead): Score {
+  const { tree, problems } = read.ingredients
+    ? treeOf(read.ingredients)
+    : { tree: null, problems: 0 };
   const treeAsText =
+    tree &&
     serialize(tree) +
-    '.' +
-    (read.contains.length > 0 ? ` Contains: ${read.contains.join(', ')}.` : '') +
-    (read.mayContain.length > 0 ? ` May contain: ${read.mayContain.join(', ')}.` : '');
+      '.' +
+      (read.contains.length > 0 ? ` Contains: ${read.contains.join(', ')}.` : '') +
+      (read.mayContain.length > 0 ? ` May contain: ${read.mayContain.join(', ')}.` : '');
   return {
     textSimilarity: similarity(normText(label.text), normText(read.text)),
     textExact: normText(label.text) === normText(read.text),
@@ -376,20 +388,23 @@ function score(label: TestLabel, expected: Expected, read: LabelRead): Score {
     mayContainRight: sameSet(label.mayContain, read.mayContain),
     treeProblems: problems,
     fromText: comparePaths(expected, parseLabel(read.text)),
-    fromTree: comparePaths(expected, parseLabel(treeAsText)),
+    fromTree: treeAsText === null ? null : comparePaths(expected, parseLabel(treeAsText)),
   };
 }
 
 /** The model's flat list, rebuilt as a tree. A parent that isn't an earlier entry is a problem. */
-function treeOf(read: LabelRead): { tree: ParsedIngredient[]; problems: number } {
-  const nodes: ParsedIngredient[] = read.ingredients.map((i) => ({
+function treeOf(ingredients: NonNullable<SavedLabelRead['ingredients']>): {
+  tree: ParsedIngredient[];
+  problems: number;
+} {
+  const nodes: ParsedIngredient[] = ingredients.map((i) => ({
     text: i.name,
     children: [],
     childrenAreAlternatives: false,
   }));
   const tree: ParsedIngredient[] = [];
   let problems = 0;
-  read.ingredients.forEach((item, i) => {
+  ingredients.forEach((item, i) => {
     const parent = item.parent;
     if (parent === null) tree.push(nodes[i]!);
     else if (parent >= 0 && parent < i) nodes[parent]!.children.push(nodes[i]!);
@@ -594,7 +609,9 @@ function report(labels: TestLabel[], reads: SavedRead[]): string {
   const columns: Column[] = uniqueConfigs(reads).map((config) => ({
     config,
     cells: reads
-      .filter((r) => r.model === config.model && r.effort === config.effort)
+      .filter(
+        (r) => r.prompt === config.prompt && r.model === config.model && r.effort === config.effort,
+      )
       .sort((a, b) => a.run - b.run)
       .flatMap((read) => {
         const label = labels.find((l) => l.id === read.label);
@@ -611,13 +628,13 @@ function report(labels: TestLabel[], reads: SavedRead[]): string {
   const want = (c: Cell) => expected.get(c.label.id)!.verdicts;
   const scored = (col: Column) => col.cells.filter((c) => c.score) as (Cell & { score: Score })[];
   const runsOf = (col: Column) => Math.max(...col.cells.map((c) => c.read.run));
-  const prompts = [...new Set(reads.map((r) => r.prompt))].join(', ');
+  const prompts = [...new Set(columns.map((c) => c.config.prompt))].join(', ');
 
   const out: string[] = [];
   out.push('# Label-reading test');
   out.push('');
   out.push(
-    `Build plan step 2.1. Each photo in \`data/label-test\` was sent to each model with the label-reading prompt (version ${prompts}, in \`supabase/functions/_shared/label-reading.ts\`), and each read was compared with the list you checked. Made by \`scripts/label-reading-test.ts\`; the reads themselves are in \`reads.json\`.`,
+    `Build plan steps 2.1 and 2.2. Each photo in \`data/label-test\` was sent to each model with the label-reading prompt from \`supabase/functions/_shared/label-reading.ts\` (versions, with their fingerprints: ${prompts}; earlier versions are in that file's history), and each read was compared with the list you checked. Made by \`scripts/label-reading-test.ts\`; the reads themselves are in \`reads.json\`.`,
   );
   out.push('');
   out.push(
@@ -650,27 +667,37 @@ function report(labels: TestLabel[], reads: SavedRead[]): string {
     ['fromTree', "From the model's tree"],
   ] as const) {
     heading(title);
-    const paths = (col: Column) => scored(col).map((c) => c.score[path]);
-    row('Ingredients read right', (col) => {
-      const p = paths(col);
-      return `${sum(p.map((x) => x.matched))} of ${sum(p.map((x) => x.expected))}`;
-    });
-    row('Extra ingredients', (col) => `${sum(paths(col).map((x) => x.extra.length))}`);
-    row(
+    const withPath = (col: Column) =>
+      scored(col).flatMap((c) => {
+        const p = c.score[path];
+        return p ? [{ cell: c, p }] : [];
+      });
+    // A dash where the prompt didn't ask for a tree.
+    const pathRow = (name: string, f: (ps: { cell: Cell; p: PathScore }[]) => string) =>
+      row(name, (col) => {
+        const ps = withPath(col);
+        return ps.length === 0 ? '–' : f(ps);
+      });
+    pathRow(
+      'Ingredients read right',
+      (ps) => `${sum(ps.map((x) => x.p.matched))} of ${sum(ps.map((x) => x.p.expected))}`,
+    );
+    pathRow('Extra ingredients', (ps) => `${sum(ps.map((x) => x.p.extra.length))}`);
+    pathRow(
       'Reads with the same tree',
-      (col) => `${paths(col).filter((x) => x.sameTree).length} of ${paths(col).length}`,
+      (ps) => `${ps.filter((x) => x.p.sameTree).length} of ${ps.length}`,
     );
-    row(
+    pathRow(
       'Reads with the allergen statements right',
-      (col) => `${paths(col).filter((x) => x.allergensRight).length} of ${paths(col).length}`,
+      (ps) => `${ps.filter((x) => x.p.allergensRight).length} of ${ps.length}`,
     );
-    const verdicts = (col: Column) =>
-      tally(scored(col).map((c) => ({ want: want(c), got: c.score[path].verdicts })));
-    row('Verdicts the same as the checked list', (col) => {
-      const t = verdicts(col);
+    const verdicts = (ps: { cell: Cell; p: PathScore }[]) =>
+      tally(ps.map((x) => ({ want: want(x.cell), got: x.p.verdicts })));
+    pathRow('Verdicts the same as the checked list', (ps) => {
+      const t = verdicts(ps);
       return `${t.same} of ${t.total}`;
     });
-    row('Verdicts kinder than the checked list', (col) => kinderCell(verdicts(col)));
+    pathRow('Verdicts kinder than the checked list', (ps) => kinderCell(verdicts(ps)));
   }
   heading('Cost and time');
   const spent = (col: Column) => col.cells.map((c) => c.read);
@@ -697,7 +724,7 @@ function report(labels: TestLabel[], reads: SavedRead[]): string {
     "- **Verdicts** are the engine's, for vegetarian, vegan, Jain (standard) and Jain (strict) with their default settings: 4 per read. **Kinder** means the read's verdict is better than the checked list's (say, Can't confirm where it should be No). Those are the mistakes that matter most.",
   );
   out.push(
-    "- **The model's tree** is written back out as a list and put through the same parser, so both paths are compared the same way.",
+    "- **The model's tree** is written back out as a list and put through the same parser, so both paths are compared the same way. Prompt version 1 asked for one; a dash means the prompt didn't.",
   );
   out.push(
     '- **Cost** uses the list prices: Haiku 5.5 $0.10 in and $0.50 out per million tokens, Sonnet 5.5 $2 and $10. Thinking is billed as output.',
@@ -730,7 +757,11 @@ function report(labels: TestLabel[], reads: SavedRead[]): string {
       ],
       [
         "Ingredients right, from the model's tree",
-        ...perRun(ok((c) => `${c.score.fromTree.matched} of ${c.score.fromTree.expected}`)),
+        ...perRun(
+          ok((c) =>
+            c.score.fromTree ? `${c.score.fromTree.matched} of ${c.score.fromTree.expected}` : '–',
+          ),
+        ),
       ],
       [
         'Contains / May contain',
@@ -747,7 +778,9 @@ function report(labels: TestLabel[], reads: SavedRead[]): string {
       ],
       [
         "Verdicts, from the model's tree",
-        ...perRun(ok((c) => verdictCell(checked, c.score.fromTree.verdicts))),
+        ...perRun(
+          ok((c) => (c.score.fromTree ? verdictCell(checked, c.score.fromTree.verdicts) : '–')),
+        ),
       ],
       [
         'Said part was unreadable',
@@ -803,9 +836,12 @@ function shopperView(columns: Column[], want: (c: Cell) => Verdict[]): string[] 
     outcomes: col.cells.map((c) => ({ final: c, used: [c] })),
   }));
   for (const h of columns.filter((c) => c.config.model === HAIKU)) {
-    for (const s of columns.filter((c) => c.config.model === SONNET)) {
+    const sonnets = columns.filter(
+      (c) => c.config.model === SONNET && c.config.prompt === h.config.prompt,
+    );
+    for (const s of sonnets) {
       setups.push({
-        name: `${configName(h.config)}, then ${configName(s.config)} when in doubt`,
+        name: `${configName(h.config)}, then ${MODEL_NAMES[s.config.model]}, ${s.config.effort}, when in doubt`,
         fallback: true,
         outcomes: h.cells.map((first) => {
           if (!inDoubt(first.read)) return { final: first, used: [first] };
@@ -871,16 +907,14 @@ function differences(cell: Cell, score: Score): string[] {
   if (score.fromText.extra.length > 0) {
     notes.push(`Extra, from the text: ${score.fromText.extra.join('; ')}`);
   }
-  if (score.fromTree.missed.length > 0) {
-    notes.push(`Missed, from the tree: ${score.fromTree.missed.join('; ')}`);
+  const tree = score.fromTree;
+  if (tree && tree.missed.length > 0) {
+    notes.push(`Missed, from the tree: ${tree.missed.join('; ')}`);
   }
-  if (score.fromTree.extra.length > 0) {
-    notes.push(`Extra, from the tree: ${score.fromTree.extra.join('; ')}`);
+  if (tree && tree.extra.length > 0) {
+    notes.push(`Extra, from the tree: ${tree.extra.join('; ')}`);
   }
-  if (
-    !score.fromTree.sameTree &&
-    score.fromTree.missed.length + score.fromTree.extra.length === 0
-  ) {
+  if (tree && !tree.sameTree && tree.missed.length + tree.extra.length === 0) {
     notes.push("The model's tree nests some ingredients differently.");
   }
   if (score.treeProblems > 0) {
@@ -919,16 +953,31 @@ function kinderCell(t: VerdictTally): string {
   return t.kinder === 0 ? '0' : `**${t.kinder}** (${t.wronglyYes} wrongly Yes)`;
 }
 
+/** Each setup in the reads, by prompt version, then model, then effort. */
 function uniqueConfigs(reads: SavedRead[]): Config[] {
   const seen = new Map<string, Config>();
-  for (const r of reads) seen.set(`${r.model}|${r.effort}`, { model: r.model, effort: r.effort });
+  for (const r of reads) {
+    seen.set(`${r.prompt}|${r.model}|${r.effort}`, {
+      model: r.model,
+      effort: r.effort,
+      prompt: r.prompt,
+    });
+  }
   const order = (c: Config) =>
     MODELS.indexOf(c.model as (typeof MODELS)[number]) * 10 + EFFORTS.indexOf(c.effort);
-  return [...seen.values()].sort((a, b) => order(a) - order(b));
+  return [...seen.values()].sort(
+    (a, b) => a.prompt.localeCompare(b.prompt, 'en', { numeric: true }) || order(a) - order(b),
+  );
 }
 
 function configName(c: Config): string {
-  return `${MODEL_NAMES[c.model] ?? c.model}, ${c.effort}`;
+  return `${MODEL_NAMES[c.model] ?? c.model}, ${c.effort}, prompt ${baseVersion(c.prompt, true)}`;
+}
+
+/** "2-draft (1a2b3c4d)" is version 2; with `keepDraft`, "2-draft". */
+function baseVersion(prompt: string, keepDraft = false): string {
+  const version = prompt.split(' ')[0]!;
+  return keepDraft ? version : version.replace(/-draft$/, '');
 }
 
 function table(header: string[], rows: string[][]): string[] {
