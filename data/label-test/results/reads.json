@@ -5042,6 +5042,1352 @@
       },
       "costUsd": 0.0152,
       "seconds": 4.174302899999999
+    },
+    {
+      "label": "01-penne",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "prompt": "2 (159986f3)",
+      "run": 1,
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS: Organic Durum Wheat Semolina. CONTAINS WHEAT.",
+        "contains": [
+          "Wheat"
+        ],
+        "mayContain": [],
+        "certifications": [
+          "Organic: printed statement \"Certified Organic By: Quality Assurance International (QAI)\""
+        ],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5123,
+        "output": 397,
+        "thinking": 281,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.0007108,
+      "seconds": 3.9405935999999997
+    },
+    {
+      "label": "02-masala-noodles",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "prompt": "2 (159986f3)",
+      "run": 1,
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS: Noodles: Refined wheat flour (Maida), Palm oil, Iodized salt, Wheat gluten, Thickeners (508 & 412), Acidity regulators (501(i) & 500 (ii)) and Humectant (451(i)). Masala *TASTEMAKER®: Mixed Spices (26.2%) (Onion powder, Coriander powder, Red chilli powder, Turmeric powder, Garlic powder, Cumin powder, Aniseed powder, Ginger powder, Fenugreek powder, Black pepper powder, Toasted onion powder, Clove powder, Green cardamom powder, Nutmeg powder), Hydrolysed groundnut protein, Refined wheat flour (Maida), Sugar, Starch, Palm oil, Iodized salt, Thickener (508), Acidity regulator (330), Flavour enhancer (635), Colour (150d), Mineral and Wheat gluten. Allergen Note: Contains Wheat & Nut. May contain Milk, Oats and Soy.",
+        "contains": [
+          "Wheat",
+          "Nut"
+        ],
+        "mayContain": [
+          "Milk",
+          "Oats",
+          "Soy"
+        ],
+        "certifications": [],
+        "unreadable": [
+          "Lower middle of the Masala and seasoning portion of the list, partly covered by the thumb and fingers (roughly from 'Refined wheat flour (Maida), Sugar, Starch' through 'Colour (150d)'), so some words there are uncertain",
+          "The rotated text is partly cut off at the left edge of the package, so the start of the Noodles line and its heading may be incomplete"
+        ]
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5123,
+        "output": 4364,
+        "thinking": 3816,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.0026943,
+      "seconds": 18.1965828
+    },
+    {
+      "label": "03-dark-chocolate-fruit",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "prompt": "2 (159986f3)",
+      "run": 1,
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS: SUGAR, CHOCOLATE, CORN SYRUP, COCOA BUTTER, MALTODEXTRIN, COCOA PROCESSED WITH ALKALI, MILK FAT, DEIONIZED APPLE JUICE CONCENTRATE, PECTIN, NATURAL FLAVOR, POMEGRANATE JUICE CONCENTRATE, APPLE JUICE CONCENTRATE, MALIC ACID, BLUEBERRY JUICE CONCENTRATE, LECITHIN (SOY), CANOLA OIL, ACAI PUREE CONCENTRATE, CRANBERRY JUICE CONCENTRATE, LEMON JUICE CONCENTRATE, RASPBERRY JUICE CONCENTRATE, ASCORBIC ACID, BAKING SODA, SODIUM CITRATE, SALT, CITRIC ACID, PGPR, CONFECTIONER'S GLAZE. CONTAINS: MILK, SOY. MANUFACTURED ON THE SAME EQUIPMENT THAT PROCESSES ALMONDS.",
+        "contains": [
+          "MILK",
+          "SOY"
+        ],
+        "mayContain": [
+          "ALMONDS"
+        ],
+        "certifications": [
+          "GLUTEN FREE mark (no certifier shown)"
+        ],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5123,
+        "output": 1342,
+        "thinking": 864,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.0011833000000000002,
+      "seconds": 6.608490599999999
+    },
+    {
+      "label": "04-protein-bar",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "prompt": "2 (159986f3)",
+      "run": 1,
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS: DARK CHOCOLATE COMPOUND (SUGAR, PALM KERNEL OIL, COCOA, SUNFLOWER LECITHIN, SALT), SOY PROTEIN CRISP (SOY PROTEIN ISOLATE, TAPIOCA STARCH, SALT), SOY PROTEIN POLYDEXTROSE, GLYCERIN, RICE CRISP (RICE FLOUR, SUGAR, CALCIUM CARBONATE, SALT), INULIN, SUNFLOWER BUTTER (SUNFLOWER SEEDS), UNSWEETENED CHOCOLATE, PEA PROTEIN ISOLATE, SUNFLOWER OIL, WATER, NATURAL FLAVOR, RICE PROTEIN, COFFEE EXTRACT, AGAR-AGAR. CONTAINS SOY.",
+        "contains": [
+          "Soy"
+        ],
+        "mayContain": [],
+        "certifications": [],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5123,
+        "output": 1353,
+        "thinking": 988,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.0011888000000000003,
+      "seconds": 6.658430600000001
+    },
+    {
+      "label": "05-dried-strawberries",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "prompt": "2 (159986f3)",
+      "run": 1,
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS: ORGANIC DRIED STRAWBERRIES, ORGANIC APPLE JUICE CONCENTRATE, ORGANIC SUNFLOWER OIL. MADE IN A FACILITY THAT ALSO HANDLES ALMONDS, COCONUT, HAZELNUTS, PISTACHIOS AND WALNUTS.",
+        "contains": [],
+        "mayContain": [
+          "ALMONDS",
+          "COCONUT",
+          "HAZELNUTS",
+          "PISTACHIOS",
+          "WALNUTS"
+        ],
+        "certifications": [
+          "Organic: 'Certified Organic By Kiwa BCS OKO-Garantie GmbH' statement printed on package"
+        ],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5123,
+        "output": 931,
+        "thinking": 678,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.0009778,
+      "seconds": 4.6959978
+    },
+    {
+      "label": "06-olives",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "prompt": "2 (159986f3)",
+      "run": 1,
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS OLIVES,WATER, SALT, FERROUS GLUCONATE (TO STABILIZE COLOR).",
+        "contains": [],
+        "mayContain": [],
+        "certifications": [],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5123,
+        "output": 551,
+        "thinking": 461,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.0007878000000000001,
+      "seconds": 3.0683237
+    },
+    {
+      "label": "07-protein-powder",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "prompt": "2 (159986f3)",
+      "run": 1,
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS: ORGAIN ORGANIC PROTEIN BLEND™ (PEA PROTEIN*, BROWN RICE PROTEIN*, MUNG BEAN PROTEIN*, CHIA SEED*), ORGAIN CREAMER BASE™ (ACACIA*, HIGH OLEIC SUNFLOWER OIL*, RICE DEXTRIN*, SUNFLOWER LECITHIN, ROSEMARY EXTRACT*), ALKALIZED COCOA*, ACACIA*, NATURAL FLAVOR*, ORGAIN ORGANIC 50 SUPERFOODS BLEND™ (MILLET*, AMARANTH*, APPLE PULP*, KALE*, QUINOA*, BUCKWHEAT*, CINNAMON*, CHIA*, GUM*, XANTHAN GUM, ORGANIC FOOD BASED VITAMIN C (AMLA FRUIT EXTRACT*), ORGANIC FOOD BASED B VITAMIN BLEND (GUAVA*, HOLY BASIL*, LEMON EXTRACT*), PROBIOTIC BLEND (BACILLUS COAGULANS, LACTIPLANTIBACILLUS PLANTARUM, BIFIDOBACTERIUM LONGUM, BIFIDOBACTERIUM BREVE, PEDIOCOCCUS ACIDILACTICI). *CERTIFIED ORGANIC INGREDIENTS",
+        "contains": [],
+        "mayContain": [],
+        "certifications": [
+          "USDA Organic seal",
+          "Certified Organic seal (QAI)",
+          "Certified Organic by QAI US-ORG-050 (printed statement naming certifier QAI)",
+          "If it's Organic it's Non GMO seal (Non-GMO Project)",
+          "Certified B Corporation mark",
+          "Certified Plant Based mark",
+          "Kosher mark (U in circle)"
+        ],
+        "unreadable": [
+          "Middle of the ingredient list, from roughly the sprout and superfood-blend items after CHIA through the fruit and vegetable items before GUM, is too small and blurred to read with certainty and has been left out",
+          "Some items in the first lines of the list (for example the ORGAIN CREAMER BASE and PROTEIN BLEND parentheticals) may be affected by blur and should be checked against the package"
+        ]
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5123,
+        "output": 3265,
+        "thinking": 2445,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.0021448,
+      "seconds": 12.699284299999999
+    },
+    {
+      "label": "08-enchilada-sauce",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "prompt": "2 (159986f3)",
+      "run": 1,
+      "read": {
+        "found": true,
+        "text": "Ingredients: Water, Tomato Puree (water, tomato paste), Modified Corn Starch. Contains 2% or less of: Sugar, Salt, Chile Pepper, Soybean Oil, Vinegar, Tomato*, Spice, Citric Acid, Hydrolyzed Corn Protein, Onion*, Natural Flavor, Vegetable Juice for Color. *DRIED",
+        "contains": [],
+        "mayContain": [],
+        "certifications": [],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5123,
+        "output": 180,
+        "thinking": 0,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.0006023000000000001,
+      "seconds": 1.6013680000000003
+    },
+    {
+      "label": "09-herb-crackers",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "prompt": "2 (159986f3)",
+      "run": 1,
+      "read": {
+        "found": true,
+        "text": "Ingredients: WHEAT flour, WHEAT malt (8,8%), Rapeseed oil, modified maize starch, Ammonium bicarbonate, Sugar, WHEAT Gluten, Blend of herbs with garlic and onions (2,2%), Salt, MILK protein. Flour and malt: origin France - provence herbs EU/non-EU. May contain traces of sesame, egg, hazelnut and soya.",
+        "contains": [],
+        "mayContain": [
+          "sesame",
+          "egg",
+          "hazelnut",
+          "soya"
+        ],
+        "certifications": [],
+        "unreadable": [
+          "Part of the English ingredient list after 'Ammonium bicarbonate' is hidden by the folded edge and the French text, so the sodium bicarbonate entry and the text between 'bicarbonate' and 'Sugar' can't be read with certainty",
+          "'Blend of herbs' is partly obscured near the bag's fold",
+          "The word 'Provence' in the origin note is partly covered by the fold",
+          "The end of the 'May contain' statement near the bottom edge of the bag is cut off, so the hazelnut and soya entries are only partly visible"
+        ]
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5123,
+        "output": 2232,
+        "thinking": 1851,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.0016283000000000003,
+      "seconds": 9.614355100000001
+    },
+    {
+      "label": "10-dried-cranberries",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "prompt": "2 (159986f3)",
+      "run": 1,
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS: Dried Cranberries (sugar, cranberries). Refined sunflower oil is used as a processing aid.",
+        "contains": [],
+        "mayContain": [],
+        "certifications": [],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5123,
+        "output": 489,
+        "thinking": 402,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.0007568000000000001,
+      "seconds": 2.918692000000001
+    },
+    {
+      "label": "11-kala-khatta-syrup",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "prompt": "2 (159986f3)",
+      "run": 1,
+      "read": {
+        "found": true,
+        "text": "Ingredients: Sugar, Water, Citric Acid, Contains Permitted Synthetic Food Color FD&C Red No.40 Powder, FD&C Blue No.1 Powder, FD&C YELLOW No. 5 Powder & Added Flavour (NATURAL-NATUE IDENTICAL & ARTIFICIAL FLAVOURING SUBSTANCES KALA KHATTA)",
+        "contains": [],
+        "mayContain": [],
+        "certifications": [],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5123,
+        "output": 762,
+        "thinking": 578,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.0008933000000000001,
+      "seconds": 3.6361044999999996
+    },
+    {
+      "label": "01-penne",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "prompt": "2 (159986f3)",
+      "run": 2,
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS: Organic Durum Wheat Semolina. CONTAINS WHEAT.",
+        "contains": [
+          "WHEAT"
+        ],
+        "mayContain": [],
+        "certifications": [
+          "Certified Organic By: Quality Assurance International (QAI) (printed statement naming certifier)"
+        ],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5123,
+        "output": 351,
+        "thinking": 234,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.0006878,
+      "seconds": 2.314829999999998
+    },
+    {
+      "label": "02-masala-noodles",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "prompt": "2 (159986f3)",
+      "run": 2,
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS Noodles: Refined wheat flour (Maida), Palm oil, Iodized salt, Wheat gluten, Thickeners (508 & 412), Acidity regulators (501(i) & 500 (ii)) and Humectant (451(i)). Masala *TASTEMAKER®: Mixed Spices (26.2%) (Onion powder, Coriander powder, Red chilli powder, Turmeric powder, Garlic powder, Cumin powder, Aniseed powder, Ginger powder, Fenugreek powder, Black pepper powder, Toasted onion powder, Clove powder, Green cardamom powder, Nutmeg powder), Hydrolysed groundnut protein, Refined palm oil, Iodized salt, Thickener (508), Acidity regulator (330), Flavour enhancer (635), Sugar, Starch, Colour (150d), Mineral and Wheat gluten. Allergen Note: Contains Wheat & Nut. May contain Milk, Oats and Soy.",
+        "contains": [
+          "Wheat",
+          "Nut"
+        ],
+        "mayContain": [
+          "Milk",
+          "Oats",
+          "Soy"
+        ],
+        "certifications": [],
+        "unreadable": [
+          "Masala seasoning section at the bottom left of the list, partly covered by the thumb and fingers and in glare, including the wording around Refined wheat flour (Maida), Sugar and Starch and the Flavour enhancer and Colour entries"
+        ]
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5123,
+        "output": 4258,
+        "thinking": 3769,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.0026413,
+      "seconds": 15.639459500000001
+    },
+    {
+      "label": "03-dark-chocolate-fruit",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "prompt": "2 (159986f3)",
+      "run": 2,
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS: SUGAR, CHOCOLATE, CORN SYRUP, COCOA BUTTER, MALTODEXTRIN, COCOA PROCESSED WITH ALKALI, MILK FAT, DEIONIZED APPLE JUICE CONCENTRATE, PECTIN, NATURAL FLAVOR, POMEGRANATE JUICE CONCENTRATE, APPLE JUICE CONCENTRATE, MALIC ACID, BLUEBERRY JUICE CONCENTRATE, LECITHIN (SOY), CANOLA OIL, ACAI PUREE CONCENTRATE, CRANBERRY JUICE CONCENTRATE, LEMON JUICE CONCENTRATE, RASPBERRY JUICE CONCENTRATE, ASCORBIC ACID, BAKING SODA, SODIUM CITRATE, SALT, CITRIC ACID, PGPR, CONFECTIONER'S GLAZE. CONTAINS: MILK, SOY. MANUFACTURED ON THE SAME EQUIPMENT THAT PROCESSES ALMONDS.",
+        "contains": [
+          "MILK",
+          "SOY"
+        ],
+        "mayContain": [
+          "ALMONDS"
+        ],
+        "certifications": [
+          "Gluten-free mark: black badge reading GLUTEN FREE, no certifier shown",
+          "Kosher symbol: a U in a circle followed by D (appears to be OU-D), printed after CONFECTIONER'S GLAZE; small and hard to read with certainty, certifier not named in text"
+        ],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5123,
+        "output": 1873,
+        "thinking": 1317,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.0014488,
+      "seconds": 7.918287400000001
+    },
+    {
+      "label": "04-protein-bar",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "prompt": "2 (159986f3)",
+      "run": 2,
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS: DARK CHOCOLATE COMPOUND (SUGAR, PALM KERNEL OIL, COCOA, SUNFLOWER LECITHIN, SALT), SOY PROTEIN CRISP (SOY PROTEIN ISOLATE, TAPIOCA STARCH, SALT), SOY PROTEIN POLYDEXTROSE, GLYCERIN, RICE CRISP (RICE FLOUR, SUGAR, CALCIUM CARBONATE, SALT), INULIN, SUNFLOWER BUTTER (SUNFLOWER SEEDS), UNSWEETENED CHOCOLATE, PEA PROTEIN ISOLATE, SUNFLOWER OIL, WATER, NATURAL FLAVOR, RICE PROTEIN, COFFEE EXTRACT, AGAR-AGAR. CONTAINS SOY.",
+        "contains": [
+          "Soy"
+        ],
+        "mayContain": [],
+        "certifications": [
+          "Vegan VG Friendly seal (round mark reading VEGAN, VG, FRIENDLY; no certifier shown)"
+        ],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5123,
+        "output": 1567,
+        "thinking": 1159,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.0012958000000000002,
+      "seconds": 5.823521099999998
+    },
+    {
+      "label": "05-dried-strawberries",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "prompt": "2 (159986f3)",
+      "run": 2,
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS: ORGANIC DRIED STRAWBERRIES, ORGANIC APPLE JUICE CONCENTRATE, ORGANIC SUNFLOWER OIL. MADE IN A FACILITY THAT ALSO HANDLES ALMONDS, COCONUT, HAZELNUTS, PISTACHIOS AND WALNUTS.",
+        "contains": [],
+        "mayContain": [
+          "ALMONDS",
+          "COCONUT",
+          "HAZELNUTS",
+          "PISTACHIOS",
+          "WALNUTS"
+        ],
+        "certifications": [
+          "Certified Organic By Kiwa BCS OKO-Garantie GmbH (organic certification, certifier Kiwa BCS OKO-Garantie GmbH)"
+        ],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5123,
+        "output": 730,
+        "thinking": 460,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.0008773,
+      "seconds": 3.4943296999999984
+    },
+    {
+      "label": "06-olives",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "prompt": "2 (159986f3)",
+      "run": 2,
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS OLIVES, WATER, SALT, FERROUS GLUCONATE (TO STABILIZE COLOR).",
+        "contains": [],
+        "mayContain": [],
+        "certifications": [],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5123,
+        "output": 544,
+        "thinking": 454,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.0007843,
+      "seconds": 2.986149000000001
+    },
+    {
+      "label": "07-protein-powder",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "prompt": "2 (159986f3)",
+      "run": 2,
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS: ORGAIN ORGANIC PROTEIN BLEND™ (PEA PROTEIN*, BROWN RICE PROTEIN*, MUNG BEAN PROTEIN*, CHIA SEED*), ORGAIN CREAMER BASE™ (ACACIA*, HIGH OLEIC SUNFLOWER OIL*, RICE DEXTRIN*, SUNFLOWER LECITHIN, ROSEMARY EXTRACT*), ALKALIZED COCOA*, ACACIA*, NATURAL FLAVOR*, ORGAIN ORGANIC 50 SUPERFOODS BLEND™ (MILLET*, AMARANTH*, APPLE PULP*, KALE*, QUINOA*, BUCKWHEAT*, CINNAMON*, CHIA*, QUINOA SPROUT*, AMARANTH SPROUT*, MILLET SPROUT*, GARBANZO BEAN SPROUT*, ALFALFA SPROUT*, BROCCOLI SPROUT*, PUMPKIN SEED SPROUT*, FLAX SPROUT*, BUCKWHEAT SPROUT*, LENTIL SPROUT*, ADZUKI SPROUT*, BANANA*, CRANBERRY*, MANGO*, BEET*, BROCCOLI*, CARROT*, SPINACH*, TOMATO*, STRAWBERRY*, TART CHERRY*, GREEN BELL PEPPER*, BLACKBERRY*, BRUSSELS SPROUT*, CAULIFLOWER*, CABBAGE*, ASPARAGUS*, CELERY*, CUCUMBER*, GINGER*, GARLIC*, ONION*, WILD BLUEBERRY*, PARSLEY*, RASPBERRY*, TURMERIC*, PINEAPPLE*, WHEAT GRASS*, BARLEY GRASS*, OAT GRASS*, SUNFLOWER SEED SPROUT*, ACAI*, GUAR GUM*, XANTHAN GUM, GUAVA*, HOLY BASIL*, LEMON EXTRACT*), ORGANIC FOOD BASED VITAMIN C (AMLA FRUIT EXTRACT*), AGAVE INULIN FIBER*, REB A (STEVIA EXTRACT)*, SEA SALT, ORGANIC FOOD BASED B VITAMIN BLEND, PROBIOTIC BLEND (BACILLUS COAGULANS, LACTIPLANTIBACILLUS PLANTARUM, BIFIDOBACTERIUM LONGUM, BIFIDOBACTERIUM BREVE, PEDIOCOCCUS ACIDILACTICI). *CERTIFIED ORGANIC INGREDIENTS",
+        "contains": [],
+        "mayContain": [],
+        "certifications": [
+          "USDA Organic seal",
+          "Certified Organic by QAI (US-ORG-050), per printed statement",
+          "Non-GMO mark (IF IT'S ORGANIC IT'S NON GMO, Non-GMO Project style logo)",
+          "Certified B Corporation mark",
+          "Certified Plant Based mark",
+          "U-in-circle mark (likely kosher symbol; certifier not legible)"
+        ],
+        "unreadable": [
+          "Small print in the middle of the list (roughly the sprout and vegetable names and the stevia/sea salt/gum entries) is soft and blurred in the photo; the exact wording and order there may not be accurate",
+          "Parenthetical of the ORGANIC FOOD BASED B VITAMIN BLEND entry is not legible"
+        ]
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5123,
+        "output": 3288,
+        "thinking": 2012,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.0021563000000000003,
+      "seconds": 12.704115300000002
+    },
+    {
+      "label": "08-enchilada-sauce",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "prompt": "2 (159986f3)",
+      "run": 2,
+      "read": {
+        "found": true,
+        "text": "Ingredients: Water, Tomato Puree (water, tomato paste), Modified Corn Starch. Contains 2% or less of: Sugar, Salt, Chile Pepper, Soybean Oil, Vinegar, Tomato*, Spice, Citric Acid, Hydrolyzed Corn Protein, Onion*, Natural Flavor, Vegetable Juice for Color. *DRIED",
+        "contains": [],
+        "mayContain": [],
+        "certifications": [],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5123,
+        "output": 438,
+        "thinking": 258,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.0007313,
+      "seconds": 2.4564248000000006
+    },
+    {
+      "label": "09-herb-crackers",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "prompt": "2 (159986f3)",
+      "run": 2,
+      "read": {
+        "found": true,
+        "text": "Ingredients: WHEAT flour, WHEAT malt (8,8%), Rapeseed oil, modified maize starch, Ammonium bicarbonate, Sugar, WHEAT Gluten, Blend of herbs with garlic and onions (2,2%), Salt, MILK protein. Flour and malt: origin France ; Provence herbs EU/non-EU. May contain traces of sesame, egg, hazelnut and soya.",
+        "contains": [],
+        "mayContain": [
+          "sesame",
+          "egg",
+          "hazelnut",
+          "soya"
+        ],
+        "certifications": [],
+        "unreadable": [
+          "Ingredient list: the part of the ingredient list after 'Ammonium bicarbonate' is hidden by a fold and glare, so the text between 'Ammonium bicarbonate' and 'Sugar' may be incomplete",
+          "Ingredient list: the words 'of herbs' after 'Blend' and the end of the 'Salt' entry are partly hidden by a fold",
+          "Cross-contact statement: the right edge of the statement is cut off, so the end of 'soya' is partly obscured"
+        ]
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5123,
+        "output": 2646,
+        "thinking": 2279,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.0018353000000000002,
+      "seconds": 11.388968199999999
+    },
+    {
+      "label": "10-dried-cranberries",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "prompt": "2 (159986f3)",
+      "run": 2,
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS: Dried Cranberries (sugar, cranberries). Refined sunflower oil is used as a processing aid.",
+        "contains": [],
+        "mayContain": [],
+        "certifications": [],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5123,
+        "output": 390,
+        "thinking": 303,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.0007073000000000001,
+      "seconds": 2.6658156000000015
+    },
+    {
+      "label": "11-kala-khatta-syrup",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "prompt": "2 (159986f3)",
+      "run": 2,
+      "read": {
+        "found": true,
+        "text": "Ingredients: Sugar, Water, Citric Acid, Contains Permitted Synthetic Food Color FD&C Red No.40 Powder, FD&C Blue No.1 Powder, FD&C YELLOW No. 5 Powder & Added Flavour (NATURAL-NATUE IDENTICAL & ARTIFICIAL FLAVOURING SUBSTANCES KALA KHATTA)",
+        "contains": [],
+        "mayContain": [],
+        "certifications": [],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5123,
+        "output": 955,
+        "thinking": 771,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.0009898,
+      "seconds": 4.741621600000002
+    },
+    {
+      "label": "01-penne",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "prompt": "2 (159986f3)",
+      "run": 3,
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS: Organic Durum Wheat Semolina. CONTAINS WHEAT.",
+        "contains": [
+          "Wheat"
+        ],
+        "mayContain": [],
+        "certifications": [
+          "USDA-style organic claim certified by Quality Assurance International (QAI): \"Certified Organic By: Quality Assurance International (QAI)\""
+        ],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5123,
+        "output": 338,
+        "thinking": 205,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.0006813,
+      "seconds": 2.3509899000000005
+    },
+    {
+      "label": "02-masala-noodles",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "prompt": "2 (159986f3)",
+      "run": 3,
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS Noodles: Refined wheat flour (Maida), Palm oil, Iodized salt, Wheat gluten, Thickeners (508 & 412), Acidity regulators (501(i) & 500 (ii)) and Humectant (451(i)). Masala *TASTEMAKER®: Mixed Spices (26.2%) (Onion powder, Coriander powder, Red chilli powder, Turmeric powder, Garlic powder, Cumin powder, Aniseed powder, Ginger powder, Fenugreek powder, Black pepper powder, Toasted onion powder, Clove powder, Green cardamom powder, Nutmeg powder), Hydrolysed groundnut protein, Refined wheat flour (Maida, Sugar, Starch, Palm oil, Iodized salt, Thickener (508), Acidity regulator (330), Flavour enhancer (635), Colour (150d), Mineral and Wheat gluten. Allergen Note: Contains Wheat & Nut. May contain Milk, Oats and Soy.",
+        "contains": [
+          "Wheat",
+          "Nut"
+        ],
+        "mayContain": [
+          "Milk",
+          "Oats",
+          "Soy"
+        ],
+        "certifications": [],
+        "unreadable": [
+          "The lower part of the Masala ingredient list, where the photographer's thumb covers the text around 'Colour (150d)' and the 'Refined' / 'Palm oil' words, is partly hidden and was read from the visible fragments, so that section may be inaccurate."
+        ]
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5123,
+        "output": 4002,
+        "thinking": 3495,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.0025133,
+      "seconds": 14.991002999999997
+    },
+    {
+      "label": "03-dark-chocolate-fruit",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "prompt": "2 (159986f3)",
+      "run": 3,
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS: SUGAR, CHOCOLATE, CORN SYRUP, COCOA BUTTER, MALTODEXTRIN, COCOA PROCESSED WITH ALKALI, MILK FAT, DEIONIZED APPLE JUICE CONCENTRATE, PECTIN, NATURAL FLAVOR, POMEGRANATE JUICE CONCENTRATE, APPLE JUICE CONCENTRATE, MALIC ACID, BLUEBERRY JUICE CONCENTRATE, LECITHIN (SOY), CANOLA OIL, ACAI PUREE CONCENTRATE, CRANBERRY JUICE CONCENTRATE, LEMON JUICE CONCENTRATE, RASPBERRY JUICE CONCENTRATE, ASCORBIC ACID, BAKING SODA, SODIUM CITRATE, SALT, CITRIC ACID, PGPR, CONFECTIONER'S GLAZE. CONTAINS: MILK, SOY. MANUFACTURED ON THE SAME EQUIPMENT THAT PROCESSES ALMONDS.",
+        "contains": [
+          "MILK",
+          "SOY"
+        ],
+        "mayContain": [
+          "ALMONDS"
+        ],
+        "certifications": [
+          "Gluten-free mark: black badge reading GLUTEN FREE (no certifier shown)"
+        ],
+        "unreadable": [
+          "The small symbol printed after CONFECTIONER'S GLAZE is not clear enough to identify"
+        ]
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5123,
+        "output": 1534,
+        "thinking": 1011,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.0012793000000000001,
+      "seconds": 6.417954700000002
+    },
+    {
+      "label": "04-protein-bar",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "prompt": "2 (159986f3)",
+      "run": 3,
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS: DARK CHOCOLATE COMPOUND (SUGAR, PALM KERNEL OIL, COCOA, SUNFLOWER LECITHIN, SALT), SOY PROTEIN CRISP (SOY PROTEIN ISOLATE, TAPIOCA STARCH, SALT), POLYDEXTROSE, GLYCERIN, RICE CRISP (RICE FLOUR, SUGAR, CALCIUM CARBONATE, SALT), INULIN, SUNFLOWER BUTTER (SUNFLOWER SEEDS), UNSWEETENED CHOCOLATE, PEA PROTEIN ISOLATE, SUNFLOWER OIL, WATER, NATURAL FLAVOR, RICE PROTEIN, COFFEE EXTRACT, AGAR-AGAR. CONTAINS SOY.",
+        "contains": [
+          "SOY"
+        ],
+        "mayContain": [],
+        "certifications": [
+          "Circular 'VEGAN' seal with 'VG FRIENDLY' wording, showing VG initials; no certifier named on the photo"
+        ],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5123,
+        "output": 1904,
+        "thinking": 1502,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.0014643000000000002,
+      "seconds": 7.103398000000001
+    },
+    {
+      "label": "05-dried-strawberries",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "prompt": "2 (159986f3)",
+      "run": 3,
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS: ORGANIC DRIED STRAWBERRIES, ORGANIC APPLE JUICE CONCENTRATE, ORGANIC SUNFLOWER OIL. MADE IN A FACILITY THAT ALSO HANDLES ALMONDS, COCONUT, HAZELNUTS, PISTACHIOS AND WALNUTS.",
+        "contains": [],
+        "mayContain": [
+          "ALMONDS",
+          "COCONUT",
+          "HAZELNUTS",
+          "PISTACHIOS",
+          "WALNUTS"
+        ],
+        "certifications": [
+          "Certified Organic By Kiwa BCS OKO-Garantie GmbH (organic certification statement naming Kiwa BCS OKO-Garantie GmbH)"
+        ],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5123,
+        "output": 793,
+        "thinking": 523,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.0009088000000000001,
+      "seconds": 3.6932335999999997
+    },
+    {
+      "label": "06-olives",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "prompt": "2 (159986f3)",
+      "run": 3,
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS OLIVES, WATER, SALT, FERROUS GLUCONATE (TO STABILIZE COLOR).",
+        "contains": [],
+        "mayContain": [],
+        "certifications": [],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5123,
+        "output": 510,
+        "thinking": 420,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.0007673000000000001,
+      "seconds": 2.7537845000000014
+    },
+    {
+      "label": "07-protein-powder",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "prompt": "2 (159986f3)",
+      "run": 3,
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS: ORGAIN ORGANIC PROTEIN BLEND™ (PEA PROTEIN*, BROWN RICE PROTEIN*, MUNG BEAN PROTEIN*, CHIA SEED*), ORGAIN CREAMER BASE™ (ACACIA*, HIGH OLEIC SUNFLOWER OIL*, RICE DEXTRIN*, SUNFLOWER LECITHIN, ROSEMARY EXTRACT*), ALKALIZED COCOA*, ACACIA*, NATURAL FLAVOR*, ORGAIN ORGANIC 50 SUPERFOODS BLEND™ (MILLET*, AMARANTH*, APPLE PULP*, KALE*, QUINOA*, BUCKWHEAT*, CINNAMON*, CHIA*, QUINOA SPROUT*, AMARANTH SPROUT*, MILLET SPROUT*, GARBANZO BEAN SPROUT*, ALFALFA SPROUT*, BROCCOLI SPROUT*, PUMPKIN SEED SPROUT*, FLAX SPROUT*, BUCKWHEAT SPROUT*, LENTIL SPROUT*, ADZUKI SPROUT*, SUNFLOWER SEED SPROUT*, ACAI*, WHEAT GRASS*, BARLEY GRASS*, OAT GRASS*, PINEAPPLE*, TURMERIC*, BANANA*, CRANBERRY*, MANGO*, BEET*, BROCCOLI*, CARROT*, SPINACH*, TOMATO*, STRAWBERRY*, TART CHERRY*, GREEN BELL PEPPER*, BLACKBERRY*, BRUSSELS SPROUT*, CAULIFLOWER*, CABBAGE*, ASPARAGUS*, CELERY*, CUCUMBER*, GINGER*, GARLIC*, ONION*, WILD BLUEBERRY*, PARSLEY*, RASPBERRY*, GUAR GUM*, XANTHAN GUM, GUAVA*, HOLY BASIL*, LEMON EXTRACT*), AGAVE INULIN FIBER*, REB A (STEVIA EXTRACT)*, SEA SALT, ORGANIC FOOD BASED VITAMIN C (AMLA FRUIT EXTRACT*), ORGANIC FOOD BASED B VITAMIN BLEND (BIFIDOBACTERIUM LONGUM, BIFIDOBACTERIUM BREVE, PEDIOCOCCUS ACIDILACTICI), PROBIOTIC BLEND (BACILLUS COAGULANS, LACTIPLANTIBACILLUS PLANTARUM, ...). *CERTIFIED ORGANIC INGREDIENTS",
+        "contains": [],
+        "mayContain": [],
+        "certifications": [
+          "USDA Organic seal",
+          "Certified Organic by QAI (QAI US-ORG-050), printed statement naming QAI as certifier",
+          "Certified Organic seal with QAI logo",
+          "Non-GMO Project seal reading If it's organic it's non GMO",
+          "Certified B Corporation mark",
+          "Certified Plant Based mark"
+        ],
+        "unreadable": [
+          "Superfoods section of the list is very small and slanted; exact order and spelling of some items near the middle, such as the sprout names and the GUAR GUM / XANTHAN GUM area, may not be certain",
+          "Probiotic blend strain list at the end is cut off at the lower edge of the photo after LACTIPLANTIBACILLUS PLANTARUM"
+        ]
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5123,
+        "output": 4165,
+        "thinking": 2895,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.0025948,
+      "seconds": 15.4532497
+    },
+    {
+      "label": "08-enchilada-sauce",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "prompt": "2 (159986f3)",
+      "run": 3,
+      "read": {
+        "found": true,
+        "text": "Ingredients: Water, Tomato Puree (water, tomato paste), Modified Corn Starch. Contains 2% or less of: Sugar, Salt, Chile Pepper, Soybean Oil, Vinegar, Tomato*, Spice, Citric Acid, Hydrolyzed Corn Protein, Onion*, Natural Flavor, Vegetable Juice for Color. *DRIED",
+        "contains": [],
+        "mayContain": [],
+        "certifications": [],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5123,
+        "output": 180,
+        "thinking": 0,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.0006023000000000001,
+      "seconds": 1.7352114
+    },
+    {
+      "label": "09-herb-crackers",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "prompt": "2 (159986f3)",
+      "run": 3,
+      "read": {
+        "found": true,
+        "text": "Ingredients: WHEAT flour, WHEAT malt (8,8%), Rapeseed oil, modified maize starch, Ammonium bicarbonate, Sugar, WHEAT Gluten, Blend with garlic and onions (2,2%), Salt, MILK protein. Flour and malt: origin France -provence herbs EU/non-EU. May contains traces of sesame, egg, hazelnut and soya.",
+        "contains": [],
+        "mayContain": [
+          "sesame",
+          "egg",
+          "hazelnut",
+          "soya"
+        ],
+        "certifications": [],
+        "unreadable": [
+          "Middle of the English ingredient list where the bag folds, between 'Ammonium bicarbonate' and 'Sugar' (possibly sodium bicarbonate and other items), not clearly readable",
+          "Between 'Blend' and 'with garlic and onions' in the English list, where the fold hides words",
+          "'France -provence' and 'herbs' in the origin line are partly hidden by the fold",
+          "The end of the English 'May contains' statement at the bottom edge of the bag is cut off, so the final words may be incomplete"
+        ]
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5123,
+        "output": 2448,
+        "thinking": 2082,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.0017363,
+      "seconds": 10.897657399999996
+    },
+    {
+      "label": "10-dried-cranberries",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "prompt": "2 (159986f3)",
+      "run": 3,
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS: Dried Cranberries (sugar, cranberries). Refined sunflower oil is used as a processing aid.",
+        "contains": [],
+        "mayContain": [],
+        "certifications": [],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5123,
+        "output": 549,
+        "thinking": 462,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.0007868,
+      "seconds": 3.2431612999999997
+    },
+    {
+      "label": "11-kala-khatta-syrup",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "prompt": "2 (159986f3)",
+      "run": 3,
+      "read": {
+        "found": true,
+        "text": "Ingredients: Sugar, Water, Citric Acid, Contains Permitted Synthetic Food Color FD&C Red No.40 Powder, FD&C Blue No.1 Powder, FD&C YELLOW No. 5 Powder & Added Flavour (NATURAL-NATUE IDENTICAL & ARTIFICIAL FLAVOURING SUBSTANCES KALA KHATTA)",
+        "contains": [],
+        "mayContain": [],
+        "certifications": [],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-haiku-5-5",
+      "usage": {
+        "input": 5123,
+        "output": 693,
+        "thinking": 509,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.0008588000000000001,
+      "seconds": 3.823913800000002
+    },
+    {
+      "label": "01-penne",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "prompt": "2 (159986f3)",
+      "run": 1,
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS: Organic Durum Wheat Semolina. CONTAINS WHEAT.",
+        "contains": [
+          "WHEAT"
+        ],
+        "mayContain": [],
+        "certifications": [
+          "Certified Organic by Quality Assurance International (QAI)"
+        ],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-sonnet-5-5",
+      "usage": {
+        "input": 5123,
+        "output": 105,
+        "thinking": 0,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.011296,
+      "seconds": 2.2257082
+    },
+    {
+      "label": "02-masala-noodles",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "prompt": "2 (159986f3)",
+      "run": 1,
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS Noodles: Refined wheat flour (Maida), Palm oil, Iodized salt, Wheat gluten, Thickeners (508 & 412), Acidity regulators (501(i) & 500 (i)) and Humectant (451(i)). Masala *TASTEMAKER®: Mixed Spices (26.2%) (Onion powder, Coriander powder, Red chilli powder, Turmeric powder, Garlic powder, Cumin powder, Aniseed powder, Ginger powder, Fenugreek powder, Black pepper powder, Toasted onion powder, Clove powder, Green cardamom powder, Nutmeg powder), Hydrolysed groundnut protein, Refined Palm oil, Sugar, Starch, Wheat flour (Maida), Iodized salt, Thickener (508), Acidity regulator (330), Flavour enhancer (635), Colour (150d), Mineral and Wheat gluten. Allergen Note: Contains Wheat & Nut. May contain Milk, Oats and Soy.",
+        "contains": [
+          "Wheat",
+          "Nut"
+        ],
+        "mayContain": [
+          "Milk",
+          "Oats",
+          "Soy"
+        ],
+        "certifications": [],
+        "unreadable": [
+          "The start of each line of the ingredient list is cut off by the edge of the pack and a finger, so the first letters of the lines are partly missing (read as 'INGREDIENTS', 'Noodles', 'Thickeners', 'Masala', 'chilli powder', 'powder', 'Green cardamom', 'Wheat flour', 'Regulator', 'Allergen Note'). These are inferred from the visible fragments.",
+          "The bracket after 'Acidity regulators' ('501(i) & 500 (i)') is partly hard to read at the line end."
+        ]
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-sonnet-5-5",
+      "usage": {
+        "input": 5123,
+        "output": 602,
+        "thinking": 0,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.016266,
+      "seconds": 4.6621185999999994
+    },
+    {
+      "label": "03-dark-chocolate-fruit",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "prompt": "2 (159986f3)",
+      "run": 1,
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS: SUGAR, CHOCOLATE, CORN SYRUP, COCOA BUTTER, MALTODEXTRIN, COCOA PROCESSED WITH ALKALI, MILK FAT, DEIONIZED APPLE JUICE CONCENTRATE, PECTIN, NATURAL FLAVOR, POMEGRANATE JUICE CONCENTRATE, APPLE JUICE CONCENTRATE, MALIC ACID, BLUEBERRY JUICE CONCENTRATE, LECITHIN (SOY), CANOLA OIL, ACAI PUREE CONCENTRATE, CRANBERRY JUICE CONCENTRATE, LEMON JUICE CONCENTRATE, RASPBERRY JUICE CONCENTRATE, ASCORBIC ACID, BAKING SODA, SODIUM CITRATE, SALT, CITRIC ACID, PGPR, CONFECTIONER'S GLAZE. CONTAINS: MILK, SOY. MANUFACTURED ON THE SAME EQUIPMENT THAT PROCESSES ALMONDS.",
+        "contains": [
+          "MILK",
+          "SOY"
+        ],
+        "mayContain": [
+          "ALMONDS"
+        ],
+        "certifications": [
+          "Gluten Free mark",
+          "Kosher mark (circled U with D, indicating dairy)"
+        ],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-sonnet-5-5",
+      "usage": {
+        "input": 5123,
+        "output": 488,
+        "thinking": 0,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.015126,
+      "seconds": 5.1585361
+    },
+    {
+      "label": "04-protein-bar",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "prompt": "2 (159986f3)",
+      "run": 1,
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS: DARK CHOCOLATE COMPOUND (SUGAR, PALM KERNEL OIL, COCOA, SUNFLOWER LECITHIN, SALT), SOY PROTEIN CRISP (SOY PROTEIN ISOLATE, TAPIOCA STARCH, SALT), POLYDEXTROSE, GLYCERIN, RICE CRISP (RICE FLOUR, SUGAR, CALCIUM CARBONATE, SALT), INULIN, SUNFLOWER BUTTER (SUNFLOWER SEEDS), UNSWEETENED CHOCOLATE, PEA PROTEIN ISOLATE, SUNFLOWER OIL, WATER, NATURAL FLAVOR, RICE PROTEIN, COFFEE EXTRACT, AGAR-AGAR. CONTAINS SOY.",
+        "contains": [
+          "SOY"
+        ],
+        "mayContain": [],
+        "certifications": [],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-sonnet-5-5",
+      "usage": {
+        "input": 5123,
+        "output": 356,
+        "thinking": 0,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.013806,
+      "seconds": 4.1469141
+    },
+    {
+      "label": "05-dried-strawberries",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "prompt": "2 (159986f3)",
+      "run": 1,
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS: ORGANIC DRIED STRAWBERRIES, ORGANIC APPLE JUICE CONCENTRATE, ORGANIC SUNFLOWER OIL. MADE IN A FACILITY THAT ALSO HANDLES ALMONDS, COCONUT, HAZELNUTS, PISTACHIOS AND WALNUTS.",
+        "contains": [],
+        "mayContain": [
+          "ALMONDS",
+          "COCONUT",
+          "HAZELNUTS",
+          "PISTACHIOS",
+          "WALNUTS"
+        ],
+        "certifications": [
+          "Certified Organic By Kiwa BCS ÖKO-Garantie GmbH (printed statement)"
+        ],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-sonnet-5-5",
+      "usage": {
+        "input": 5123,
+        "output": 248,
+        "thinking": 0,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.012726,
+      "seconds": 3.365917
+    },
+    {
+      "label": "06-olives",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "prompt": "2 (159986f3)",
+      "run": 1,
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS OLIVES, WATER, SALT, FERROUS GLUCONATE (TO STABILIZE COLOR).",
+        "contains": [],
+        "mayContain": [],
+        "certifications": [],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-sonnet-5-5",
+      "usage": {
+        "input": 5123,
+        "output": 90,
+        "thinking": 0,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.011146,
+      "seconds": 1.7390486
+    },
+    {
+      "label": "07-protein-powder",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "prompt": "2 (159986f3)",
+      "run": 1,
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS: ORGAIN ORGANIC PROTEIN BLEND™ (PEA PROTEIN*, BROWN RICE PROTEIN*, MUNG BEAN PROTEIN*, CHIA SEED*), ORGAIN CREAMER BASE™ (ACACIA*, HIGH OLEIC SUNFLOWER OIL*, RICE DEXTRIN*, SUNFLOWER LECITHIN, ROSEMARY EXTRACT*), ALKALIZED COCOA*, ACACIA*, NATURAL FLAVOR*, ORGAIN ORGANIC 50 SUPERFOODS BLEND™ (MILLET*, AMARANTH*, APPLE PULP*, KALE*, QUINOA*, BUCKWHEAT*, CINNAMON*, CHIA*, QUINOA SPROUT*, AMARANTH SPROUT*, MILLET SPROUT*, GARBANZO BEAN SPROUT*, ALFALFA SPROUT*, PUMPKIN SEED SPROUT*, FLAX SPROUT*, BUCKWHEAT SPROUT*, LENTIL SPROUT*, ADZUKI SPROUT*, BROCCOLI SPROUT*, SUNFLOWER SEED SPROUT*, ACAI*, WHEAT GRASS*, BARLEY GRASS*, OAT GRASS*, PINEAPPLE*, TURMERIC*, BANANA*, CRANBERRY*, MANGO*, BEET*, BROCCOLI*, CARROT*, SPINACH*, TOMATO*, STRAWBERRY*, TART CHERRY*, GREEN BELL PEPPER*, BLACKBERRY*, BRUSSELS SPROUT*, GINGER*, GARLIC*, ONION*, WILD BLUEBERRY*, PARSLEY*, RASPBERRY*, CAULIFLOWER*, CABBAGE*, ASPARAGUS*, CELERY*, CUCUMBER*), AGAVE INULIN FIBER*, REB A (STEVIA EXTRACT)*, SEA SALT, GUAR GUM*, XANTHAN GUM, ORGANIC FOOD BASED VITAMIN C (AMLA FRUIT EXTRACT*), ORGANIC FOOD BASED B VITAMIN BLEND (GUAVA*, HOLY BASIL*, LEMON EXTRACT*), PROBIOTIC BLEND (BACILLUS COAGULANS, LACTIPLANTIBACILLUS PLANTARUM, BIFIDOBACTERIUM LONGUM, BIFIDOBACTERIUM BREVE, PEDIOCOCCUS ACIDILACTICI). *CERTIFIED ORGANIC INGREDIENTS",
+        "contains": [],
+        "mayContain": [],
+        "certifications": [
+          "USDA Organic seal",
+          "Certified Organic seal (Quality Assurance International)",
+          "Certified organic by QAI US-ORG-050",
+          "If It's Organic It's Non GMO mark",
+          "Certified B Corporation mark",
+          "Certified Plant Based seal",
+          "Kosher U (OU) symbol"
+        ],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-sonnet-5-5",
+      "usage": {
+        "input": 5123,
+        "output": 1140,
+        "thinking": 0,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.021646,
+      "seconds": 6.4444262000000005
+    },
+    {
+      "label": "08-enchilada-sauce",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "prompt": "2 (159986f3)",
+      "run": 1,
+      "read": {
+        "found": true,
+        "text": "Ingredients: Water, Tomato Puree (water, tomato paste), Modified Corn Starch. Contains 2% or less of: Sugar, Salt, Chile Pepper, Soybean Oil, Vinegar, Tomato*, Spice, Citric Acid, Hydrolyzed Corn Protein, Onion*, Natural Flavor, Vegetable Juice for Color. *DRIED",
+        "contains": [],
+        "mayContain": [],
+        "certifications": [],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-sonnet-5-5",
+      "usage": {
+        "input": 5123,
+        "output": 180,
+        "thinking": 0,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.012046,
+      "seconds": 2.1125101999999996
+    },
+    {
+      "label": "09-herb-crackers",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "prompt": "2 (159986f3)",
+      "run": 1,
+      "read": {
+        "found": true,
+        "text": "Ingredients: WHEAT Flour, WHEAT malt (8,8%), Rapeseed oil, modified maize starch, Ammonium bicarbonate",
+        "contains": [],
+        "mayContain": [],
+        "certifications": [],
+        "unreadable": [
+          "English ingredient list: the right edge is cut off by the curve of the pack, so the words after 'Ammonium bicarbonat' on that line and the ends of the other lines are lost; the raising agent wording, 'Sugar', the 'Blend' of herbs, salt, milk protein, dextrose and black pepper are only partly legible",
+          "The English ingredient list continues after 'Sugar, WHEAT Gluten, Blend' with words hidden at the pack edge and glare, including the text before 'protein' and 'Salt, MILK'",
+          "The 'May contain' statement at the bottom (French and English) is cut off at the right edge and partly blurred, so only 'sesame, egg' and 'soya' can be partly seen; the full list of allergens cannot be read"
+        ]
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-sonnet-5-5",
+      "usage": {
+        "input": 5123,
+        "output": 345,
+        "thinking": 0,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.013696,
+      "seconds": 4.464555700000001
+    },
+    {
+      "label": "10-dried-cranberries",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "prompt": "2 (159986f3)",
+      "run": 1,
+      "read": {
+        "found": true,
+        "text": "INGREDIENTS: Dried Cranberries (sugar, cranberries). Refined sunflower oil is used as a processing aid.",
+        "contains": [],
+        "mayContain": [],
+        "certifications": [],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-sonnet-5-5",
+      "usage": {
+        "input": 5123,
+        "output": 87,
+        "thinking": 0,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.011116,
+      "seconds": 2.454903200000001
+    },
+    {
+      "label": "11-kala-khatta-syrup",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "prompt": "2 (159986f3)",
+      "run": 1,
+      "read": {
+        "found": true,
+        "text": "Ingredients: Sugar, Water, Citric Acid, Contains Permitted Synthetic Food Color FD&C Red No.40 Powder, FD&C Blue No.1 Powder, FD&C YELLOW No. 5 Powder & Added Flavour (NATURAL-NATUE IDENTICAL & ARTIFICIAL FLAVOURING SUBSTANCES KALA KHATTA)",
+        "contains": [],
+        "mayContain": [],
+        "certifications": [],
+        "unreadable": []
+      },
+      "stopReason": "end_turn",
+      "servedBy": "claude-sonnet-5-5",
+      "usage": {
+        "input": 5123,
+        "output": 184,
+        "thinking": 0,
+        "cacheWrite": 0,
+        "cacheRead": 0
+      },
+      "costUsd": 0.012086,
+      "seconds": 2.2993564000000006
     }
   ]
 }

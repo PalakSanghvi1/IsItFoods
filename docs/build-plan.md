@@ -149,7 +149,7 @@ The core of the app. It's pure TypeScript with no network or storage access, so 
   - Choose Haiku alone or Haiku with a Sonnet fallback, then freeze prompt v1.
   - Record the decision in [architecture.md](architecture.md).
   - *Done when:* the decision is in the doc.
-  - *Status:* You chose Haiku with a Sonnet fallback: Sonnet rereads a label when Haiku finds no list, says part of it is unreadable, or fails the check against the OCR text. Prompt version 1 is frozen in `supabase/functions/_shared/label-reading.ts`. The decision is in [architecture.md](architecture.md), "Reading label photos".
+  - *Status:* You chose Haiku with a Sonnet fallback: Sonnet rereads a label when Haiku finds no list, says part of it is unreadable, or fails the check against the OCR text. You then froze prompt version 2 in `supabase/functions/_shared/label-reading.ts`. It leaves out the ingredient tree, which the app doesn't use, and that made the setup about a third cheaper ($6.42 instead of $9.77 per 1,000 labels) and nearly twice as fast. The decision is in [architecture.md](architecture.md), "Reading label photos".
 
 ## Phase 3: Backend and product data
 
