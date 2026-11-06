@@ -32,6 +32,15 @@ jobs:
       - name: Lint, format check, type checks, tests
         run: npm run check
 
+      # The Edge Functions' entry points run only in Deno, so Deno type-checks them, with the
+      # engine and shared files they import.
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Type-check the Edge Functions in Deno
+        run: deno check --config supabase/functions/read-label/deno.json supabase/functions/read-label/index.ts
+
       - name: Generated ingredient list is up to date
         run: |
           npm run build:ingredients
@@ -53,11 +62,11 @@ jobs:
         run: npm ci
 
       # A fresh local Supabase with every migration applied, like a new project: just the
-      # database, sign-in and the API, behind the gateway.
+      # database, sign-in, the API and file storage, behind the gateway.
       - name: Start a fresh Supabase with the migrations applied
         run: >-
           npx supabase start
-          -x realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+          -x realtime,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
 
       - name: Test who can read and write what, and the AI limits
         run: npx supabase test db
@@ -86,3 +95,6 @@ jobs:
 
       - name: Check that barcodes return their USDA or Open Food Facts ingredients
         run: npx tsx --env-file="$RUNNER_TEMP/supabase.env" scripts/check-product-lookup.ts
+
+      - name: Check that a label photo is read, stored, logged and limited
+        run: npx tsx --env-file="$RUNNER_TEMP/supabase.env" scripts/check-label-reading.ts
