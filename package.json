@@ -10,8 +10,8 @@
     "node": "^22.12.0 || >=24"
   },
   "scripts": {
-    "test": "npm run test --workspaces --if-present",
-    "typecheck": "npm run typecheck --workspaces --if-present && tsc --noEmit -p scripts",
+    "test": "npm run test --workspaces --if-present && vitest run",
+    "typecheck": "npm run typecheck --workspaces --if-present && tsc --noEmit -p scripts && tsc --noEmit -p supabase/functions",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
