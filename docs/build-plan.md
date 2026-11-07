@@ -182,9 +182,10 @@ The core of the app. It's pure TypeScript with no network or storage access, so 
   - Stores a new snapshot, and flags rules verified against older label text.
   - *Done when:* uploading a test photo returns its structured list and stores it.
   - *Status:* `read-label` is deployed to the project, with the Claude API key as a secret. A live run with the dried cranberries photo and a made-up barcode came back in 6 seconds. Haiku's read matched your checked list and passed the check against the OCR text, then was stored with its photo, so the barcode lookup returned it as a label photo. It cost $0.0007 and was logged. The test shopper, product, list, photo and log entry were then deleted. CI tests the rest: 22 database tests, 60 unit tests in Node, `deno check`, and the handler against a local Supabase with Claude stood in.
-- [ ] **3.7 Publishing the ingredient database** (Claude)
+- [x] **3.7 Publishing the ingredient database** (Claude)
   - A versioned file the app downloads containing ingredients, spellings, diets and rules, so verdicts work offline.
   - *Done when:* the app can fetch it and tell when it has changed.
+  - *Status:* `npm run kb:publish` loaded the ingredient database into its tables on the project (186 ingredients, 1,888 spellings, 3 diets with 18 settings), which had been empty since 3.1, and published version `a7581661d3b19c03` with no rules yet. Run again, it changed nothing. A signed-in shopper calling `knowledge_base_update` got the release, and the engine's `readRelease` accepted it. With the version the app ships with, the shopper heard "unchanged" and downloaded nothing. In CI, `scripts/check-knowledge-base.ts` adds a rule, publishes again, and checks the app hears the release changed.
 
 ## Phase 4: Mobile app MVP
 

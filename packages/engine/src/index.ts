@@ -45,3 +45,5 @@ export {
   validateRules,
 } from './rules/rules';
 export type { EvidenceKind, Product, ProductRules, RuleScope, SourceRule } from './rules/rules';
+export { buildRelease, readRelease, RELEASE_FORMAT } from './release/release';
+export type { KnowledgeBaseRelease, ReadResult } from './release/release';
