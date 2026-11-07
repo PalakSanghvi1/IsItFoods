@@ -108,6 +108,11 @@ select is(
   '30000000-0000-0000-0000-000000000001 usda-print photo-print',
   'the active rule is listed to check again, with both fingerprints');
 
+-- Every statement in this transaction shares one now(), so date the first photo a minute
+-- earlier, as it would be in real use, or the two photos would tie for newest.
+update public.ingredient_snapshots set created_at = now() - interval '1 minute'
+where id = (select (result ->> 'snapshot_id')::uuid from stored);
+
 select is(
   (select public.store_label_snapshot('00012345678905', 'Wheat flour, salt', null, 'usda-print',
     '00012345678905/2026-11-06-b.jpg', current_date) -> 'rules_to_recheck'),
