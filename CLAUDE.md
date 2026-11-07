@@ -33,7 +33,7 @@ An iOS app (React Native + Expo) that checks packaged foods against vegetarian, 
 - `docs/`: specs
 - `data/`: generated data, plus two hand-checked sets: `label-review/` (the real labels whose verdicts the owner confirmed in step 1.8) and `label-test/` (the owner's label photos with their checked ingredient lists, from step 0.4, and in `results/` the label-reading test's reads and report)
 - `scripts/`: tools that generate data, `db-push.ts` for applying migrations, `usda-import.ts` and `off-import.ts` for loading product data (sharing `database.ts`), `label-reading-test.ts` (step 2.1), and checks that CI runs against a local Supabase (`check-*.ts`)
-- `supabase/`: the backend. `migrations/` holds the database schema, `tests/` checks who can read and write what (pgTAP), `functions/_shared/label-reading.ts` holds the label-reading prompt and output format, and `config.toml` configures the Supabase CLI. The hosted project is linked by its ref; the link itself stays local in `supabase/.temp/`.
+- `supabase/`: the backend. `migrations/` holds the database schema, `tests/` checks who can read and write what (pgTAP), `functions/read-label/` is the label-reading function (step 3.6), `functions/_shared/` holds what it shares with the label-reading test (the prompt and output format in `label-reading.ts`, the call to Claude in `claude-label-reader.ts`, and the check against the phone's OCR text in `label-check.ts`), and `config.toml` configures the Supabase CLI. The hosted project is linked by its ref; the link itself stays local in `supabase/.temp/`.
 
 Planned: `apps/mobile`, `apps/admin`.
 
@@ -43,7 +43,7 @@ Run these from the repo root:
 
 - `npm install`: install everything (npm workspaces)
 - `npm run check`: lint, then format check, then type checks, then tests. Run it before every commit.
-- `npm test` / `npm run typecheck` / `npm run lint` / `npm run format`
+- `npm test` / `npm run typecheck` / `npm run lint` / `npm run format`. `npm test` runs the engine's tests, then the Edge Functions' tests (in Node).
 - `npm run build:ingredients`: regenerate `data/ingredients-starter.csv` from the JSON in `packages/engine/data`
 - `npm run usda:sample`: pull a random sample of US labels from USDA FoodData Central into `data/usda-sample.json` (needs `USDA_FDC_API_KEY` in `.env`)
 - `npm run usda:import -- <Branded Foods JSON zip>`: load USDA's Branded Foods download into the linked Supabase project, after each release (April and October). Add `--dry-run` to read and count without writing; `data/usda-sample.json` works as a small test file.
@@ -54,6 +54,7 @@ Run these from the repo root:
 - `npx supabase migration new <name>`: start a new migration in `supabase/migrations`
 - `npm run db:push`: apply new migrations to the linked Supabase project (needs `SUPABASE_DB_PASSWORD` in `.env`). Add `-- --dry-run` to see what it would apply.
 - `npm run db:test`: run the database access tests. It needs Docker, so it usually runs in CI.
+- `npx supabase functions deploy read-label --use-api`: deploy the label-reading function to the linked project. `--use-api` bundles without Docker, and includes the engine files the function imports. The function needs `ANTHROPIC_API_KEY` as a Supabase secret.
 
 TypeScript is pinned to 6.0 because typescript-eslint doesn't support TypeScript 7 yet.
 
@@ -64,6 +65,7 @@ TypeScript is pinned to 6.0 because typescript-eslint doesn't support TypeScript
 - Diet definitions and ingredient entries are data, not code paths. They live in `packages/engine/data/*.json`. The "decided diet defaults" tests in `knowledge-base.test.ts` pin the defaults the owner chose, so changing a default means updating that test in the same PR.
 - Placeholders still in use: `[App name]`, `[Brand]`. Don't invent product or brand names.
 - Every Edge Function that calls Claude first calls `use_ai_quota` as the signed-in shopper and returns its HTTP 429 refusal as it is. Add a row to `ai_limits` for each new AI feature.
+- Edge Function code imports with `.ts` extensions, which Deno needs, and gets the network (Claude, Supabase) passed in, so Vitest runs it in Node. Only each function's `index.ts` uses Deno's APIs; CI type-checks it with `deno check`.
 - Every database table enables row-level security in the migration that creates it, and `supabase/tests` covers who can read and write it. Migrations are append-only once applied to the hosted project: change the schema with a new migration.
 - Launch scope: iOS only, US only, no accounts. Every install signs in anonymously in the background; real accounts come later.
 

@@ -81,10 +81,48 @@ The app then runs the list through the engine on the phone. The rules that can s
 |---|---|---|
 | Capture | Apple Vision (on the phone) | Detect the ingredient list in frame, wait until the image is sharp, crop out the nutrition panel, and auto-capture. Free and instant. Without a signal it gives a quick first read, marked as preliminary. |
 | Read | Claude Haiku 5.5 | Transcribe the ingredient list with its "Contains:" and "may contain" statements as printed, list the certifications, and say what it couldn't read. Our parser turns the text into ingredients with their sub-ingredients. |
-| Check | Rules on the backend | Haiku must find the list and be able to read all of it. Every ingredient our parser finds in its text must roughly appear in the OCR text, and parentheses must balance. Every ingredient must be recognized, or the product becomes Incomplete. |
+| Check | Rules on the backend | Haiku must find the list and be able to read all of it, its brackets must balance, and its text must match the OCR text word for word, allowing for small misreads. Every ingredient must be recognized, or the product becomes Incomplete. |
 | Fallback | Claude Sonnet 5.5 | Read the photo again when the check fails, and use Sonnet's read instead of Haiku's. If that also fails, ask for a clearer photo. |
 
-- **The prompt and output format** are in `supabase/functions/_shared/label-reading.ts`. The label-reading test uses that file, and so will the label-reading Edge Function (step 3.6), so the prompt that was tested is the one that ships.
+- **The prompt and output format** are in `supabase/functions/_shared/label-reading.ts`, and the call to Claude is in `claude-label-reader.ts` beside it. The label-reading test and the label-reading function both use them, so the prompt and request that were tested are the ones that ship.
+- **The check against the OCR text** (`supabase/functions/_shared/label-check.ts`) lines the read up with the phone's text word by word. Words split, joined or misread by a letter or two still match. It then looks at the stretches where they differ, within the part of the OCR text the read covers, so the rest of the package (the product name, the nutrition panel) doesn't count:
+  - words the OCR text has and the read doesn't: an ingredient left out
+  - words the read has and the OCR text doesn't: an ingredient added, read twice, or out of order
+  - If less than half of the read is in the OCR text, the OCR text can't be compared, and the check rests on Claude's read alone.
+  - Run against your checked lists as stand-in OCR text, it caught both of Haiku's silent mistakes from the test ("millet sprout" left out, "soy protein" read twice), and passed every read that matched the label.
+  - It can't catch a read that stops early, because the OCR text after it looks like the rest of the package. Claude saying part of the list is unreadable covers that, as with the fold on the crackers.
+  - The tolerances are a starting point. Step 4.6 tunes them against real phone OCR, where a list in columns or printed in two languages may need more care.
+
+### The label-reading function
+
+`read-label` is a Supabase Edge Function (`supabase/functions/read-label`) that signed-in shoppers call. The app sends a multipart form:
+
+- `photo`: JPEG, PNG or WebP, up to 3.75 MB, which is Claude's 5 MB limit once encoded
+- `ocr_text` (optional): the phone's OCR text for the whole photo
+- `barcode` (optional): in any printed form; without one, the read is returned but not stored
+
+It answers with:
+
+- `outcome`:
+  - `stored`: trusted, and stored as the product's newest list
+  - `read`: trusted, but not stored (no barcode)
+  - `unclear`: ask for a clearer photo
+  - `no_list`: the photo shows no ingredient list
+- `read`: the transcription with its "Contains" and "May contain" lists, certifications, and what couldn't be read
+- `doubts`, and `fallback` with why Haiku's read went to Sonnet
+- `fingerprint`, `snapshot` (the stored list's id, its date, and how many rules now need checking again), `prompt_version` and `quota`
+
+How it works:
+
+1. **Refuse first.** It refuses a bad request (400, 413 or 415) before using the shopper's quota. Then it calls `use_ai_quota` as the shopper and returns a refusal (429) as it is.
+2. **Read.** Haiku reads first, and Sonnet only when Haiku is in doubt. If Claude can't be reached at all, the function returns 502.
+3. **Store.** A trusted read with a barcode is stored:
+   - The photo goes into the private `label-photos` bucket, at `<barcode>/<date>-<id>.<type>`.
+   - `store_label_snapshot` adds the list as a `label_photo` snapshot, with the parsed list and its fingerprint, and creates the product if it's new.
+   - Rules checked against an older version of the label stop applying to the product, and are listed in the `rules_to_recheck` view for an admin.
+4. **Log.** Every read is logged in `label_reads`: each call to Claude, its doubts, its comparison with the OCR text, tokens and cost. The log shows how often Haiku is unsure in real use, which decides what label reading costs.
+
+`handler.ts` does the work, and gets Claude and Supabase passed in, so the unit tests run it in Node. `index.ts` is the Deno entry point, which only wires them in. In CI, `scripts/check-label-reading.ts` runs the handler against a local Supabase, with Claude's answers stood in. Deploy with `npx supabase functions deploy read-label --use-api`, which bundles the engine files the function imports. The function needs `ANTHROPIC_API_KEY` as a Supabase secret, and answers 503 until it has one.
 - **Cost, measured** on 11 photos with prompt version 2 (step 2.2): about $1.30 per 1,000 labels on Haiku and about $14 per 1,000 on Sonnet. A full-size phone photo is about 5,100 tokens in, which is now most of the cost: about 40% of Haiku's, after its thinking (about 1,200 tokens), and three quarters of Sonnet's. Cropping the photo to the list on the phone would cut it. Each product is read once and then cached, so later scans of it cost nothing.
 - **Test results** (`npm run label:test`, report in `data/label-test/results/report.md`):
   - Prompt version 1 (step 2.1) asked for the ingredients both as text and as a tree. Using the transcription, put through our parser, was more accurate than using the model's tree. From its tree, Haiku gave 2 wrong Yes verdicts in 33 reads; from its text, none.
@@ -172,6 +210,8 @@ The migrations are in `supabase/migrations`, and `supabase/tests` checks who can
 | `submissions` | Claim, product, requested scope, evidence, stricter or safer, status, submitter, reviewer, decision notes |
 | `scans` | User (each install, until accounts exist), product, snapshot used, time. Used for history and for "this verdict changed" alerts later. |
 | `ai_limits`, `ai_usage` | Per-shopper limits on the AI features, and each shopper's uses in the last day. Only `use_ai_quota` writes the usage. |
+| `label_reads` | Every label read: shopper, barcode, outcome, the stored list, prompt version, each call to Claude (model, doubts, the comparison with the OCR text, tokens, cost, time), and the total cost |
+| `rules_to_recheck` (view) | Active rules checked against a version of a product's label that is no longer its newest list, with both fingerprints, for an admin to check again |
 | `off_products` | US products from Open Food Facts that `products` lacks: barcode, Open Food Facts' own code, name, brands, ingredient list and its fingerprint, and when it was last edited there. Kept apart from our own data because of its license. |
 
 Imports write straight into `products` and `ingredient_snapshots`, rather than into separate copies of each source, so each list is stored once. USDA's 414,822 US products take 339 MB of the free plan's 500 MB, most of it the ingredient text and the indexes that make barcode lookups fast. Open Food Facts wouldn't fit alongside it in full, so only the US products USDA lacks are imported, and only those whose ingredient list the engine can mostly read: 101,343 products in 42 MB, bringing the database to 381 MB.
@@ -187,6 +227,7 @@ The ingredient database tables mirror the JSON in `packages/engine/data`, which 
 - Shoppers can record, read and delete only their own scans.
 - Shoppers can submit claims and evidence and read only their own. They can't change a claim once it's submitted, set how it was decided, or attach someone else's evidence.
 - Shoppers can read the AI limits, but can't see or change the usage records.
+- Label photos are in a private storage bucket. Only the service role can read or write them, the label-read log and `rules_to_recheck`, or call `store_label_snapshot`.
 
 ## Build order
 

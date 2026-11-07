@@ -386,6 +386,12 @@ deno_version = 2
 # [edge_runtime.secrets]
 # secret_key = "env(SECRET_VALUE)"
 
+# The label-reading function (step 3.6). Only signed-in shoppers can call it.
+[functions.read-label]
+enabled = true
+verify_jwt = true
+import_map = "./functions/read-label/deno.json"
+
 [analytics]
 enabled = true
 port = 54327
