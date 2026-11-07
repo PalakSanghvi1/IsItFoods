@@ -184,6 +184,212 @@
       "certifications": [],
       "notes": "An Indian label on a curved bottle. 'NATUE' is the label's own misprint of 'nature'. Above the list: 'Non alcoholic sweetened beverages. Non fruit synthetic syrup.'",
       "checked": "2026-10-31"
+    },
+    {
+      "id": "12-fruit-cereal-rings",
+      "photo": "photos/12-fruit-cereal-rings.jpg",
+      "product": "Fruit-flavored cereal rings",
+      "brand": "WK Kellogg Co",
+      "labelFor": "US",
+      "text": "Ingredients: Corn flour blend (whole grain yellow corn flour, degerminated yellow corn flour), sugar, wheat flour, whole grain oat flour, modified food starch, contains 2% or less of vegetable oil (hydrogenated coconut, soybean and/or cottonseed), oat fiber, maltodextrin, salt, soluble corn fiber, natural flavor, red 40, yellow 5, blue 1, yellow 6. Vitamins and Minerals: Vitamin C (ascorbic acid), reduced iron, niacinamide, vitamin B6 (pyridoxine hydrochloride), vitamin B2 (riboflavin), vitamin B1 (thiamin hydrochloride), folic acid, vitamin D3, vitamin B12. BHT added to packaging for freshness. CONTAINS WHEAT INGREDIENTS.",
+      "contains": [
+        "WHEAT"
+      ],
+      "mayContain": [],
+      "certifications": [],
+      "notes": "A tall cereal box in English and Spanish; only the English list is transcribed. Subscripts (B6, D3, B12) are typed as plain digits. 'contains 2% or less of' runs on without a colon, and a vitamins section and a packaging note follow the list. The nutrition panel above and the address below are left out.",
+      "checked": "2026-11-07"
+    },
+    {
+      "id": "13-peanut-butter-cereal",
+      "photo": "photos/13-peanut-butter-cereal.jpg",
+      "product": "Peanut butter corn and oat cereal",
+      "brand": "The Quaker Oats Company",
+      "labelFor": "US",
+      "text": "INGREDIENTS: Corn flour, sugar, peanut butter (peanuts, dextrose, hydrogenated cottonseed and/or rapeseed oil, salt), oat flour, vegetable oil (coconut and/or palm oil), salt, caramel color, reduced iron, niacinamide*, BHT (to preserve freshness), thiamine mononitrate*, pyridoxine hydrochloride*, riboflavin*, folic acid*. *One of the B vitamins CONTAINS PEANUT INGREDIENTS.",
+      "contains": [
+        "PEANUT"
+      ],
+      "mayContain": [],
+      "certifications": [],
+      "notes": "Footnote marks on the B vitamins, with the footnote ('*One of the B vitamins') printed under the list.",
+      "checked": "2026-11-07"
+    },
+    {
+      "id": "14-toasted-oat-cereal",
+      "photo": "photos/14-toasted-oat-cereal.jpg",
+      "product": "Whole grain toasted oat cereal",
+      "brand": "General Mills",
+      "labelFor": "US",
+      "text": "Ingredients: Whole Grain Oats, Corn Starch, Sugar, Salt, Tripotassium Phosphate. Vitamin E (mixed tocopherols) Added to Preserve Freshness. Vitamins and Minerals: Calcium Carbonate, Iron and Zinc (mineral nutrients), Vitamin C (sodium ascorbate), A B Vitamin (niacinamide), Vitamin B6 (pyridoxine hydrochloride), Vitamin A (palmitate), Vitamin B1 (thiamin mononitrate), A B Vitamin (folic acid), Vitamin B12, Vitamin D3.",
+      "contains": [],
+      "mayContain": [],
+      "certifications": [],
+      "notes": "English and Spanish; only the English list is transcribed. No allergen statement. 'Gluten free' and 'Not made with genetically modified ingredients' are claims with no certifier behind them, so they aren't certifications.",
+      "checked": "2026-11-07"
+    },
+    {
+      "id": "15-golden-snack-cakes",
+      "photo": "photos/15-golden-snack-cakes.jpg",
+      "product": "Golden soft cakes with creme filling",
+      "brand": "Oreo (Mondelez)",
+      "labelFor": "US",
+      "text": "INGREDIENTS: SUGAR, BLEACHED ENRICHED FLOUR (WHEAT FLOUR, NIACIN, REDUCED IRON, THIAMINE MONONITRATE [VITAMIN B1], RIBOFLAVIN [VITAMIN B2], FOLIC ACID), PALM OIL, FRUCTOSE, CORNSTARCH, WATER, SOYBEAN AND/OR CANOLA OIL, DEXTROSE, LESS THAN 2% OF NONFAT MILK, POLYDEXTROSE, SORBITOL, SALT, CORN SYRUP, DRIED EGG WHITES, DRIED EGGS, BAKING SODA, PROPYLENE GLYCOL ESTERS OF FATTY ACIDS, SOY LECITHIN, DISODIUM PYROPHOSPHATE, MONOGLYCERIDES, MODIFIED CORNSTARCH, XANTHAN GUM, SODIUM STEAROYL LACTYLATE, CALCIUM PHOSPHATE, CORN FLOUR, NATURAL AND ARTIFICIAL FLAVOR, MALIC ACID, CARAMEL COLOR, SODIUM ALGINATE, SODIUM PHOSPHATE. CONTAINS: EGG, MILK, WHEAT, SOY.",
+      "contains": [
+        "EGG",
+        "MILK",
+        "WHEAT",
+        "SOY"
+      ],
+      "mayContain": [],
+      "certifications": [],
+      "notes": "All capitals in orange print on yellow, with square brackets inside round ones. 'LESS THAN 2% OF' runs on without a colon. Eggs and milk make it a clear No for vegan, and eggs for vegetarian.",
+      "checked": "2026-11-07"
+    },
+    {
+      "id": "16-almond-butter",
+      "photo": "photos/16-almond-butter.jpg",
+      "product": "Almond butter with cane sugar and palm oil",
+      "brand": "MaraNatha",
+      "labelFor": "US",
+      "text": "INGREDIENTS: DRY ROASTED ALMONDS, CANE SUGAR, PALM OIL, SEA SALT. CONTAINS: ALMONDS. MAY CONTAIN OTHER TREE NUTS.",
+      "contains": [
+        "ALMONDS"
+      ],
+      "mayContain": [
+        "OTHER TREE NUTS"
+      ],
+      "certifications": [],
+      "notes": "A clear jar held sideways, with the label printed white on the jar and glare across it. A thumb covers the edge of the nutrition panel, not the list.",
+      "checked": "2026-11-07"
+    },
+    {
+      "id": "17-grape-jelly",
+      "photo": "photos/17-grape-jelly.jpg",
+      "product": "Concord grape jelly",
+      "brand": "Smucker's",
+      "labelFor": "US",
+      "text": "INGREDIENTS: CONCORD GRAPE JUICE, HIGH FRUCTOSE CORN SYRUP, CORN SYRUP, FRUIT PECTIN, CITRIC ACID, SODIUM CITRATE.",
+      "contains": [],
+      "mayContain": [],
+      "certifications": [],
+      "notes": "A glass jar with a glossy label. The barcode (UPC 051500022085) is in the photo.",
+      "checked": "2026-11-07"
+    },
+    {
+      "id": "18-cinnamon-granola",
+      "photo": "photos/18-cinnamon-granola.jpg",
+      "product": "Cinnamon whole grain oat granola",
+      "brand": "General Mills",
+      "labelFor": "US",
+      "text": "Ingredients: Whole Grain Oats, Sugar, Modified Corn Starch, Whole Grain Corn, Canola and/or Sunflower Oil, Brown Sugar Syrup, Salt, Cinnamon, Brown Rice Flour, Corn Starch, Baking Soda, Tripotassium Phosphate, Color (caramel color, annatto extract), Natural Flavor, Rosemary Extract. Vitamin E (mixed tocopherols) Added to Preserve Freshness. Vitamins and Minerals: Calcium Carbonate, Iron and Zinc (mineral nutrients), Vitamin C (sodium ascorbate), A B Vitamin (niacinamide), A B Vitamin (calcium pantothenate), Vitamin B1 (thiamin mononitrate), Vitamin B6 (pyridoxine hydrochloride), Vitamin B2 (riboflavin), Vitamin B12, Vitamin A (palmitate), A B Vitamin (folic acid), Vitamin D3.",
+      "contains": [],
+      "mayContain": [],
+      "certifications": [],
+      "notes": "A curved bag in English and Spanish; only the English list is transcribed. The right ends of some lines bend away at the bag's edge: the subscript of 'Vitamin B1' is hidden there, and is read from the vitamin it names (thiamin).",
+      "checked": "2026-11-07"
+    },
+    {
+      "id": "19-pretzel-granola-bar",
+      "photo": "photos/19-pretzel-granola-bar.jpg",
+      "product": "Chewy granola bar with pretzel pieces and almonds",
+      "brand": "General Mills",
+      "labelFor": "US",
+      "text": "Ingredients: Whole Grain Oats, Corn Syrup, Sugar, Pretzel Pieces (enriched wheat flour [wheat flour, niacin, iron, thiamin mononitrate, riboflavin, folic acid], malt, salt, soybean oil), Almonds, Palm Kernel Oil, Rice Flour, Fructose, Tapioca Syrup, Vegetable Glycerin, Cocoa, Canola and/or Sunflower Oil, Soy Lecithin, Corn Starch, Salt, Barley Malt Extract, Baking Soda, Milk, Natural Flavor, Vitamin E (mixed tocopherols) Added to Retain Freshness. CONTAINS WHEAT, ALMOND, SOY AND MILK INGREDIENTS.",
+      "contains": [
+        "WHEAT",
+        "ALMOND",
+        "SOY",
+        "MILK"
+      ],
+      "mayContain": [],
+      "certifications": [],
+      "notes": "Square brackets inside round ones. Milk makes it a No for vegan.",
+      "checked": "2026-11-07"
+    },
+    {
+      "id": "20-organic-granola-bar",
+      "photo": "photos/20-organic-granola-bar.jpg",
+      "product": "Organic chewy granola bar with chocolate chips",
+      "brand": "Annie's",
+      "labelFor": "US",
+      "text": "Ingredients: Whole Grain Oats*, Tapioca Syrup*, Brown Rice*, Cane Sugar*, Palm Oil*, Water, Semisweet Chocolate Chips* (cane sugar*, unsweetened chocolate*, cocoa butter*, vanilla powder*), Brown Rice Syrup*, Grape Juice Concentrate*, Whole Grain Oat Flour*, Natural Flavor*, Agar, Sea Salt, Sunflower Lecithin*. *Organic",
+      "contains": [],
+      "mayContain": [],
+      "certifications": [
+        "Certified organic by Oregon Tilth"
+      ],
+      "notes": "Footnote marks on almost every ingredient, with the footnote ('*Organic') under the list. 'Product of Canada' and the address are left out.",
+      "checked": "2026-11-07"
+    },
+    {
+      "id": "21-peanut-butter-protein-bar",
+      "photo": "photos/21-peanut-butter-protein-bar.jpg",
+      "product": "Peanut butter protein bar",
+      "brand": "Magic Spoon",
+      "labelFor": "US",
+      "text": "Ingredients: Casein, Tapioca Fiber, Allulose, Peanut Butter, Whey Protein Concentrate, Palm Kernel and Palm Oil, Glycerin, Inulin, Cocoa Powder processed with Alkali, Tapioca Starch, Peanut Extract, Natural Flavor, Sunflower Lecithin, Salt, Stevia Leaf Extract, Monk Fruit Extract. Contains: Milk, Peanuts. Manufactured in a facility which processes wheat, soy, sesame and tree nuts.",
+      "contains": [
+        "Milk",
+        "Peanuts"
+      ],
+      "mayContain": [
+        "wheat",
+        "soy",
+        "sesame",
+        "tree nuts"
+      ],
+      "certifications": [],
+      "notes": "Dairy proteins (casein, whey) make it a No for vegan. The cross-contact statement is worded 'Manufactured in a facility which processes'.",
+      "checked": "2026-11-07"
+    },
+    {
+      "id": "22-fruit-snacks",
+      "photo": "photos/22-fruit-snacks.jpg",
+      "product": "Fruit-flavored snacks, variety pack (tropical and strawberry)",
+      "brand": "General Mills",
+      "labelFor": "US",
+      "text": "Tropical Ingredients: Corn Syrup, Sugar, Pear Puree, Modified Corn Starch, Fructose, Maltodextrin, Palm and/or Palm Kernel Oil. Contains 2% or less of: Cottonseed Oil, Glycerin, Citric Acid, Carrageenan, Monoglycerides, Sodium Citrate, Malic Acid, Vitamin C (ascorbic acid), Potassium Citrate, Color (yellows 5 & 6, red 40, blue 1, annatto extract, and other color added), Agar-Agar, Natural and Artificial Flavor, Sunflower Lecithin, Xanthan Gum. Strawberry Ingredients: Corn Syrup, Sugar, Pear Puree, Modified Corn Starch, Fructose, Maltodextrin, Palm and/or Palm Kernel Oil. Contains 2% or less of: Cottonseed Oil, Glycerin, Citric Acid, Carrageenan, Monoglycerides, Sodium Citrate, Malic Acid, Vitamin C (ascorbic acid), Potassium Citrate, Agar-Agar, Natural Flavor, Color (red 40 and other color added), Sunflower Lecithin, Xanthan Gum.",
+      "contains": [],
+      "mayContain": [],
+      "certifications": [],
+      "notes": "A variety pack with two lists, one per flavor, each headed 'Tropical Ingredients:' or 'Strawberry Ingredients:'. The product's verdict is the worse of the two. 'Gluten free' is a claim, not a certification.",
+      "checked": "2026-11-07"
+    },
+    {
+      "id": "23-seasoned-peanuts",
+      "photo": "photos/23-seasoned-peanuts.jpg",
+      "product": "Ancho kimchi seasoned peanuts",
+      "brand": "Henrietta Said",
+      "labelFor": "US",
+      "text": "INGREDIENTS: PEANUTS, PEANUT OIL, ANCHO KIMCHI SEASONING (TAPIOCA DEXTRIN, SALT, SPICES, SUGAR, YEAST EXTRACT, CITRIC ACID, EXTRACTIVE OF PAPRIKA, NATURAL FLAVOR, LIME OIL, LIME JUICE SOLIDS, SOYBEAN OIL, AND SILICON DIOXIDE ADDED TO PREVENT CAKING). CONTAINS: PEANUTS. MADE IN A FACILITY THAT PROCESSES PEANUTS, TREE NUTS, MILK, WHEAT, SESAME, AND SOY.",
+      "contains": [
+        "PEANUTS"
+      ],
+      "mayContain": [
+        "PEANUTS",
+        "TREE NUTS",
+        "MILK",
+        "WHEAT",
+        "SESAME",
+        "SOY"
+      ],
+      "certifications": [],
+      "notes": "A pouch printed at an angle. The front says 'VEGAN', a claim with no certifier behind it, so it isn't a certification (and not proof, docs/diet-definitions.md). The 'Women Owned' mark isn't about the food. Kimchi seasonings often contain fish, but this list names none.",
+      "checked": "2026-11-07"
+    },
+    {
+      "id": "24-mandarin-oranges",
+      "photo": "photos/24-mandarin-oranges.jpg",
+      "product": "Mandarin oranges (can)",
+      "brand": "Harris Teeter",
+      "labelFor": "US",
+      "text": "INGREDIENTS: MANDARIN ORANGES, WATER, SUGAR, CITRIC ACID.",
+      "contains": [],
+      "mayContain": [],
+      "certifications": [],
+      "notes": "A short list on a can's dark label. 'Product of China' and the address are left out.",
+      "checked": "2026-11-07"
     }
   ]
 }

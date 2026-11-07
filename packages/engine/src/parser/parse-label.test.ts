@@ -282,6 +282,15 @@ describe('parseLabel: parentheticals that are not sub-ingredients', () => {
     ]);
   });
 
+  it('reads "added to packaging" as a purpose', () => {
+    const label = parseLabel('Folic Acid, Vitamin B12. BHT added to packaging for freshness.');
+    expect(label.ingredients.map((i) => [i.text, i.purpose])).toEqual([
+      ['Folic Acid', undefined],
+      ['Vitamin B12', undefined],
+      ['BHT', 'added to packaging for freshness'],
+    ]);
+  });
+
   it('keeps a dilution note with its vinegar', () => {
     const label = parseLabel('Apple Cider Vinegar, Diluted With Water to 5% Acidity, Salt');
     expect(label.ingredients.map((i) => [i.text, i.purpose])).toEqual([
@@ -349,6 +358,35 @@ describe('parseLabel: statements', () => {
     const label = parseLabel('Water, Sugar CONTAINS: MILK');
     expect(outline(label.ingredients)).toEqual(['Water', 'Sugar']);
     expect(label.contains).toEqual(['MILK']);
+  });
+
+  it('reads "CONTAINS ... INGREDIENTS" as the allergens it names', () => {
+    expect(parseLabel('Oats, Milk. CONTAINS WHEAT INGREDIENTS.').contains).toEqual(['WHEAT']);
+    expect(
+      parseLabel('Oats, Milk. CONTAINS WHEAT, ALMOND, SOY AND MILK INGREDIENTS.').contains,
+    ).toEqual(['WHEAT', 'ALMOND', 'SOY', 'MILK']);
+  });
+
+  it('finds a statement in capitals printed after a footnote, with no period between them', () => {
+    const label = parseLabel(
+      'Corn Flour, Niacinamide*, Folic Acid*. *One of the B vitamins CONTAINS PEANUT INGREDIENTS.',
+    );
+    expect(outline(label.ingredients)).toEqual(['Corn Flour', 'Niacinamide', 'Folic Acid']);
+    expect(label.notes).toEqual(['*One of the B vitamins']);
+    expect(label.contains).toEqual(['PEANUT']);
+  });
+
+  it('keeps "CONTAINS" in a list of minor ingredients as part of the list', () => {
+    const label = parseLabel('WATER, SUGAR CONTAINS LESS THAN 2% OF SALT, CITRIC ACID');
+    expect(outline(label.ingredients)).toEqual(['WATER', 'SUGAR', 'SALT', 'CITRIC ACID']);
+    expect(label.contains).toEqual([]);
+  });
+
+  it('drops the "and" an Oxford comma leaves before the last allergen', () => {
+    const label = parseLabel(
+      'Peanuts. MADE IN A FACILITY THAT PROCESSES PEANUTS, TREE NUTS, SESAME, AND SOY.',
+    );
+    expect(label.mayContain).toEqual(['PEANUTS', 'TREE NUTS', 'SESAME', 'SOY']);
   });
 
   it('reads "Allergens:" and keeps bracketed detail whole', () => {
