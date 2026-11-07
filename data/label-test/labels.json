@@ -197,7 +197,8 @@
       ],
       "mayContain": [],
       "certifications": [],
-      "notes": "A tall cereal box in English and Spanish; only the English list is transcribed. Subscripts (B6, D3, B12) are typed as plain digits. 'contains 2% or less of' runs on without a colon, and a vitamins section and a packaging note follow the list. The nutrition panel above and the address below are left out."
+      "notes": "A tall cereal box in English and Spanish; only the English list is transcribed. Subscripts (B6, D3, B12) are typed as plain digits. 'contains 2% or less of' runs on without a colon, and a vitamins section and a packaging note follow the list. The nutrition panel above and the address below are left out.",
+      "checked": "2026-11-07"
     },
     {
       "id": "13-peanut-butter-cereal",
@@ -211,7 +212,8 @@
       ],
       "mayContain": [],
       "certifications": [],
-      "notes": "Footnote marks on the B vitamins, with the footnote ('*One of the B vitamins') printed under the list."
+      "notes": "Footnote marks on the B vitamins, with the footnote ('*One of the B vitamins') printed under the list.",
+      "checked": "2026-11-07"
     },
     {
       "id": "14-toasted-oat-cereal",
@@ -223,7 +225,8 @@
       "contains": [],
       "mayContain": [],
       "certifications": [],
-      "notes": "English and Spanish; only the English list is transcribed. No allergen statement. 'Gluten free' and 'Not made with genetically modified ingredients' are claims with no certifier behind them, so they aren't certifications."
+      "notes": "English and Spanish; only the English list is transcribed. No allergen statement. 'Gluten free' and 'Not made with genetically modified ingredients' are claims with no certifier behind them, so they aren't certifications.",
+      "checked": "2026-11-07"
     },
     {
       "id": "15-golden-snack-cakes",
@@ -240,7 +243,8 @@
       ],
       "mayContain": [],
       "certifications": [],
-      "notes": "All capitals in orange print on yellow, with square brackets inside round ones. 'LESS THAN 2% OF' runs on without a colon. Eggs and milk make it a clear No for vegan, and eggs for vegetarian."
+      "notes": "All capitals in orange print on yellow, with square brackets inside round ones. 'LESS THAN 2% OF' runs on without a colon. Eggs and milk make it a clear No for vegan, and eggs for vegetarian.",
+      "checked": "2026-11-07"
     },
     {
       "id": "16-almond-butter",
@@ -256,7 +260,8 @@
         "OTHER TREE NUTS"
       ],
       "certifications": [],
-      "notes": "A clear jar held sideways, with the label printed white on the jar and glare across it. A thumb covers the edge of the nutrition panel, not the list."
+      "notes": "A clear jar held sideways, with the label printed white on the jar and glare across it. A thumb covers the edge of the nutrition panel, not the list.",
+      "checked": "2026-11-07"
     },
     {
       "id": "17-grape-jelly",
@@ -268,7 +273,8 @@
       "contains": [],
       "mayContain": [],
       "certifications": [],
-      "notes": "A glass jar with a glossy label. The barcode (UPC 051500022085) is in the photo."
+      "notes": "A glass jar with a glossy label. The barcode (UPC 051500022085) is in the photo.",
+      "checked": "2026-11-07"
     },
     {
       "id": "18-cinnamon-granola",
@@ -280,7 +286,8 @@
       "contains": [],
       "mayContain": [],
       "certifications": [],
-      "notes": "A curved bag in English and Spanish; only the English list is transcribed. The right ends of some lines bend away at the bag's edge: the subscript of 'Vitamin B1' is hidden there, and is read from the vitamin it names (thiamin)."
+      "notes": "A curved bag in English and Spanish; only the English list is transcribed. The right ends of some lines bend away at the bag's edge: the subscript of 'Vitamin B1' is hidden there, and is read from the vitamin it names (thiamin).",
+      "checked": "2026-11-07"
     },
     {
       "id": "19-pretzel-granola-bar",
@@ -297,7 +304,8 @@
       ],
       "mayContain": [],
       "certifications": [],
-      "notes": "Square brackets inside round ones. Milk makes it a No for vegan."
+      "notes": "Square brackets inside round ones. Milk makes it a No for vegan.",
+      "checked": "2026-11-07"
     },
     {
       "id": "20-organic-granola-bar",
@@ -311,7 +319,8 @@
       "certifications": [
         "Certified organic by Oregon Tilth"
       ],
-      "notes": "Footnote marks on almost every ingredient, with the footnote ('*Organic') under the list. 'Product of Canada' and the address are left out."
+      "notes": "Footnote marks on almost every ingredient, with the footnote ('*Organic') under the list. 'Product of Canada' and the address are left out.",
+      "checked": "2026-11-07"
     },
     {
       "id": "21-peanut-butter-protein-bar",
@@ -331,7 +340,8 @@
         "tree nuts"
       ],
       "certifications": [],
-      "notes": "Dairy proteins (casein, whey) make it a No for vegan. The cross-contact statement is worded 'Manufactured in a facility which processes'."
+      "notes": "Dairy proteins (casein, whey) make it a No for vegan. The cross-contact statement is worded 'Manufactured in a facility which processes'.",
+      "checked": "2026-11-07"
     },
     {
       "id": "22-fruit-snacks",
@@ -343,7 +353,8 @@
       "contains": [],
       "mayContain": [],
       "certifications": [],
-      "notes": "A variety pack with two lists, one per flavor, each headed 'Tropical Ingredients:' or 'Strawberry Ingredients:'. The product's verdict is the worse of the two. 'Gluten free' is a claim, not a certification."
+      "notes": "A variety pack with two lists, one per flavor, each headed 'Tropical Ingredients:' or 'Strawberry Ingredients:'. The product's verdict is the worse of the two. 'Gluten free' is a claim, not a certification.",
+      "checked": "2026-11-07"
     },
     {
       "id": "23-seasoned-peanuts",
@@ -364,7 +375,8 @@
         "SOY"
       ],
       "certifications": [],
-      "notes": "A pouch printed at an angle. The front says 'VEGAN', a claim with no certifier behind it, so it isn't a certification (and not proof, docs/diet-definitions.md). The 'Women Owned' mark isn't about the food. Kimchi seasonings often contain fish, but this list names none."
+      "notes": "A pouch printed at an angle. The front says 'VEGAN', a claim with no certifier behind it, so it isn't a certification (and not proof, docs/diet-definitions.md). The 'Women Owned' mark isn't about the food. Kimchi seasonings often contain fish, but this list names none.",
+      "checked": "2026-11-07"
     },
     {
       "id": "24-mandarin-oranges",
@@ -376,7 +388,8 @@
       "contains": [],
       "mayContain": [],
       "certifications": [],
-      "notes": "A short list on a can's dark label. 'Product of China' and the address are left out."
+      "notes": "A short list on a can's dark label. 'Product of China' and the address are left out.",
+      "checked": "2026-11-07"
     }
   ]
 }
