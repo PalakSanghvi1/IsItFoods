@@ -177,10 +177,11 @@ The core of the app. It's pure TypeScript with no network or storage access, so 
   - Barcode in. Out: the product, the latest ingredient snapshot, its source and date, and whether to suggest "Check the label".
   - *Done when:* a request for a real barcode returns that.
   - *Status:* `lookup_product(barcode)` is a database function the app calls through the API, after turning the scan into the stored form with `normalizeBarcode`. It checks `products`, then `off_products`. On the project, `00016000200067` returns Frosted Lemon Cheerios with its USDA list from May 2025 and "check the label" (from a database, and old). `00000000724807` returns Trader Joe's cottage cheese from Open Food Facts, with its credit. An unknown barcode returns "not found" and suggests photographing the label. Each call takes 100–200 ms from a home connection. Testing it showed that USDA's placeholder all-zeros barcode had been imported for one product: `normalizeBarcode` now rejects all zeros, and that product was removed, leaving 414,821.
-- [ ] **3.6 Label-reading function** (Claude)
+- [x] **3.6 Label-reading function** (Claude)
   - Photo upload and on-device OCR text in. Calls Claude with the frozen prompt and checks the result against the OCR text, falling back to Sonnet if Haiku finds no list, says part of it is unreadable, or fails the check.
   - Stores a new snapshot, and flags rules verified against older label text.
   - *Done when:* uploading a test photo returns its structured list and stores it.
+  - *Status:* `read-label` is deployed to the project, with the Claude API key as a secret. A live run with the dried cranberries photo and a made-up barcode came back in 6 seconds. Haiku's read matched your checked list and passed the check against the OCR text, then was stored with its photo, so the barcode lookup returned it as a label photo. It cost $0.0007 and was logged. The test shopper, product, list, photo and log entry were then deleted. CI tests the rest: 22 database tests, 60 unit tests in Node, `deno check`, and the handler against a local Supabase with Claude stood in.
 - [ ] **3.7 Publishing the ingredient database** (Claude)
   - A versioned file the app downloads containing ingredients, spellings, diets and rules, so verdicts work offline.
   - *Done when:* the app can fetch it and tell when it has changed.
