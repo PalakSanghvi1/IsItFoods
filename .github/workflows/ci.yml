@@ -98,3 +98,6 @@ jobs:
 
       - name: Check that a label photo is read, stored, logged and limited
         run: npx tsx --env-file="$RUNNER_TEMP/supabase.env" scripts/check-label-reading.ts
+
+      - name: Check that the ingredient database publishes, downloads and reports changes
+        run: npx tsx --env-file="$RUNNER_TEMP/supabase.env" scripts/check-knowledge-base.ts
