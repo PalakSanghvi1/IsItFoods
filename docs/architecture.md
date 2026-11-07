@@ -54,7 +54,7 @@ If we have no ingredients from any source, the app says "We don't have this prod
 - `check_label` and the reasons for it: `missing` (no list), `database` (from USDA or Open Food Facts), or `old` (more than about six months old)
 - the Open Food Facts credit and links, when the result comes from there
 
-The app then runs the list through the engine on the phone. The rules that can settle it come with the published ingredient database (step 3.7).
+The app then runs the list through the engine on the phone. The rules that can settle it come with the published ingredient database (see "Publishing the ingredient database").
 
 ### Where ingredients come from, in order
 
@@ -166,6 +166,36 @@ The full rules are in [diet-definitions.md](diet-definitions.md). In short:
 - **Where they live:** the rules engine takes rules as input (`packages/engine/src/rules`). They're stored in the `rules` table, with the labels each was checked against in `rule_labels`.
 - **Evidence strength**, from strongest: a dated, product-specific statement from the manufacturer; a recognized certification; a qualifier printed on the label; community reports (shown but never used in a verdict). Some labels look like proof but aren't, for example kosher pareve. See [diet-definitions.md](diet-definitions.md).
 
+## Publishing the ingredient database
+
+The engine runs on the phone, so the app needs the ingredient database and the verified rules on the phone too, offline included (step 3.7).
+
+**What a release is.** The engine's `buildRelease` (`packages/engine/src/release`) packages three things:
+
+- the knowledge base from `packages/engine/data`: categories, diets with their settings and presets, ingredients with their spellings, qualifiers and descriptors
+- the active rules, with the labels each was checked against
+- a version: a fingerprint of the content, so the same content always gets the same version, and any change gets a new one
+
+The whole thing is about 120 KB.
+
+**How the app uses it:**
+
+1. The app ships with a copy built from the same JSON, with no rules, so it works from the first launch.
+2. At launch, and from time to time, it calls `knowledge_base_update(have, supported_format)` with the version it has and the release format it reads.
+3. The answer says whether the newest release in that format has changed, and includes the release only when it has.
+4. The engine's `readRelease` checks a downloaded release before the app swaps it in: the format, the validators, and that the content matches its version.
+5. Without a signal, the app keeps using what it has.
+6. `RELEASE_FORMAT` goes up only when the shape changes in a way older apps can't read. Older apps then keep getting the newest release in their own format.
+
+**Publishing:** `npm run kb:publish` does it all in one transaction:
+
+1. It checks the JSON with the engine's validator.
+2. It loads the JSON into the ingredient database tables, removing what the JSON no longer has. An ingredient a rule uses can't be removed.
+3. It reads the active rules and checks them against the JSON.
+4. It stores a new release in `knowledge_base_releases`, unless the newest one already has that version, and keeps the 20 newest.
+
+Run it after merging changes to the ingredient data, and after rules change. `-- --dry-run` shows what it would change. In CI, `scripts/check-knowledge-base.ts` publishes to a local Supabase and downloads the release as a shopper would. It checks that publishing again changes nothing, and that a newly approved rule makes the app hear the release changed.
+
 ## Corrections and review
 
 1. **The user submits** a claim, which products it covers, and evidence (a screenshot, photo, link, or note).
@@ -212,13 +242,14 @@ The migrations are in `supabase/migrations`, and `supabase/tests` checks who can
 | `ai_limits`, `ai_usage` | Per-shopper limits on the AI features, and each shopper's uses in the last day. Only `use_ai_quota` writes the usage. |
 | `label_reads` | Every label read: shopper, barcode, outcome, the stored list, prompt version, each call to Claude (model, doubts, the comparison with the OCR text, tokens, cost, time), and the total cost |
 | `rules_to_recheck` (view) | Active rules checked against a version of a product's label that is no longer its newest list, with both fingerprints, for an admin to check again |
+| `knowledge_base_releases` | Each published ingredient database: version, release format, the release itself, ingredient and rule counts, and when it was published. The app reads it only through `knowledge_base_update`. |
 | `off_products` | US products from Open Food Facts that `products` lacks: barcode, Open Food Facts' own code, name, brands, ingredient list and its fingerprint, and when it was last edited there. Kept apart from our own data because of its license. |
 
 Imports write straight into `products` and `ingredient_snapshots`, rather than into separate copies of each source, so each list is stored once. USDA's 414,822 US products take 339 MB of the free plan's 500 MB, most of it the ingredient text and the indexes that make barcode lookups fast. Open Food Facts wouldn't fit alongside it in full, so only the US products USDA lacks are imported, and only those whose ingredient list the engine can mostly read: 101,343 products in 42 MB, bringing the database to 381 MB.
 
 **Crediting Open Food Facts.** Its license requires credit wherever its data is used publicly. Every result that comes from `off_products` shows "Contains data from Open Food Facts, available under the Open Database License", with links to Open Food Facts and the license, and so does the About screen.
 
-The ingredient database tables mirror the JSON in `packages/engine/data`, which stays the source of truth. A sync script will load them after the engine's validator has checked the JSON.
+The ingredient database tables mirror the JSON in `packages/engine/data`, which stays the source of truth. `npm run kb:publish` loads them after the engine's validator has checked the JSON, along with each release (see "Publishing the ingredient database").
 
 **Who can read and write what** (row-level security):
 
@@ -228,6 +259,7 @@ The ingredient database tables mirror the JSON in `packages/engine/data`, which 
 - Shoppers can submit claims and evidence and read only their own. They can't change a claim once it's submitted, set how it was decided, or attach someone else's evidence.
 - Shoppers can read the AI limits, but can't see or change the usage records.
 - Label photos are in a private storage bucket. Only the service role can read or write them, the label-read log and `rules_to_recheck`, or call `store_label_snapshot`.
+- Signed-in users get the ingredient database releases only through `knowledge_base_update`. Only the publish script, connected as the database owner, writes them.
 
 ## Build order
 

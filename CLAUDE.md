@@ -29,10 +29,10 @@ An iOS app (React Native + Expo) that checks packaged foods against vegetarian, 
 
 ## Layout
 
-- `packages/engine/`: the rules engine (`@isitfoods/engine`). Its TypeScript source is used directly, with no build step. `data/` holds the ingredient database, `src/knowledge-base/` loads and validates it, `src/parser/` turns label text into an ingredient tree, `src/matcher/` finds each ingredient in the database, `src/rules/` picks the verified brand and product rules that cover a product, and `src/judge/` decides the verdict for each diet.
+- `packages/engine/`: the rules engine (`@isitfoods/engine`). Its TypeScript source is used directly, with no build step. `data/` holds the ingredient database, `src/knowledge-base/` loads and validates it, `src/parser/` turns label text into an ingredient tree, `src/matcher/` finds each ingredient in the database, `src/rules/` picks the verified brand and product rules that cover a product, `src/judge/` decides the verdict for each diet, and `src/release/` builds and reads the versioned release of the ingredient database and rules that the app downloads.
 - `docs/`: specs
 - `data/`: generated data, plus two hand-checked sets: `label-review/` (the real labels whose verdicts the owner confirmed in step 1.8) and `label-test/` (the owner's label photos with their checked ingredient lists, from step 0.4, and in `results/` the label-reading test's reads and report)
-- `scripts/`: tools that generate data, `db-push.ts` for applying migrations, `usda-import.ts` and `off-import.ts` for loading product data (sharing `database.ts`), `label-reading-test.ts` (step 2.1), and checks that CI runs against a local Supabase (`check-*.ts`)
+- `scripts/`: tools that generate data, `db-push.ts` for applying migrations, `usda-import.ts` and `off-import.ts` for loading product data (sharing `database.ts`), `label-reading-test.ts` (step 2.1), `publish-knowledge-base.ts` (step 3.7), and checks that CI runs against a local Supabase (`check-*.ts`)
 - `supabase/`: the backend. `migrations/` holds the database schema, `tests/` checks who can read and write what (pgTAP), `functions/read-label/` is the label-reading function (step 3.6), `functions/_shared/` holds what it shares with the label-reading test (the prompt and output format in `label-reading.ts`, the call to Claude in `claude-label-reader.ts`, and the check against the phone's OCR text in `label-check.ts`), and `config.toml` configures the Supabase CLI. The hosted project is linked by its ref; the link itself stays local in `supabase/.temp/`.
 
 Planned: `apps/mobile`, `apps/admin`.
@@ -51,6 +51,7 @@ Run these from the repo root:
 - `npm run label:test`: send the label photos in `data/label-test` to Haiku and Sonnet, score each read against the checked lists, and write `data/label-test/results/report.md` (needs `ANTHROPIC_API_KEY` in `.env`; one pass of both models costs about $0.17). Pick with `--model`, `--effort`, `--label` and `--runs <n>`; `--rescore` scores the saved reads again for free. Prompt version 2 is frozen: a changed prompt needs a new draft version in `label-reading.ts`, and a rerun. Reads from other versions stay in the report for comparison.
 - `npm run verdict -- "ingredient list" [--diet jain-standard] [--set <setting>=off] [--all] [--json]`: check a label from the terminal and print the verdict and reasons for each diet
 - `npm run coverage:ingredients`: run the sample through the parser and matcher, and rank what's still unrecognized in `data/ingredient-coverage.csv`. Rerun it after changing ingredient data or the matcher.
+- `npm run kb:publish`: publish the ingredient database to the linked project. It loads `packages/engine/data` into the ingredient database tables and stores a new release for the app, with the active rules, if anything changed (needs `SUPABASE_DB_PASSWORD` in `.env`). Run it after merging changes to the ingredient data, and after rules change. Add `-- --dry-run` to see what it would change.
 - `npx supabase migration new <name>`: start a new migration in `supabase/migrations`
 - `npm run db:push`: apply new migrations to the linked Supabase project (needs `SUPABASE_DB_PASSWORD` in `.env`). Add `-- --dry-run` to see what it would apply.
 - `npm run db:test`: run the database access tests. It needs Docker, so it usually runs in CI.
@@ -62,7 +63,7 @@ TypeScript is pinned to 6.0 because typescript-eslint doesn't support TypeScript
 
 - TypeScript everywhere, except the existing Node script in `scripts/`. TypeScript scripts run with `tsx`.
 - The rules engine stays pure, with no network or storage access. Every change to diet rules comes with unit tests.
-- Diet definitions and ingredient entries are data, not code paths. They live in `packages/engine/data/*.json`. The "decided diet defaults" tests in `knowledge-base.test.ts` pin the defaults the owner chose, so changing a default means updating that test in the same PR.
+- Diet definitions and ingredient entries are data, not code paths. They live in `packages/engine/data/*.json`, and reach the app and the database through `npm run kb:publish`. The "decided diet defaults" tests in `knowledge-base.test.ts` pin the defaults the owner chose, so changing a default means updating that test in the same PR.
 - Placeholders still in use: `[App name]`, `[Brand]`. Don't invent product or brand names.
 - Every Edge Function that calls Claude first calls `use_ai_quota` as the signed-in shopper and returns its HTTP 429 refusal as it is. Add a row to `ai_limits` for each new AI feature.
 - Edge Function code imports with `.ts` extensions, which Deno needs, and gets the network (Claude, Supabase) passed in, so Vitest runs it in Node. Only each function's `index.ts` uses Deno's APIs; CI type-checks it with `deno check`.
