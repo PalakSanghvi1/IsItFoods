@@ -66,6 +66,11 @@ const FACILITY_STATEMENT =
 // A statement that starts mid-sentence, e.g. "..., Sugar CONTAINS: MILK" with no period before it.
 const STATEMENT_START =
   /(?:contains\s*:\s*(?=\S)(?!(?:less|not|\d|one\s+or\s+more|the\s+following|no)\b)|allergens?\s*:|may\s+contains?\b(?!\s+one\s+or\s+more\b)|(?:manufactured|made|produced|processed|packed|packaged)\s+(?:in|on)\s+(?:a\s+)?(?:shared\s+|the\s+same\s+)?(?:facility|equipment|plant)\b)/iy;
+// "CONTAINS PEANUT INGREDIENTS" in capitals, printed on its own line after a footnote, also starts
+// a statement mid-sentence, even without a colon: "*One of the B vitamins CONTAINS PEANUT ...".
+const CAPITAL_CONTAINS_START = /CONTAINS\s+(?!(?:LESS|NOT|ONE|THE|NO)\b)[A-Z]{2,}/y;
+/** "CONTAINS WHEAT AND SOY INGREDIENTS" names wheat and soy. */
+const TRAILING_INGREDIENTS_WORD = /\s+ingredients?$/i;
 
 const PERCENT_HEADER =
   /^(?:contains\s+)?(?:(?:less\s+than|not\s+more\s+than)\s+)?(?:\d+(?:\.\d+)?|one|two|three|four|five)(?:\s*\/\s*\d+\s+of\s+\d+(?:\.\d+)?)?\s*(?:%|percent)\s*(?:or\s+less\s+)?(?:of\b\s*)?(?:each\s+of\s+)?(?:the\s+followings?\s*)?[:\-–—]?\s*/i;
@@ -80,7 +85,7 @@ const PERCENT_ONLY = /^\d+(?:[.,]\d+)?\s*%$/;
 const SOURCE_PREFIX = /^(?:from|as)\s+/i;
 // A purpose written without brackets: "silicon dioxide added to prevent caking".
 const TRAILING_PURPOSE =
-  /\s+((?:(?:added|used)\s+)?(?:to|for)\s+(?:protect|preserve|maintain|retain|promote|prevent|help|keep|enhance|improve|stabilize|inhibit|retard|extend|ensure|reduce|control|regulate)\b.*|as\s+(?:an?\s+)?(?:preservatives?|antioxidants?|emulsifiers?|stabilizers?|thickeners?|anti-?caking\s+agents?))$/i;
+  /\s+((?:added|used)\s+to\s+(?:the\s+)?packag(?:e|ing)\b.*|(?:(?:added|used)\s+)?(?:to|for)\s+(?:protect|preserve|maintain|retain|promote|prevent|help|keep|enhance|improve|stabilize|inhibit|retard|extend|ensure|reduce|control|regulate)\b.*|as\s+(?:an?\s+)?(?:preservatives?|antioxidants?|emulsifiers?|stabilizers?|thickeners?|anti-?caking\s+agents?))$/i;
 /** A section header inside the list: "Vitamins and Minerals:", "Filling:", "Masala *Tastemaker®:". */
 const SECTION_HEADER = /^[a-z][a-z '&*®™-]{0,40}:\s*/i;
 /** A section header straight after a closing bracket, with the comma missing. */
@@ -119,7 +124,11 @@ export function parseLabel(raw: string): ParsedLabel {
     else if (CONTAINS_NO.test(sentence) || ORIGIN_STATEMENT.test(sentence)) {
       label.notes.push(clean(sentence));
     } else if (CONTAINS_STATEMENT.test(sentence)) {
-      label.contains.push(...splitAllergens(sentence.replace(ALLERGEN_LEAD, '')));
+      label.contains.push(
+        ...splitAllergens(
+          sentence.replace(ALLERGEN_LEAD, '').replace(TRAILING_INGREDIENTS_WORD, ''),
+        ),
+      );
     } else if (MAY_CONTAIN.test(sentence) || FACILITY_STATEMENT.test(sentence)) {
       label.mayContain.push(...splitAllergens(stripCrossContactLead(sentence)));
     } else if (usedAs) ingredientSentences.push(`${usedAs[1]} (${usedAs[2]})`);
@@ -298,7 +307,8 @@ function splitSentences(text: string): string[] {
       start = i + 1;
     } else if (i > start && /[\s,;]/.test(text.charAt(i - 1))) {
       STATEMENT_START.lastIndex = i;
-      if (STATEMENT_START.test(text)) {
+      CAPITAL_CONTAINS_START.lastIndex = i;
+      if (STATEMENT_START.test(text) || CAPITAL_CONTAINS_START.test(text)) {
         sentences.push(text.slice(start, i));
         start = i;
       }
@@ -358,7 +368,10 @@ function stripCrossContactLead(sentence: string): string {
   return lead ? sentence.slice(lead.index + lead[0].length) : sentence;
 }
 
-/** "Milk, Wheat and Soy" → ["Milk", "Wheat", "Soy"], keeping "Tree Nuts (Almonds, Cashews)" whole. */
+/**
+ * "Milk, Wheat and Soy" → ["Milk", "Wheat", "Soy"], keeping "Tree Nuts (Almonds, Cashews)" whole.
+ * An Oxford comma ("Sesame, and Soy") leaves no "and" behind.
+ */
 function splitAllergens(text: string): string[] {
   const separator = /\s*(?:,|;|&|\band\b|\bor\b)\s*/iy;
   return splitTopLevel(text, (t, i) => {
@@ -367,7 +380,7 @@ function splitAllergens(text: string): string[] {
     const match = separator.exec(t);
     return match ? match[0].length : 0;
   })
-    .map((part) => clean(part))
+    .map((part) => clean(part).replace(/^(?:and|or)\s+/i, ''))
     .filter((part) => part !== '');
 }
 
