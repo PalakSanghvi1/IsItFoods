@@ -85,7 +85,7 @@ One repo with npm workspaces, TypeScript everywhere, Vitest for tests, and GitHu
   - Photograph 30–50 ingredient lists from real US products. Include curved bags, small print, long lists and nested parentheses.
   - For each photo, save the correct ingredient list as text. You can type it, or have Claude draft it from the photo and correct it yourself.
   - *Done when:* at least 30 photos with checked lists are in `data/label-test/`.
-  - *Status:* 11 photos so far: 8 US labels, 2 Indian and 1 French. You checked every list against its photo, and `labels.json` also records each label's allergen and cross-contact statements and its certification marks.
+  - *Status:* 24 photos so far: 21 US labels, 2 Indian and 1 French. `labels.json` also records each label's allergen and cross-contact statements and its certification marks. You checked the first 11 lists against their photos; 12–24 (cereals, snack cakes, nut butter, jelly, granola, bars, fruit snacks, peanuts, canned fruit) are Claude's drafts, waiting for your check.
 
 ## Phase 1: Rules engine
 
