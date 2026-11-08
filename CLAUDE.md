@@ -21,7 +21,7 @@ An iOS app (React Native + Expo) that checks packaged foods against vegetarian, 
 
 ## Stack
 
-- App: React Native + Expo (iOS first), `expo-camera` for barcodes, Apple Vision for on-device OCR
+- App: React Native + Expo SDK 58 with Expo Router (iOS first), `expo-camera` for barcodes, Apple Vision for on-device OCR
 - Backend: Supabase (Postgres, anonymous sign-in, storage, Edge Functions)
 - Rules engine: one TypeScript package shared by the app and the backend
 - AI: Claude Haiku 5.5 for reading labels, Claude Sonnet 5.5 as the fallback (Edge Functions only)
@@ -29,13 +29,14 @@ An iOS app (React Native + Expo) that checks packaged foods against vegetarian, 
 
 ## Layout
 
+- `apps/mobile/`: the iPhone app (`@isitfoods/mobile`, step 4.1 on). `src/app/` holds the screens (Expo Router: every file is a route, `_layout.tsx` loads the fonts), `src/theme/tokens.ts` the mockup's colors, fonts, type scale and spacing, and `src/components/` shared pieces such as `AppText`, which draws text in the app's fonts.
 - `packages/engine/`: the rules engine (`@isitfoods/engine`). Its TypeScript source is used directly, with no build step. `data/` holds the ingredient database, `src/knowledge-base/` loads and validates it, `src/parser/` turns label text into an ingredient tree, `src/matcher/` finds each ingredient in the database, `src/rules/` picks the verified brand and product rules that cover a product, `src/judge/` decides the verdict for each diet, and `src/release/` builds and reads the versioned release of the ingredient database and rules that the app downloads.
 - `docs/`: specs
 - `data/`: generated data, plus two hand-checked sets: `label-review/` (the real labels whose verdicts the owner confirmed in step 1.8) and `label-test/` (the owner's label photos with their checked ingredient lists, from step 0.4, and in `results/` the label-reading test's reads and report)
 - `scripts/`: tools that generate data, `db-push.ts` for applying migrations, `usda-import.ts` and `off-import.ts` for loading product data (sharing `database.ts`), `label-reading-test.ts` (step 2.1), `publish-knowledge-base.ts` (step 3.7), and checks that CI runs against a local Supabase (`check-*.ts`)
 - `supabase/`: the backend. `migrations/` holds the database schema, `tests/` checks who can read and write what (pgTAP), `functions/read-label/` is the label-reading function (step 3.6), `functions/_shared/` holds what it shares with the label-reading test (the prompt and output format in `label-reading.ts`, the call to Claude in `claude-label-reader.ts`, and the check against the phone's OCR text in `label-check.ts`), and `config.toml` configures the Supabase CLI. The hosted project is linked by its ref; the link itself stays local in `supabase/.temp/`.
 
-Planned: `apps/mobile`, `apps/admin`.
+Planned: `apps/admin`.
 
 ## Commands
 
@@ -43,7 +44,9 @@ Run these from the repo root:
 
 - `npm install`: install everything (npm workspaces)
 - `npm run check`: lint, then format check, then type checks, then tests. Run it before every commit.
-- `npm test` / `npm run typecheck` / `npm run lint` / `npm run format`. `npm test` runs the engine's tests, then the Edge Functions' tests (in Node).
+- `npm test` / `npm run typecheck` / `npm run lint` / `npm run format`. `npm test` runs the engine's tests, then the app's, then the Edge Functions' tests (in Node).
+- `npm run mobile`: start the app's dev server. Scan the QR code with the iPhone's Camera app to open the app in Expo Go, on the same Wi-Fi as this computer. Add `-- --tunnel` when the phone can't reach the computer.
+- `npx expo install <package>` (in `apps/mobile`): add a package to the app at the version that matches its Expo SDK. Expo Go only has the native modules it ships with; anything else needs a development build (from step 4.5).
 - `npm run build:ingredients`: regenerate `data/ingredients-starter.csv` from the JSON in `packages/engine/data`
 - `npm run usda:sample`: pull a random sample of US labels from USDA FoodData Central into `data/usda-sample.json` (needs `USDA_FDC_API_KEY` in `.env`)
 - `npm run usda:import -- <Branded Foods JSON zip>`: load USDA's Branded Foods download into the linked Supabase project, after each release (April and October). Add `--dry-run` to read and count without writing; `data/usda-sample.json` works as a small test file.
@@ -59,6 +62,8 @@ Run these from the repo root:
 
 TypeScript is pinned to 6.0 because typescript-eslint doesn't support TypeScript 7 yet.
 
+React is pinned to 19.3.0 for the whole repo with `overrides` in the root `package.json`. React Native 0.88.1 only runs with that exact version, and without the override npm installs a second, newer copy at the root. Change it only together with the Expo SDK, to the version the new SDK's template uses.
+
 ## Conventions
 
 - TypeScript everywhere, except the existing Node script in `scripts/`. TypeScript scripts run with `tsx`.
@@ -68,6 +73,7 @@ TypeScript is pinned to 6.0 because typescript-eslint doesn't support TypeScript
 - Every Edge Function that calls Claude first calls `use_ai_quota` as the signed-in shopper and returns its HTTP 429 refusal as it is. Add a row to `ai_limits` for each new AI feature.
 - Edge Function code imports with `.ts` extensions, which Deno needs, and gets the network (Claude, Supabase) passed in, so Vitest runs it in Node. Only each function's `index.ts` uses Deno's APIs; CI type-checks it with `deno check`.
 - Every database table enables row-level security in the migration that creates it, and `supabase/tests` covers who can read and write it. Migrations are append-only once applied to the hosted project: change the schema with a new migration.
+- App screens take colors, fonts and sizes from `apps/mobile/src/theme/tokens.ts`, never raw values, and draw text with `AppText`. Code that the app's tests run in Node stays free of React Native imports. CI bundles the app with `expo export`, which catches anything Metro can't resolve.
 - Launch scope: iOS only, US only, no accounts. Every install signs in anonymously in the background; real accounts come later.
 
 ## Git workflow

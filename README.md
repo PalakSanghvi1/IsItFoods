@@ -2,7 +2,7 @@
 
 Scan a packaged food and find out whether it fits a vegetarian, vegan, or Jain diet. The app highlights the ingredients that are a problem. When an ingredient could come from a plant or an animal and nothing settles it, the app says **Can't confirm** instead of guessing. Verified facts about brands and products, backed by evidence from shoppers and reviewed by an admin, settle those cases over time.
 
-**Status:** Phase 0, foundations. See the [build plan](docs/build-plan.md).
+**Status:** Phase 4, the iPhone app. The rules engine and the backend are done. See the [build plan](docs/build-plan.md).
 
 ## Getting started
 
@@ -17,6 +17,16 @@ npm run check
 ```
 
 `npm run check` runs lint, the format check, type checks and tests.
+
+## Running the app on your iPhone
+
+Install [Expo Go](https://apps.apple.com/app/expo-go/id982107779) from the App Store. Then, with the phone on the same Wi-Fi as this computer, start the dev server:
+
+```bash
+npm run mobile
+```
+
+Scan the QR code it prints with the iPhone's Camera app, and the app opens in Expo Go. Saved code changes reload on the phone. If the phone can't connect, try `npm run mobile -- --tunnel`.
 
 ## Docs
 

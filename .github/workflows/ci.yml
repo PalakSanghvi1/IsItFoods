@@ -41,6 +41,12 @@ jobs:
       - name: Type-check the Edge Functions in Deno
         run: deno check --config supabase/functions/read-label/deno.json supabase/functions/read-label/index.ts
 
+      # Metro, not TypeScript, decides what the phone runs: this bundles the app the way Expo Go
+      # loads it, including the engine and its ingredient data from the workspace.
+      - name: Bundle the app for iOS
+        working-directory: apps/mobile
+        run: npx expo export --platform ios --output-dir "$RUNNER_TEMP/expo-export"
+
       - name: Generated ingredient list is up to date
         run: |
           npm run build:ingredients
