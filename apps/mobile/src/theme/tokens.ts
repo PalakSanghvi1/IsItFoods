@@ -50,6 +50,8 @@ export const camera = {
   text: '#E8EEEB',
   foundBackground: '#17332B',
   foundText: '#9FE3CC',
+  /** Behind text drawn over the live camera image, so it stays readable. */
+  scrim: 'rgba(14, 20, 18, 0.65)',
 } as const;
 
 export interface Tone {

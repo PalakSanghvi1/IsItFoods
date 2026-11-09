@@ -1,9 +1,18 @@
 import type { ReactNode } from 'react';
-import Svg, { Circle, Line, Polyline } from 'react-native-svg';
+import Svg, { Circle, Line, Path, Polyline } from 'react-native-svg';
 
 import { colors } from '../theme/tokens';
 
-export type IconName = 'back' | 'sliders' | 'close' | 'check';
+export type IconName =
+  | 'back'
+  | 'forward'
+  | 'sliders'
+  | 'close'
+  | 'check'
+  | 'verdict-yes'
+  | 'verdict-cant-confirm'
+  | 'verdict-no'
+  | 'verdict-incomplete';
 
 interface IconProps {
   name: IconName;
@@ -33,6 +42,7 @@ export function Icon({ name, size = 20, color = colors.text, strokeWidth = 2 }: 
 
 const paths: Record<IconName, ReactNode> = {
   back: <Polyline points="15 5 8 12 15 19" />,
+  forward: <Polyline points="9 5 16 12 9 19" />,
   sliders: (
     <>
       <Line x1="4" y1="7" x2="20" y2="7" />
@@ -48,4 +58,30 @@ const paths: Record<IconName, ReactNode> = {
     </>
   ),
   check: <Polyline points="5 12.5 10 17 19 7.5" />,
+  'verdict-yes': (
+    <>
+      <Circle cx="12" cy="12" r="9" />
+      <Polyline points="8 12.5 11 15.5 16 9.5" />
+    </>
+  ),
+  'verdict-cant-confirm': (
+    <>
+      <Circle cx="12" cy="12" r="9" />
+      <Path d="M9.5 9.5a2.5 2.5 0 0 1 4.9.7c0 1.7-2.4 2.3-2.4 3.8" />
+      <Line x1="12" y1="17" x2="12.01" y2="17" />
+    </>
+  ),
+  'verdict-no': (
+    <>
+      <Circle cx="12" cy="12" r="9" />
+      <Line x1="9" y1="9" x2="15" y2="15" />
+      <Line x1="15" y1="9" x2="9" y2="15" />
+    </>
+  ),
+  'verdict-incomplete': (
+    <>
+      <Circle cx="12" cy="12" r="9" />
+      <Line x1="8" y1="12" x2="16" y2="12" />
+    </>
+  ),
 };

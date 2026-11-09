@@ -30,6 +30,7 @@ Once, to set up:
    ```
 
 3. Let Node.js accept connections on your home network: Windows Security, Firewall & network protection, Allow an app through firewall, Change settings, then tick **Private** for both rows of Node.js JavaScript Runtime.
+4. Give the app the Supabase project's address and public key: copy the two `EXPO_PUBLIC_SUPABASE_` lines from `.env` into a new file, `apps/mobile/.env`. It's git-ignored like the other one. Restart the dev server after changing it.
 
 Then, with the phone on the same Wi-Fi as this computer, start the dev server:
 
