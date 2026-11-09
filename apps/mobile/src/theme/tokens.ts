@@ -112,12 +112,26 @@ export const textStyles = {
   heading: { fontFamily: fonts.bold, fontSize: 15 },
   /** Names in lists: ingredients, products, diets. */
   itemTitle: { fontFamily: fonts.bold, fontSize: 15 },
+  /** Lighter names in lists, like an override's ingredient. */
+  listItem: { fontFamily: fonts.semibold, fontSize: 15 },
   body: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 22 },
+  /** A setting's label next to its switch. */
+  setting: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 20 },
   bodySmall: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20 },
   caption: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 19 },
+  /** Short messages under a field, like "Type an ingredient first." */
+  captionStrong: { fontFamily: fonts.semibold, fontSize: 13, lineHeight: 19 },
   fine: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 18 },
   button: { fontFamily: fonts.bold, fontSize: 15 },
+  /** Buttons side by side, like "Always OK" and "Always avoid". */
+  buttonSmall: { fontFamily: fonts.bold, fontSize: 14 },
+  /** A text field's label. */
+  fieldLabel: { fontFamily: fonts.semibold, fontSize: 14 },
+  /** What the shopper types. 16 points, so iOS doesn't zoom in. */
+  input: { fontFamily: fonts.regular, fontSize: 16 },
   segment: { fontFamily: fonts.semibold, fontSize: 14 },
+  /** Diet names in "Checking for". */
+  pill: { fontFamily: fonts.semibold, fontSize: 13 },
   chip: { fontFamily: fonts.bold, fontSize: 12 },
   /** Ingredient lists, as printed on the label. */
   label: { fontFamily: fonts.mono, fontSize: 13, lineHeight: 22 },
