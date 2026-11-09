@@ -25,7 +25,8 @@
     "usda:import": "tsx --env-file=.env scripts/usda-import.ts",
     "off:import": "tsx --env-file=.env scripts/off-import.ts",
     "label:test": "tsx --env-file=.env scripts/label-reading-test.ts",
-    "kb:publish": "tsx --env-file=.env scripts/publish-knowledge-base.ts"
+    "kb:publish": "tsx --env-file=.env scripts/publish-knowledge-base.ts",
+    "mobile": "npm run start --workspace apps/mobile --"
   },
   "devDependencies": {
     "@anthropic-ai/sdk": "1.3.0",
@@ -35,6 +36,7 @@
     "@types/yauzl": "3.4.0",
     "eslint": "^10.13.0",
     "eslint-config-prettier": "^10.1.8",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.13.0",
     "pg": "8.23.1",
     "prettier": "^3.9.10",
@@ -44,5 +46,9 @@
     "typescript-eslint": "^8.72.1",
     "vitest": "^5.0.5",
     "yauzl": "3.4.0"
+  },
+  "overrides": {
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
   }
 }

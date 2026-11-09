@@ -28,7 +28,7 @@ A shopper scans a packaged food, and the app says whether it fits their diet: ve
 
 | Part | Choice | Notes |
 |---|---|---|
-| App | React Native + Expo | `expo-camera` scans barcodes on the phone, for free |
+| App | React Native + Expo (SDK 58, Expo Router) | `expo-camera` scans barcodes on the phone, for free. The app imports the engine's source from the workspace, so verdicts on the phone come from the same code as everywhere else. |
 | On-device OCR | Apple Vision, through an Expo-compatible module | Library not chosen yet: check VisionCamera v5 compatibility first |
 | Backend | Supabase | Postgres, anonymous sign-in, file storage (label photos, evidence), Edge Functions |
 | Rules engine | One TypeScript package shared by the app and the backend | Runs on the phone. The ingredient database is small enough to download, so changing a setting re-scores instantly, even offline. |

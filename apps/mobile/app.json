@@ -1,0 +1,19 @@
+{
+  "expo": {
+    "name": "[App name]",
+    "slug": "isitfoods",
+    "version": "0.1.0",
+    "scheme": "isitfoods",
+    "platforms": ["ios"],
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#F4F6F5",
+    "ios": {
+      "supportsTablet": false
+    },
+    "plugins": ["expo-router"],
+    "experiments": {
+      "reactCompiler": true
+    }
+  }
+}

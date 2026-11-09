@@ -2,7 +2,7 @@
 
 Scan a packaged food and find out whether it fits a vegetarian, vegan, or Jain diet. The app highlights the ingredients that are a problem. When an ingredient could come from a plant or an animal and nothing settles it, the app says **Can't confirm** instead of guessing. Verified facts about brands and products, backed by evidence from shoppers and reviewed by an admin, settle those cases over time.
 
-**Status:** Phase 0, foundations. See the [build plan](docs/build-plan.md).
+**Status:** Phase 4, the iPhone app. The rules engine and the backend are done. See the [build plan](docs/build-plan.md).
 
 ## Getting started
 
@@ -17,6 +17,27 @@ npm run check
 ```
 
 `npm run check` runs lint, the format check, type checks and tests.
+
+## Running the app on your iPhone
+
+Once, to set up:
+
+1. Install [Expo Go](https://apps.apple.com/app/expo-go/id982107779) from the App Store, and sign in to your Expo account in it.
+2. Sign in to the same account on this computer. The browser sign-in crashes on Windows, so use the password prompt:
+
+   ```bash
+   npx expo login --no-browser
+   ```
+
+3. Let Node.js accept connections on your home network: Windows Security, Firewall & network protection, Allow an app through firewall, Change settings, then tick **Private** for both rows of Node.js JavaScript Runtime.
+
+Then, with the phone on the same Wi-Fi as this computer, start the dev server:
+
+```bash
+npm run mobile
+```
+
+Tap the project under Development servers in Expo Go, or scan the QR code it prints with the iPhone's Camera app. Saved code changes reload on the phone. If you change Wi-Fi networks, restart the dev server so the QR code has the new address. If the phone still can't connect, `npm run mobile -- --tunnel` goes through the internet instead, which makes the dev server reachable by anyone with its random address.
 
 ## Docs
 
