@@ -45,7 +45,7 @@ Run these from the repo root:
 - `npm install`: install everything (npm workspaces)
 - `npm run check`: lint, then format check, then type checks, then tests. Run it before every commit.
 - `npm test` / `npm run typecheck` / `npm run lint` / `npm run format`. `npm test` runs the engine's tests, then the app's, then the Edge Functions' tests (in Node).
-- `npm run mobile`: start the app's dev server. Scan the QR code with the iPhone's Camera app to open the app in Expo Go, on the same Wi-Fi as this computer. Add `-- --tunnel` when the phone can't reach the computer.
+- `npm run mobile`: start the app's dev server. The owner opens it in Expo Go on the same Wi-Fi, from Development servers or by scanning the QR code with the iPhone's Camera app. Expo Go only opens projects when it and the Expo CLI are signed in to the same Expo account (`npx expo whoami` to check; the owner signs in with `npx expo login --no-browser`, since the browser sign-in crashes on Windows). Restart the server after changing networks. `-- --tunnel` exposes the server to the internet, so only the owner starts it.
 - `npx expo install <package>` (in `apps/mobile`): add a package to the app at the version that matches its Expo SDK. Expo Go only has the native modules it ships with; anything else needs a development build (from step 4.5).
 - `npm run build:ingredients`: regenerate `data/ingredients-starter.csv` from the JSON in `packages/engine/data`
 - `npm run usda:sample`: pull a random sample of US labels from USDA FoodData Central into `data/usda-sample.json` (needs `USDA_FDC_API_KEY` in `.env`)

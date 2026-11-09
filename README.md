@@ -20,13 +20,24 @@ npm run check
 
 ## Running the app on your iPhone
 
-Install [Expo Go](https://apps.apple.com/app/expo-go/id982107779) from the App Store. Then, with the phone on the same Wi-Fi as this computer, start the dev server:
+Once, to set up:
+
+1. Install [Expo Go](https://apps.apple.com/app/expo-go/id982107779) from the App Store, and sign in to your Expo account in it.
+2. Sign in to the same account on this computer. The browser sign-in crashes on Windows, so use the password prompt:
+
+   ```bash
+   npx expo login --no-browser
+   ```
+
+3. Let Node.js accept connections on your home network: Windows Security, Firewall & network protection, Allow an app through firewall, Change settings, then tick **Private** for both rows of Node.js JavaScript Runtime.
+
+Then, with the phone on the same Wi-Fi as this computer, start the dev server:
 
 ```bash
 npm run mobile
 ```
 
-Scan the QR code it prints with the iPhone's Camera app, and the app opens in Expo Go. Saved code changes reload on the phone. If the phone can't connect, try `npm run mobile -- --tunnel`.
+Tap the project under Development servers in Expo Go, or scan the QR code it prints with the iPhone's Camera app. Saved code changes reload on the phone. If you change Wi-Fi networks, restart the dev server so the QR code has the new address. If the phone still can't connect, `npm run mobile -- --tunnel` goes through the internet instead, which makes the dev server reachable by anyone with its random address.
 
 ## Docs
 

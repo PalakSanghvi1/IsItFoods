@@ -189,11 +189,12 @@ The core of the app. It's pure TypeScript with no network or storage access, so 
 
 ## Phase 4: Mobile app MVP
 
-- [ ] **4.1 Expo app scaffold** (Claude)
+- [x] **4.1 Expo app scaffold** (Claude)
   - `apps/mobile` with Expo Router.
   - The mockup's colors and fonts as design tokens.
   - The engine package wired in.
   - *Done when:* the app opens in Expo Go on your iPhone.
+  - *Status:* `apps/mobile` is on Expo SDK 58 (React Native 0.88). The mockup's colors, verdict tones, fonts (Figtree, IBM Plex Mono), type scale and spacing are in `src/theme/tokens.ts`. The mockup has no Incomplete color, so Incomplete uses a neutral gray. The app opened in Expo Go on the owner's iPhone, and its placeholder home screen showed the engine's verdicts for a sample label, worked out on the phone: Vegetarian: Can't confirm, Vegan: No, Jain · Standard: No. Getting there took three things on Windows: allowing Node.js through the firewall on private networks, a fresh dev server (the first one advertised an old IP address), and signing in to the same Expo account in Expo Go and with `npx expo login --no-browser` (the browser sign-in crashes on Windows). CI now bundles the app for iOS on every PR.
 - [ ] **4.2 My diets and onboarding** (Claude)
   - Pick diets, presets, settings and personal overrides, saved on the device.
   - *Done when:* it matches the mockup's My diets screen.
