@@ -1,0 +1,423 @@
+/** The sections of the result screen, from the mockup, top to bottom. */
+import type { Verdict } from '@isitfoods/engine';
+import * as Clipboard from 'expo-clipboard';
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
+
+import type { EmailDraft, Mark, Segment, SettleStep, WhyItem } from '../../result/explain';
+import { itemReason } from '../../result/explain';
+import type { ProductLookup } from '../../scan/lookup';
+import { checkLabelNote, displayName, sourceLine } from '../../scan/product';
+import {
+  colors,
+  fonts,
+  radii,
+  spacing,
+  verdictLabels,
+  verdictTones,
+  verifiedTone,
+  type Tone,
+} from '../../theme/tokens';
+import { AppText } from '../AppText';
+import { Card } from '../controls';
+import { Icon, type IconName } from '../Icon';
+import { ToneChip } from '../ToneChip';
+
+const VERDICT_ICONS: Record<Verdict, IconName> = {
+  yes: 'verdict-yes',
+  cant_confirm: 'verdict-cant-confirm',
+  incomplete: 'verdict-incomplete',
+  no: 'verdict-no',
+};
+
+function toneFor(mark: Mark): Tone {
+  return mark === 'verified' ? verifiedTone : verdictTones[mark];
+}
+
+function labelFor(mark: Mark): string {
+  return mark === 'verified' ? 'Verified by a rule' : verdictLabels[mark];
+}
+
+/** The product, and where its ingredients came from, with "Check the label". */
+export function ProductCard({ lookup }: { lookup: ProductLookup }) {
+  const [checking, setChecking] = useState(false);
+  const product = lookup.product!;
+  const details = [product.brand && displayName(product.brand), product.size].filter(Boolean);
+  const ingredients = lookup.ingredients;
+  const note = checkLabelNote(lookup.checkLabelReasons);
+
+  return (
+    <Card style={styles.productCard}>
+      <View style={styles.titleBlock}>
+        <AppText variant="productName">{displayName(product.name)}</AppText>
+        {details.length > 0 && (
+          <AppText variant="bodySmall" color={colors.textMuted}>
+            {details.join(' · ')}
+          </AppText>
+        )}
+      </View>
+      {ingredients && (
+        <View style={styles.source}>
+          <View style={styles.sourceRow}>
+            <View style={styles.sourceText}>
+              <AppText variant="captionStrong">{sourceLine(ingredients)}</AppText>
+              {note !== null && (
+                <AppText variant="fine" color={colors.textMuted}>
+                  {note}
+                </AppText>
+              )}
+            </View>
+            {lookup.checkLabel && (
+              <Pressable
+                onPress={() => setChecking((c) => !c)}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: checking }}
+                style={styles.checkButton}
+              >
+                <AppText variant="buttonSmall" color={colors.accent}>
+                  Check the label
+                </AppText>
+              </Pressable>
+            )}
+          </View>
+          {checking && (
+            <AppText variant="caption" color={colors.textBody}>
+              Compare the list on the package with the one below. If they differ, go by the package:
+              it’s newer than our copy.
+            </AppText>
+          )}
+        </View>
+      )}
+    </Card>
+  );
+}
+
+/** The verdict for the chosen diet, in its color. */
+export function VerdictCard({
+  verdict,
+  title,
+  summary,
+  treatAsNo,
+}: {
+  verdict: Verdict;
+  title: string;
+  summary: string;
+  treatAsNo: boolean;
+}) {
+  const tone = verdictTones[verdict];
+  return (
+    <View
+      style={[styles.verdictCard, { backgroundColor: tone.background }]}
+      accessible
+      accessibilityLabel={`${title}. ${summary}`}
+    >
+      <View style={styles.verdictTitle}>
+        <Icon name={VERDICT_ICONS[verdict]} size={32} color={tone.text} strokeWidth={2.2} />
+        <AppText variant="verdictTitle" color={tone.text} style={styles.flex}>
+          {title}
+        </AppText>
+      </View>
+      <AppText variant="body" color={tone.text}>
+        {summary}
+      </AppText>
+      {verdict === 'cant_confirm' && treatAsNo && (
+        <AppText variant="captionStrong" color={tone.text}>
+          Your settings treat “Can’t confirm” as No.
+        </AppText>
+      )}
+    </View>
+  );
+}
+
+/** "What would settle it", with the email to the brand. */
+export function SettleCard({
+  steps,
+  draft,
+  brand,
+}: {
+  steps: SettleStep[];
+  draft: EmailDraft | null;
+  brand: string;
+}) {
+  const [showDraft, setShowDraft] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const text = draft ? `Subject: ${draft.subject}\n\n${draft.body}` : '';
+
+  return (
+    <Card style={styles.gapCard}>
+      <AppText variant="heading" accessibilityRole="header">
+        What would settle it
+      </AppText>
+      {steps.map((s) => (
+        <AppText key={s.name} variant="bodySmall" color={colors.textBody}>
+          <AppText variant="bodySmall" color={colors.text} style={styles.strong}>
+            {s.name}:
+          </AppText>{' '}
+          {s.howToResolve}
+        </AppText>
+      ))}
+      {draft && (
+        <Pressable
+          onPress={() => {
+            setShowDraft((s) => !s);
+            setCopied(false);
+          }}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: showDraft }}
+          style={styles.primaryButton}
+        >
+          <AppText variant="button" color={colors.onAccent}>
+            {showDraft ? 'Hide the email' : `Draft an email to ${brand}`}
+          </AppText>
+        </Pressable>
+      )}
+      {draft && showDraft && (
+        <View style={styles.draft}>
+          <AppText variant="caption" color={colors.text}>
+            <AppText variant="caption" color={colors.textMuted}>
+              To:
+            </AppText>{' '}
+            {brand} consumer affairs. Their address is usually on the package or website.
+          </AppText>
+          <AppText variant="caption" color={colors.text}>
+            <AppText variant="caption" color={colors.textMuted}>
+              Subject:
+            </AppText>{' '}
+            {draft.subject}
+          </AppText>
+          <AppText variant="caption" color={colors.textBody} selectable>
+            {draft.body}
+          </AppText>
+          <View style={styles.draftButtons}>
+            <Pressable
+              onPress={() => {
+                void Clipboard.setStringAsync(text).then(() => setCopied(true));
+              }}
+              accessibilityRole="button"
+              style={styles.secondaryButton}
+            >
+              <AppText variant="buttonSmall">{copied ? 'Copied' : 'Copy text'}</AppText>
+            </Pressable>
+            <Pressable
+              onPress={() => {
+                const url = `mailto:?subject=${encodeURIComponent(draft.subject)}&body=${encodeURIComponent(draft.body)}`;
+                Linking.openURL(url).catch(() => {});
+              }}
+              accessibilityRole="button"
+              style={styles.secondaryButton}
+            >
+              <AppText variant="buttonSmall">Open in Mail</AppText>
+            </Pressable>
+          </View>
+        </View>
+      )}
+    </Card>
+  );
+}
+
+/** "Why": each ingredient behind the verdict, opening its detail. */
+export function WhyList({ items, barcode }: { items: WhyItem[]; barcode: string }) {
+  return (
+    <View style={styles.gap}>
+      <AppText variant="heading" accessibilityRole="header">
+        Why
+      </AppText>
+      {items.map((item, i) => {
+        const entry = item.entries[0]?.ingredient.id;
+        const name = item.partOf ? `${item.name} (in ${item.partOf})` : item.name;
+        const label = item.verdict === 'yes' ? 'Your override' : verdictLabels[item.verdict];
+        const tone = item.verdict === 'yes' ? verifiedTone : verdictTones[item.verdict];
+        const content = (
+          <>
+            <View style={styles.flex}>
+              <View style={styles.whyTitle}>
+                <AppText variant="itemTitle">{name}</AppText>
+                <ToneChip label={label} tone={tone} />
+              </View>
+              <AppText variant="caption" color={colors.textMuted}>
+                {itemReason(item)}
+              </AppText>
+            </View>
+            {entry !== undefined && <Icon name="forward" size={18} color={colors.textMuted} />}
+          </>
+        );
+        return entry !== undefined ? (
+          <Pressable
+            key={`${item.name}-${i}`}
+            onPress={() => router.push(`/result/${barcode}/${entry}`)}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.whyRow, pressed && styles.pressed]}
+          >
+            {content}
+          </Pressable>
+        ) : (
+          <View key={`${item.name}-${i}`} style={styles.whyRow}>
+            {content}
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+/** The ingredient list as printed, with the ingredients behind the verdict colored. */
+export function IngredientList({ segments }: { segments: Segment[] }) {
+  const marks = [...new Set(segments.flatMap((s) => (s.mark ? [s.mark] : [])))];
+  return (
+    <Card style={styles.gapCard}>
+      <AppText variant="heading" accessibilityRole="header">
+        Ingredients
+      </AppText>
+      <AppText variant="label" color={colors.textBody} selectable>
+        {segments.map((s, i) =>
+          s.mark ? (
+            <AppText
+              key={i}
+              variant="label"
+              color={toneFor(s.mark).text}
+              style={[styles.highlight, { backgroundColor: toneFor(s.mark).background }]}
+            >
+              {s.text}
+            </AppText>
+          ) : (
+            s.text
+          ),
+        )}
+      </AppText>
+      {marks.length > 0 && (
+        <View style={styles.legend}>
+          {marks.map((m) => (
+            <View key={m} style={[styles.legendChip, { backgroundColor: toneFor(m).background }]}>
+              <AppText variant="chip" color={toneFor(m).text}>
+                {labelFor(m)}
+              </AppText>
+            </View>
+          ))}
+        </View>
+      )}
+    </Card>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: {
+    flex: 1,
+  },
+  gap: {
+    gap: spacing.md,
+  },
+  gapCard: {
+    gap: 10,
+  },
+  strong: {
+    fontFamily: fonts.semibold,
+  },
+  productCard: {
+    gap: spacing.lg,
+    padding: spacing.card,
+  },
+  titleBlock: {
+    gap: 3,
+  },
+  source: {
+    gap: spacing.md,
+    paddingVertical: 10,
+    paddingHorizontal: spacing.lg,
+    backgroundColor: colors.background,
+    borderRadius: radii.button,
+  },
+  sourceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  sourceText: {
+    flex: 1,
+    gap: 2,
+  },
+  checkButton: {
+    minHeight: 36,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.lg,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    borderRadius: radii.control,
+  },
+  verdictCard: {
+    gap: spacing.md,
+    padding: 16,
+    borderRadius: radii.card,
+  },
+  verdictTitle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  primaryButton: {
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.card,
+    backgroundColor: colors.accent,
+    borderRadius: radii.button,
+  },
+  draft: {
+    gap: spacing.md,
+    padding: spacing.lg,
+    backgroundColor: colors.background,
+    borderRadius: radii.button,
+  },
+  draftButtons: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.md,
+    paddingTop: spacing.xs,
+  },
+  secondaryButton: {
+    minHeight: 40,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.card,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    borderRadius: radii.control,
+  },
+  whyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.lg,
+    paddingVertical: spacing.lg,
+    paddingHorizontal: spacing.card,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radii.tile,
+  },
+  pressed: {
+    backgroundColor: colors.background,
+  },
+  whyTitle: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: spacing.md,
+    marginBottom: spacing.sm,
+  },
+  highlight: {
+    fontFamily: fonts.monoMedium,
+  },
+  legend: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+    paddingTop: 2,
+  },
+  legendChip: {
+    paddingVertical: 2,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.highlight,
+  },
+});
