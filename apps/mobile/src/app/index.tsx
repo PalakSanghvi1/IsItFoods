@@ -1,23 +1,51 @@
-import { knowledgeBase as kb } from '@isitfoods/engine';
-import { router } from 'expo-router';
+import { knowledgeBase as kb, normalizeBarcode } from '@isitfoods/engine';
+import { Link, router, useFocusEffect } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '../components/AppText';
 import { Icon } from '../components/Icon';
-import { VerdictChip } from '../components/VerdictChip';
+import { CameraBox, type ScanStatus } from '../components/scan/CameraBox';
+import { RecentScans } from '../components/scan/RecentScans';
 import { dietName, enabledDiets } from '../diets/preferences';
 import { usePreferences } from '../diets/PreferencesProvider';
-import { checkLabel, SAMPLE_LABEL } from '../engine-check';
+import { lookupErrorMessage } from '../scan/messages';
+import { useScans } from '../scan/ScansProvider';
 import { colors, minTouchTarget, radii, spacing } from '../theme/tokens';
 
-/**
- * The home screen's header and "Checking for" line, from the mockup's scan screen. Until the scan
- * screen arrives, a sample label checked with the shopper's own diets stands in for the camera.
- */
-export default function HomeScreen() {
+/** The scan screen, from the mockup: point the camera at a barcode and the result opens. */
+export default function ScanScreen() {
   const { prefs } = usePreferences();
-  const check = checkLabel(prefs, SAMPLE_LABEL);
+  const { lookUp } = useScans();
+  const [focused, setFocused] = useState(true);
+  const [status, setStatus] = useState<ScanStatus>({ kind: 'scanning' });
+  // The scanner reports the same barcode many times a second: handle the first one only.
+  const busy = useRef(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      setFocused(true);
+      setStatus({ kind: 'scanning' });
+      busy.current = false;
+      return () => setFocused(false);
+    }, []),
+  );
+
+  async function handleScan(code: string) {
+    const barcode = normalizeBarcode(code);
+    // Not a product barcode, or already looking one up.
+    if (!barcode || busy.current) return;
+    busy.current = true;
+    setStatus({ kind: 'looking', code });
+    try {
+      await lookUp(code);
+      router.push(`/result/${barcode}`);
+    } catch (error) {
+      setStatus({ kind: 'error', message: lookupErrorMessage(error) });
+      busy.current = false;
+    }
+  }
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
@@ -34,35 +62,33 @@ export default function HomeScreen() {
           <Icon name="sliders" size={20} />
         </Pressable>
       </View>
-      <View style={styles.checking}>
-        <AppText variant="bodySmall" color={colors.textMuted}>
-          Checking for
-        </AppText>
-        {enabledDiets(prefs, kb).map((diet) => (
-          <View key={diet.id} style={styles.pill}>
-            <AppText variant="pill">{dietName(diet, prefs.diets[diet.id]!)}</AppText>
-          </View>
-        ))}
-      </View>
       <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.card}>
-          <AppText variant="heading">Rules engine</AppText>
-          <AppText variant="caption" color={colors.textMuted}>
-            Ingredient database {check.version} · {check.ingredients} ingredients
+        <View style={styles.checking}>
+          <AppText variant="bodySmall" color={colors.textMuted}>
+            Checking for
           </AppText>
-          <AppText variant="label" color={colors.textBody} style={styles.label}>
-            {SAMPLE_LABEL}
-          </AppText>
-          <View style={styles.chips}>
-            {check.results.map((r) => (
-              <VerdictChip key={r.name} diet={r.name} verdict={r.verdict} />
-            ))}
-          </View>
+          {enabledDiets(prefs, kb).map((diet) => (
+            <View key={diet.id} style={styles.pill}>
+              <AppText variant="pill">{dietName(diet, prefs.diets[diet.id]!)}</AppText>
+            </View>
+          ))}
         </View>
-        <AppText variant="fine" color={colors.textMuted}>
-          A sample label, checked on this phone with your diets. The scan screen will replace this
-          one.
-        </AppText>
+        <CameraBox
+          active={focused}
+          status={status}
+          onScan={(code) => void handleScan(code)}
+          onRetry={() => setStatus({ kind: 'scanning' })}
+        />
+        <Link href="/type-barcode" asChild>
+          <Pressable accessibilityRole="link" style={styles.typeLink}>
+            <AppText variant="listItem" color={colors.accent}>
+              Type the barcode instead
+            </AppText>
+          </Pressable>
+        </Link>
+        <View style={styles.recent}>
+          <RecentScans />
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -91,6 +117,9 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     borderRadius: minTouchTarget / 2,
   },
+  content: {
+    paddingBottom: 28,
+  },
   checking: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -107,25 +136,15 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     borderRadius: radii.pill,
   },
-  content: {
-    gap: spacing.section,
+  typeLink: {
+    minHeight: minTouchTarget,
+    alignSelf: 'center',
+    justifyContent: 'center',
+    marginTop: spacing.md,
+    paddingHorizontal: spacing.lg,
+  },
+  recent: {
+    marginTop: spacing.md,
     paddingHorizontal: spacing.gutter,
-    paddingBottom: 28,
-  },
-  card: {
-    gap: spacing.md,
-    padding: spacing.card,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radii.card,
-  },
-  label: {
-    paddingVertical: spacing.xs,
-  },
-  chips: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
   },
 });
