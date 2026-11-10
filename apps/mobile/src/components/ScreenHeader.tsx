@@ -6,13 +6,19 @@ import { AppText } from './AppText';
 import { Icon } from './Icon';
 
 /** A screen's title with the back button the mockup gives every screen under the scan screen. */
-export function ScreenHeader({ title }: { title: string }) {
+export function ScreenHeader({
+  title,
+  backLabel = 'Back to scan',
+}: {
+  title: string;
+  backLabel?: string;
+}) {
   return (
     <View style={styles.header}>
       <Pressable
         onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
         accessibilityRole="button"
-        accessibilityLabel="Back to scan"
+        accessibilityLabel={backLabel}
         style={styles.back}
       >
         <Icon name="back" size={22} />

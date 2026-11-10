@@ -6,6 +6,8 @@ import {
   judgeLabel,
   matchLabel,
   parseLabel,
+  type Diet,
+  type DietVerdict,
   type KnowledgeBase,
   type Verdict,
 } from '@isitfoods/engine';
@@ -20,20 +22,39 @@ export interface DietResult {
   verdict: Verdict;
 }
 
+/** One checked diet's full verdict, with the reasons behind it. */
+export interface DietJudgement {
+  dietId: string;
+  /** The diet as the app names it, e.g. "Jain · Standard". */
+  name: string;
+  diet: Diet;
+  verdict: DietVerdict;
+}
+
 /**
  * Each checked diet's verdict for an ingredient list, with the shopper's settings and overrides.
  * Verified rules arrive with the downloaded ingredient database, which the app doesn't fetch yet.
  */
-export function labelVerdicts(text: string, prefs: Preferences, kb: KnowledgeBase): DietResult[] {
+export function judgeProduct(text: string, prefs: Preferences, kb: KnowledgeBase): DietJudgement[] {
   const label = matchLabel(parseLabel(text), kb);
   return dietChoices(prefs, kb).map((choice) => {
     const diet = kb.diets.find((d) => d.id === choice.diet)!;
     return {
       dietId: diet.id,
       name: dietName(diet, prefs.diets[diet.id]!),
-      verdict: judgeLabel(label, choice, undefined, kb).verdict,
+      diet,
+      verdict: judgeLabel(label, choice, undefined, kb),
     };
   });
+}
+
+/** Just each checked diet's verdict, for chips. */
+export function labelVerdicts(text: string, prefs: Preferences, kb: KnowledgeBase): DietResult[] {
+  return judgeProduct(text, prefs, kb).map((j) => ({
+    dietId: j.dietId,
+    name: j.name,
+    verdict: j.verdict.verdict,
+  }));
 }
 
 /**
