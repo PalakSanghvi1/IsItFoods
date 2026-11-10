@@ -203,11 +203,22 @@ The core of the app. It's pure TypeScript with no network or storage access, so 
   - Barcode scanning with `expo-camera`, a list of recent scans, and "Type a name instead".
   - *Done when:* scanning a real product opens its result.
   - *Status:* the home screen is now the mockup's scan screen. The camera reads UPC and EAN barcodes, looks the product up with `lookup_product`, and opens a basic result: the product, where its ingredients came from and when, each diet's verdict, the list, and the Open Food Facts credit. Step 4.4 turns it into the full result. The app signs in anonymously in the background with plain HTTP calls in `src/api/supabase.ts`, and reads the project URL and publishable key from `apps/mobile/.env`. Recent scans are saved on the phone with the lookup's facts, so their verdicts follow the current diets. The owner scanned real products on their iPhone and each opened its result. Up close the barcode blurred, because an iPhone's main camera can't focus closer than about 15 to 20 cm, and Expo Go's built-in camera code probably predates expo-camera's switch to the ultra-wide lens for close-ups. The scanner now zooms in about 1.5x to 2x, as Apple recommends, and suggests moving back after 5 seconds; the owner found it better. A development build (step 4.5) brings the newer camera code. Name search is step 4.7, so the link reads "Type the barcode instead" for now and opens a screen for the numbers under the bars. Verdicts don't use verified rules yet, because the app doesn't download the published ingredient database.
-- [ ] **4.4 Result and ingredient detail** (Claude)
+- [x] **4.4 Result and ingredient detail** (Claude)
   - A tab for each diet, the verdict card, reasons, and highlighted ingredients.
   - The source and date line with "Check the label".
   - The "Ask the brand" email draft.
   - *Done when:* it matches the mockup for real products.
+  - *Status:* the result screen has a tab for each checked diet. Each tab shows:
+    - the verdict card, with a title and summary
+    - for a Can't confirm, what would settle it, from each ingredient's "how to resolve" text, and an email to the brand with one question per uncertain ingredient, which can be copied or opened in Mail
+    - the "Why" list, worst first
+    - the ingredient list as printed, with the ingredients behind the verdict colored
+
+    Tapping a reason opens the ingredient's screen: its verdict for each diet, what the database says about it, the settings that rule out one of its sources with a link to change them, whether a verified rule settles it, and what would. Every sentence is a fixed template filled with the ingredient database's text, in `src/result/explain.ts`. "Check the label" explains how to compare the package with our copy until label photos arrive (step 4.6). The owner checked real products on their iPhone against the mockup. Left out for now:
+    - "Suggest a correction", "I know the answer" and the evidence link, which wait for the correction form (step 5.2)
+    - shopper reports, which wait for phase 5
+    - product photos
+    - rule-settled ingredients, because the app doesn't download the published rules yet
 - [ ] **4.5 OCR library spike** (Claude)
   - Prove that one Apple Vision OCR library works in an Expo development build. This needs the Apple Developer account and an EAS build installed on your iPhone.
   - *Done when:* the phone reads text from a label in a test screen.
