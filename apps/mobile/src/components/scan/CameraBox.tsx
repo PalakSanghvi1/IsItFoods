@@ -1,4 +1,5 @@
 import { CameraView, useCameraPermissions, type BarcodeType } from 'expo-camera';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { camera, colors, radii, spacing } from '../../theme/tokens';
@@ -6,6 +7,17 @@ import { AppText } from '../AppText';
 
 /** The barcodes on US grocery packages. */
 const BARCODE_TYPES: BarcodeType[] = ['upc_a', 'upc_e', 'ean13', 'ean8'];
+
+/**
+ * A little zoom, so a barcode fills the frame from a distance the camera can focus at. An iPhone's
+ * main camera can't focus closer than about 15 to 20 cm (Pro models are the farthest), and up close
+ * the barcode just blurs. Apple recommends this for barcode scanners. expo-camera maps 0 to 1 onto
+ * the lens's zoom range exponentially, so 0.15 is about 1.5x to 2x, depending on the iPhone.
+ */
+const SCAN_ZOOM = 0.15;
+
+/** How long to wait for a barcode before suggesting the shopper moves back. */
+const HINT_AFTER_MS = 5000;
 
 export type ScanStatus =
   { kind: 'scanning' } | { kind: 'looking'; code: string } | { kind: 'error'; message: string };
@@ -60,13 +72,15 @@ export function CameraBox({
         style={StyleSheet.absoluteFill}
         facing="back"
         active={active}
+        zoom={SCAN_ZOOM}
         barcodeScannerSettings={{ barcodeTypes: BARCODE_TYPES }}
         onBarcodeScanned={status.kind === 'scanning' ? (r) => onScan(r.data) : undefined}
         accessibilityLabel="Camera"
       />
       <View style={[StyleSheet.absoluteFill, styles.center]} pointerEvents="box-none">
         <Frame found={status.kind === 'looking'} />
-        <StatusLine status={status} onRetry={onRetry} />
+        {/* Starts over each time the screen comes back, so the hint waits again. */}
+        <StatusLine key={active ? 'active' : 'paused'} status={status} onRetry={onRetry} />
       </View>
     </View>
   );
@@ -113,10 +127,25 @@ function StatusLine({ status, onRetry }: { status: ScanStatus; onRetry: () => vo
       </View>
     );
   }
+  return <ScanningHint />;
+}
+
+/**
+ * "Point at the barcode", and after a few seconds without a barcode, the likeliest fix: holding
+ * the phone too close is what usually stops a scan.
+ */
+function ScanningHint() {
+  const [slow, setSlow] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), HINT_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, []);
+
   return (
-    <View style={[styles.pill, styles.scrim]}>
+    <View style={[styles.pill, styles.scrim]} accessibilityLiveRegion="polite">
       <AppText variant="listItem" color={camera.text}>
-        Point at the barcode
+        {slow ? 'Blurry? Hold the phone farther away' : 'Point at the barcode'}
       </AppText>
     </View>
   );
