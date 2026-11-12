@@ -3,8 +3,8 @@
 -- search_products(search) finds products by their name and brand, in `products` (USDA data and
 -- label photos) and `off_products` (Open Food Facts). It's full-text search with English stemming,
 -- so "crackers" finds "cracker", and the last word also matches as the start of a word, so results
--- appear while the shopper is still typing it. Products with an ingredient list come first, then
--- the closest matches.
+-- appear while the shopper is still typing it. The closest matches come first: names where the
+-- words are close together, and short names over long ones.
 --
 -- Returns at most `max_results` rows (20 by default, 50 at most):
 --   barcode, name, brand, size, has_ingredients
@@ -51,12 +51,13 @@ begin
   return query
   with candidates as (
     -- Each table gives at most 2,000 matches to rank, which keeps a broad search like "cheese"
-    -- fast. More words narrow it.
+    -- fast. More words narrow it. The rank is how close together the words are, divided by the
+    -- name's length.
     (
       select p.id, p.barcode, p.name, coalesce(p.brand_name, p.brand_owner) as brand, p.size,
-        ts_rank(
+        ts_rank_cd(
           to_tsvector('english', coalesce(p.brand_name, p.brand_owner, '') || ' ' || coalesce(p.name, '')),
-          terms, 1) as rank,
+          terms, 2) as rank,
         false as from_off
       from public.products p
       where to_tsvector('english', coalesce(p.brand_name, p.brand_owner, '') || ' ' || coalesce(p.name, ''))
@@ -66,25 +67,22 @@ begin
     union all
     (
       select null::uuid, o.barcode, o.name, o.brands, null::text,
-        ts_rank(to_tsvector('english', coalesce(o.brands, '') || ' ' || coalesce(o.name, '')), terms, 1),
+        ts_rank_cd(to_tsvector('english', coalesce(o.brands, '') || ' ' || coalesce(o.name, '')), terms, 2),
         true
       from public.off_products o
       where to_tsvector('english', coalesce(o.brands, '') || ' ' || coalesce(o.name, '')) @@ terms
       limit 2000
     )
   ),
-  ranked as (
-    select c.*,
-      -- Every Open Food Facts product has a list; a USDA product may not.
-      c.from_off or exists (
-        select 1 from public.ingredient_snapshots s where s.product_id = c.id
-      ) as has_list
-    from candidates c
+  best as (
+    select c.* from candidates c order by c.rank desc, c.name limit wanted
   )
-  select r.barcode, r.name, r.brand, r.size, r.has_list
-  from ranked r
-  order by r.has_list desc, r.rank desc, r.name
-  limit wanted;
+  -- Only the results are checked for a list: checking every candidate made a broad search slow.
+  -- Every Open Food Facts product has a list; a USDA product almost always does.
+  select b.barcode, b.name, b.brand, b.size,
+    b.from_off or exists (select 1 from public.ingredient_snapshots s where s.product_id = b.id)
+  from best b
+  order by b.rank desc, b.name;
 end;
 $$;
 

@@ -58,10 +58,11 @@ The app then runs the list through the engine on the phone. The rules that can s
 
 **The name search** is the database function `search_products(search)`, the fallback when there's no barcode. It searches the name and brand of every product in `products` and `off_products`:
 - **Full text, with English stemming.** "Crackers" finds "cracker", and the last word also matches as the start of a word, once it has three letters, so results appear while the shopper types.
-- **Order.** Products with an ingredient list come first, then the closest matches.
+- **Order.** The closest matches come first: names where the words are close together, and short names over long ones. Only the results are checked for an ingredient list, since checking every candidate made a broad search take seconds.
 - **Limits.** At most 20 results by default and 50 at most. Each table gives at most 2,000 matches to rank, which keeps a broad search like "cheese" fast; more words narrow it.
 - **Safety.** Only letters and digits from the search are used, so nothing typed can change the query.
-- **Indexes.** GIN indexes on the searched text, about 20 MB of the free plan's 500 MB.
+- **Indexes.** GIN indexes on the searched text: 10 MB for `products` and 3.5 MB for `off_products`.
+- **Speed.** Tried on the hosted data in a transaction that was rolled back, searches took 80 to 230 ms, including broad ones like "che" and "cheese".
 
 Tapping a result runs the same barcode lookup as a scan. Typing only the numbers under a barcode offers to look that barcode up directly.
 

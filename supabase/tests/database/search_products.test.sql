@@ -15,11 +15,15 @@ insert into public.products (id, barcode, name, brand_name, brand_owner) values
   ('10000000-0000-0000-0000-000000000001', '00012345678905', 'CHEDDAR CRACKERS', 'TEST BRAND', 'Test Foods Inc.'),
   ('10000000-0000-0000-0000-000000000002', '00012345678912', 'WHEAT CRACKERS', null, 'Other Foods Co'),
   -- No ingredient list yet.
-  ('10000000-0000-0000-0000-000000000003', '00012345678929', 'Sharp Cheddar Cheese', 'TEST BRAND', null);
+  ('10000000-0000-0000-0000-000000000003', '00012345678929', 'Sharp Cheddar Cheese', 'TEST BRAND', null),
+  -- A long name that has the words far apart.
+  ('10000000-0000-0000-0000-000000000004', '00012345678936',
+   'CRACKER VARIETY PACK WITH CHEDDAR, WHEAT AND HONEY GRAHAM CRACKERS', 'BIG BRAND', null);
 
 insert into public.ingredient_snapshots (product_id, source, source_date, raw_text, fingerprint) values
   ('10000000-0000-0000-0000-000000000001', 'usda', current_date, 'Wheat flour, cheese, salt', 'f1'),
-  ('10000000-0000-0000-0000-000000000002', 'usda', current_date, 'Wheat flour, oil, salt', 'f2');
+  ('10000000-0000-0000-0000-000000000002', 'usda', current_date, 'Wheat flour, oil, salt', 'f2'),
+  ('10000000-0000-0000-0000-000000000004', 'usda', current_date, 'Wheat flour, cheese, honey', 'f4');
 
 insert into public.off_products (barcode, code, name, brands, ingredients_text, fingerprint, last_modified)
   values ('00098765432109', '098765432109', 'Cheddar Crackers', 'Store Brand', 'Flour, cheese', 'f3', now());
@@ -37,22 +41,22 @@ set local role authenticated;
 set local request.jwt.claims to '{"sub": "00000000-0000-0000-0000-00000000000a", "role": "authenticated"}';
 
 select set_eq($$select barcode from public.search_products('cheddar crackers')$$,
-  array['00012345678905', '00098765432109'],
+  array['00012345678905', '00098765432109', '00012345678936'],
   'a name finds the products with it, from USDA and Open Food Facts');
 select set_eq($$select barcode from public.search_products('cheddar crack')$$,
-  array['00012345678905', '00098765432109'],
+  array['00012345678905', '00098765432109', '00012345678936'],
   'the last word matches as the start of a word, while it''s being typed');
 select set_eq($$select barcode from public.search_products('Cracker')$$,
-  array['00012345678905', '00012345678912', '00098765432109'],
+  array['00012345678905', '00012345678912', '00098765432109', '00012345678936'],
   'a singular finds the plural, whatever the capitals');
 select set_eq($$select barcode from public.search_products('test brand cheese')$$,
   array['00012345678929'],
   'the brand counts too');
 
-select is((select barcode from public.search_products('cheddar') offset 2 limit 1), '00012345678929',
-  'a product without an ingredient list comes after the ones with one');
+select is((select barcode from public.search_products('cheddar crackers') offset 2 limit 1),
+  '00012345678936', 'the closest matches come first, and a long name with the words apart last');
 select is((select has_ingredients from public.search_products('sharp cheddar')), false,
-  'and says it has none');
+  'a product without an ingredient list says so');
 select is((select brand from public.search_products('wheat crackers')), 'Other Foods Co',
   'the brand falls back to the brand owner');
 
