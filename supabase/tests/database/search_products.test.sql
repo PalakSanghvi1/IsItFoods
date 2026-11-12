@@ -57,7 +57,8 @@ select is((select barcode from public.search_products('cheddar crackers') offset
   '00012345678936', 'the closest matches come first, and a long name with the words apart last');
 select is((select has_ingredients from public.search_products('sharp cheddar')), false,
   'a product without an ingredient list says so');
-select is((select brand from public.search_products('wheat crackers')), 'Other Foods Co',
+select is((select brand from public.search_products('wheat crackers') where barcode = '00012345678912'),
+  'Other Foods Co',
   'the brand falls back to the brand owner');
 
 select is((select count(*)::integer from public.search_products('cheddar', 1)), 1,
