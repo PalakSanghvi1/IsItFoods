@@ -71,7 +71,7 @@ function Screens() {
         <Stack.Screen name="diets" />
         <Stack.Screen name="result/[barcode]/index" />
         <Stack.Screen name="result/[barcode]/[ingredient]" />
-        <Stack.Screen name="type-barcode" />
+        <Stack.Screen name="search" />
       </Stack.Protected>
       <Stack.Protected guard={!prefs.onboarded}>
         <Stack.Screen name="welcome" />

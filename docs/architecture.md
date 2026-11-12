@@ -56,6 +56,15 @@ If we have no ingredients from any source, the app says "We don't have this prod
 
 The app then runs the list through the engine on the phone. The rules that can settle it come with the published ingredient database (see "Publishing the ingredient database").
 
+**The name search** is the database function `search_products(search)`, the fallback when there's no barcode. It searches the name and brand of every product in `products` and `off_products`:
+- **Full text, with English stemming.** "Crackers" finds "cracker", and the last word also matches as the start of a word, once it has three letters, so results appear while the shopper types.
+- **Order.** Products with an ingredient list come first, then the closest matches.
+- **Limits.** At most 20 results by default and 50 at most. Each table gives at most 2,000 matches to rank, which keeps a broad search like "cheese" fast; more words narrow it.
+- **Safety.** Only letters and digits from the search are used, so nothing typed can change the query.
+- **Indexes.** GIN indexes on the searched text, about 20 MB of the free plan's 500 MB.
+
+Tapping a result runs the same barcode lookup as a scan. Typing only the numbers under a barcode offers to look that barcode up directly.
+
 ### Where ingredients come from, in order
 
 | # | Source | Cost | How we use it |

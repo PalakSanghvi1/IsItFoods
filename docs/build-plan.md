@@ -222,6 +222,7 @@ The core of the app. It's pure TypeScript with no network or storage access, so 
 - [ ] **4.5 OCR library spike** (Claude)
   - Prove that one Apple Vision OCR library works in an Expo development build. This needs the Apple Developer account and an EAS build installed on your iPhone.
   - *Done when:* the phone reads text from a label in a test screen.
+  - *Status:* waiting for the Apple Developer Program. From Windows, the only way to put our own native code on an iPhone is an EAS build, which needs the paid program, so the owner will enroll later. The code is ready in draft PR #29: a local Expo module that reads photos with Apple Vision (no packaged option fit: one ignores photo orientation and returns no positions, another is a 0.x library with five native dependencies), a test screen, and the development build setup. Steps 4.7 and 4.8 come first, since they work in Expo Go.
 - [ ] **4.6 Label photo flow** (Claude)
   - Ingredient mode on the Scan screen with live framing guidance, then capture, upload and result.
   - A clearly marked rough answer when there's no signal.

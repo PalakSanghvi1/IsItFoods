@@ -1,7 +1,7 @@
 // Checks, through the real API of a local Supabase, that known US barcodes return their USDA or
-// Open Food Facts ingredients, after `scripts/usda-import.ts` and `scripts/off-import.ts` have
-// loaded data/usda-sample.json and data/off-sample.tsv. It signs in anonymously, as every
-// install will. CI runs it.
+// Open Food Facts ingredients and that names find products, after `scripts/usda-import.ts` and
+// `scripts/off-import.ts` have loaded data/usda-sample.json and data/off-sample.tsv. It signs in
+// anonymously, as every install will. CI runs it.
 //
 // Usage:
 //   npx supabase status -o env > supabase.env
@@ -168,6 +168,50 @@ check(
   "an unknown barcode isn't found, and the lookup suggests photographing the label",
   unknown,
 );
+
+// Name search (search_products), the fallback when there's no barcode.
+interface SearchResult {
+  barcode: string;
+  name: string;
+  brand: string | null;
+  has_ingredients: boolean;
+}
+async function searchByName(
+  text: string,
+  auth: Record<string, string> = headers,
+): Promise<{ status: number; body: SearchResult[] }> {
+  const res = await fetch(`${api}/rest/v1/rpc/search_products`, {
+    method: 'POST',
+    headers: { ...auth, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ search: text }),
+  });
+  return { status: res.status, body: (await res.json()) as SearchResult[] };
+}
+
+const byName = await searchByName(first.description.toLowerCase());
+check(
+  byName.status === 200 &&
+    byName.body.some((r) => r.barcode === normalizeBarcode(first.gtinUpc) && r.has_ingredients),
+  `searching "${first.description.toLowerCase()}" finds it`,
+  byName,
+);
+
+const whileTyping = await searchByName('lithuanian rye bre');
+check(
+  whileTyping.body.some((r) => r.name === 'Lithuanian Rye Bread'),
+  'a half-typed name finds an Open Food Facts product',
+  whileTyping,
+);
+
+const noMatch = await searchByName('zzqxv');
+check(
+  noMatch.status === 200 && noMatch.body.length === 0,
+  'a name nothing has finds nothing',
+  noMatch,
+);
+
+const signedOut = await searchByName('bread', { apikey: publicKey });
+check(signedOut.status >= 400, "without a session, products can't be searched", signedOut.status);
 
 if (failures > 0) {
   console.error(`\n${failures} check(s) failed.`);

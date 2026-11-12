@@ -99,7 +99,7 @@ jobs:
             | tee "$RUNNER_TEMP/second-off-import.txt"
           grep -q "Written: 0 added or changed, 0 removed" "$RUNNER_TEMP/second-off-import.txt"
 
-      - name: Check that barcodes return their USDA or Open Food Facts ingredients
+      - name: Check that barcodes return their USDA or Open Food Facts ingredients, and names find products
         run: npx tsx --env-file="$RUNNER_TEMP/supabase.env" scripts/check-product-lookup.ts
 
       - name: Check that a label photo is read, stored, logged and limited
