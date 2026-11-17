@@ -4,7 +4,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(26);
+select plan(29);
 
 -- Two anonymous shoppers, and a little data, set up as the database owner.
 
@@ -41,12 +41,16 @@ insert into public.scans (user_id, product_id)
 insert into public.evidence (id, note, submitted_by)
   values ('40000000-0000-0000-0000-00000000000b', 'Shopper B''s photo', '00000000-0000-0000-0000-00000000000b');
 
+insert into public.product_photos (barcode, path) values ('00012345678905', '001/234/567/8905/front_en.3');
+
 -- Without a session, nothing can be read or written.
 
 set local role anon;
 
 select throws_ok('select * from public.products', '42501', null,
   'without a session, products can''t be read');
+select throws_ok('select * from public.product_photos', '42501', null,
+  'without a session, product photos can''t be read');
 select throws_ok('select * from public.ingredients', '42501', null,
   'without a session, the ingredient database can''t be read');
 select throws_ok(
@@ -66,6 +70,7 @@ select is((select count(*) from public.diets), 1::bigint, 'a shopper can read di
 select is((select count(*) from public.products), 1::bigint, 'a shopper can read products');
 select is((select count(*) from public.ingredient_snapshots), 1::bigint,
   'a shopper can read ingredient lists');
+select is((select count(*) from public.product_photos), 1::bigint, 'a shopper can read product photos');
 select is((select count(*) from public.rules), 1::bigint, 'a shopper sees only active rules');
 select is((select count(*) from public.rule_labels), 1::bigint,
   'a shopper sees only the labels behind active rules');
@@ -77,6 +82,9 @@ select throws_ok(
 select throws_ok(
   $$insert into public.products (barcode) values ('00000000000017')$$,
   '42501', null, 'a shopper can''t add products');
+select throws_ok(
+  $$update public.product_photos set path = '001/234/567/8905/front_en.4'$$,
+  '42501', null, 'a shopper can''t change a product''s photo');
 select throws_ok(
   $$update public.ingredient_snapshots set raw_text = 'Lard'$$,
   '42501', null, 'a shopper can''t rewrite an ingredient list');

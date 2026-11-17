@@ -56,6 +56,20 @@ If we have no ingredients from any source, the app says "We don't have this prod
 
 The app then runs the list through the engine on the phone. The rules that can settle it come with the published ingredient database (see "Publishing the ingredient database").
 
+**The name search** is the database function `search_products(search)`, the fallback when there's no barcode. It searches the name and brand of every product in `products` and `off_products`:
+- **Full text, with English stemming.** "Crackers" finds "cracker", and the last word also matches as the start of a word, once it has three letters, so results appear while the shopper types.
+- **Order.** The closest matches come first: names where the words are close together, and short names over long ones. Only the results are checked for an ingredient list, since checking every candidate made a broad search take seconds.
+- **Limits.** At most 20 results by default and 50 at most. Each table gives at most 2,000 matches to rank, which keeps a broad search like "cheese" fast; more words narrow it.
+- **Safety.** Only letters and digits from the search are used, so nothing typed can change the query.
+- **Indexes.** GIN indexes on the searched text: 10 MB for `products` and 3.5 MB for `off_products`.
+- **Speed.** Tried on the hosted data in a transaction that was rolled back, searches took 80 to 230 ms, including broad ones like "che" and "cheese".
+
+Each result also says where its newest ingredient list came from and when, and the app shows its barcode number as printed under the bars. Look-alikes are common: varieties and package sizes of one cookie have different barcodes and sometimes different recipes. Testing it, the owner opened "Chips Ahoy! Chewy" and got a gluten-free recipe, because that Open Food Facts entry is a different product from the package in hand. The barcode number lets the shopper match the package, and the source and date show an old or crowd-sourced list.
+
+Results, and the result screen, also show a small photo of the package when Open Food Facts has one, which is easier to match than a barcode number. USDA has no photos, but Open Food Facts often has one for products whose list came from USDA. `npm run off:import` keeps, in `product_photos`, where the front photo of each product we have is on images.openfoodfacts.org (such as `004/400/008/3779/front_en.9`), and the app builds the link: 200 pixels for lists (about 10 KB), 400 for the result (about 30 KB). From the November 17, 2026 export, 183,551 of our products have one: 114,656 from USDA and 68,895 from Open Food Facts, in 21 MB, bringing the database to 419 MB. Only that path is stored, and both the database and the app check its shape, so a photo can only load from Open Food Facts. The phone loads the photos straight from there, so Open Food Facts sees which photos are opened, from which IP address, but nothing else about the shopper. Photos are crowd-sourced and can show older packaging, which is why the barcode number stays beside them. Their license is Creative Commons Attribution-ShareAlike 3.0, so the app credits Open Food Facts' contributors under every photo.
+
+Tapping a result runs the same barcode lookup as a scan. Typing only the numbers under a barcode offers to look that barcode up directly.
+
 ### Where ingredients come from, in order
 
 | # | Source | Cost | How we use it |
@@ -244,6 +258,7 @@ The migrations are in `supabase/migrations`, and `supabase/tests` checks who can
 | `rules_to_recheck` (view) | Active rules checked against a version of a product's label that is no longer its newest list, with both fingerprints, for an admin to check again |
 | `knowledge_base_releases` | Each published ingredient database: version, release format, the release itself, ingredient and rule counts, and when it was published. The app reads it only through `knowledge_base_update`. |
 | `off_products` | US products from Open Food Facts that `products` lacks: barcode, Open Food Facts' own code, name, brands, ingredient list and its fingerprint, and when it was last edited there. Kept apart from our own data because of its license. |
+| `product_photos` | Where the front-of-package photo of each product we have is on images.openfoodfacts.org, by barcode, from `npm run off:import`. Read-only for shoppers. |
 
 Imports write straight into `products` and `ingredient_snapshots`, rather than into separate copies of each source, so each list is stored once. USDA's 414,822 US products take 339 MB of the free plan's 500 MB, most of it the ingredient text and the indexes that make barcode lookups fast. Open Food Facts wouldn't fit alongside it in full, so only the US products USDA lacks are imported, and only those whose ingredient list the engine can mostly read: 101,343 products in 42 MB, bringing the database to 381 MB.
 

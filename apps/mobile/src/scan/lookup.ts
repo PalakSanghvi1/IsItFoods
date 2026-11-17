@@ -4,6 +4,8 @@
  */
 import { normalizeBarcode } from '@isitfoods/engine';
 
+import { readPhoto } from './photo';
+
 /** Why the result suggests checking the label: no list, a list from a database, or an old one. */
 export type CheckLabelReason = 'missing' | 'database' | 'old';
 
@@ -38,6 +40,8 @@ export interface ProductLookup {
   checkLabelReasons: CheckLabelReason[];
   /** The Open Food Facts credit its license asks for, when the data came from there. */
   attribution: { text: string; url: string; licenseUrl: string } | null;
+  /** Where the package's front photo is on Open Food Facts (see photoUrl), or null. */
+  photo: string | null;
 }
 
 export interface Rpc {
@@ -91,6 +95,7 @@ export function readLookup(value: unknown): ProductLookup {
       url: string(attribution.url, 'attribution link'),
       licenseUrl: string(attribution.license_url ?? attribution.licenseUrl, 'license link'),
     },
+    photo: readPhoto(v.photo),
   };
 }
 

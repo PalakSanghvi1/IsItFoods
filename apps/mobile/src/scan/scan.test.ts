@@ -3,7 +3,15 @@ import { describe, expect, it } from 'vitest';
 
 import { defaultPreferences, setDietEnabled, setSetting } from '../diets/preferences';
 import { lookUpBarcode, readLookup, type ProductLookup } from './lookup';
-import { checkLabelNote, displayName, labelVerdicts, sourceLine } from './product';
+import { photoCredit, photoUrl, readPhoto } from './photo';
+import {
+  checkLabelNote,
+  displayName,
+  labelVerdicts,
+  listOrigin,
+  printedBarcode,
+  sourceLine,
+} from './product';
 import { addScan, readRecentScans, RECENT_SCANS_KEPT, scanDateLabel, updateScan } from './recent';
 
 /** `lookup_product`'s answer for a USDA product, in the shape the database function returns. */
@@ -29,6 +37,7 @@ const usdaAnswer = {
   check_label: true,
   check_label_reasons: ['database', 'old'],
   attribution: null,
+  photo: '001/234/567/8905/front_en.3',
 };
 
 /** The same for an Open Food Facts product, which comes with the credit its license asks for. */
@@ -110,7 +119,14 @@ describe('readLookup', () => {
       checkLabel: true,
       checkLabelReasons: ['database', 'old'],
       attribution: null,
+      photo: '001/234/567/8905/front_en.3',
     } satisfies ProductLookup);
+  });
+
+  it('reads the package photo only when it’s a photo on Open Food Facts', () => {
+    expect(readLookup({ ...usdaAnswer, photo: 'https://example.com/a.jpg' }).photo).toBeNull();
+    // An answer, or a saved scan, from before there were photos.
+    expect(readLookup(offAnswer).photo).toBeNull();
   });
 
   it('keeps the Open Food Facts credit', () => {
@@ -203,6 +219,34 @@ describe('recent scans', () => {
   });
 });
 
+describe('package photos', () => {
+  it('links to the photo on Open Food Facts, small for lists and large for the result', () => {
+    expect(photoUrl('004/400/008/3779/front_en.9', 'small')).toBe(
+      'https://images.openfoodfacts.org/images/products/004/400/008/3779/front_en.9.200.jpg',
+    );
+    expect(photoUrl('12345678/front_fr.2', 'large')).toBe(
+      'https://images.openfoodfacts.org/images/products/12345678/front_fr.2.400.jpg',
+    );
+  });
+
+  it('accepts only where a photo is, never a link or a path elsewhere', () => {
+    expect(readPhoto('004/400/008/3779/front_en.9')).toBe('004/400/008/3779/front_en.9');
+    expect(readPhoto('../../example.com/front_en.1')).toBeNull();
+    expect(readPhoto('https://example.com/front_en.1')).toBeNull();
+    expect(readPhoto('front_en.1')).toBeNull();
+    expect(readPhoto(42)).toBeNull();
+  });
+
+  it('credits Open Food Facts under the photo’s license', () => {
+    expect(photoCredit(1)).toBe(
+      'Package photo from Open Food Facts contributors, under CC BY-SA 3.0.',
+    );
+    expect(photoCredit(3)).toBe(
+      'Package photos from Open Food Facts contributors, under CC BY-SA 3.0.',
+    );
+  });
+});
+
 describe('product display', () => {
   it('puts names listed in capitals into title case, and leaves others alone', () => {
     expect(displayName('SNACKING ROUND MUESLI BUNS')).toBe('Snacking Round Muesli Buns');
@@ -219,6 +263,17 @@ describe('product display', () => {
     expect(sourceLine(readLookup(offAnswer).ingredients!)).toBe(
       'Ingredients from Open Food Facts, Mar 2026',
     );
+  });
+
+  it('says where a list came from and when, in short', () => {
+    expect(listOrigin('open_food_facts', '2026-06-05')).toBe('Open Food Facts, Jun 2026');
+    expect(listOrigin('label_photo', '2026-11-17')).toBe('a label photo, Nov 2026');
+  });
+
+  it('prints a barcode the way it appears under the bars', () => {
+    expect(printedBarcode('00044000083779')).toBe('0 44000 08377 9');
+    expect(printedBarcode('05330503434565')).toBe('5 330503 434565');
+    expect(printedBarcode('10012345678902')).toBe('10012345678902');
   });
 
   it('says why the label is worth checking', () => {

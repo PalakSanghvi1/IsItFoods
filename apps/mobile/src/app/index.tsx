@@ -79,10 +79,10 @@ export default function ScanScreen() {
           onScan={(code) => void handleScan(code)}
           onRetry={() => setStatus({ kind: 'scanning' })}
         />
-        <Link href="/type-barcode" asChild>
+        <Link href="/search" asChild>
           <Pressable accessibilityRole="link" style={styles.typeLink}>
             <AppText variant="listItem" color={colors.accent}>
-              Type the barcode instead
+              Type a name instead
             </AppText>
           </Pressable>
         </Link>

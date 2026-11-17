@@ -23,7 +23,8 @@ import {
   whyItems,
 } from '../../../result/explain';
 import type { ProductLookup } from '../../../scan/lookup';
-import { displayName, judgeProduct } from '../../../scan/product';
+import { photoCredit, PHOTO_LICENSE_URL } from '../../../scan/photo';
+import { displayName, judgeProduct, printedBarcode } from '../../../scan/product';
 import { useScans } from '../../../scan/ScansProvider';
 import { colors, radii, spacing } from '../../../theme/tokens';
 
@@ -50,8 +51,8 @@ export default function ResultScreen() {
           <Card style={styles.gap}>
             <AppText variant="cardTitle">We don’t have this product yet</AppText>
             <AppText variant="bodySmall" color={colors.textBody}>
-              Barcode {lookup.barcode.replace(/^0+(?=\d{12})/, '')} isn’t in our data, so there are
-              no ingredients to check.
+              Barcode {printedBarcode(lookup.barcode)} isn’t in our data, so there are no
+              ingredients to check.
             </AppText>
           </Card>
         )}
@@ -85,6 +86,16 @@ function Found({ lookup }: { lookup: ProductLookup }) {
           >
             See it on Open Food Facts
           </AppText>
+        </AppText>
+      )}
+      {lookup.photo !== null && (
+        <AppText
+          variant="fine"
+          color={colors.textMuted}
+          accessibilityRole="link"
+          onPress={() => void Linking.openURL(PHOTO_LICENSE_URL)}
+        >
+          {photoCredit(1)}
         </AppText>
       )}
       <AppText variant="fine" color={colors.textMuted}>

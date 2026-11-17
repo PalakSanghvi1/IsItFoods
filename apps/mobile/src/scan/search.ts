@@ -1,0 +1,62 @@
+/**
+ * Finds products by name with the database function `search_products` (build plan step 4.7), the
+ * fallback when there's no barcode to scan. Plain TypeScript with no React Native imports, so the
+ * tests run it in Node.
+ */
+import { normalizeBarcode } from '@isitfoods/engine';
+
+import type { IngredientSource, Rpc } from './lookup';
+import { readPhoto } from './photo';
+
+export interface ProductMatch {
+  /** The 14-digit form the database stores. */
+  barcode: string;
+  name: string;
+  brand: string | null;
+  size: string | null;
+  hasIngredients: boolean;
+  /** Where its newest ingredient list came from, and when (YYYY-MM-DD). Null without a list. */
+  source: IngredientSource | null;
+  sourceDate: string | null;
+  /** Where the package's front photo is on Open Food Facts (see photoUrl), or null. */
+  photo: string | null;
+}
+
+/** Searches start once this many letters are typed; fewer would match too much to be useful. */
+export const MIN_SEARCH_LENGTH = 3;
+
+/** Products whose name or brand matches, best first. Empty for a search that's too short. */
+export async function searchProducts(api: Rpc, text: string): Promise<ProductMatch[]> {
+  const search = text.trim();
+  if (search.length < MIN_SEARCH_LENGTH) return [];
+  return readMatches(await api.rpc<unknown>('search_products', { search, max_results: 20 }));
+}
+
+/** Reads `search_products`' rows, leaving out any that can't be read. */
+export function readMatches(value: unknown): ProductMatch[] {
+  if (!Array.isArray(value)) throw new Error('Not a list of products');
+  const matches: ProductMatch[] = [];
+  for (const row of value as Record<string, unknown>[]) {
+    if (typeof row?.barcode !== 'string' || typeof row.name !== 'string') continue;
+    matches.push({
+      barcode: row.barcode,
+      name: row.name,
+      brand: typeof row.brand === 'string' && row.brand.trim() !== '' ? row.brand : null,
+      size: typeof row.size === 'string' && row.size.trim() !== '' ? row.size : null,
+      hasIngredients: row.has_ingredients === true,
+      source: typeof row.source === 'string' ? (row.source as IngredientSource) : null,
+      sourceDate: typeof row.source_date === 'string' ? row.source_date : null,
+      photo: readPhoto(row.photo),
+    });
+  }
+  return matches;
+}
+
+/**
+ * The barcode in what was typed, when it's only the numbers under a barcode ("0 12345 67890 5"),
+ * so the screen can offer to look it up directly. Null otherwise.
+ */
+export function typedBarcode(text: string): string | null {
+  if (!/^[\d\s-]+$/.test(text.trim())) return null;
+  return normalizeBarcode(text) ? text.replace(/\D/g, '') : null;
+}

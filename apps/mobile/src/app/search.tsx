@@ -1,0 +1,275 @@
+import { router } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Linking,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { api } from '../api/client';
+import { AppText } from '../components/AppText';
+import { ProductPhoto } from '../components/ProductPhoto';
+import { ScreenHeader } from '../components/ScreenHeader';
+import { ToneChip } from '../components/ToneChip';
+import { lookupErrorMessage } from '../scan/messages';
+import { photoCredit, PHOTO_LICENSE_URL } from '../scan/photo';
+import { displayName, listOrigin, printedBarcode } from '../scan/product';
+import { MIN_SEARCH_LENGTH, searchProducts, typedBarcode, type ProductMatch } from '../scan/search';
+import { useScans } from '../scan/ScansProvider';
+import { colors, radii, spacing, textStyles, verdictTones } from '../theme/tokens';
+
+/** How long typing has to pause before searching, so each letter doesn't send a request. */
+const PAUSE_MS = 300;
+
+type SearchState =
+  | { kind: 'idle' }
+  | { kind: 'searching' }
+  | { kind: 'done'; matches: ProductMatch[] }
+  | { kind: 'error'; message: string };
+
+/**
+ * Find a product by name or brand, the fallback when there's no barcode to scan (build plan step
+ * 4.7). Typing only the numbers under a barcode offers to look that barcode up instead.
+ */
+export default function SearchScreen() {
+  const { lookUp } = useScans();
+  const [text, setText] = useState('');
+  const [state, setState] = useState<SearchState>({ kind: 'idle' });
+  const [opening, setOpening] = useState<string | null>(null);
+  const [openError, setOpenError] = useState<string | null>(null);
+  // Only the newest search's answer is shown, even if an older one arrives later.
+  const latest = useRef(0);
+
+  const barcode = typedBarcode(text);
+  const searchable = !barcode && text.trim().length >= MIN_SEARCH_LENGTH;
+
+  useEffect(() => {
+    if (!searchable) return;
+    const id = ++latest.current;
+    const timer = setTimeout(() => {
+      setState({ kind: 'searching' });
+      searchProducts(api, text)
+        .then((matches) => {
+          if (id === latest.current) setState({ kind: 'done', matches });
+        })
+        .catch((error: unknown) => {
+          if (id === latest.current)
+            setState({ kind: 'error', message: lookupErrorMessage(error) });
+        });
+    }, PAUSE_MS);
+    return () => clearTimeout(timer);
+  }, [text, searchable]);
+
+  async function open(code: string) {
+    setOpening(code);
+    setOpenError(null);
+    try {
+      const lookup = await lookUp(code);
+      if (lookup) router.push(`/result/${lookup.barcode}`);
+    } catch (error) {
+      setOpenError(lookupErrorMessage(error));
+    } finally {
+      setOpening(null);
+    }
+  }
+
+  return (
+    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
+      <ScreenHeader title="Find a product" />
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+      >
+        <View style={styles.field}>
+          <AppText variant="fieldLabel">Product name or barcode number</AppText>
+          <TextInput
+            value={text}
+            onChangeText={(t) => {
+              setText(t);
+              setOpenError(null);
+              if (t.trim().length < MIN_SEARCH_LENGTH) setState({ kind: 'idle' });
+            }}
+            accessibilityLabel="Product name or barcode number"
+            placeholder="e.g. cheddar crackers"
+            placeholderTextColor={colors.textMuted}
+            autoFocus
+            autoCorrect={false}
+            returnKeyType="search"
+            clearButtonMode="while-editing"
+            style={styles.input}
+          />
+        </View>
+
+        {openError !== null && (
+          <AppText variant="captionStrong" color={verdictTones.no.text} accessibilityRole="alert">
+            {openError}
+          </AppText>
+        )}
+
+        {barcode ? (
+          <ResultRow
+            title={`Look up barcode ${barcode}`}
+            detail="The numbers under the bars"
+            busy={opening === barcode}
+            onPress={() => void open(barcode)}
+          />
+        ) : !searchable ? (
+          <AppText variant="bodySmall" color={colors.textMuted}>
+            Type at least {MIN_SEARCH_LENGTH} letters of the product’s name or brand, or the numbers
+            under its barcode.
+          </AppText>
+        ) : state.kind === 'searching' || state.kind === 'idle' ? (
+          <ActivityIndicator color={colors.textMuted} style={styles.spinner} />
+        ) : state.kind === 'error' ? (
+          <AppText variant="captionStrong" color={verdictTones.no.text} accessibilityRole="alert">
+            {state.message}
+          </AppText>
+        ) : state.matches.length === 0 ? (
+          <AppText variant="bodySmall" color={colors.textMuted}>
+            Nothing found for “{text.trim()}”. Try fewer words, or the brand’s name.
+          </AppText>
+        ) : (
+          <View style={styles.results} accessibilityLiveRegion="polite">
+            {state.matches.map((m) => (
+              <ResultRow
+                key={m.barcode}
+                title={displayName(m.name)}
+                detail={[m.brand && displayName(m.brand), m.size].filter(Boolean).join(' · ')}
+                origin={originLine(m)}
+                photo={m.photo}
+                noList={!m.hasIngredients}
+                busy={opening === m.barcode}
+                onPress={() => void open(m.barcode)}
+              />
+            ))}
+            {state.matches.some((m) => m.photo !== null) && (
+              <AppText
+                variant="fine"
+                color={colors.textMuted}
+                accessibilityRole="link"
+                onPress={() => void Linking.openURL(PHOTO_LICENSE_URL)}
+              >
+                {photoCredit(state.matches.filter((m) => m.photo !== null).length)}
+              </AppText>
+            )}
+          </View>
+        )}
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+/**
+ * The barcode number and where the list came from, so the shopper can match the numbers under the
+ * bars on their package and see how old a list is: look-alike products often have different lists.
+ */
+function originLine(m: ProductMatch): string {
+  const barcode = `Barcode ${printedBarcode(m.barcode)}`;
+  if (!m.source || !m.sourceDate) return barcode;
+  const origin = listOrigin(m.source, m.sourceDate);
+  return `${barcode} · ${origin.charAt(0).toUpperCase()}${origin.slice(1)}`;
+}
+
+function ResultRow({
+  title,
+  detail,
+  origin,
+  photo,
+  noList = false,
+  busy,
+  onPress,
+}: {
+  title: string;
+  detail: string;
+  origin?: string;
+  /** The package's photo; a product without one shows an empty tile. Leave out for no tile. */
+  photo?: string | null;
+  noList?: boolean;
+  busy: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={busy}
+      accessibilityRole="button"
+      accessibilityState={{ busy }}
+      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+    >
+      {photo !== undefined && (
+        <ProductPhoto photo={photo} width={44} height={56} radius={radii.thumbnail} />
+      )}
+      <View style={styles.rowText}>
+        <AppText variant="itemTitle">{title}</AppText>
+        {detail !== '' && (
+          <AppText variant="caption" color={colors.textMuted}>
+            {detail}
+          </AppText>
+        )}
+        {origin !== undefined && (
+          <AppText variant="fine" color={colors.textMuted}>
+            {origin}
+          </AppText>
+        )}
+        {noList && <ToneChip label="No ingredient list yet" tone={verdictTones.incomplete} />}
+      </View>
+      {busy && <ActivityIndicator color={colors.textMuted} />}
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  content: {
+    gap: spacing.section,
+    paddingTop: spacing.md,
+    paddingHorizontal: spacing.gutter,
+    paddingBottom: 28,
+  },
+  field: {
+    gap: spacing.sm,
+  },
+  input: {
+    ...textStyles.input,
+    height: 48,
+    paddingHorizontal: spacing.card,
+    color: colors.text,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    borderRadius: radii.button,
+  },
+  spinner: {
+    marginTop: spacing.lg,
+  },
+  results: {
+    gap: spacing.md,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingVertical: spacing.lg,
+    paddingHorizontal: spacing.card,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radii.tile,
+  },
+  pressed: {
+    backgroundColor: colors.background,
+  },
+  rowText: {
+    flex: 1,
+    gap: 3,
+  },
+});
