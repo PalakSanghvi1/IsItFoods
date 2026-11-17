@@ -21,6 +21,7 @@
 // again updates what changed and removes products that no longer qualify, such as ones USDA has
 // since added. Photos come from products sold in the US with a valid barcode, and only for
 // barcodes in products or off_products. It writes to the same database as `npm run usda:import`.
+import { Buffer } from 'node:buffer';
 import { createReadStream } from 'node:fs';
 import process from 'node:process';
 import { createInterface } from 'node:readline';
@@ -95,13 +96,13 @@ try {
     if (read % 1_000_000 === 0) console.log(`Read ${read.toLocaleString()} products...`);
     const fields = line.split('\t');
     const field = (name: string) => fields[column!.get(name) ?? -1]?.trim() ?? '';
-    // A product's photo, from its most recently edited listing that has one.
-    const photo = toPhoto(field);
-    const earlier = photo && photos.get(photo.barcode);
-    if (photo && !(earlier && earlier.lastModified > photo.lastModified)) {
-      photos.set(photo.barcode, photo);
-    }
     const product = toProduct(field);
+    // The photo of a product we have, from its most recently edited listing that has one.
+    const photo = toPhoto(field);
+    if (photo && (product || known.has(photo.barcode))) {
+      const earlier = photos.get(photo.barcode);
+      if (!(earlier && earlier.lastModified > photo.lastModified)) photos.set(photo.barcode, photo);
+    }
     if (!product) continue;
     const seen = products.get(product.barcode);
     if (seen) {
@@ -123,10 +124,6 @@ try {
   console.log(
     `${products.size.toLocaleString()} products to keep (${duplicates.toLocaleString()} repeat listings merged).`,
   );
-  // Photos only for products we have.
-  for (const barcode of photos.keys()) {
-    if (!known.has(barcode) && !products.has(barcode)) photos.delete(barcode);
-  }
   console.log(`${photos.size.toLocaleString()} products we have with a photo.`);
 
   // --- Writing ---
@@ -180,7 +177,9 @@ try {
     const seconds = Number(field('last_modified_t'));
     if (!where || !barcode || !(seconds > 0)) return undefined;
     if (!field('countries_tags').split(',').includes('en:united-states')) return undefined;
-    return { barcode, path: where, lastModified: new Date(seconds * 1000).toISOString() };
+    // A copy: a piece of the line would keep the whole line, ingredients and all, in memory.
+    const copied = Buffer.from(where).toString();
+    return { barcode, path: copied, lastModified: new Date(seconds * 1000).toISOString() };
   }
 
   function toProduct(field: (name: string) => string): OffProduct | undefined {
