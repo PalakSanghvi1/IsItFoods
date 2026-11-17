@@ -84,10 +84,34 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 
 /** "Ingredients from USDA data, May 2025". */
 export function sourceLine(ingredients: LookupIngredients): string {
-  const [year, month] = ingredients.sourceDate.split('-');
+  return `Ingredients from ${listOrigin(ingredients.source, ingredients.sourceDate)}`;
+}
+
+/** Where a list came from and when, short: "USDA data, May 2025", "Open Food Facts, Jun 2026". */
+export function listOrigin(source: IngredientSource, sourceDate: string): string {
+  const [year, month] = sourceDate.split('-');
   const monthName = MONTHS[Number(month) - 1];
   const when = monthName && year ? `, ${monthName} ${year}` : '';
-  return `Ingredients from ${SOURCE_NAMES[ingredients.source] ?? ingredients.source}${when}`;
+  return `${SOURCE_NAMES[source] ?? source}${when}`;
+}
+
+/**
+ * A stored 14-digit barcode as it's printed under the bars, so the shopper can match it against
+ * the package: a UPC-A as "0 44000 08377 9", an EAN-13 as "5 330503 434565". A UPC-E is stored
+ * as its UPC-A, so a small package's 8-digit code shows in its longer form.
+ */
+export function printedBarcode(barcode: string): string {
+  const digits = barcode.replace(/\D/g, '');
+  if (digits.length !== 14) return digits;
+  if (digits.startsWith('00')) {
+    const upc = digits.slice(2);
+    return `${upc[0]} ${upc.slice(1, 6)} ${upc.slice(6, 11)} ${upc[11]}`;
+  }
+  if (digits.startsWith('0')) {
+    const ean = digits.slice(1);
+    return `${ean[0]} ${ean.slice(1, 7)} ${ean.slice(7)}`;
+  }
+  return digits;
 }
 
 /** Why the label is worth checking, in a line under the source: "From a database, not a label photo". */

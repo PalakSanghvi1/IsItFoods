@@ -175,6 +175,8 @@ interface SearchResult {
   name: string;
   brand: string | null;
   has_ingredients: boolean;
+  source: string | null;
+  source_date: string | null;
 }
 async function searchByName(
   text: string,
@@ -191,14 +193,17 @@ async function searchByName(
 const byName = await searchByName(first.description.toLowerCase());
 check(
   byName.status === 200 &&
-    byName.body.some((r) => r.barcode === normalizeBarcode(first.gtinUpc) && r.has_ingredients),
-  `searching "${first.description.toLowerCase()}" finds it`,
+    byName.body.some(
+      (r) =>
+        r.barcode === normalizeBarcode(first.gtinUpc) && r.has_ingredients && r.source === 'usda',
+    ),
+  `searching "${first.description.toLowerCase()}" finds it, with where its list came from`,
   byName,
 );
 
 const whileTyping = await searchByName('lithuanian rye bre');
 check(
-  whileTyping.body.some((r) => r.name === 'Lithuanian Rye Bread'),
+  whileTyping.body.some((r) => r.name === 'Lithuanian Rye Bread' && r.source === 'open_food_facts'),
   'a half-typed name finds an Open Food Facts product',
   whileTyping,
 );

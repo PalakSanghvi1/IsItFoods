@@ -4,7 +4,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(13);
+select plan(17);
 
 -- A shopper and a few products, set up as the database owner.
 
@@ -22,7 +22,8 @@ insert into public.products (id, barcode, name, brand_name, brand_owner) values
 
 insert into public.ingredient_snapshots (product_id, source, source_date, raw_text, fingerprint) values
   ('10000000-0000-0000-0000-000000000001', 'usda', current_date, 'Wheat flour, cheese, salt', 'f1'),
-  ('10000000-0000-0000-0000-000000000002', 'usda', current_date, 'Wheat flour, oil, salt', 'f2'),
+  ('10000000-0000-0000-0000-000000000002', 'usda', current_date - interval '1 year', 'Wheat flour, oil, salt', 'f2'),
+  ('10000000-0000-0000-0000-000000000002', 'label_photo', current_date, 'Wheat flour, oil, salt, yeast', 'f5'),
   ('10000000-0000-0000-0000-000000000004', 'usda', current_date, 'Wheat flour, cheese, honey', 'f4');
 
 insert into public.off_products (barcode, code, name, brands, ingredients_text, fingerprint, last_modified)
@@ -60,6 +61,16 @@ select is((select has_ingredients from public.search_products('sharp cheddar')),
 select is((select brand from public.search_products('wheat crackers') where barcode = '00012345678912'),
   'Other Foods Co',
   'the brand falls back to the brand owner');
+
+select is((select source || ' ' || source_date from public.search_products('cheddar crackers')
+  where barcode = '00012345678905'), 'usda ' || current_date,
+  'a result says where its ingredient list came from, and when');
+select is((select source from public.search_products('cheddar crackers') where barcode = '00098765432109'),
+  'open_food_facts', 'including Open Food Facts');
+select is((select source from public.search_products('wheat crackers') where barcode = '00012345678912'),
+  'label_photo', 'the newest list counts, so a label photo beats older USDA data');
+select is((select source from public.search_products('sharp cheddar')), null::text,
+  'a product without an ingredient list has no source');
 
 select is((select count(*)::integer from public.search_products('cheddar', 1)), 1,
   'the number of results can be limited');

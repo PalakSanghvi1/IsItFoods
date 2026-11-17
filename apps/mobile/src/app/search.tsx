@@ -15,7 +15,7 @@ import { AppText } from '../components/AppText';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { ToneChip } from '../components/ToneChip';
 import { lookupErrorMessage } from '../scan/messages';
-import { displayName } from '../scan/product';
+import { displayName, listOrigin, printedBarcode } from '../scan/product';
 import { MIN_SEARCH_LENGTH, searchProducts, typedBarcode, type ProductMatch } from '../scan/search';
 import { useScans } from '../scan/ScansProvider';
 import { colors, radii, spacing, textStyles, verdictTones } from '../theme/tokens';
@@ -138,6 +138,7 @@ export default function SearchScreen() {
                 key={m.barcode}
                 title={displayName(m.name)}
                 detail={[m.brand && displayName(m.brand), m.size].filter(Boolean).join(' · ')}
+                origin={originLine(m)}
                 noList={!m.hasIngredients}
                 busy={opening === m.barcode}
                 onPress={() => void open(m.barcode)}
@@ -150,15 +151,28 @@ export default function SearchScreen() {
   );
 }
 
+/**
+ * The barcode number and where the list came from, so the shopper can match the numbers under the
+ * bars on their package and see how old a list is: look-alike products often have different lists.
+ */
+function originLine(m: ProductMatch): string {
+  const barcode = `Barcode ${printedBarcode(m.barcode)}`;
+  if (!m.source || !m.sourceDate) return barcode;
+  const origin = listOrigin(m.source, m.sourceDate);
+  return `${barcode} · ${origin.charAt(0).toUpperCase()}${origin.slice(1)}`;
+}
+
 function ResultRow({
   title,
   detail,
+  origin,
   noList = false,
   busy,
   onPress,
 }: {
   title: string;
   detail: string;
+  origin?: string;
   noList?: boolean;
   busy: boolean;
   onPress: () => void;
@@ -176,6 +190,11 @@ function ResultRow({
         {detail !== '' && (
           <AppText variant="caption" color={colors.textMuted}>
             {detail}
+          </AppText>
+        )}
+        {origin !== undefined && (
+          <AppText variant="fine" color={colors.textMuted}>
+            {origin}
           </AppText>
         )}
         {noList && <ToneChip label="No ingredient list yet" tone={verdictTones.incomplete} />}

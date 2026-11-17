@@ -23,7 +23,7 @@ import {
   whyItems,
 } from '../../../result/explain';
 import type { ProductLookup } from '../../../scan/lookup';
-import { displayName, judgeProduct } from '../../../scan/product';
+import { displayName, judgeProduct, printedBarcode } from '../../../scan/product';
 import { useScans } from '../../../scan/ScansProvider';
 import { colors, radii, spacing } from '../../../theme/tokens';
 
@@ -50,8 +50,8 @@ export default function ResultScreen() {
           <Card style={styles.gap}>
             <AppText variant="cardTitle">We don’t have this product yet</AppText>
             <AppText variant="bodySmall" color={colors.textBody}>
-              Barcode {lookup.barcode.replace(/^0+(?=\d{12})/, '')} isn’t in our data, so there are
-              no ingredients to check.
+              Barcode {printedBarcode(lookup.barcode)} isn’t in our data, so there are no
+              ingredients to check.
             </AppText>
           </Card>
         )}

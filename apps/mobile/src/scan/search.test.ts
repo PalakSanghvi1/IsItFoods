@@ -10,6 +10,8 @@ const ROWS = [
     brand: '[BRAND]',
     size: null,
     has_ingredients: true,
+    source: 'usda',
+    source_date: '2023-09-18',
   },
   {
     barcode: '00098765432109',
@@ -17,6 +19,8 @@ const ROWS = [
     brand: '',
     size: '7 oz',
     has_ingredients: false,
+    source: null,
+    source_date: null,
   },
 ];
 
@@ -38,6 +42,8 @@ describe('searchProducts', () => {
         brand: '[BRAND]',
         size: null,
         hasIngredients: true,
+        source: 'usda',
+        sourceDate: '2023-09-18',
       },
       {
         barcode: '00098765432109',
@@ -45,6 +51,8 @@ describe('searchProducts', () => {
         brand: null,
         size: '7 oz',
         hasIngredients: false,
+        source: null,
+        sourceDate: null,
       },
     ]);
   });

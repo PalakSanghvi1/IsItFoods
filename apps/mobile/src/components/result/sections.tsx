@@ -8,7 +8,7 @@ import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import type { EmailDraft, Mark, Segment, SettleStep, WhyItem } from '../../result/explain';
 import { itemReason } from '../../result/explain';
 import type { ProductLookup } from '../../scan/lookup';
-import { checkLabelNote, displayName, sourceLine } from '../../scan/product';
+import { checkLabelNote, displayName, printedBarcode, sourceLine } from '../../scan/product';
 import {
   colors,
   fonts,
@@ -56,6 +56,9 @@ export function ProductCard({ lookup }: { lookup: ProductLookup }) {
             {details.join(' · ')}
           </AppText>
         )}
+        <AppText variant="caption" color={colors.textMuted}>
+          Barcode {printedBarcode(lookup.barcode)}
+        </AppText>
       </View>
       {ingredients && (
         <View style={styles.source}>

@@ -64,6 +64,8 @@ The app then runs the list through the engine on the phone. The rules that can s
 - **Indexes.** GIN indexes on the searched text: 10 MB for `products` and 3.5 MB for `off_products`.
 - **Speed.** Tried on the hosted data in a transaction that was rolled back, searches took 80 to 230 ms, including broad ones like "che" and "cheese".
 
+Each result also says where its newest ingredient list came from and when, and the app shows its barcode number as printed under the bars. Look-alikes are common: varieties and package sizes of one cookie have different barcodes and sometimes different recipes. Testing it, the owner opened "Chips Ahoy! Chewy" and got a gluten-free recipe, because that Open Food Facts entry is a different product from the package in hand. The barcode number lets the shopper match the package, and the source and date show an old or crowd-sourced list.
+
 Tapping a result runs the same barcode lookup as a scan. Typing only the numbers under a barcode offers to look that barcode up directly.
 
 ### Where ingredients come from, in order

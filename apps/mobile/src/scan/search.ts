@@ -5,7 +5,7 @@
  */
 import { normalizeBarcode } from '@isitfoods/engine';
 
-import type { Rpc } from './lookup';
+import type { IngredientSource, Rpc } from './lookup';
 
 export interface ProductMatch {
   /** The 14-digit form the database stores. */
@@ -14,6 +14,9 @@ export interface ProductMatch {
   brand: string | null;
   size: string | null;
   hasIngredients: boolean;
+  /** Where its newest ingredient list came from, and when (YYYY-MM-DD). Null without a list. */
+  source: IngredientSource | null;
+  sourceDate: string | null;
 }
 
 /** Searches start once this many letters are typed; fewer would match too much to be useful. */
@@ -38,6 +41,8 @@ export function readMatches(value: unknown): ProductMatch[] {
       brand: typeof row.brand === 'string' && row.brand.trim() !== '' ? row.brand : null,
       size: typeof row.size === 'string' && row.size.trim() !== '' ? row.size : null,
       hasIngredients: row.has_ingredients === true,
+      source: typeof row.source === 'string' ? (row.source as IngredientSource) : null,
+      sourceDate: typeof row.source_date === 'string' ? row.source_date : null,
     });
   }
   return matches;

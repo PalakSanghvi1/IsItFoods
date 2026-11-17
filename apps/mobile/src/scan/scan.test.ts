@@ -3,7 +3,14 @@ import { describe, expect, it } from 'vitest';
 
 import { defaultPreferences, setDietEnabled, setSetting } from '../diets/preferences';
 import { lookUpBarcode, readLookup, type ProductLookup } from './lookup';
-import { checkLabelNote, displayName, labelVerdicts, sourceLine } from './product';
+import {
+  checkLabelNote,
+  displayName,
+  labelVerdicts,
+  listOrigin,
+  printedBarcode,
+  sourceLine,
+} from './product';
 import { addScan, readRecentScans, RECENT_SCANS_KEPT, scanDateLabel, updateScan } from './recent';
 
 /** `lookup_product`'s answer for a USDA product, in the shape the database function returns. */
@@ -219,6 +226,17 @@ describe('product display', () => {
     expect(sourceLine(readLookup(offAnswer).ingredients!)).toBe(
       'Ingredients from Open Food Facts, Mar 2026',
     );
+  });
+
+  it('says where a list came from and when, in short', () => {
+    expect(listOrigin('open_food_facts', '2026-06-05')).toBe('Open Food Facts, Jun 2026');
+    expect(listOrigin('label_photo', '2026-11-17')).toBe('a label photo, Nov 2026');
+  });
+
+  it('prints a barcode the way it appears under the bars', () => {
+    expect(printedBarcode('00044000083779')).toBe('0 44000 08377 9');
+    expect(printedBarcode('05330503434565')).toBe('5 330503 434565');
+    expect(printedBarcode('10012345678902')).toBe('10012345678902');
   });
 
   it('says why the label is worth checking', () => {
