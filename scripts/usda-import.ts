@@ -1,5 +1,6 @@
 // Loads USDA FoodData Central's Branded Foods into the database: one product per barcode, with
-// its newest USDA ingredient list. Run it after each USDA release (April and October).
+// its name, brand and package size, and its newest USDA ingredient list. Run it after each USDA
+// release (April and October).
 //
 // Usage:
 //   npm run usda:import -- <FoodData_Central_branded_food_json_YYYY-MM-DD.zip>
@@ -14,15 +15,22 @@
 // valid check digit), and an 11-digit UPC that USDA listed without its check digit gets it back;
 // products without an ingredient list, or sold outside the US, are skipped; when USDA lists a
 // barcode more than once, the newest record wins. Lists aren't parsed here: the engine parses them
-// on demand, and storing the parsed form would roughly triple the space.
+// on demand, and storing the parsed form would roughly triple the space. Sizes are kept as the
+// package prints them, shortened to their first part ("19 oz/538 g" as "19 oz").
+//
+// The database has little room to spare, and every changed row is written again, so while it
+// writes it vacuums products every 20,000 changed rows, so the space is reused.
 import { closeSync, createReadStream, openSync, readFileSync, readSync } from 'node:fs';
 import process from 'node:process';
 import type { Readable } from 'node:stream';
 import { checkDigit, labelFingerprint, normalizeBarcode } from '@isitfoods/engine';
 import { databaseClient } from './database';
+import { packageSize } from './package-size';
 import yauzl from 'yauzl';
 
 const BATCH = 1000;
+/** How many changed products to write between vacuums. */
+const VACUUM_EVERY = 20_000;
 
 /** The fields we use from a USDA Branded Foods record. The API's sample uses `publishedDate`. */
 interface UsdaFood {
@@ -31,6 +39,7 @@ interface UsdaFood {
   description?: string;
   brandOwner?: string;
   brandName?: string;
+  packageWeight?: string;
   ingredients?: string;
   marketCountry?: string;
   modifiedDate?: string;
@@ -45,6 +54,7 @@ interface Product {
   name: string | null;
   brandName: string | null;
   brandOwner: string | null;
+  size: string | null;
   ingredients: string;
   date: string;
 }
@@ -86,7 +96,8 @@ console.log(
     `${skipped.noDate.toLocaleString()} without a date.`,
 );
 console.log(
-  `${products.size.toLocaleString()} products (${duplicates.toLocaleString()} repeat listings merged).`,
+  `${products.size.toLocaleString()} products (${duplicates.toLocaleString()} repeat listings merged), ` +
+    `${[...products.values()].filter((p) => p.size).length.toLocaleString()} with a size.`,
 );
 
 // --- Writing ---
@@ -96,18 +107,26 @@ const client = databaseClient();
 await client.connect();
 let productsWritten = 0;
 let listsWritten = 0;
+let sinceVacuum = 0;
 const all = [...products.values()];
 try {
   for (let i = 0; i < all.length; i += BATCH) {
     const batch = all.slice(i, i + BATCH);
-    productsWritten += await writeProducts(batch);
+    const written = await writeProducts(batch);
+    productsWritten += written;
+    sinceVacuum += written;
     listsWritten += await writeLists(batch);
+    if (sinceVacuum >= VACUUM_EVERY) {
+      await client.query('vacuum public.products');
+      sinceVacuum = 0;
+    }
     if ((i / BATCH) % 25 === 24) {
       console.log(
         `Wrote ${(i + batch.length).toLocaleString()} of ${all.length.toLocaleString()}...`,
       );
     }
   }
+  if (sinceVacuum > 0) await client.query('vacuum public.products');
 } finally {
   await client.end();
 }
@@ -225,6 +244,7 @@ function product(barcode: string, ingredients: string, date: string, food: UsdaF
     name: food.description?.trim() || null,
     brandName: food.brandName?.trim() || null,
     brandOwner: food.brandOwner?.trim() || null,
+    size: packageSize(food.packageWeight),
     ingredients,
     date,
   };
@@ -248,20 +268,22 @@ function isoDate(raw: string | undefined): string | undefined {
   return undefined;
 }
 
-/** Adds new products, and updates names and brands that changed. Returns how many it wrote. */
+/** Adds new products, and updates names, brands and sizes that changed. Returns how many it wrote. */
 async function writeProducts(batch: Product[]): Promise<number> {
   const result = await client.query(
-    `insert into public.products (barcode, name, brand_name, brand_owner)
-     select * from unnest($1::text[], $2::text[], $3::text[], $4::text[])
+    `insert into public.products (barcode, name, brand_name, brand_owner, size)
+     select * from unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[])
      on conflict (barcode) do update
-       set name = excluded.name, brand_name = excluded.brand_name, brand_owner = excluded.brand_owner
-       where (products.name, products.brand_name, products.brand_owner)
-         is distinct from (excluded.name, excluded.brand_name, excluded.brand_owner)`,
+       set name = excluded.name, brand_name = excluded.brand_name, brand_owner = excluded.brand_owner,
+           size = excluded.size
+       where (products.name, products.brand_name, products.brand_owner, products.size)
+         is distinct from (excluded.name, excluded.brand_name, excluded.brand_owner, excluded.size)`,
     [
       batch.map((p) => p.barcode),
       batch.map((p) => p.name),
       batch.map((p) => p.brandName),
       batch.map((p) => p.brandOwner),
+      batch.map((p) => p.size),
     ],
   );
   return result.rowCount ?? 0;

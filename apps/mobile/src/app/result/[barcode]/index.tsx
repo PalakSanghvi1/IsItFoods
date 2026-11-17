@@ -24,7 +24,7 @@ import {
 } from '../../../result/explain';
 import type { ProductLookup } from '../../../scan/lookup';
 import { photoCredit, PHOTO_LICENSE_URL } from '../../../scan/photo';
-import { displayName, judgeProduct, printedBarcode } from '../../../scan/product';
+import { displayName, judgeProduct, printedBarcode, productName } from '../../../scan/product';
 import { useScans } from '../../../scan/ScansProvider';
 import { colors, radii, spacing } from '../../../theme/tokens';
 
@@ -120,7 +120,7 @@ function Verdicts({ lookup, text }: { lookup: ProductLookup; text: string }) {
   const head = headline(verdict, items, judgement.diet);
   const product = lookup.product!;
   const brand = product.brand ? displayName(product.brand) : 'the maker';
-  const draft = emailDraft(displayName(product.name), judgement.diet, items);
+  const draft = emailDraft(productName(product.name, product.brand), judgement.diet, items);
 
   return (
     <>

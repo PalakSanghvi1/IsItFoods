@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { readMatches, searchProducts, typedBarcode } from './search';
+import { fromOpenFoodFacts, readMatches, searchProducts, typedBarcode } from './search';
 
 /** `search_products`' rows, as the database function returns them. */
 const ROWS = [
@@ -13,6 +13,7 @@ const ROWS = [
     source: 'usda',
     source_date: '2023-09-18',
     photo: '001/234/567/8905/front_en.3',
+    claims: ['gluten_free'],
   },
   {
     barcode: '00098765432109',
@@ -23,6 +24,7 @@ const ROWS = [
     source: null,
     source_date: null,
     photo: null,
+    claims: null,
   },
 ];
 
@@ -47,6 +49,7 @@ describe('searchProducts', () => {
         source: 'usda',
         sourceDate: '2023-09-18',
         photo: '001/234/567/8905/front_en.3',
+        claims: ['gluten_free'],
       },
       {
         barcode: '00098765432109',
@@ -57,6 +60,7 @@ describe('searchProducts', () => {
         source: null,
         sourceDate: null,
         photo: null,
+        claims: [],
       },
     ]);
   });
@@ -78,6 +82,15 @@ describe('readMatches', () => {
 
   it('refuses something that isn’t a list', () => {
     expect(() => readMatches({ error: 'x' })).toThrow();
+  });
+});
+
+describe('fromOpenFoodFacts', () => {
+  it('knows which results show Open Food Facts data, for its credit', () => {
+    const [usdaWithClaims, noList] = readMatches(ROWS);
+    expect(fromOpenFoodFacts(usdaWithClaims!)).toBe(true);
+    expect(fromOpenFoodFacts(noList!)).toBe(false);
+    expect(fromOpenFoodFacts({ ...noList!, source: 'open_food_facts' })).toBe(true);
   });
 });
 

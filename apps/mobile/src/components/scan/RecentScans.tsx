@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { usePreferences } from '../../diets/PreferencesProvider';
-import { displayName, labelVerdicts } from '../../scan/product';
+import { displayName, labelVerdicts, productName } from '../../scan/product';
 import { scanDateLabel, type RecentScan } from '../../scan/recent';
 import { useScans } from '../../scan/ScansProvider';
 import { colors, radii, spacing, verdictTones } from '../../theme/tokens';
@@ -34,7 +34,7 @@ export function RecentScans() {
 function RecentScanCard({ scan, now }: { scan: RecentScan; now: Date }) {
   const { prefs } = usePreferences();
   const { product, ingredients, barcode } = scan.lookup;
-  const name = displayName(product?.name ?? barcode);
+  const name = product ? productName(product.name, product.brand) : barcode;
   const brand = product?.brand ? displayName(product.brand) : null;
   const when = scanDateLabel(scan.scannedAt, now);
   const results = ingredients ? labelVerdicts(ingredients.text, prefs, kb) : null;

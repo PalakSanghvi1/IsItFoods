@@ -13,13 +13,23 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { api } from '../api/client';
 import { AppText } from '../components/AppText';
+import { ClaimTags } from '../components/ClaimTags';
 import { ProductPhoto } from '../components/ProductPhoto';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { ToneChip } from '../components/ToneChip';
+import { claimLabels } from '../scan/claims';
 import { lookupErrorMessage } from '../scan/messages';
 import { photoCredit, PHOTO_LICENSE_URL } from '../scan/photo';
-import { displayName, listOrigin, printedBarcode } from '../scan/product';
-import { MIN_SEARCH_LENGTH, searchProducts, typedBarcode, type ProductMatch } from '../scan/search';
+import { displayName, listOrigin, printedBarcode, productName } from '../scan/product';
+import {
+  fromOpenFoodFacts,
+  MIN_SEARCH_LENGTH,
+  OPEN_DATABASE_LICENSE_URL,
+  OPEN_FOOD_FACTS_CREDIT,
+  searchProducts,
+  typedBarcode,
+  type ProductMatch,
+} from '../scan/search';
 import { useScans } from '../scan/ScansProvider';
 import { colors, radii, spacing, textStyles, verdictTones } from '../theme/tokens';
 
@@ -139,8 +149,9 @@ export default function SearchScreen() {
             {state.matches.map((m) => (
               <ResultRow
                 key={m.barcode}
-                title={displayName(m.name)}
+                title={productName(m.name, m.brand)}
                 detail={[m.brand && displayName(m.brand), m.size].filter(Boolean).join(' · ')}
+                tags={claimLabels(m.claims, m.name)}
                 origin={originLine(m)}
                 photo={m.photo}
                 noList={!m.hasIngredients}
@@ -148,6 +159,16 @@ export default function SearchScreen() {
                 onPress={() => void open(m.barcode)}
               />
             ))}
+            {state.matches.some(fromOpenFoodFacts) && (
+              <AppText
+                variant="fine"
+                color={colors.textMuted}
+                accessibilityRole="link"
+                onPress={() => void Linking.openURL(OPEN_DATABASE_LICENSE_URL)}
+              >
+                {OPEN_FOOD_FACTS_CREDIT}
+              </AppText>
+            )}
             {state.matches.some((m) => m.photo !== null) && (
               <AppText
                 variant="fine"
@@ -180,6 +201,7 @@ function ResultRow({
   title,
   detail,
   origin,
+  tags = [],
   photo,
   noList = false,
   busy,
@@ -188,6 +210,8 @@ function ResultRow({
   title: string;
   detail: string;
   origin?: string;
+  /** Claims from the package, such as "Gluten free". */
+  tags?: string[];
   /** The package's photo; a product without one shows an empty tile. Leave out for no tile. */
   photo?: string | null;
   noList?: boolean;
@@ -212,6 +236,7 @@ function ResultRow({
             {detail}
           </AppText>
         )}
+        <ClaimTags labels={tags} />
         {origin !== undefined && (
           <AppText variant="fine" color={colors.textMuted}>
             {origin}

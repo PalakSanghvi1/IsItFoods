@@ -4,7 +4,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(20);
+select plan(22);
 
 -- A shopper and a few products, set up as the database owner.
 
@@ -28,6 +28,9 @@ insert into public.ingredient_snapshots (product_id, source, source_date, raw_te
 
 insert into public.off_products (barcode, code, name, brands, ingredients_text, fingerprint, last_modified)
   values ('00098765432109', '098765432109', 'Cheddar Crackers', 'Store Brand', 'Flour, cheese', 'f3', now());
+
+update public.off_products set size = '7 oz' where barcode = '00098765432109';
+insert into public.product_claims (barcode, claims) values ('00012345678905', '{gluten_free}');
 
 insert into public.product_photos (barcode, path) values
   ('00012345678905', '001/234/567/8905/front_en.3'),
@@ -82,6 +85,11 @@ select is((select photo from public.search_products('cheddar crackers') where ba
   '009/876/543/2109/front_en.12', 'so does one from Open Food Facts');
 select is((select photo from public.search_products('sharp cheddar')), null::text,
   'a product without a photo has none');
+
+select is((select claims from public.search_products('cheddar crackers') where barcode = '00012345678905'),
+  '{gluten_free}'::text[], 'a result carries its claims');
+select is((select size from public.search_products('cheddar crackers') where barcode = '00098765432109'),
+  '7 oz', 'and an Open Food Facts result its size');
 
 select is((select count(*)::integer from public.search_products('cheddar', 1)), 1,
   'the number of results can be limited');

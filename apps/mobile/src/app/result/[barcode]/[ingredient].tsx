@@ -15,7 +15,7 @@ import { ScreenHeader } from '../../../components/ScreenHeader';
 import { ToneChip } from '../../../components/ToneChip';
 import { usePreferences } from '../../../diets/PreferencesProvider';
 import { entryInProduct } from '../../../result/explain';
-import { displayName, judgeProduct } from '../../../scan/product';
+import { judgeProduct, productName as nameOf } from '../../../scan/product';
 import { useScans } from '../../../scan/ScansProvider';
 import {
   colors,
@@ -58,7 +58,7 @@ export default function IngredientScreen() {
   const settled = judgements.some((j) =>
     allMatches(j.verdict.ingredients).some((m) => m.ingredientId === entry.id && m.rules?.length),
   );
-  const productName = displayName(lookup.product.name);
+  const productName = nameOf(lookup.product.name, lookup.product.brand);
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
