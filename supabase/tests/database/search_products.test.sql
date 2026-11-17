@@ -4,7 +4,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(17);
+select plan(20);
 
 -- A shopper and a few products, set up as the database owner.
 
@@ -28,6 +28,10 @@ insert into public.ingredient_snapshots (product_id, source, source_date, raw_te
 
 insert into public.off_products (barcode, code, name, brands, ingredients_text, fingerprint, last_modified)
   values ('00098765432109', '098765432109', 'Cheddar Crackers', 'Store Brand', 'Flour, cheese', 'f3', now());
+
+insert into public.product_photos (barcode, path) values
+  ('00012345678905', '001/234/567/8905/front_en.3'),
+  ('00098765432109', '009/876/543/2109/front_en.12');
 
 -- Without a session.
 
@@ -71,6 +75,13 @@ select is((select source from public.search_products('wheat crackers') where bar
   'label_photo', 'the newest list counts, so a label photo beats older USDA data');
 select is((select source from public.search_products('sharp cheddar')), null::text,
   'a product without an ingredient list has no source');
+
+select is((select photo from public.search_products('cheddar crackers') where barcode = '00012345678905'),
+  '001/234/567/8905/front_en.3', 'a result carries its package photo');
+select is((select photo from public.search_products('cheddar crackers') where barcode = '00098765432109'),
+  '009/876/543/2109/front_en.12', 'so does one from Open Food Facts');
+select is((select photo from public.search_products('sharp cheddar')), null::text,
+  'a product without a photo has none');
 
 select is((select count(*)::integer from public.search_products('cheddar', 1)), 1,
   'the number of results can be limited');

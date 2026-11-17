@@ -89,7 +89,7 @@ const count = await fetch(`${api}/rest/v1/products?select=barcode`, {
 const total = Number(count.headers.get('content-range')?.split('/')[1]);
 check(total === 4824, 'all 4,824 sample products with a valid barcode are there', total);
 
-// Open Food Facts, after `scripts/off-import.ts` has loaded data/off-sample.tsv: nine real rows,
+// Open Food Facts, after `scripts/off-import.ts` has loaded data/off-sample.tsv: ten real rows,
 // one or more per case. Contains data from Open Food Facts, available under the ODbL.
 async function inOpenFoodFacts(code: string): Promise<{ name: string }[]> {
   const res = await fetch(
@@ -129,6 +129,7 @@ interface Lookup {
   check_label: boolean;
   check_label_reasons: string[];
   attribution: { text: string; url: string } | null;
+  photo: string | null;
 }
 async function lookUpBarcode(scanned: string): Promise<{ status: number; body: Lookup }> {
   const res = await fetch(`${api}/rest/v1/rpc/lookup_product`, {
@@ -162,6 +163,29 @@ check(
   offLookup,
 );
 
+// Photos, from the sample's image_small_url column: only for products we have.
+const usdaPhoto = await lookUpBarcode('7411000507780');
+check(
+  usdaPhoto.body.ingredients?.source === 'usda' &&
+    usdaPhoto.body.photo === '741/100/050/7780/front_en.6',
+  'a USDA product gets its package photo from Open Food Facts',
+  usdaPhoto,
+);
+const offPhoto = await lookUpBarcode('0000159487776');
+check(
+  offPhoto.body.photo === '000/015/948/7776/front_en.3',
+  'so does an Open Food Facts product',
+  offPhoto,
+);
+check(offLookup.body.photo === null, 'a product without a photo has none', offLookup);
+const photoRows = await fetch(`${api}/rest/v1/product_photos?select=barcode`, { headers });
+const photoCount = ((await photoRows.json()) as unknown[]).length;
+check(
+  photoCount === 2,
+  "photos of products we don't have, such as ones not sold in the US, aren't kept",
+  photoCount,
+);
+
 const unknown = await lookUpBarcode('036000291452');
 check(
   !unknown.body.found && unknown.body.check_label_reasons[0] === 'missing',
@@ -177,6 +201,7 @@ interface SearchResult {
   has_ingredients: boolean;
   source: string | null;
   source_date: string | null;
+  photo: string | null;
 }
 async function searchByName(
   text: string,
@@ -206,6 +231,15 @@ check(
   whileTyping.body.some((r) => r.name === 'Lithuanian Rye Bread' && r.source === 'open_food_facts'),
   'a half-typed name finds an Open Food Facts product',
   whileTyping,
+);
+
+const withPhoto = await searchByName('refried red silk');
+check(
+  withPhoto.body.some(
+    (r) => r.barcode === '07411000507780' && r.photo === '741/100/050/7780/front_en.6',
+  ),
+  'a search result carries its package photo',
+  withPhoto,
 );
 
 const noMatch = await searchByName('zzqxv');

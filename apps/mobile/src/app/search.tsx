@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Linking,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -12,9 +13,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { api } from '../api/client';
 import { AppText } from '../components/AppText';
+import { ProductPhoto } from '../components/ProductPhoto';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { ToneChip } from '../components/ToneChip';
 import { lookupErrorMessage } from '../scan/messages';
+import { photoCredit, PHOTO_LICENSE_URL } from '../scan/photo';
 import { displayName, listOrigin, printedBarcode } from '../scan/product';
 import { MIN_SEARCH_LENGTH, searchProducts, typedBarcode, type ProductMatch } from '../scan/search';
 import { useScans } from '../scan/ScansProvider';
@@ -139,11 +142,22 @@ export default function SearchScreen() {
                 title={displayName(m.name)}
                 detail={[m.brand && displayName(m.brand), m.size].filter(Boolean).join(' · ')}
                 origin={originLine(m)}
+                photo={m.photo}
                 noList={!m.hasIngredients}
                 busy={opening === m.barcode}
                 onPress={() => void open(m.barcode)}
               />
             ))}
+            {state.matches.some((m) => m.photo !== null) && (
+              <AppText
+                variant="fine"
+                color={colors.textMuted}
+                accessibilityRole="link"
+                onPress={() => void Linking.openURL(PHOTO_LICENSE_URL)}
+              >
+                {photoCredit(state.matches.filter((m) => m.photo !== null).length)}
+              </AppText>
+            )}
           </View>
         )}
       </ScrollView>
@@ -166,6 +180,7 @@ function ResultRow({
   title,
   detail,
   origin,
+  photo,
   noList = false,
   busy,
   onPress,
@@ -173,6 +188,8 @@ function ResultRow({
   title: string;
   detail: string;
   origin?: string;
+  /** The package's photo; a product without one shows an empty tile. Leave out for no tile. */
+  photo?: string | null;
   noList?: boolean;
   busy: boolean;
   onPress: () => void;
@@ -185,6 +202,9 @@ function ResultRow({
       accessibilityState={{ busy }}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
+      {photo !== undefined && (
+        <ProductPhoto photo={photo} width={44} height={56} radius={radii.thumbnail} />
+      )}
       <View style={styles.rowText}>
         <AppText variant="itemTitle">{title}</AppText>
         {detail !== '' && (
@@ -237,7 +257,7 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.lg,
+    gap: spacing.md,
     paddingVertical: spacing.lg,
     paddingHorizontal: spacing.card,
     backgroundColor: colors.surface,

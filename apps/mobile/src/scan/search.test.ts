@@ -12,6 +12,7 @@ const ROWS = [
     has_ingredients: true,
     source: 'usda',
     source_date: '2023-09-18',
+    photo: '001/234/567/8905/front_en.3',
   },
   {
     barcode: '00098765432109',
@@ -21,6 +22,7 @@ const ROWS = [
     has_ingredients: false,
     source: null,
     source_date: null,
+    photo: null,
   },
 ];
 
@@ -44,6 +46,7 @@ describe('searchProducts', () => {
         hasIngredients: true,
         source: 'usda',
         sourceDate: '2023-09-18',
+        photo: '001/234/567/8905/front_en.3',
       },
       {
         barcode: '00098765432109',
@@ -53,6 +56,7 @@ describe('searchProducts', () => {
         hasIngredients: false,
         source: null,
         sourceDate: null,
+        photo: null,
       },
     ]);
   });

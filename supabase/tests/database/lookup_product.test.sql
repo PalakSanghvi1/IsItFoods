@@ -4,7 +4,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(16);
+select plan(21);
 
 -- A shopper, a few products, and one Open Food Facts product, set up as the database owner.
 
@@ -37,6 +37,18 @@ insert into public.ingredient_snapshots (product_id, source, source_date, raw_te
 insert into public.off_products (barcode, code, name, brands, ingredients_text, fingerprint, last_modified)
   values ('00098765432109', '098765432109', 'Store brand salsa', 'Store Brand', 'Tomatoes, onion, salt',
           'f5', now() - interval '1 year');
+
+-- Photos for the oldest USDA product and the Open Food Facts one, and a stray one for a barcode
+-- with no product.
+insert into public.product_photos (barcode, path) values
+  ('00012345678905', '001/234/567/8905/front_en.7'),
+  ('00098765432109', '009/876/543/2109/front_en.2'),
+  ('00000000000000', '000/000/000/0000/front_en.1');
+
+select throws_ok(
+  $$insert into public.product_photos (barcode, path)
+    values ('00012345678936', '../../example.com/front_en.1')$$,
+  '23514', null, 'a photo''s path can only point to a photo on Open Food Facts');
 
 -- Without a session.
 
@@ -79,6 +91,15 @@ select is(public.lookup_product('00098765432109') -> 'attribution' ->> 'url',
   'with the credit and link its license requires');
 select is(public.lookup_product('00012345678905') -> 'attribution', 'null'::jsonb,
   'other results carry no Open Food Facts credit');
+
+select is(public.lookup_product('00012345678905') ->> 'photo', '001/234/567/8905/front_en.7',
+  'a product carries its photo');
+select is(public.lookup_product('00098765432109') ->> 'photo', '009/876/543/2109/front_en.2',
+  'so does one from Open Food Facts');
+select is(public.lookup_product('00012345678929') -> 'photo', 'null'::jsonb,
+  'a product without a photo has none');
+select is(public.lookup_product('00000000000000') -> 'photo', 'null'::jsonb,
+  'a photo alone isn''t a product');
 
 select is(public.lookup_product('00000000000000') -> 'found', 'false'::jsonb,
   'an unknown barcode isn''t found');

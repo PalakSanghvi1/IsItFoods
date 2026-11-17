@@ -143,6 +143,8 @@ export type TextVariant = keyof typeof textStyles;
 
 export const radii = {
   highlight: 4,
+  /** A product's photo in a list. */
+  thumbnail: 8,
   control: 10,
   button: 12,
   tile: 14,

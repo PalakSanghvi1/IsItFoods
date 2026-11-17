@@ -23,6 +23,7 @@ import {
   whyItems,
 } from '../../../result/explain';
 import type { ProductLookup } from '../../../scan/lookup';
+import { photoCredit, PHOTO_LICENSE_URL } from '../../../scan/photo';
 import { displayName, judgeProduct, printedBarcode } from '../../../scan/product';
 import { useScans } from '../../../scan/ScansProvider';
 import { colors, radii, spacing } from '../../../theme/tokens';
@@ -85,6 +86,16 @@ function Found({ lookup }: { lookup: ProductLookup }) {
           >
             See it on Open Food Facts
           </AppText>
+        </AppText>
+      )}
+      {lookup.photo !== null && (
+        <AppText
+          variant="fine"
+          color={colors.textMuted}
+          accessibilityRole="link"
+          onPress={() => void Linking.openURL(PHOTO_LICENSE_URL)}
+        >
+          {photoCredit(1)}
         </AppText>
       )}
       <AppText variant="fine" color={colors.textMuted}>

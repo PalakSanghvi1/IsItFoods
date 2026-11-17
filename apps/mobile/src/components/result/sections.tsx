@@ -22,6 +22,7 @@ import {
 import { AppText } from '../AppText';
 import { Card } from '../controls';
 import { Icon, type IconName } from '../Icon';
+import { ProductPhoto } from '../ProductPhoto';
 import { ToneChip } from '../ToneChip';
 
 const VERDICT_ICONS: Record<Verdict, IconName> = {
@@ -49,16 +50,25 @@ export function ProductCard({ lookup }: { lookup: ProductLookup }) {
 
   return (
     <Card style={styles.productCard}>
-      <View style={styles.titleBlock}>
-        <AppText variant="productName">{displayName(product.name)}</AppText>
-        {details.length > 0 && (
-          <AppText variant="bodySmall" color={colors.textMuted}>
-            {details.join(' · ')}
+      <View style={styles.productRow}>
+        <ProductPhoto
+          photo={lookup.photo}
+          width={64}
+          height={80}
+          radius={radii.control}
+          hideEmpty
+        />
+        <View style={styles.titleBlock}>
+          <AppText variant="productName">{displayName(product.name)}</AppText>
+          {details.length > 0 && (
+            <AppText variant="bodySmall" color={colors.textMuted}>
+              {details.join(' · ')}
+            </AppText>
+          )}
+          <AppText variant="caption" color={colors.textMuted}>
+            Barcode {printedBarcode(lookup.barcode)}
           </AppText>
-        )}
-        <AppText variant="caption" color={colors.textMuted}>
-          Barcode {printedBarcode(lookup.barcode)}
-        </AppText>
+        </View>
       </View>
       {ingredients && (
         <View style={styles.source}>
@@ -320,7 +330,13 @@ const styles = StyleSheet.create({
     gap: spacing.lg,
     padding: spacing.card,
   },
+  productRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.lg,
+  },
   titleBlock: {
+    flex: 1,
     gap: 3,
   },
   source: {

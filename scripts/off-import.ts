@@ -1,21 +1,26 @@
 // Loads US products from Open Food Facts that USDA lacks into off_products: the barcode, name,
-// brands and ingredient list. Run it after the USDA import, from the nightly CSV export.
+// brands and ingredient list. It also loads the front-of-package photo of every product we have,
+// from USDA or Open Food Facts, into product_photos. Run it after the USDA import, from the
+// nightly CSV export.
 //
 // Usage:
 //   npm run off:import -- <en.openfoodfacts.org.products.csv.gz>
-//   npm run off:import -- data/off-sample.tsv            (nine real rows, for testing)
+//   npm run off:import -- data/off-sample.tsv            (ten real rows, for testing)
 //   npm run off:import -- <file> --dry-run               (read and count, without writing)
 //
 // Download the export from https://static.openfoodfacts.org/data/en.openfoodfacts.org.products.csv.gz
 // with a User-Agent that names the app, as Open Food Facts asks. Its data is under the Open
-// Database License, so it stays in its own table and the app credits it wherever it appears.
+// Database License, so it stays in its own table and the app credits it wherever it appears. Its
+// photos are under CC BY-SA 3.0: product_photos keeps only where each is on
+// images.openfoodfacts.org, and the app credits Open Food Facts beside them.
 //
 // What it keeps: products sold in the US, with an ingredient list and a valid barcode (stored as
 // normalizeBarcode() gives it), that aren't already in products, and whose list the engine can
 // mostly read (at least half the ingredients recognized), which leaves out lists in other
 // languages. When a barcode appears twice, the most recently edited product wins. Running it
 // again updates what changed and removes products that no longer qualify, such as ones USDA has
-// since added. It writes to the same database as `npm run usda:import`.
+// since added. Photos come from products sold in the US with a valid barcode, and only for
+// barcodes in products or off_products. It writes to the same database as `npm run usda:import`.
 import { createReadStream } from 'node:fs';
 import process from 'node:process';
 import { createInterface } from 'node:readline';
@@ -30,6 +35,9 @@ import {
 import { databaseClient } from './database';
 
 const BATCH = 1000;
+/** A front photo's link in the export: the part kept is where it is, without the size. */
+const PHOTO_LINK =
+  /^https:\/\/images\.openfoodfacts\.org\/images\/products\/([0-9]+(?:\/[0-9]+)*\/front_[a-z]{2}\.[0-9]+)\.200\.jpg$/;
 /** The share of a list's ingredients the engine must recognize. */
 const READABLE = 0.5;
 
@@ -39,6 +47,11 @@ interface OffProduct {
   name: string | null;
   brands: string | null;
   ingredients: string;
+  lastModified: string;
+}
+
+interface Photo {
+  path: string;
   lastModified: string;
 }
 
@@ -65,6 +78,7 @@ try {
   let read = 0;
   let duplicates = 0;
   const products = new Map<string, OffProduct>();
+  const photos = new Map<string, Photo>();
 
   const input = createReadStream(path);
   const lines = createInterface({
@@ -81,6 +95,12 @@ try {
     if (read % 1_000_000 === 0) console.log(`Read ${read.toLocaleString()} products...`);
     const fields = line.split('\t');
     const field = (name: string) => fields[column!.get(name) ?? -1]?.trim() ?? '';
+    // A product's photo, from its most recently edited listing that has one.
+    const photo = toPhoto(field);
+    const earlier = photo && photos.get(photo.barcode);
+    if (photo && !(earlier && earlier.lastModified > photo.lastModified)) {
+      photos.set(photo.barcode, photo);
+    }
     const product = toProduct(field);
     if (!product) continue;
     const seen = products.get(product.barcode);
@@ -103,6 +123,11 @@ try {
   console.log(
     `${products.size.toLocaleString()} products to keep (${duplicates.toLocaleString()} repeat listings merged).`,
   );
+  // Photos only for products we have.
+  for (const barcode of photos.keys()) {
+    if (!known.has(barcode) && !products.has(barcode)) photos.delete(barcode);
+  }
+  console.log(`${photos.size.toLocaleString()} products we have with a photo.`);
 
   // --- Writing ---
 
@@ -126,6 +151,36 @@ try {
         `${(removed.rowCount ?? 0).toLocaleString()} removed, ` +
         `${(all.length - written).toLocaleString()} unchanged.`,
     );
+
+    const allPhotos = [...photos.entries()];
+    await client.query('create temporary table seen_photos (barcode text primary key)');
+    let photosWritten = 0;
+    for (let i = 0; i < allPhotos.length; i += BATCH) {
+      const batch = allPhotos.slice(i, i + BATCH);
+      photosWritten += await writePhotos(batch);
+      await client.query('insert into seen_photos select unnest($1::text[])', [
+        batch.map(([barcode]) => barcode),
+      ]);
+    }
+    // Photos of products we no longer have, or that Open Food Facts no longer has.
+    const photosRemoved = await client.query(
+      'delete from public.product_photos p where not exists (select 1 from seen_photos s where s.barcode = p.barcode)',
+    );
+    console.log(
+      `Photos: ${photosWritten.toLocaleString()} added or changed, ` +
+        `${(photosRemoved.rowCount ?? 0).toLocaleString()} removed, ` +
+        `${(allPhotos.length - photosWritten).toLocaleString()} unchanged.`,
+    );
+  }
+
+  /** The product's front photo, if it's sold in the US and has a valid barcode and a photo. */
+  function toPhoto(field: (name: string) => string): (Photo & { barcode: string }) | undefined {
+    const where = PHOTO_LINK.exec(field('image_small_url'))?.[1];
+    const barcode = normalizeBarcode(field('code'));
+    const seconds = Number(field('last_modified_t'));
+    if (!where || !barcode || !(seconds > 0)) return undefined;
+    if (!field('countries_tags').split(',').includes('en:united-states')) return undefined;
+    return { barcode, path: where, lastModified: new Date(seconds * 1000).toISOString() };
   }
 
   function toProduct(field: (name: string) => string): OffProduct | undefined {
@@ -167,6 +222,18 @@ function readableShare(text: string): number {
   return statuses.length === 0
     ? 0
     : statuses.filter((s) => s === 'matched').length / statuses.length;
+}
+
+/** Adds new photos, and updates ones Open Food Facts changed. Returns how many it wrote. */
+async function writePhotos(batch: [string, Photo][]): Promise<number> {
+  const result = await client.query(
+    `insert into public.product_photos (barcode, path)
+     select * from unnest($1::text[], $2::text[])
+     on conflict (barcode) do update set path = excluded.path
+       where product_photos.path is distinct from excluded.path`,
+    [batch.map(([barcode]) => barcode), batch.map(([, photo]) => photo.path)],
+  );
+  return result.rowCount ?? 0;
 }
 
 /** Adds new products, and updates ones Open Food Facts changed. Returns how many it wrote. */
