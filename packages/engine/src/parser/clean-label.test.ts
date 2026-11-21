@@ -59,6 +59,25 @@ describe('cleanLabelText', () => {
     ).toBe(false);
   });
 
+  it('gives up when ingredients carry on after company text, or only package text is left', () => {
+    expect(
+      cleanLabelText('Water, salt, © [Brand] Foods 2024 sugar, gelatin, onion powder, garlic.')
+        .usable,
+    ).toBe(false);
+    expect(cleanLabelText('Keep in a cool dry place. Distributed by [Brand] Foods.').usable).toBe(
+      false,
+    );
+  });
+
+  it('reads a misencoded "©" inside a word as part of the word', () => {
+    const misencoded = 'Diced tomatoes, JalapÃ©no peppers, dried onion, dried garlic, salt.';
+    expect(cleanLabelText(misencoded)).toEqual({
+      text: misencoded,
+      changed: false,
+      usable: true,
+    });
+  });
+
   it('gives up on a supplement, whose facts panel holds its main ingredients', () => {
     expect(
       cleanLabelText(
