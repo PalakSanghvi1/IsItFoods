@@ -226,6 +226,8 @@ The core of the app. It's pure TypeScript with no network or storage access, so 
 - [ ] **4.6 Label photo flow** (Claude)
   - Ingredient mode on the Scan screen with live framing guidance, then capture, upload and result.
   - A clearly marked rough answer when there's no signal.
+  - Besides a photo: type or paste a list, or try a sample, so a list can be checked without a product in hand.
+  - Show the list it read, for the shopper to fix before it's checked.
   - *Done when:* photographing an unknown product gives a verdict.
 - [x] **4.7 Name search** (Claude)
   - Search our data by name, as the fallback when there's no barcode.
@@ -234,6 +236,28 @@ The core of the app. It's pure TypeScript with no network or storage access, so 
 - [ ] **4.8 Errors, offline and disclaimer** (Claude)
   - No signal, unknown product, camera permission denied, and the "check the package if unsure" note.
   - *Done when:* each of these has a screen state.
+
+Steps 4.8b to 4.8e come from comparing the app with two similar apps on 2026-11-21. Both read a label photo and flag what it says; neither has a product database or our own checked facts.
+
+- [ ] **4.8b Verified facts in the app** (Claude)
+  - The app downloads the published ingredient database and the active rules (step 3.7), keeps them on the phone, and judges with them, so checked facts settle doubts and verdicts work offline.
+  - An ingredient settled by a rule says so on the result and the ingredient screen: checked by us, with the kind of evidence and its date.
+  - This is the app's side of our database of checked facts: step 5.1 fills it, and steps 5.2 to 5.5 grow it. Similar apps can only say what might be animal-based; this is where ours goes further.
+  - *Done when:* a rule entered on the hosted project turns a "Can't confirm" into a settled verdict on the phone.
+- [ ] **4.8c Clearer results** (Claude)
+  - Each diet's tab shows its verdict, so every diet reads at a glance.
+  - The headline counts what needs attention, such as "3 things to check".
+  - "May contain" warnings show as a note that they're about shared equipment and don't change the verdict. They never count (decided 2026-10-30), but the app doesn't show them yet, and strict eaters may still want to know.
+  - Fixed templates filled from the ingredient database's text, as for the rest of the result.
+  - *Done when:* a real result shows every diet's verdict, the count and its "may contain" note.
+- [ ] **4.8d Ingredient lookup** (Claude)
+  - Search any ingredient or spelling and see the ingredient database's text: what it is, what it can come from, what it usually is, how to settle it, and what each of the shopper's diets makes of it.
+  - Reuses the ingredient detail screen, and the ingredient search in My diets' "My overrides".
+  - *Done when:* searching "whey" or "mono and diglycerides" opens its entry.
+- [ ] **4.8e Common Indian label words** (Claude)
+  - Many shoppers buy Indian packs at Indian grocers, and those use words the database doesn't know yet: "palmolein" (palm oil) made an Indian snack Incomplete for every diet but Jain.
+  - Collect the common ones from real Indian labels (oils, spices, INS additive codes), add them as spellings or ingredients with tests, and publish.
+  - *Done when:* a typical Indian snack's label is fully recognized.
 - [ ] **4.9 Store test** (You)
   - Scan 50 products in a real store. Every wrong or odd result becomes an issue to fix.
   - *Done when:* you trust the verdicts.
