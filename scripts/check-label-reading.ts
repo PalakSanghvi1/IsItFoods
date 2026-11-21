@@ -1,18 +1,21 @@
 // Checks the label-reading function's own code against the real API of a local Supabase, with
 // Claude's answers stood in: a shopper's photo goes through the AI quota, the photo is stored in
-// the private bucket, the list becomes the product's newest one (and the barcode lookup returns
-// it), each read is logged, and a refused quota comes back as it is. It runs the function's
-// handler in Node rather than the deployed function, so it needs no Claude API key and spends
-// nothing. CI runs it after `npx supabase start`.
+// the private bucket, a trusted read is kept privately until it's confirmed, a confirmed list
+// becomes the product's newest one (and the barcode lookup returns it) only once a second shopper
+// confirms the same list from another photo, each read is logged, and a refused quota comes back
+// as it is. It runs the function's handler in Node rather than the deployed function, so it needs
+// no Claude API key and spends nothing. CI runs it after `npx supabase start`.
 //
 // Usage:
 //   npx supabase status -o env > supabase.env
 //   npx tsx --env-file=supabase.env scripts/check-label-reading.ts
 //
-// It changes the read_label limit with the local service role key, so never point it at the
-// hosted project.
+// It adds a product and changes the read_label limit with the local service role key, so never
+// point it at the hosted project.
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import process from 'node:process';
+import { labelFingerprint } from '../packages/engine/src/rules/fingerprint.ts';
 import {
   HAIKU,
   SONNET,
@@ -49,11 +52,18 @@ const labels = (
   }
 ).labels;
 const label = labels.find((l) => l.id === '05-dried-strawberries')!;
+// Another product's list, standing in for USDA data that differs from the label.
+const usdaText = labels.find((l) => l.id === '24-mandarin-oranges')!.text;
 const photo = readFileSync(`data/label-test/${label.photo}`);
+// A second shopper's photo of the same package: the same list, different bytes.
+const secondPhoto = Buffer.concat([photo, Buffer.from([0])]);
 const ocrText = `ORGANIC DRIED STRAWBERRIES NET WT 4 OZ ${label.text} Distributed by Example Foods Inc.`;
 // A UPC-A no product in the CI database has.
 const BARCODE = '036000291452';
 const STORED_BARCODE = '00036000291452';
+const FINGERPRINT = labelFingerprint(label.text);
+
+const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 
 const read = (overrides: Partial<LabelRead> = {}): LabelRead => ({
   found: true,
@@ -99,12 +109,7 @@ async function service(path: string, init: RequestInit = {}) {
   return { status: res.status, body: text ? (JSON.parse(text) as unknown) : null };
 }
 
-function send(token: string | undefined, fields: Record<string, string> = {}) {
-  const form = new FormData();
-  form.set('photo', new Blob([photo], { type: 'image/jpeg' }), label.photo);
-  form.set('ocr_text', ocrText);
-  form.set('barcode', BARCODE);
-  for (const [k, v] of Object.entries(fields)) form.set(k, v);
+function call(token: string | undefined, form: FormData) {
   return handleReadLabel(
     new Request(`${api}/functions/v1/read-label`, {
       method: 'POST',
@@ -115,30 +120,130 @@ function send(token: string | undefined, fields: Record<string, string> = {}) {
   );
 }
 
-const signIn = await fetch(`${api}/auth/v1/signup`, {
-  method: 'POST',
-  headers: { apikey: publicKey, 'Content-Type': 'application/json' },
-  body: '{}',
-});
-const token = ((await signIn.json()) as { access_token?: string }).access_token;
-check(signIn.status === 200 && typeof token === 'string', 'sign in anonymously', signIn.status);
-if (!token) process.exit(1);
+interface ReadAnswer {
+  outcome?: string;
+  model?: string;
+  fingerprint?: string | null;
+  fallback?: { doubts: string[] } | null;
+  read_id?: string | null;
+  can_save?: boolean;
+  save_error?: string;
+}
 
-// 1. Haiku says part is unreadable; Sonnet reads it all. Sonnet's list is stored.
+/** Sends a label photo to read, as the function's app does. */
+function send(token: string | undefined, bytes: Uint8Array = photo) {
+  const form = new FormData();
+  form.set(
+    'photo',
+    new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'image/jpeg' }),
+    label.photo,
+  );
+  form.set('ocr_text', ocrText);
+  form.set('barcode', BARCODE);
+  return call(token, form);
+}
+
+/** Confirms a read: "This matches the package". */
+async function confirm(token: string | undefined, readId: string) {
+  const form = new FormData();
+  form.set('confirm', readId);
+  const res = await call(token, form);
+  return { status: res.status, body: (await res.json()) as Record<string, unknown> };
+}
+
+async function signUp() {
+  const res = await fetch(`${api}/auth/v1/signup`, {
+    method: 'POST',
+    headers: { apikey: publicKey!, 'Content-Type': 'application/json' },
+    body: '{}',
+  });
+  const session = (await res.json()) as { access_token?: string; user?: { id?: string } };
+  const token = session.access_token;
+  const id = session.user?.id;
+  check(
+    res.status === 200 && typeof token === 'string' && typeof id === 'string',
+    'sign in anonymously',
+    res.status,
+  );
+  if (!token || !id) process.exit(1);
+  return { token, id };
+}
+
+async function lookup(token: string) {
+  const res = await fetch(`${api}/rest/v1/rpc/lookup_product`, {
+    method: 'POST',
+    headers: {
+      apikey: publicKey!,
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ barcode: STORED_BARCODE }),
+  });
+  return (await res.json()) as {
+    ingredients?: { source: string; text: string } | null;
+    check_label?: boolean;
+  };
+}
+
+interface LogRow {
+  outcome: string;
+  user_id: string;
+  attempts: { model: string }[];
+  raw_text: string | null;
+  fingerprint: string | null;
+  photo_path: string | null;
+  photo_sha256: string | null;
+  confirmed_at: string | null;
+  published_at: string | null;
+}
+async function logRow(id: string | null | undefined): Promise<LogRow | undefined> {
+  const res = await service(
+    `/rest/v1/label_reads?id=eq.${id}&select=outcome,user_id,attempts,raw_text,fingerprint,photo_path,photo_sha256,confirmed_at,published_at`,
+  );
+  return (res.body as LogRow[] | null)?.[0];
+}
+
+async function photoLists(productId: string | undefined) {
+  const res = await service(
+    `/rest/v1/ingredient_snapshots?select=id&product_id=eq.${productId}&source=eq.label_photo`,
+  );
+  return (res.body as unknown[] | null) ?? [];
+}
+
+const shopper = await signUp();
+
+// 0. The product, with a USDA list that differs from the label's, so one shopper's photo alone
+// can't replace it.
+const added = await service('/rest/v1/products?select=id', {
+  method: 'POST',
+  headers: { Prefer: 'return=representation' },
+  body: JSON.stringify({ barcode: STORED_BARCODE }),
+});
+const productId = (added.body as { id: string }[] | null)?.[0]?.id;
+check(added.status === 201 && typeof productId === 'string', 'add a product', added);
+const monthAgo = new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10);
+const usda = await service('/rest/v1/ingredient_snapshots', {
+  method: 'POST',
+  body: JSON.stringify({
+    product_id: productId,
+    source: 'usda',
+    source_date: monthAgo,
+    raw_text: usdaText,
+    fingerprint: labelFingerprint(usdaText),
+  }),
+});
+check(usda.status === 201, 'with a USDA list that differs from its label', usda);
+
+// 1. Haiku says part is unreadable; Sonnet reads it all. Sonnet's read is kept, privately.
 answers = {
   [HAIKU]: answer(HAIKU, read({ unreadable: ['A thumb covers the second line.'] })),
   [SONNET]: answer(SONNET, read()),
 };
-const first = await send(token);
-const out = (await first.json()) as {
-  outcome?: string;
-  model?: string;
-  fallback?: { doubts: string[] };
-  snapshot?: { snapshot_id: string; new_product: boolean };
-};
+const first = await send(shopper.token);
+const out = (await first.json()) as ReadAnswer;
 check(
-  first.status === 200 && out.outcome === 'stored' && out.model === SONNET,
-  'a photo Haiku was unsure of is read again by Sonnet and stored',
+  first.status === 200 && out.outcome === 'read' && out.model === SONNET,
+  'a photo Haiku was unsure of is read again by Sonnet',
   out,
 );
 check(
@@ -147,42 +252,40 @@ check(
   out.fallback,
 );
 check(
-  out.snapshot?.new_product === true,
-  'creating the product, which we didn’t have',
-  out.snapshot,
+  out.can_save === true &&
+    typeof out.read_id === 'string' &&
+    out.fingerprint === FINGERPRINT &&
+    !('snapshot' in out) &&
+    !('save_error' in out),
+  'the trusted read comes back with a read_id to confirm',
+  out,
 );
 
-const lookup = await fetch(`${api}/rest/v1/rpc/lookup_product`, {
-  method: 'POST',
-  headers: {
-    apikey: publicKey,
-    Authorization: `Bearer ${token}`,
-    'Content-Type': 'application/json',
-  },
-  body: JSON.stringify({ barcode: STORED_BARCODE }),
-});
-const found = (await lookup.json()) as {
-  ingredients?: { source: string; text: string };
-  check_label?: boolean;
-};
+const unconfirmed = await lookup(shopper.token);
 check(
-  found.ingredients?.source === 'label_photo' && found.ingredients.text === label.text,
-  'the barcode lookup now returns the label photo’s list',
-  found,
+  unconfirmed.ingredients?.source === 'usda' && unconfirmed.check_label === true,
+  'a read alone changes nothing: the barcode lookup still returns the USDA list',
+  unconfirmed,
 );
-check(found.check_label === false, 'without suggesting to check the label', found.check_label);
+const noPhotoLists = await photoLists(productId);
+check(noPhotoLists.length === 0, 'and no label photo list is stored', noPhotoLists);
 
-const snapshot = await service(
-  `/rest/v1/ingredient_snapshots?id=eq.${out.snapshot?.snapshot_id}&select=photo_path,parsed,fingerprint`,
-);
-const row = (snapshot.body as { photo_path: string; parsed: { ingredients: unknown[] } }[])[0];
+const firstRow = await logRow(out.read_id);
 check(
-  row?.photo_path?.startsWith(`${STORED_BARCODE}/`) === true && row.parsed.ingredients.length === 3,
-  'the list is stored with its photo’s path and the parsed ingredients',
-  snapshot,
+  firstRow?.outcome === 'read' &&
+    firstRow.user_id === shopper.id &&
+    firstRow.raw_text === label.text &&
+    firstRow.fingerprint === FINGERPRINT &&
+    firstRow.photo_path?.startsWith(`${STORED_BARCODE}/`) === true &&
+    firstRow.photo_sha256 === sha256(photo) &&
+    firstRow.attempts.length === 2 &&
+    firstRow.confirmed_at === null &&
+    firstRow.published_at === null,
+  'the read is logged with its text, fingerprint, photo, the photo’s SHA-256 and each call to Claude',
+  firstRow,
 );
 
-const stored = await fetch(`${api}/storage/v1/object/${PHOTO_BUCKET}/${row?.photo_path}`, {
+const stored = await fetch(`${api}/storage/v1/object/${PHOTO_BUCKET}/${firstRow?.photo_path}`, {
   headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` },
 });
 const bytes = new Uint8Array(await stored.arrayBuffer());
@@ -191,41 +294,133 @@ check(
   'the photo is in the private bucket',
   { status: stored.status, bytes: bytes.length },
 );
-const asShopper = await fetch(`${api}/storage/v1/object/${PHOTO_BUCKET}/${row?.photo_path}`, {
-  headers: { apikey: publicKey, Authorization: `Bearer ${token}` },
+const asShopper = await fetch(`${api}/storage/v1/object/${PHOTO_BUCKET}/${firstRow?.photo_path}`, {
+  headers: { apikey: publicKey, Authorization: `Bearer ${shopper.token}` },
 });
 check(asShopper.status >= 400, 'and a shopper can’t download it', asShopper.status);
 
-// 2. Both models unsure: nothing is stored.
+// 2. The shopper confirms it. The product's list differs, so it waits for a second photo.
+const pending = await confirm(shopper.token, out.read_id!);
+check(
+  pending.status === 200 && pending.body.status === 'pending' && pending.body.repeat === false,
+  'confirming it keeps it pending, since the product’s list differs',
+  pending,
+);
+const pendingRow = await logRow(out.read_id);
+check(
+  typeof pendingRow?.confirmed_at === 'string' && pendingRow.published_at === null,
+  'the read is marked confirmed, not published',
+  pendingRow,
+);
+const stillUsda = await lookup(shopper.token);
+check(
+  stillUsda.ingredients?.source === 'usda' && (await photoLists(productId)).length === 0,
+  'and shoppers still see the USDA list',
+  stillUsda,
+);
+
+// 3. Both models unsure: the read can't be saved.
 answers = {
   [HAIKU]: answer(HAIKU, read({ unreadable: ['Glare'] })),
   [SONNET]: answer(SONNET, read({ unreadable: ['Glare'] })),
 };
-const unclear = (await (await send(token)).json()) as { outcome?: string };
-check(unclear.outcome === 'unclear', 'when both are unsure, it asks for a clearer photo', unclear);
-const lists = await service(
-  `/rest/v1/ingredient_snapshots?select=id&photo_path=like.${STORED_BARCODE}/*`,
-);
+const unclear = (await (await send(shopper.token)).json()) as ReadAnswer;
 check(
-  (lists.body as unknown[]).length === 1,
-  'and nothing more is stored for the product',
-  lists.body,
+  unclear.outcome === 'unclear' && unclear.read_id === null && unclear.can_save === false,
+  'when both are unsure, it asks for a clearer photo, and the read can’t be saved',
+  unclear,
+);
+
+// 4. A second shopper reads the same list from another photo and confirms it: it's published.
+const other = await signUp();
+answers = { [HAIKU]: answer(HAIKU, read()) };
+const secondRes = await send(other.token, secondPhoto);
+const second = (await secondRes.json()) as ReadAnswer;
+check(
+  secondRes.status === 200 &&
+    second.outcome === 'read' &&
+    second.can_save === true &&
+    typeof second.read_id === 'string',
+  'a second shopper reads the same list from another photo',
+  second,
+);
+const secondRow = await logRow(second.read_id);
+check(
+  secondRow?.fingerprint === FINGERPRINT &&
+    secondRow.photo_sha256 === sha256(secondPhoto) &&
+    secondRow.photo_sha256 !== firstRow?.photo_sha256,
+  'logged with the same fingerprint and a different photo',
+  secondRow,
+);
+
+const published = await confirm(other.token, second.read_id!);
+check(
+  published.status === 200 &&
+    published.body.status === 'published' &&
+    published.body.repeat === false &&
+    published.body.product_id === productId &&
+    typeof published.body.snapshot_id === 'string' &&
+    typeof published.body.rules_to_recheck === 'number',
+  'confirming it publishes the list: two shoppers, two photos, one list',
+  published,
+);
+
+const found = await lookup(shopper.token);
+check(
+  found.ingredients?.source === 'label_photo' && found.ingredients.text === label.text,
+  'the barcode lookup now returns the label photo’s list',
+  found,
+);
+check(found.check_label === false, 'without suggesting to check the label', found.check_label);
+
+const snapshot = await service(
+  `/rest/v1/ingredient_snapshots?id=eq.${String(published.body.snapshot_id)}&select=source,photo_path,fingerprint`,
+);
+const row = (snapshot.body as { source: string; photo_path: string; fingerprint: string }[])[0];
+check(
+  row?.source === 'label_photo' &&
+    row.fingerprint === FINGERPRINT &&
+    [firstRow?.photo_path, secondRow?.photo_path].includes(row.photo_path),
+  'the list is stored with its fingerprint and the path of one of the photos',
+  snapshot,
+);
+const publishedRow = await logRow(second.read_id);
+check(
+  typeof publishedRow?.confirmed_at === 'string' && typeof publishedRow.published_at === 'string',
+  'the second read is marked confirmed and published',
+  publishedRow,
+);
+
+// 5. Confirming the first read again changes nothing.
+const again = await confirm(shopper.token, out.read_id!);
+check(
+  again.status === 200 && again.body.repeat === true,
+  'confirming the first read again says it’s a repeat',
+  again,
+);
+const onePhotoList = await photoLists(productId);
+check(onePhotoList.length === 1, 'and publishes nothing more', onePhotoList);
+
+// 6. A shopper can't confirm someone else's read.
+const foreign = await confirm(other.token, out.read_id!);
+check(
+  foreign.status === 404 && foreign.body.error === 'not_found',
+  'confirming someone else’s read returns HTTP 404',
+  foreign,
 );
 
 const log = await service(
-  `/rest/v1/label_reads?barcode=eq.${STORED_BARCODE}&select=outcome,attempts,cost_usd,user_id&order=created_at`,
+  `/rest/v1/label_reads?barcode=eq.${STORED_BARCODE}&select=outcome,user_id&order=created_at`,
 );
-const logged = log.body as { outcome: string; attempts: { model: string }[]; user_id: string }[];
+const logged = log.body as { outcome: string; user_id: string }[];
 check(
-  logged.length === 2 &&
-    logged[0]!.outcome === 'stored' &&
-    logged[1]!.outcome === 'unclear' &&
-    logged[0]!.attempts.length === 2,
-  'both reads are logged, with each call to Claude',
+  logged.map((r) => `${r.outcome}:${r.user_id}`).join() ===
+    [`read:${shopper.id}`, `unclear:${shopper.id}`, `read:${other.id}`].join(),
+  'every read is logged',
   logged,
 );
 
-// 3. Over the limit: the refusal comes back as it is, and Claude isn't asked.
+// 7. Over the limit: the refusal comes back as it is, and Claude isn't asked.
 const limit = await service('/rest/v1/ai_limits?action=eq.read_label', {
   method: 'PATCH',
   body: JSON.stringify({ per_hour: 2, per_day: 2 }),
@@ -238,7 +433,7 @@ deps.read = async (model) => {
   asked = true;
   return before(model, { data: '', mediaType: 'image/jpeg' });
 };
-const refused = await send(token);
+const refused = await send(shopper.token);
 const refusal = (await refused.json()) as { message?: string };
 check(refused.status === 429, 'the third read in an hour returns HTTP 429', refused.status);
 check(
@@ -249,10 +444,18 @@ check(
   refusal,
 );
 check(!asked, 'and Claude isn’t asked', asked);
+const overLimit = await confirm(shopper.token, out.read_id!);
+check(
+  overLimit.status === 200 && overLimit.body.repeat === true,
+  'confirming doesn’t use the quota: it still works over the limit',
+  overLimit,
+);
 
-// 4. Without a session.
+// 8. Without a session.
 const anonymous = await send(undefined);
 check(anonymous.status === 401, 'without a session, the read is refused', anonymous.status);
+const anonymousConfirm = await confirm(undefined, out.read_id!);
+check(anonymousConfirm.status === 401, 'and so is confirming one', anonymousConfirm);
 
 if (failures > 0) {
   console.error(`\n${failures} check(s) failed.`);

@@ -229,7 +229,7 @@ The core of the app. It's pure TypeScript with no network or storage access, so 
   - Besides a photo: type or paste a list, or try a sample, so a list can be checked without a product in hand.
   - Show the list it read, for the shopper to fix before it's checked.
   - *Done when:* photographing an unknown product gives a verdict.
-  - *Status:* built for Expo Go, without on-device OCR: Ingredients mode and a shutter on the scan screen, the photo shrunk and sent to the label-reading function, a label screen with the verdicts, fixing the text, typing or pasting a list, and a sample. "Check the label" on a result photographs that product's label and saves a trusted read for it. The rough answer without a signal, and tuning the OCR check, wait for Apple Vision in step 4.5. Waiting for the owner to try it on their iPhone.
+  - *Status:* built for Expo Go, without on-device OCR: Ingredients mode and a shutter on the scan screen, the photo shrunk and sent to the label-reading function, a label screen with the verdicts, fixing the text, typing or pasting a list, and a sample. "Check the label" on a result, and "Photograph the ingredients" on a product without a list, photograph that product's label; after the shopper confirms the list matches the package, it's published if it matches the list already shown, and otherwise waits for a second shopper's matching photo or the owner's approval. The rough answer without a signal, and tuning the OCR check, wait for Apple Vision in step 4.5. Waiting for the owner to try it on their iPhone.
 - [x] **4.7 Name search** (Claude)
   - Search our data by name, as the fallback when there's no barcode.
   - *Done when:* typing a product name finds it.

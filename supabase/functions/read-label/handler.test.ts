@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { labelFingerprint } from '../../../packages/engine/src/rules/fingerprint.ts';
@@ -6,9 +7,9 @@ import type { LabelRead } from '../_shared/label-reading.ts';
 import {
   handleReadLabel,
   MAX_PHOTO_BYTES,
+  type ConfirmResult,
   type Deps,
   type LabelReadLog,
-  type SnapshotToStore,
 } from './handler.ts';
 
 const labels = (
@@ -20,6 +21,10 @@ const STRAWBERRIES = labels.find((l) => l.id === '05-dried-strawberries')!.text;
 const OCR = `ORGANIC DRIED STRAWBERRIES NET WT 4 OZ ${STRAWBERRIES} Distributed by Example Foods Inc.`;
 const USER = '00000000-0000-0000-0000-00000000000a';
 const TOKEN = `x.${btoa(JSON.stringify({ sub: USER, role: 'authenticated' }))}.y`;
+const READ_ID = '11111111-2222-4333-8444-555555555555';
+const PHOTO = new Uint8Array([0xff, 0xd8, 0xff, 1, 2, 3]);
+const PHOTO_SHA256 = createHash('sha256').update(PHOTO).digest('hex');
+const SAVE_ERROR = "The list was read, but it can't be saved.";
 
 const clean: LabelRead = {
   found: true,
@@ -31,6 +36,15 @@ const clean: LabelRead = {
 };
 const folded: LabelRead = { ...clean, unreadable: ['The end of the list is hidden by a fold.'] };
 const noList: LabelRead = { ...clean, found: false, text: '' };
+
+const PUBLISHED = {
+  status: 'published',
+  snapshot_id: 'snap-1',
+  product_id: 'prod-1',
+  rules_to_recheck: 0,
+  repeat: false,
+};
+const PENDING = { status: 'pending', repeat: false };
 
 function attempt(model: string, read: LabelRead | null, error?: string): ReadAttempt {
   return {
@@ -46,9 +60,8 @@ function attempt(model: string, read: LabelRead | null, error?: string): ReadAtt
   };
 }
 
-/** Deps that read with the given answers per model, and record what was stored and logged. */
+/** Deps that read with the given answers per model, and record what was uploaded and logged. */
 function fakeDeps(answers: Record<string, ReadAttempt>, overrides: Partial<Deps> = {}) {
-  const stored: SnapshotToStore[] = [];
   const uploaded: { path: string; bytes: number; mediaType: string }[] = [];
   const logged: LabelReadLog[] = [];
   const deps: Deps = {
@@ -58,31 +71,21 @@ function fakeDeps(answers: Record<string, ReadAttempt>, overrides: Partial<Deps>
     uploadPhoto: vi.fn(async (path: string, bytes: Uint8Array, mediaType: string) => {
       uploaded.push({ path, bytes: bytes.length, mediaType });
     }),
-    storeSnapshot: vi.fn(async (s: SnapshotToStore) => {
-      stored.push(s);
-      return {
-        snapshot_id: 'snap-1',
-        product_id: 'prod-1',
-        new_product: true,
-        rules_to_recheck: 0,
-      };
-    }),
     logRead: vi.fn(async (row: LabelReadLog) => {
       logged.push(row);
+      return READ_ID;
     }),
+    confirmRead: vi.fn(async (): Promise<ConfirmResult> => ({ ok: true, result: PENDING })),
     now: () => new Date('2026-11-06T18:00:00Z'),
     newId: () => 'abc',
     ...overrides,
   };
-  return { deps, stored, uploaded, logged };
+  return { deps, uploaded, logged };
 }
 
 function request(fields: { photo?: Blob | string; ocr_text?: string; barcode?: string } = {}) {
   const form = new FormData();
-  const photo =
-    'photo' in fields
-      ? fields.photo
-      : new Blob([new Uint8Array([0xff, 0xd8, 0xff, 1, 2, 3])], { type: 'image/jpeg' });
+  const photo = 'photo' in fields ? fields.photo : new Blob([PHOTO], { type: 'image/jpeg' });
   if (photo !== undefined) form.set('photo', photo);
   form.set('ocr_text', fields.ocr_text ?? OCR);
   if (fields.barcode !== undefined) form.set('barcode', fields.barcode);
@@ -93,72 +96,100 @@ function request(fields: { photo?: Blob | string; ocr_text?: string; barcode?: s
   });
 }
 
+function confirmRequest(
+  fields: Record<string, string | Blob> = { confirm: READ_ID },
+  token = TOKEN,
+) {
+  const form = new FormData();
+  for (const [name, value] of Object.entries(fields)) form.set(name, value);
+  return new Request('http://localhost/functions/v1/read-label', {
+    method: 'POST',
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    body: form,
+  });
+}
+
 async function body(res: Response) {
   return (await res.json()) as Record<string, unknown>;
 }
 
 describe('a read Haiku is sure of', () => {
-  it('is stored as the product’s newest list, with its photo', async () => {
-    const { deps, stored, uploaded, logged } = fakeDeps({ [HAIKU]: attempt(HAIKU, clean) });
+  it('with a barcode, is kept privately with its photo until the shopper confirms it', async () => {
+    const { deps, uploaded, logged } = fakeDeps({ [HAIKU]: attempt(HAIKU, clean) });
     const res = await handleReadLabel(request({ barcode: '012345678905' }), deps);
     expect(res.status).toBe(200);
     const out = await body(res);
-    expect(out).toMatchObject({
-      outcome: 'stored',
+    expect(out).toEqual({
+      outcome: 'read',
+      read: {
+        text: STRAWBERRIES,
+        contains: [],
+        mayContain: clean.mayContain,
+        certifications: clean.certifications,
+        unreadable: [],
+      },
+      fingerprint: labelFingerprint(STRAWBERRIES),
       model: HAIKU,
       doubts: [],
       fallback: null,
-      fingerprint: labelFingerprint(STRAWBERRIES),
-      snapshot: { snapshot_id: 'snap-1', source_date: '2026-11-06', rules_to_recheck: 0 },
+      read_id: READ_ID,
+      can_save: true,
       prompt_version: '2',
       quota: { remaining_this_hour: 19 },
-    });
-    expect(out.read).toEqual({
-      text: STRAWBERRIES,
-      contains: [],
-      mayContain: clean.mayContain,
-      certifications: clean.certifications,
-      unreadable: [],
     });
     expect(deps.read).toHaveBeenCalledTimes(1);
     expect(uploaded).toEqual([
       { path: '00012345678905/2026-11-06-abc.jpg', bytes: 6, mediaType: 'image/jpeg' },
     ]);
-    expect(stored).toHaveLength(1);
-    expect(stored[0]).toMatchObject({
-      barcode: '00012345678905',
-      raw_text: STRAWBERRIES,
-      fingerprint: labelFingerprint(STRAWBERRIES),
-      photo_path: '00012345678905/2026-11-06-abc.jpg',
-      source_date: '2026-11-06',
-    });
-    expect((stored[0]!.parsed as { ingredients: unknown[] }).ingredients).toHaveLength(3);
     expect(logged).toEqual([
-      expect.objectContaining({
+      {
         user_id: USER,
         barcode: '00012345678905',
-        outcome: 'stored',
-        snapshot_id: 'snap-1',
+        outcome: 'read',
         prompt_version: '2',
+        attempts: [
+          expect.objectContaining({
+            model: HAIKU,
+            doubts: [],
+            ocr: { usable: true, missing: [], extra: [] },
+          }),
+        ],
         cost_usd: 0.001,
-      }),
+        raw_text: STRAWBERRIES,
+        fingerprint: labelFingerprint(STRAWBERRIES),
+        photo_path: '00012345678905/2026-11-06-abc.jpg',
+        photo_sha256: PHOTO_SHA256,
+      },
     ]);
-    expect(logged[0]!.attempts).toEqual([
-      expect.objectContaining({
-        model: HAIKU,
-        doubts: [],
-        ocr: { usable: true, missing: [], extra: [] },
-      }),
-    ]);
+    expect(PHOTO_SHA256).toMatch(/^[0-9a-f]{64}$/);
+    // Reading never publishes: only a confirmation can.
+    expect(deps.confirmRead).not.toHaveBeenCalled();
   });
 
-  it('without a barcode, is returned but not stored', async () => {
-    const { deps, stored, uploaded, logged } = fakeDeps({ [HAIKU]: attempt(HAIKU, clean) });
+  it('keeps the SHA-256 of the photo it was sent', async () => {
+    const other = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 9, 8, 7, 6]);
+    const { deps, logged } = fakeDeps({ [HAIKU]: attempt(HAIKU, clean) });
+    await handleReadLabel(
+      request({ photo: new Blob([other], { type: 'image/png' }), barcode: '012345678905' }),
+      deps,
+    );
+    expect(logged[0]).toMatchObject({
+      photo_path: '00012345678905/2026-11-06-abc.png',
+      photo_sha256: createHash('sha256').update(other).digest('hex'),
+    });
+  });
+
+  it('without a barcode, is returned but can’t be saved', async () => {
+    const { deps, uploaded, logged } = fakeDeps({ [HAIKU]: attempt(HAIKU, clean) });
     const out = await body(await handleReadLabel(request(), deps));
-    expect(out).toMatchObject({ outcome: 'read', snapshot: null });
+    expect(out).toMatchObject({ outcome: 'read', read_id: null, can_save: false });
+    expect(out).not.toHaveProperty('save_error');
+    expect((out.read as { text: string }).text).toBe(STRAWBERRIES);
     expect(uploaded).toEqual([]);
-    expect(stored).toEqual([]);
+    expect(logged).toHaveLength(1);
     expect(logged[0]).toMatchObject({ outcome: 'read', barcode: null });
+    expect(logged[0]).not.toHaveProperty('raw_text');
+    expect(logged[0]).not.toHaveProperty('photo_path');
   });
 
   it('without OCR text, is trusted on its own', async () => {
@@ -166,42 +197,71 @@ describe('a read Haiku is sure of', () => {
     const out = await body(
       await handleReadLabel(request({ ocr_text: '', barcode: '012345678905' }), deps),
     );
-    expect(out).toMatchObject({ outcome: 'stored', model: HAIKU });
+    expect(out).toMatchObject({ outcome: 'read', model: HAIKU, read_id: READ_ID, can_save: true });
   });
 
-  it('is still returned when storing it fails', async () => {
+  it('is still returned when its photo can’t be uploaded, but can’t be saved', async () => {
     const { deps, logged } = fakeDeps(
       { [HAIKU]: attempt(HAIKU, clean) },
       { uploadPhoto: vi.fn(async () => Promise.reject(new Error('storage is down'))) },
     );
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const out = await body(await handleReadLabel(request({ barcode: '012345678905' }), deps));
+    const res = await handleReadLabel(request({ barcode: '012345678905' }), deps);
     spy.mockRestore();
+    expect(res.status).toBe(200);
+    const out = await body(res);
     expect(out).toMatchObject({
       outcome: 'read',
-      snapshot: null,
-      store_error: 'The list was read but not saved.',
+      read_id: null,
+      can_save: false,
+      save_error: SAVE_ERROR,
     });
-    expect(logged[0]).toMatchObject({ outcome: 'read' });
+    expect((out.read as { text: string }).text).toBe(STRAWBERRIES);
+    // The read is still logged, without what it would need to be saved.
+    expect(logged).toHaveLength(1);
+    expect(logged[0]).toMatchObject({ outcome: 'read', barcode: '00012345678905' });
+    expect(logged[0]).not.toHaveProperty('photo_path');
+  });
+
+  it('is still returned when it can’t be logged, but can’t be saved', async () => {
+    const { deps } = fakeDeps(
+      { [HAIKU]: attempt(HAIKU, clean) },
+      { logRead: vi.fn(async () => Promise.reject(new Error('database is down'))) },
+    );
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const res = await handleReadLabel(request({ barcode: '012345678905' }), deps);
+    spy.mockRestore();
+    expect(res.status).toBe(200);
+    const out = await body(res);
+    expect(out).toMatchObject({
+      outcome: 'read',
+      read_id: null,
+      can_save: false,
+      save_error: SAVE_ERROR,
+    });
+    expect((out.read as { text: string }).text).toBe(STRAWBERRIES);
   });
 });
 
 describe('when Haiku is in doubt, Sonnet reads it again', () => {
-  it('Haiku said part was unreadable, and Sonnet’s read is stored', async () => {
-    const { deps, stored, logged } = fakeDeps({
+  it('Haiku said part was unreadable, and Sonnet’s read can be saved', async () => {
+    const { deps, uploaded, logged } = fakeDeps({
       [HAIKU]: attempt(HAIKU, folded),
       [SONNET]: attempt(SONNET, clean),
     });
     const out = await body(await handleReadLabel(request({ barcode: '012345678905' }), deps));
     expect(out).toMatchObject({
-      outcome: 'stored',
+      outcome: 'read',
       model: SONNET,
       doubts: [],
       fallback: { from: HAIKU, doubts: ['unreadable'] },
+      read_id: READ_ID,
+      can_save: true,
     });
-    expect(stored).toHaveLength(1);
+    expect(uploaded).toHaveLength(1);
     expect(logged[0]!.attempts.map((a) => (a as { model: string }).model)).toEqual([HAIKU, SONNET]);
     expect(logged[0]!.cost_usd).toBe(0.015);
+    expect(logged[0]).toMatchObject({ raw_text: STRAWBERRIES, photo_sha256: PHOTO_SHA256 });
   });
 
   it('Haiku’s read doesn’t match the phone’s text', async () => {
@@ -209,15 +269,21 @@ describe('when Haiku is in doubt, Sonnet reads it again', () => {
       ...clean,
       text: STRAWBERRIES.replace(' ORGANIC APPLE JUICE CONCENTRATE,', ''),
     };
-    const { deps } = fakeDeps({
+    const { deps, logged } = fakeDeps({
       [HAIKU]: attempt(HAIKU, shortened),
       [SONNET]: attempt(SONNET, clean),
     });
     const out = await body(await handleReadLabel(request({ barcode: '012345678905' }), deps));
     expect(out).toMatchObject({
-      outcome: 'stored',
+      outcome: 'read',
       model: SONNET,
       fallback: { doubts: ['ocr_mismatch'] },
+      can_save: true,
+    });
+    // What's kept is Sonnet's full list, not Haiku's short one.
+    expect(logged[0]).toMatchObject({
+      raw_text: STRAWBERRIES,
+      fingerprint: labelFingerprint(STRAWBERRIES),
     });
   });
 
@@ -228,14 +294,15 @@ describe('when Haiku is in doubt, Sonnet reads it again', () => {
     });
     const out = await body(await handleReadLabel(request({ barcode: '012345678905' }), deps));
     expect(out).toMatchObject({
-      outcome: 'stored',
+      outcome: 'read',
       model: SONNET,
       fallback: { doubts: ['failed'] },
+      can_save: true,
     });
   });
 
-  it('Sonnet is in doubt too: the app asks for a clearer photo, and nothing is stored', async () => {
-    const { deps, stored, uploaded, logged } = fakeDeps({
+  it('Sonnet is in doubt too: the app asks for a clearer photo, and the read can’t be saved', async () => {
+    const { deps, uploaded, logged } = fakeDeps({
       [HAIKU]: attempt(HAIKU, folded),
       [SONNET]: attempt(SONNET, folded),
     });
@@ -244,32 +311,49 @@ describe('when Haiku is in doubt, Sonnet reads it again', () => {
       outcome: 'unclear',
       model: SONNET,
       doubts: ['unreadable'],
-      snapshot: null,
+      read_id: null,
+      can_save: false,
     });
+    expect(out).not.toHaveProperty('save_error');
     expect((out.read as { unreadable: string[] }).unreadable).toEqual(folded.unreadable);
     expect(uploaded).toEqual([]);
-    expect(stored).toEqual([]);
-    expect(logged[0]).toMatchObject({ outcome: 'unclear', snapshot_id: null });
+    expect(logged[0]).toMatchObject({ outcome: 'unclear', barcode: '00012345678905' });
+    expect(logged[0]).not.toHaveProperty('raw_text');
+    expect(deps.confirmRead).not.toHaveBeenCalled();
   });
 
   it('Sonnet couldn’t be reached: Haiku’s doubtful read stands, unclear', async () => {
-    const { deps, stored } = fakeDeps({
+    const { deps, uploaded } = fakeDeps({
       [HAIKU]: attempt(HAIKU, folded),
       [SONNET]: attempt(SONNET, null, 'API error 500'),
     });
     const out = await body(await handleReadLabel(request({ barcode: '012345678905' }), deps));
-    expect(out).toMatchObject({ outcome: 'unclear', model: HAIKU, doubts: ['unreadable'] });
-    expect(stored).toEqual([]);
+    expect(out).toMatchObject({
+      outcome: 'unclear',
+      model: HAIKU,
+      doubts: ['unreadable'],
+      can_save: false,
+    });
+    expect(uploaded).toEqual([]);
   });
 
   it('neither finds an ingredient list', async () => {
-    const { deps, stored } = fakeDeps({
+    const { deps, uploaded, logged } = fakeDeps({
       [HAIKU]: attempt(HAIKU, noList),
       [SONNET]: attempt(SONNET, noList),
     });
     const out = await body(await handleReadLabel(request({ barcode: '012345678905' }), deps));
-    expect(out).toMatchObject({ outcome: 'no_list', doubts: ['no_list'], fingerprint: null });
-    expect(stored).toEqual([]);
+    expect(out).toMatchObject({
+      outcome: 'no_list',
+      doubts: ['no_list'],
+      fingerprint: null,
+      read_id: null,
+      can_save: false,
+    });
+    expect(out).not.toHaveProperty('save_error');
+    expect(uploaded).toEqual([]);
+    expect(logged[0]).toMatchObject({ outcome: 'no_list' });
+    expect(logged[0]).not.toHaveProperty('raw_text');
   });
 
   it('neither can be reached: HTTP 502, and the attempt is logged', async () => {
@@ -284,6 +368,133 @@ describe('when Haiku is in doubt, Sonnet reads it again', () => {
       message: "Couldn't read the photo right now. Try again in a moment.",
     });
     expect(logged[0]).toMatchObject({ outcome: 'failed' });
+  });
+});
+
+describe('confirming a read', () => {
+  it.each([
+    ['published', PUBLISHED],
+    ['pending', PENDING],
+    ['a repeat', { status: 'pending', repeat: true }],
+  ])('returns the database’s answer as it is: %s', async (_, result) => {
+    const { deps } = fakeDeps(
+      {},
+      { confirmRead: vi.fn(async (): Promise<ConfirmResult> => ({ ok: true, result })) },
+    );
+    const res = await handleReadLabel(confirmRequest(), deps);
+    expect(res.status).toBe(200);
+    expect(await body(res)).toEqual(result);
+    expect(deps.confirmRead).toHaveBeenCalledWith(READ_ID, USER);
+  });
+
+  it('doesn’t call Claude or use the AI quota', async () => {
+    const { deps, uploaded, logged } = fakeDeps({ [HAIKU]: attempt(HAIKU, clean) });
+    const res = await handleReadLabel(confirmRequest(), deps);
+    expect(res.status).toBe(200);
+    expect(deps.read).not.toHaveBeenCalled();
+    expect(deps.useQuota).not.toHaveBeenCalled();
+    expect(uploaded).toEqual([]);
+    expect(logged).toEqual([]);
+  });
+
+  it('works when label reading isn’t set up', async () => {
+    const { deps } = fakeDeps({}, { ready: false });
+    const res = await handleReadLabel(confirmRequest(), deps);
+    expect(res.status).toBe(200);
+    expect(await body(res)).toEqual(PENDING);
+  });
+
+  it.each([
+    [
+      'no such read, or someone else’s',
+      { ok: false as const, code: 'P0002', message: 'No such read.' },
+      404,
+      { error: 'not_found', message: 'No such read.' },
+    ],
+    [
+      'a read that can’t be saved',
+      { ok: false as const, code: '22023', message: 'This read is too old to save.' },
+      409,
+      { error: 'cannot_save', message: 'This read is too old to save.' },
+    ],
+    [
+      'any other database error',
+      { ok: false as const, code: '42501', message: 'permission denied for function' },
+      500,
+      {
+        error: 'confirm_failed',
+        message: "Couldn't save the list right now. Try again in a moment.",
+      },
+    ],
+    [
+      'an error without a code',
+      { ok: false as const, code: null, message: 'HTTP 502 Bad Gateway' },
+      500,
+      {
+        error: 'confirm_failed',
+        message: "Couldn't save the list right now. Try again in a moment.",
+      },
+    ],
+  ])('%s', async (_, answer: ConfirmResult, status, expected) => {
+    const { deps } = fakeDeps({}, { confirmRead: vi.fn(async () => answer) });
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const res = await handleReadLabel(confirmRequest(), deps);
+    spy.mockRestore();
+    expect(res.status).toBe(status);
+    expect(await body(res)).toEqual(expected);
+  });
+
+  it('the database can’t be reached: HTTP 500', async () => {
+    const { deps } = fakeDeps(
+      {},
+      { confirmRead: vi.fn(async () => Promise.reject(new Error('fetch failed'))) },
+    );
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const res = await handleReadLabel(confirmRequest(), deps);
+    spy.mockRestore();
+    expect(res.status).toBe(500);
+    expect((await body(res)).error).toBe('confirm_failed');
+  });
+
+  it.each([
+    ['an empty id', { confirm: '' }],
+    ['an id that isn’t a UUID', { confirm: 'abc' }],
+    ['a UUID with something after it', { confirm: `${READ_ID}x` }],
+    ['an id sent as a file', { confirm: new Blob([READ_ID]) }],
+  ])('%s is refused', async (_, fields) => {
+    const { deps } = fakeDeps({});
+    const res = await handleReadLabel(confirmRequest(fields), deps);
+    expect(res.status).toBe(400);
+    expect((await body(res)).error).toBe('bad_request');
+    expect(deps.confirmRead).not.toHaveBeenCalled();
+  });
+
+  it('with a photo too, is refused: a request reads or confirms, not both', async () => {
+    const { deps } = fakeDeps({ [HAIKU]: attempt(HAIKU, clean) });
+    const res = await handleReadLabel(
+      confirmRequest({
+        confirm: READ_ID,
+        photo: new Blob([PHOTO], { type: 'image/jpeg' }),
+        barcode: '012345678905',
+      }),
+      deps,
+    );
+    expect(res.status).toBe(400);
+    expect((await body(res)).error).toBe('bad_request');
+    expect(deps.confirmRead).not.toHaveBeenCalled();
+    expect(deps.useQuota).not.toHaveBeenCalled();
+    expect(deps.read).not.toHaveBeenCalled();
+  });
+
+  it('without a signed-in shopper, is refused', async () => {
+    const anonKey = `x.${btoa(JSON.stringify({ role: 'anon' }))}.y`;
+    for (const token of ['', anonKey]) {
+      const { deps } = fakeDeps({});
+      const res = await handleReadLabel(confirmRequest({ confirm: READ_ID }, token), deps);
+      expect(res.status).toBe(401);
+      expect((await body(res)).error).toBe('not_signed_in');
+      expect(deps.confirmRead).not.toHaveBeenCalled();
+    }
   });
 });
 
@@ -371,16 +582,4 @@ describe('before Claude is called', () => {
     expect(res.status).toBe(503);
     expect((await body(res)).error).toBe('not_configured');
   });
-});
-
-it('a failed log doesn’t fail the read', async () => {
-  const { deps } = fakeDeps(
-    { [HAIKU]: attempt(HAIKU, clean) },
-    { logRead: vi.fn(async () => Promise.reject(new Error('database is down'))) },
-  );
-  const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
-  const res = await handleReadLabel(request({ barcode: '012345678905' }), deps);
-  spy.mockRestore();
-  expect(res.status).toBe(200);
-  expect((await body(res)).outcome).toBe('stored');
 });

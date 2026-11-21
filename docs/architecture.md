@@ -95,7 +95,7 @@ Tapping a result runs the same barcode lookup as a scan. Typing only the numbers
 - Each stored ingredient list records its **source, date, raw text, parsed list, and a fingerprint of the text**.
 - The result screen shows that source and date, for example "Label photo, Oct 2026" or "USDA data, Apr 2026".
 - If the data is more than about **6 months** old or came from a database, the result shows **"Check the label?"**, which opens the camera.
-- **A new photo with different text replaces the stored list for everyone.** Every rule verified against the old text goes back to **Can't confirm**, and an admin is notified.
+- **A new photo with different text replaces the stored list for everyone, once it's seconded** (decided 2026-11-21, after a review by Codex). The shopper first confirms that the list matches the package. A photo of the list shoppers already see is published at once: it only shows the list is current. A changed list, or a product's first, waits privately in `label_reads` until another shopper confirms the same list from a different photo, or the owner approves it (`approve_label_read`, until the admin app's queue). One photo of the wrong package, or a read that silently stopped early, can't change everyone's answer. Every rule verified against the old text goes back to **Can't confirm**, and an admin is notified.
 - **A shopper's own photo always wins** for their own verdict.
 - *Decided against:* a setting to trust only recent label photos.
 
@@ -121,7 +121,7 @@ Tapping a result runs the same barcode lookup as a scan. Typing only the numbers
 
 - The scan screen's Ingredients mode shows the taller frame. The shopper presses the shutter.
 - The photo is shrunk to 1,600 pixels on its longer side, as a JPEG of a few hundred kilobytes. It goes to the label-reading function without OCR text, so the function relies on Claude's read and the Sonnet fallback.
-- "Check the label" on a product's result opens Ingredients mode for that product. A trusted read is saved for its barcode, and the product's result opens again with the new list.
+- "Check the label" on a product's result, and "Photograph the ingredients" where there's no list yet, open Ingredients mode for that product. A trusted read shows its verdicts, and "This matches the package" saves it for the barcode, as described in "Ingredient data is a dated cache". If it's published, the product's result opens again with the new list. A list the shopper fixed is theirs only.
 - A photo without a barcode, or a read in doubt, shows its list on the label screen. There the shopper can fix the text, and the phone judges it.
 - The shopper can also type or paste a list, or try a made-up sample. Typed lists aren't saved.
 - Without a signal, the photo can't be read. The screen says so and offers typing the list. The rough on-device answer comes with Apple Vision.

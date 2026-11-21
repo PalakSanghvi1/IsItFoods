@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { Api, ApiError, type Session } from '../api/supabase';
 import {
+  confirmErrorMessage,
+  confirmLabelRead,
   reactNativePhotoPart,
   readLabel,
   readLabelErrorMessage,
@@ -59,10 +61,10 @@ function json(body: unknown, status = 200): Response {
   });
 }
 
-/** The function's answer, as handler.ts builds it. */
+/** The function's answer to a trusted read with a barcode, as handler.ts builds it. */
 function answer(overrides: Record<string, unknown> = {}) {
   return {
-    outcome: 'stored',
+    outcome: 'read',
     read: {
       text: LIST,
       contains: [],
@@ -74,14 +76,8 @@ function answer(overrides: Record<string, unknown> = {}) {
     model: 'claude-haiku',
     doubts: [],
     fallback: null,
-    snapshot: {
-      snapshot_id: 'snap-1',
-      product_id: 'prod-1',
-      new_product: false,
-      rules_to_recheck: 0,
-      fingerprint: 'abc123',
-      source_date: '2026-11-21',
-    },
+    read_id: '20000000-0000-4000-8000-000000000001',
+    can_save: true,
     prompt_version: '2',
     quota: { action: 'read_label', remaining_this_hour: 19, remaining_today: 99 },
     ...overrides,
@@ -120,7 +116,7 @@ describe('readLabel', () => {
   });
 
   it.each([undefined, null, '', '   '])('sends no barcode when given %j', async (barcode) => {
-    const network = fakeNetwork(() => json(answer({ outcome: 'read', snapshot: null })));
+    const network = fakeNetwork(() => json(answer({ read_id: null, can_save: false })));
     await read(barcode, network);
     const form = network.calls[0]!.form;
     expect(form.has('barcode')).toBe(false);
@@ -135,24 +131,24 @@ describe('readLabel', () => {
     });
   });
 
-  it('reads a list that was trusted and saved', async () => {
+  it('reads a trusted list that can be saved for the product, once confirmed', async () => {
     expect(await read('012345678905')).toEqual({
-      outcome: 'stored',
+      outcome: 'read',
       text: LIST,
       mayContain: ['almonds', 'walnuts'],
       unreadable: [],
-      stored: true,
+      readId: '20000000-0000-4000-8000-000000000001',
       remainingThisHour: 19,
     });
   });
 
-  it('reads a list that was trusted but not saved', async () => {
+  it('reads a trusted list that can’t be saved', async () => {
     const network = fakeNetwork(() =>
       json(
         answer({
-          outcome: 'read',
-          snapshot: null,
-          store_error: 'The list was read but not saved.',
+          read_id: null,
+          can_save: false,
+          save_error: 'The list was read but can’t be saved.',
           quota: { remaining_this_hour: 3 },
         }),
       ),
@@ -162,9 +158,14 @@ describe('readLabel', () => {
       text: LIST,
       mayContain: ['almonds', 'walnuts'],
       unreadable: [],
-      stored: false,
+      readId: null,
       remainingThisHour: 3,
     });
+  });
+
+  it('only offers saving when the function says it can be saved', async () => {
+    const network = fakeNetwork(() => json(answer({ can_save: false })));
+    expect((await read('012345678905', network)).readId).toBeNull();
   });
 
   it('reads a list still in doubt, with its text, as not saved', async () => {
@@ -174,7 +175,8 @@ describe('readLabel', () => {
           outcome: 'unclear',
           read: { ...answer().read, unreadable: ['The end of the list is hidden by a fold.'] },
           doubts: ['unreadable'],
-          snapshot: null,
+          read_id: null,
+          can_save: false,
           fingerprint: 'abc123',
         }),
       ),
@@ -184,7 +186,7 @@ describe('readLabel', () => {
       text: LIST,
       mayContain: ['almonds', 'walnuts'],
       unreadable: ['The end of the list is hidden by a fold.'],
-      stored: false,
+      readId: null,
       remainingThisHour: 19,
     });
   });
@@ -196,7 +198,8 @@ describe('readLabel', () => {
           outcome: 'no_list',
           read: { text: '', contains: [], mayContain: [], certifications: [], unreadable: [] },
           fingerprint: null,
-          snapshot: null,
+          read_id: null,
+          can_save: false,
         }),
       ),
     );
@@ -205,13 +208,13 @@ describe('readLabel', () => {
       text: null,
       mayContain: [],
       unreadable: [],
-      stored: false,
+      readId: null,
       remainingThisHour: 19,
     });
   });
 
   it('gets by without the quota or the may-contain list', async () => {
-    const body = answer({ outcome: 'read', snapshot: null });
+    const body = answer({ read_id: null, can_save: false });
     delete (body as { quota?: unknown }).quota;
     delete (body.read as { mayContain?: unknown }).mayContain;
     expect(
@@ -340,6 +343,57 @@ describe('readLabelErrorMessage', () => {
   it('falls back to a plain message for anything else', () => {
     expect(readLabelErrorMessage(new Error('boom'))).toBe(
       'We couldn’t read the label just now. Try again, or type the list instead.',
+    );
+  });
+});
+
+describe('confirmLabelRead', () => {
+  const READ_ID = '20000000-0000-4000-8000-000000000001';
+
+  it('asks the function to save the read, and says whether it was published', async () => {
+    const network = fakeNetwork(() =>
+      json({ status: 'published', snapshot_id: 's', repeat: false }),
+    );
+    expect(await confirmLabelRead(api(network.fetch), READ_ID)).toBe('published');
+    const { url, init, form } = network.calls[0]!;
+    expect(url).toBe(FUNCTION_URL);
+    expect(init.method).toBe('POST');
+    expect(form.get('confirm')).toBe(READ_ID);
+    expect(form.has('photo')).toBe(false);
+  });
+
+  it('says when the list waits for a second photo or a review', async () => {
+    const network = fakeNetwork(() => json({ status: 'pending', repeat: false }));
+    expect(await confirmLabelRead(api(network.fetch), READ_ID)).toBe('pending');
+  });
+
+  it('throws on an answer it can’t read', async () => {
+    const network = fakeNetwork(() => json({ status: 'maybe' }));
+    await expect(confirmLabelRead(api(network.fetch), READ_ID)).rejects.toThrow(
+      'confirmation status',
+    );
+  });
+
+  it('passes on why a read can’t be saved, and words the other failures plainly', async () => {
+    const tooOld = fakeNetwork(() =>
+      json(
+        { error: 'cannot_save', message: 'This read is too old to save. Take a new photo.' },
+        409,
+      ),
+    );
+    const error = await confirmLabelRead(api(tooOld.fetch), READ_ID).catch((e: unknown) => e);
+    expect(confirmErrorMessage(error)).toBe('This read is too old to save. Take a new photo.');
+    const missing = fakeNetwork(() => json({ error: 'not_found', message: 'No such read.' }, 404));
+    expect(
+      confirmErrorMessage(
+        await confirmLabelRead(api(missing.fetch), READ_ID).catch((e: unknown) => e),
+      ),
+    ).toBe('We couldn’t find that read to save. Take a new photo.');
+    expect(confirmErrorMessage(new ApiError('offline', 'timeout'))).toBe(
+      'No connection. Check your signal and try again.',
+    );
+    expect(confirmErrorMessage(new Error('boom'))).toBe(
+      'We couldn’t save the list just now. Try again in a moment.',
     );
   });
 });

@@ -38,7 +38,7 @@ export default function ResultScreen() {
             <AppText variant="cardTitle">We don’t have this product yet</AppText>
             <AppText variant="bodySmall" color={colors.textBody}>
               Barcode {printedBarcode(lookup.barcode)} isn’t in our data. Photograph its ingredient
-              list to check it: the list is saved, so the next scan finds it.
+              list to check it, and save it for the next shopper too.
             </AppText>
             <PhotographLabelButton barcode={lookup.barcode} />
           </Card>
@@ -64,7 +64,7 @@ function Found({ lookup }: { lookup: ProductLookup }) {
           <AppText variant="cardTitle">We don’t have this product’s ingredients yet</AppText>
           <AppText variant="bodySmall" color={colors.textBody}>
             Without an ingredient list there’s nothing to check it against. Photograph the list on
-            the package to check it: it’s saved, so the next scan finds it.
+            the package to check it, and save it for the next shopper too.
           </AppText>
           <PhotographLabelButton barcode={lookup.barcode} />
         </Card>

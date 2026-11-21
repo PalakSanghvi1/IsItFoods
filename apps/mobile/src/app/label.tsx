@@ -17,7 +17,13 @@ import { Card, PrimaryButton } from '../components/controls';
 import { Verdicts } from '../components/result/Verdicts';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { keptPhoto } from '../label/photo-store';
-import { readLabel, readLabelErrorMessage, type LabelRead } from '../label/read-label';
+import {
+  confirmErrorMessage,
+  confirmLabelRead,
+  readLabel,
+  readLabelErrorMessage,
+  type LabelRead,
+} from '../label/read-label';
 import { SAMPLE_LIST } from '../label/sample';
 import { displayName, productName } from '../scan/product';
 import { useScans } from '../scan/ScansProvider';
@@ -30,11 +36,19 @@ type ReadState =
   | { kind: 'failed'; message: string }
   | { kind: 'typing' };
 
+/** Saving a read for its product, once the shopper says it matches the package. */
+type SaveState =
+  { kind: 'idle' } | { kind: 'saving' } | { kind: 'pending' } | { kind: 'failed'; message: string };
+
 /**
  * A photographed or typed ingredient list, and its verdicts (build plan step 4.6). A photo is read
- * by the label-reading function; when it was taken for a product and the read can be trusted, it's
- * saved as that product's list and the product's result opens instead. Otherwise the list shows
- * here, where the shopper can fix it, and the rules engine judges it on the phone.
+ * by the label-reading function, and the list shows here, where the shopper can fix it, and the
+ * rules engine judges it on the phone: their own photo decides their own verdict.
+ *
+ * A trusted read of a product's label can also be saved for other shoppers, but only once the
+ * shopper says "This matches the package". It then becomes the product's list for everyone if it's
+ * the list already shown; a changed or first list waits for another shopper's photo of the same
+ * list, or the owner's review, so one wrong photo can't mislead everyone.
  *
  * When part of the label couldn't be read, Claude leaves it out rather than guess, so the list
  * may be incomplete: then no verdict shows until the shopper has compared the list with the
@@ -52,6 +66,7 @@ export default function LabelScreen() {
   const [draft, setDraft] = useState('');
   const [checked, setChecked] = useState<string | null>(null);
   const [editing, setEditing] = useState(state.kind === 'typing');
+  const [save, setSave] = useState<SaveState>({ kind: 'idle' });
   const started = useRef(false);
   // False once the shopper has left, so a read that finishes later changes nothing: the router
   // would otherwise replace whichever screen is in front.
@@ -67,21 +82,8 @@ export default function LabelScreen() {
     if (!photo || params.mode === 'type' || started.current) return;
     started.current = true;
     readLabel(api, photo, barcode)
-      .then(async (read) => {
+      .then((read) => {
         if (!alive.current) return;
-        if (read.outcome === 'stored' && barcode) {
-          // Saved as the product's newest list: show the product's result with it.
-          try {
-            const lookup = await lookUp(barcode);
-            if (!alive.current) return;
-            if (lookup) {
-              router.replace(`/result/${lookup.barcode}`);
-              return;
-            }
-          } catch {
-            // Show the list here instead.
-          }
-        }
         if (read.outcome === 'no_list' || !read.text) {
           setState({ kind: 'no_list' });
           return;
@@ -98,11 +100,36 @@ export default function LabelScreen() {
       .catch((error: unknown) => {
         if (alive.current) setState({ kind: 'failed', message: readLabelErrorMessage(error) });
       });
-  }, [photo, params.mode, barcode, lookUp]);
+  }, [photo, params.mode, barcode]);
 
   const product = barcode ? lookups[barcode]?.product : undefined;
   const name = product ? productName(product.name, product.brand) : 'this product';
   const brand = product?.brand ? displayName(product.brand) : 'the maker';
+
+  const read = state.kind === 'read' ? state.read : null;
+  // Only a list as read can be saved: a fixed one is the shopper's own.
+  const savable =
+    read !== null && read.readId !== null && barcode !== undefined && checked === read.text;
+
+  async function confirm() {
+    if (!read?.readId || !barcode || save.kind === 'saving') return;
+    setSave({ kind: 'saving' });
+    try {
+      const status = await confirmLabelRead(api, read.readId);
+      if (!alive.current) return;
+      if (status === 'pending') {
+        setSave({ kind: 'pending' });
+        return;
+      }
+      // Published: show the product's result with its new list.
+      const lookup = await lookUp(barcode).catch(() => null);
+      if (!alive.current) return;
+      if (lookup) router.replace(`/result/${lookup.barcode}`);
+      else setSave({ kind: 'pending' });
+    } catch (error) {
+      if (alive.current) setSave({ kind: 'failed', message: confirmErrorMessage(error) });
+    }
+  }
 
   function check() {
     const text = draft.trim();
@@ -167,6 +194,45 @@ export default function LabelScreen() {
               <SecondaryButton label="Try a sample" onPress={() => setDraft(SAMPLE_LIST)} />
             )}
           </View>
+        )}
+
+        {read !== null && read.readId !== null && barcode !== undefined && checked !== null && (
+          <Card style={styles.saveCard}>
+            {save.kind === 'pending' ? (
+              <>
+                <AppText variant="cardTitle">Thanks, it’s saved</AppText>
+                <AppText variant="bodySmall" color={colors.textBody}>
+                  Other shoppers will see this list once another photo of the package matches it, or
+                  once it’s reviewed. Your verdict below uses your photo.
+                </AppText>
+              </>
+            ) : (
+              <>
+                <AppText variant="cardTitle">Does this match the package?</AppText>
+                <AppText variant="bodySmall" color={colors.textBody}>
+                  {savable
+                    ? 'Compare the list below with the package, word for word. If it matches, save it so the next shopper gets an answer too.'
+                    : 'You fixed the list, so it’s used for you only. Only a list as it was read can be saved.'}
+                </AppText>
+                {savable && (
+                  <PrimaryButton
+                    label={save.kind === 'saving' ? 'Saving…' : 'This matches the package'}
+                    onPress={() => void confirm()}
+                    disabled={save.kind === 'saving'}
+                  />
+                )}
+                {save.kind === 'failed' && (
+                  <AppText
+                    variant="captionStrong"
+                    color={verdictTones.no.text}
+                    accessibilityRole="alert"
+                  >
+                    {save.message}
+                  </AppText>
+                )}
+              </>
+            )}
+          </Card>
         )}
 
         {checked !== null && <Verdicts text={checked} productName={name} brand={brand} />}
@@ -298,6 +364,9 @@ const styles = StyleSheet.create({
   buttons: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+    gap: spacing.md,
+  },
+  saveCard: {
     gap: spacing.md,
   },
   editor: {
