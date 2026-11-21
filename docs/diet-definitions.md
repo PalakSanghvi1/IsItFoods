@@ -24,6 +24,7 @@ Each diet lists the categories it excludes. Some exclusions are fixed and some a
 - A single substance, like whey or natural flavors, isn't settled by its parenthetical. The worse of the two counts.
 - A parenthetical that only names allergens ("seasoning (milk)") or starts a partial list ("spices (including paprika)") settles nothing.
 - An unrecognized name is settled by a full list ("leavening (baking soda)"), but not by allergens alone.
+- In a name that's only partly recognized, the unrecognized words are settled only when the list is plainly the recipe of the food the name names: the name has a composite food in it ("ancho kimchi seasoning (...)"), it's a section header, or everything recognized in the name is in the list too ("rice crisp (rice flour, sugar, salt)"). Otherwise they stay unrecognized: in "whey mystery (salt)" nothing ties the list to "mystery", so it's Incomplete. Either way, the recognized entries are judged as above, so the whey is still a question.
 
 **Options** (rule 4): "lard and/or soybean oil" is No only if every option is No, and Yes only if every option is Yes. Otherwise it's Can't confirm.
 

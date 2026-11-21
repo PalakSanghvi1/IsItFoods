@@ -221,10 +221,9 @@ function judgeIngredient(
     : worstVerdict(children.map((c) => c.verdict));
 
   // Listed sub-ingredients settle what a composite food may contain ("cheese (milk, cultures,
-  // salt, microbial enzymes)"), and what an unrecognized one is ("leavening (baking soda)"). In
-  // "cayenne pepper sauce (...)" they settle the sauce, but the peppers are judged as usual.
-  const settledBy = (m: MatchVerdict) =>
-    node.status !== 'matched' || context.entries.get(m.ingredientId)?.composite === true;
+  // salt, microbial enzymes)"). Every other entry in the name is judged as usual: in "cayenne
+  // pepper sauce (...)" they settle the sauce, but the peppers count as peppers.
+  const settledBy = (m: MatchVerdict) => context.entries.get(m.ingredientId)?.composite === true;
 
   const result = (verdict: Verdict, basis: VerdictBasis): IngredientVerdict => {
     // Every reason that could explain it, then the ones at its verdict.
@@ -270,11 +269,16 @@ function judgeIngredient(
 
   if (node.optionsInName) return result(fromChildren, 'options');
 
-  // What a settled entry always contains still counts.
+  // A full list settles a name with nothing recognized ("leavening (baking soda)"), a name with a
+  // composite food in it, along with the words in it the database doesn't know ("ancho kimchi
+  // seasoning (...)"), and a partly recognized name it's plainly the recipe of. The other entries
+  // in the name keep their own verdicts, and what a settled entry always contains still counts.
   const settles =
     fromChildren !== 'incomplete' &&
     listsEverything(node) &&
-    (matches.length === 0 || matches.some(settledBy));
+    (matches.length === 0 ||
+      matches.some(settledBy) ||
+      (unrecognized && isRecipeOfName(node, matches, children)));
   if (settles) {
     const fromEntries = matches.map((m) => (settledBy(m) ? alwaysVerdict(m) : m.verdict));
     return result(worstVerdict([...fromEntries, fromChildren]), 'sub_ingredients');
@@ -426,6 +430,29 @@ const ALLERGENS = new Set(
     'crawfish',
   ].map(phraseKey),
 );
+
+/**
+ * Whether a partly recognized name's sub-ingredients are plainly the recipe of the food it names,
+ * so they settle the words the database doesn't know. A section header's items are its contents
+ * ("Sandwich Cookie: ..."). A name whose recognized entries are all in the list names what the
+ * food is made of, and the other words name its form: "rice crisp (rice flour, sugar, salt)". A
+ * name with a composite food in it is settled by that food's list (see `judgeIngredient`). In
+ * "whey mystery (salt)", nothing ties the list to "mystery", so it stays unrecognized.
+ */
+function isRecipeOfName(
+  node: MatchedIngredient,
+  matches: MatchVerdict[],
+  children: IngredientVerdict[],
+): boolean {
+  if (node.section) return true;
+  const listed = new Set<string>();
+  const walk = (item: IngredientVerdict) => {
+    for (const m of item.matches) listed.add(m.ingredientId);
+    item.children.forEach(walk);
+  };
+  children.forEach(walk);
+  return matches.every((m) => listed.has(m.ingredientId));
+}
 
 /**
  * Whether the parentheticals list everything in the ingredient, rather than a partial list or

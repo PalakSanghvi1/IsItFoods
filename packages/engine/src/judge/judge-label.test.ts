@@ -244,6 +244,46 @@ describe('judgeLabel: sub-ingredients', () => {
     expect(verdict('Filling (Milk)', VEGETARIAN)).toBe('incomplete');
     expect(verdict('Filling (Salt, Sriracha)', VEGETARIAN)).toBe('incomplete');
   });
+
+  it("don't settle a partly recognized name they aren't the recipe of", () => {
+    // Nothing ties "(salt)" to "mystery", and the whey is still whey.
+    const whey = first('Whey Mystery (Salt)', VEGETARIAN);
+    expect(whey).toMatchObject({ verdict: 'incomplete', basis: 'unrecognized' });
+    expect(whey.reasons).toEqual([
+      { kind: 'unrecognized', verdict: 'incomplete', words: ['Mystery'] },
+    ]);
+    expect(whey.matches).toMatchObject([{ ingredientId: 'whey', verdict: 'cant_confirm' }]);
+    expect(verdict('Whey Mystery (Salt)', VEGAN)).toBe('no');
+    // The list doesn't name the honey, so it isn't the honey crisp's recipe.
+    expect(verdict('Honey Crisp (Rice Flour, Sugar)', VEGETARIAN)).toBe('incomplete');
+    expect(verdict('Honey Crisp (Rice Flour, Sugar)', VEGAN)).toBe('no');
+  });
+
+  it('settle a partly recognized name they are plainly the recipe of', () => {
+    // Everything recognized in the name is in the list, so "crisp" names the food's form.
+    const rice = first('Rice Crisp (Rice Flour, Sugar, Salt)', VEGETARIAN);
+    expect(rice).toMatchObject({ verdict: 'yes', basis: 'sub_ingredients' });
+    const soy = 'Soy Protein Crisp (Soy Protein Isolate, Tapioca Starch, Salt)';
+    expect(verdict(soy, VEGAN)).toBe('yes');
+    // A composite food's list settles the words that describe it.
+    const chocolate =
+      'Dark Chocolate Compound (Sugar, Palm Kernel Oil, Cocoa, Sunflower Lecithin, Salt)';
+    expect(first(chocolate, VEGETARIAN)).toMatchObject({
+      verdict: 'yes',
+      basis: 'sub_ingredients',
+    });
+    // A section header's items are its contents.
+    expect(verdict('Vanilla Sandwich Cookie: Wheat Flour, Sugar, Salt', VEGETARIAN)).toBe('yes');
+  });
+
+  it('still judge the other entries in a partly recognized name they settle', () => {
+    const seasoning = first('Whey Mystery Seasoning (Salt, Paprika)', VEGETARIAN);
+    expect(seasoning).toMatchObject({ verdict: 'cant_confirm', basis: 'sub_ingredients' });
+    expect(seasoning.reasons).toMatchObject([
+      { kind: 'may_come_from', ingredient: { id: 'whey' } },
+    ]);
+    expect(verdict('Whey Crisp (Whey, Salt)', VEGETARIAN)).toBe('cant_confirm');
+  });
 });
 
 describe("judgeLabel: reasons, in the ingredient database's words", () => {
