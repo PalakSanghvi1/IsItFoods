@@ -9,6 +9,8 @@ export {
 export type * from './knowledge-base/types';
 export { parseLabel } from './parser/parse-label';
 export type { ParsedIngredient, ParsedLabel } from './parser/parse-label';
+export { cleanLabelText } from './parser/clean-label';
+export type { CleanedLabel } from './parser/clean-label';
 export { matchLabel } from './matcher/match-label';
 export { phraseKey } from './matcher/normalize';
 export type {
