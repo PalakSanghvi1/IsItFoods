@@ -1,0 +1,332 @@
+import { Image } from 'expo-image';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { api } from '../api/client';
+import { AppText } from '../components/AppText';
+import { Card, PrimaryButton } from '../components/controls';
+import { Verdicts } from '../components/result/Verdicts';
+import { ScreenHeader } from '../components/ScreenHeader';
+import { keptPhoto } from '../label/photo-store';
+import { readLabel, readLabelErrorMessage, type LabelRead } from '../label/read-label';
+import { SAMPLE_LIST } from '../label/sample';
+import { displayName, productName } from '../scan/product';
+import { useScans } from '../scan/ScansProvider';
+import { colors, radii, spacing, textStyles, verdictTones } from '../theme/tokens';
+
+type ReadState =
+  | { kind: 'reading' }
+  | { kind: 'read'; read: LabelRead }
+  | { kind: 'no_list' }
+  | { kind: 'failed'; message: string }
+  | { kind: 'typing' };
+
+/**
+ * A photographed or typed ingredient list, and its verdicts (build plan step 4.6). A photo is read
+ * by the label-reading function; when it was taken for a product and the read can be trusted, it's
+ * saved as that product's list and the product's result opens instead. Otherwise the list shows
+ * here, where the shopper can fix it, and the rules engine judges it on the phone.
+ *
+ * When part of the label couldn't be read, Claude leaves it out rather than guess, so the list
+ * may be incomplete: then no verdict shows until the shopper has compared the list with the
+ * package and checked it, since a missing ingredient could turn a No into a wrong Yes.
+ */
+export default function LabelScreen() {
+  const params = useLocalSearchParams<{ photo?: string; barcode?: string; mode?: string }>();
+  const { lookUp, lookups } = useScans();
+  const photo = keptPhoto(params.photo);
+  const barcode = params.barcode;
+  const [state, setState] = useState<ReadState>(
+    photo && params.mode !== 'type' ? { kind: 'reading' } : { kind: 'typing' },
+  );
+  // The list being edited, and the list that was last checked.
+  const [draft, setDraft] = useState('');
+  const [checked, setChecked] = useState<string | null>(null);
+  const [editing, setEditing] = useState(state.kind === 'typing');
+  const started = useRef(false);
+  // False once the shopper has left, so a read that finishes later changes nothing: the router
+  // would otherwise replace whichever screen is in front.
+  const alive = useRef(true);
+  useEffect(
+    () => () => {
+      alive.current = false;
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (!photo || params.mode === 'type' || started.current) return;
+    started.current = true;
+    readLabel(api, photo, barcode)
+      .then(async (read) => {
+        if (!alive.current) return;
+        if (read.outcome === 'stored' && barcode) {
+          // Saved as the product's newest list: show the product's result with it.
+          try {
+            const lookup = await lookUp(barcode);
+            if (!alive.current) return;
+            if (lookup) {
+              router.replace(`/result/${lookup.barcode}`);
+              return;
+            }
+          } catch {
+            // Show the list here instead.
+          }
+        }
+        if (read.outcome === 'no_list' || !read.text) {
+          setState({ kind: 'no_list' });
+          return;
+        }
+        setState({ kind: 'read', read });
+        setDraft(read.text);
+        if (read.outcome === 'unclear' || read.unreadable.length > 0) {
+          // Possibly incomplete: the shopper checks it against the package first.
+          setEditing(true);
+        } else {
+          setChecked(read.text);
+        }
+      })
+      .catch((error: unknown) => {
+        if (alive.current) setState({ kind: 'failed', message: readLabelErrorMessage(error) });
+      });
+  }, [photo, params.mode, barcode, lookUp]);
+
+  const product = barcode ? lookups[barcode]?.product : undefined;
+  const name = product ? productName(product.name, product.brand) : 'this product';
+  const brand = product?.brand ? displayName(product.brand) : 'the maker';
+
+  function check() {
+    const text = draft.trim();
+    if (text === '') return;
+    setChecked(text);
+    setEditing(false);
+  }
+
+  return (
+    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
+      <ScreenHeader title={photo ? 'Label photo' : 'Type the list'} />
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+      >
+        {photo && (
+          <Card style={styles.photoCard}>
+            <Image
+              source={photo.uri}
+              style={styles.photo}
+              contentFit="cover"
+              accessibilityLabel="Your photo of the label"
+            />
+            <View style={styles.photoText}>
+              <PhotoStatus state={state} />
+            </View>
+          </Card>
+        )}
+
+        {(state.kind === 'read' || state.kind === 'no_list' || state.kind === 'failed') && (
+          <View style={styles.buttons}>
+            <SecondaryButton label="Take another photo" onPress={() => router.back()} />
+            {!editing && (
+              <SecondaryButton
+                label={state.kind === 'read' ? 'Fix the text' : 'Type the list'}
+                onPress={() => setEditing(true)}
+              />
+            )}
+          </View>
+        )}
+        {state.kind === 'typing' && !editing && (
+          <SecondaryButton label="Edit the list" onPress={() => setEditing(true)} />
+        )}
+
+        {editing && (
+          <View style={styles.editor}>
+            <AppText variant="fieldLabel">Ingredient list</AppText>
+            <TextInput
+              value={draft}
+              onChangeText={setDraft}
+              accessibilityLabel="Ingredient list"
+              placeholder="Paste or type the ingredients, as printed on the package"
+              placeholderTextColor={colors.textMuted}
+              multiline
+              autoFocus={state.kind === 'typing'}
+              autoCorrect={false}
+              style={styles.input}
+            />
+            <PrimaryButton label="Check it" onPress={check} disabled={draft.trim() === ''} />
+            {state.kind === 'typing' && draft === '' && (
+              <SecondaryButton label="Try a sample" onPress={() => setDraft(SAMPLE_LIST)} />
+            )}
+          </View>
+        )}
+
+        {checked !== null && <Verdicts text={checked} productName={name} brand={brand} />}
+
+        {checked !== null && (
+          <AppText variant="fine" color={colors.textMuted}>
+            {state.kind === 'read'
+              ? 'The list was read from your photo; the verdict comes from our rules. If anything looks off, check the package.'
+              : 'Verdicts come from the list you typed and our rules. Typed lists aren’t saved.'}
+          </AppText>
+        )}
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+/** What happened to the photo, next to it. */
+function PhotoStatus({ state }: { state: ReadState }) {
+  if (state.kind === 'reading') {
+    return (
+      <>
+        <View style={styles.reading}>
+          <ActivityIndicator color={colors.textMuted} />
+          <AppText variant="cardTitle">Reading the label</AppText>
+        </View>
+        <AppText variant="bodySmall" color={colors.textMuted}>
+          This takes a few seconds.
+        </AppText>
+      </>
+    );
+  }
+  if (
+    state.kind === 'read' &&
+    (state.read.outcome === 'unclear' || state.read.unreadable.length > 0)
+  ) {
+    return (
+      <>
+        <AppText variant="cardTitle" color={verdictTones.cant_confirm.text}>
+          Parts of the label were hard to read
+        </AppText>
+        {state.read.unreadable.map((part) => (
+          <AppText key={part} variant="bodySmall" color={colors.textBody}>
+            {part}
+          </AppText>
+        ))}
+        <AppText variant="bodySmall" color={colors.textBody}>
+          Compare the list below with the package, fill in anything missing, then check it. Or take
+          a clearer photo.
+        </AppText>
+      </>
+    );
+  }
+  if (state.kind === 'read') {
+    return (
+      <>
+        <AppText variant="cardTitle">Read from your photo</AppText>
+        <AppText variant="bodySmall" color={colors.textMuted}>
+          Check that the list below matches the package.
+        </AppText>
+      </>
+    );
+  }
+  if (state.kind === 'no_list') {
+    return (
+      <>
+        <AppText variant="cardTitle">No ingredient list in this photo</AppText>
+        <AppText variant="bodySmall" color={colors.textMuted}>
+          Fit the whole list in the frame and try again.
+        </AppText>
+      </>
+    );
+  }
+  if (state.kind === 'failed') {
+    return (
+      <AppText variant="bodySmall" color={verdictTones.no.text} accessibilityRole="alert">
+        {state.message}
+      </AppText>
+    );
+  }
+  return null;
+}
+
+function SecondaryButton({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      style={({ pressed }) => [styles.secondary, pressed && styles.secondaryPressed]}
+    >
+      <AppText variant="buttonSmall" color={colors.accent}>
+        {label}
+      </AppText>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  content: {
+    gap: spacing.section,
+    paddingTop: spacing.xs,
+    paddingHorizontal: spacing.gutter,
+    paddingBottom: 28,
+  },
+  photoCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.lg,
+    padding: spacing.lg,
+  },
+  photo: {
+    width: 64,
+    height: 80,
+    borderRadius: radii.control,
+    backgroundColor: colors.sunken,
+  },
+  photoText: {
+    flex: 1,
+    gap: spacing.xs,
+  },
+  reading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  buttons: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.md,
+  },
+  editor: {
+    gap: spacing.md,
+  },
+  input: {
+    ...textStyles.input,
+    minHeight: 140,
+    paddingTop: spacing.lg,
+    paddingBottom: spacing.lg,
+    paddingHorizontal: spacing.card,
+    color: colors.text,
+    textAlignVertical: 'top',
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    borderRadius: radii.button,
+  },
+  secondary: {
+    minHeight: 44,
+    justifyContent: 'center',
+    alignSelf: 'flex-start',
+    paddingHorizontal: spacing.card,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    borderRadius: radii.control,
+  },
+  secondaryPressed: {
+    backgroundColor: colors.background,
+  },
+});

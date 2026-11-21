@@ -1,27 +1,95 @@
 import { knowledgeBase as kb, normalizeBarcode } from '@isitfoods/engine';
-import { Link, router, useFocusEffect } from 'expo-router';
+import type { CameraView } from 'expo-camera';
+import { Link, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '../components/AppText';
+import { SegmentedControl } from '../components/controls';
 import { Icon } from '../components/Icon';
-import { CameraBox, type ScanStatus } from '../components/scan/CameraBox';
+import { CameraBox, type CameraMode, type ScanStatus } from '../components/scan/CameraBox';
 import { RecentScans } from '../components/scan/RecentScans';
 import { dietName, enabledDiets } from '../diets/preferences';
 import { usePreferences } from '../diets/PreferencesProvider';
+import { keepPhoto } from '../label/photo-store';
+import { takeLabelPhoto } from '../label/take-photo';
 import { lookupErrorMessage } from '../scan/messages';
+import { productName } from '../scan/product';
 import { useScans } from '../scan/ScansProvider';
 import { colors, minTouchTarget, radii, spacing } from '../theme/tokens';
 
-/** The scan screen, from the mockup: point the camera at a barcode and the result opens. */
+const MODES: { value: CameraMode; label: string }[] = [
+  { value: 'barcode', label: 'Barcode' },
+  { value: 'label', label: 'Ingredients' },
+];
+
+/** The shutter button, from the mockup. */
+const SHUTTER = 68;
+
+/**
+ * The scan screen, from the mockup: point the camera at a barcode and the result opens, or switch
+ * to Ingredients and photograph the ingredient list (build plan step 4.6). A result's "Check the
+ * label" opens it in Ingredients mode for that product, so the photo is saved for its barcode.
+ */
 export default function ScanScreen() {
   const { prefs } = usePreferences();
-  const { lookUp } = useScans();
+  const { lookUp, lookups } = useScans();
+  const params = useLocalSearchParams<{ mode?: string; barcode?: string; at?: string }>();
   const [focused, setFocused] = useState(true);
+  const [mode, setMode] = useState<CameraMode>('barcode');
+  // The product whose label is being photographed, when there is one.
+  const [forBarcode, setForBarcode] = useState<string | null>(null);
   const [status, setStatus] = useState<ScanStatus>({ kind: 'scanning' });
+  const [ready, setReady] = useState(false);
+  const camera = useRef<CameraView | null>(null);
   // The scanner reports the same barcode many times a second: handle the first one only.
   const busy = useRef(false);
+
+  // Opened from "Check the label": photograph that product's ingredient list. Each tap sends a new
+  // `at`, so it switches to Ingredients again even for the same product.
+  const request = params.mode === 'label' ? `${params.barcode ?? ''}@${params.at ?? ''}` : null;
+  const [handled, setHandled] = useState<string | null>(null);
+  if (request !== handled) {
+    setHandled(request);
+    if (request !== null) {
+      setMode('label');
+      setForBarcode(params.barcode ? (normalizeBarcode(params.barcode) ?? null) : null);
+      setStatus({ kind: 'scanning' });
+    }
+  }
+
+  function changeMode(next: CameraMode) {
+    if (next === mode) return;
+    setMode(next);
+    setForBarcode(null);
+    setStatus({ kind: 'scanning' });
+    busy.current = false;
+  }
+
+  async function capture() {
+    if (!camera.current || !ready || status.kind === 'capturing') return;
+    setStatus({ kind: 'capturing' });
+    try {
+      const photo = await takeLabelPhoto(camera.current);
+      setStatus({ kind: 'scanning' });
+      router.push({
+        pathname: '/label',
+        params: { photo: keepPhoto(photo), ...(forBarcode ? { barcode: forBarcode } : {}) },
+      });
+    } catch {
+      setStatus({ kind: 'error', message: 'Couldn’t take the photo. Try again.' });
+    }
+  }
+
+  function typeInstead() {
+    router.push({
+      pathname: '/label',
+      params: { mode: 'type', ...(forBarcode ? { barcode: forBarcode } : {}) },
+    });
+  }
+
+  const forProduct = forBarcode ? lookups[forBarcode]?.product : undefined;
 
   useFocusEffect(
     useCallback(() => {
@@ -73,19 +141,57 @@ export default function ScanScreen() {
             </View>
           ))}
         </View>
+        {mode === 'label' && forProduct && (
+          <AppText variant="bodySmall" color={colors.textMuted} style={styles.forProduct}>
+            Photographing the ingredients of {productName(forProduct.name, forProduct.brand)}
+          </AppText>
+        )}
         <CameraBox
           active={focused}
+          mode={mode}
           status={status}
+          cameraRef={camera}
+          onReady={() => setReady(true)}
           onScan={(code) => void handleScan(code)}
           onRetry={() => setStatus({ kind: 'scanning' })}
         />
-        <Link href="/search" asChild>
-          <Pressable accessibilityRole="link" style={styles.typeLink}>
+        <View style={styles.modes}>
+          <SegmentedControl options={MODES} value={mode} onChange={changeMode} />
+        </View>
+        {mode === 'label' && (
+          <View style={styles.shutterRow}>
+            <Pressable
+              onPress={() => void capture()}
+              // The camera has to be on and ready, which it isn't while asking for permission.
+              disabled={!ready || status.kind === 'capturing'}
+              accessibilityRole="button"
+              accessibilityLabel="Take a photo of the ingredient list"
+              accessibilityState={{ disabled: !ready, busy: status.kind === 'capturing' }}
+              style={({ pressed }) => [
+                styles.shutter,
+                pressed && styles.shutterPressed,
+                !ready && styles.shutterDisabled,
+              ]}
+            >
+              <Icon name="capture" size={28} color={colors.onAccent} />
+            </Pressable>
+          </View>
+        )}
+        {mode === 'label' ? (
+          <Pressable onPress={typeInstead} accessibilityRole="link" style={styles.typeLink}>
             <AppText variant="listItem" color={colors.accent}>
-              Type a name instead
+              Type the list instead
             </AppText>
           </Pressable>
-        </Link>
+        ) : (
+          <Link href="/search" asChild>
+            <Pressable accessibilityRole="link" style={styles.typeLink}>
+              <AppText variant="listItem" color={colors.accent}>
+                Type a name instead
+              </AppText>
+            </Pressable>
+          </Link>
+        )}
         <View style={styles.recent}>
           <RecentScans />
         </View>
@@ -135,6 +241,34 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: radii.pill,
+  },
+  forProduct: {
+    paddingHorizontal: spacing.gutter,
+    paddingBottom: spacing.md,
+  },
+  modes: {
+    marginTop: 14,
+    paddingHorizontal: spacing.gutter,
+  },
+  shutterRow: {
+    alignItems: 'center',
+    paddingTop: spacing.lg,
+  },
+  shutter: {
+    width: SHUTTER,
+    height: SHUTTER,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.accent,
+    borderWidth: 5,
+    borderColor: colors.accentHalo,
+    borderRadius: SHUTTER / 2,
+  },
+  shutterPressed: {
+    backgroundColor: colors.accentPressed,
+  },
+  shutterDisabled: {
+    opacity: 0.5,
   },
   typeLink: {
     minHeight: minTouchTarget,

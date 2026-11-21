@@ -1,7 +1,7 @@
 /**
  * The app's connection to the Supabase project: anonymous sign-in, and calls to database functions
- * as the signed-in shopper, over plain HTTP. Every install signs in anonymously in the background;
- * nothing is readable without a session.
+ * and Edge Functions as the signed-in shopper, over plain HTTP. Every install signs in anonymously
+ * in the background; nothing is readable without a session.
  *
  * The network and the place the session is kept are passed in, so the tests run this in Node.
  */
@@ -34,23 +34,34 @@ export interface ApiOptions {
 /**
  * - `offline`: no answer, from no signal or a timeout.
  * - `server`: the project answered with an error.
+ * - `limit`: the shopper is over a limit (HTTP 429), such as the hourly label reads. The message
+ *   is the project's own, ready to show.
  * - `config`: the app was built without the project URL or key.
  */
-export type ApiErrorKind = 'offline' | 'server' | 'config';
+export type ApiErrorKind = 'offline' | 'server' | 'limit' | 'config';
 
 export class ApiError extends Error {
   constructor(
     readonly kind: ApiErrorKind,
     message: string,
     readonly status?: number,
+    /** The `message` the project's error body gave, when it gave a readable one. */
+    readonly detail?: string,
   ) {
     super(message);
     this.name = 'ApiError';
   }
 }
 
+export interface CallFunctionOptions {
+  /** How long to wait for the answer, for functions slower than the usual timeout. */
+  timeoutMs?: number;
+}
+
 /** Renew the access token this long before it expires, so a call never races the expiry. */
 const EXPIRY_MARGIN_SECONDS = 60;
+const DEFAULT_TIMEOUT_MS = 15_000;
+const LIMIT_MESSAGE = 'You’ve reached the limit for now. Try again later.';
 
 export class Api {
   readonly #options: ApiOptions;
@@ -70,21 +81,54 @@ export class Api {
 
   /** Calls a database function, like `lookup_product`, as the signed-in shopper. */
   async rpc<T>(name: string, args: Record<string, unknown>): Promise<T> {
+    const res = await this.#asShopper((accessToken) =>
+      this.#post(`/rest/v1/rpc/${name}`, args, accessToken),
+    );
+    return this.#readAnswer<T>(res, name);
+  }
+
+  /**
+   * Calls an Edge Function, like `read-label`, as the signed-in shopper, with a multipart form.
+   * The Content-Type is left to fetch, which adds the form's boundary.
+   */
+  async callFunction<T>(
+    name: string,
+    form: FormData,
+    options: CallFunctionOptions = {},
+  ): Promise<T> {
+    const res = await this.#asShopper((accessToken) =>
+      this.#send(`/functions/v1/${name}`, {}, form, accessToken, options.timeoutMs),
+    );
+    return this.#readAnswer<T>(res, name);
+  }
+
+  /** Sends a request with the shopper's access token, renewing it once if it's refused. */
+  async #asShopper(send: (accessToken: string) => Promise<Response>): Promise<Response> {
     let session = await this.#currentSession(false);
-    let res = await this.#post(`/rest/v1/rpc/${name}`, args, session.accessToken);
+    let res = await send(session.accessToken);
     if (res.status === 401) {
       // The token was revoked or expired early: renew once and try again.
       session = await this.#currentSession(true);
-      res = await this.#post(`/rest/v1/rpc/${name}`, args, session.accessToken);
+      res = await send(session.accessToken);
     }
-    if (!res.ok) {
-      throw new ApiError(
-        'server',
-        `${name} failed with ${res.status}: ${await res.text()}`,
-        res.status,
-      );
+    return res;
+  }
+
+  /** The answer's JSON, or an ApiError for an error status or a body that isn't JSON. */
+  async #readAnswer<T>(res: Response, name: string): Promise<T> {
+    if (!res.ok) throw await this.#failure(res, name);
+    try {
+      return (await res.json()) as T;
+    } catch {
+      throw new ApiError('server', `${name} answered with something other than JSON`, res.status);
     }
-    return (await res.json()) as T;
+  }
+
+  async #failure(res: Response, what: string): Promise<ApiError> {
+    const text = await res.text().catch(() => '');
+    const detail = messageIn(text);
+    if (res.status === 429) return new ApiError('limit', detail ?? LIMIT_MESSAGE, 429, detail);
+    return new ApiError('server', `${what} failed with ${res.status}: ${text}`, res.status, detail);
   }
 
   #currentSession(renew: boolean): Promise<Session> {
@@ -147,8 +191,23 @@ export class Api {
     return { accessToken: body.access_token, refreshToken: body.refresh_token, expiresAt };
   }
 
-  async #post(path: string, body: unknown, accessToken?: string): Promise<Response> {
-    const { url, key, fetch, timeoutMs = 15_000 } = this.#options;
+  #post(path: string, body: unknown, accessToken?: string): Promise<Response> {
+    return this.#send(
+      path,
+      { 'Content-Type': 'application/json' },
+      JSON.stringify(body),
+      accessToken,
+    );
+  }
+
+  async #send(
+    path: string,
+    headers: Record<string, string>,
+    body: string | FormData,
+    accessToken?: string,
+    timeoutMs = this.#options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+  ): Promise<Response> {
+    const { url, key, fetch } = this.#options;
     if (!url || !key) {
       throw new ApiError('config', 'The app was built without the Supabase URL or key');
     }
@@ -159,10 +218,10 @@ export class Api {
         method: 'POST',
         headers: {
           apikey: key,
-          'Content-Type': 'application/json',
+          ...headers,
           ...(accessToken !== undefined && { Authorization: `Bearer ${accessToken}` }),
         },
-        body: JSON.stringify(body),
+        body,
         signal: controller.signal,
       });
     } catch (error) {
@@ -174,5 +233,17 @@ export class Api {
 
   #now(): number {
     return (this.#options.now ?? Date.now)();
+  }
+}
+
+/** The `message` of a JSON error body, like PostgREST's and the Edge Functions', if it has one. */
+function messageIn(text: string): string | undefined {
+  try {
+    const body = JSON.parse(text) as unknown;
+    if (typeof body !== 'object' || body === null) return undefined;
+    const message = (body as { message?: unknown }).message;
+    return typeof message === 'string' && message.trim() !== '' ? message.trim() : undefined;
+  } catch {
+    return undefined;
   }
 }

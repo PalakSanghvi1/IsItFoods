@@ -117,6 +117,15 @@ Tapping a result runs the same barcode lookup as a scan. Typing only the numbers
   - It can't catch a read that stops early, because the OCR text after it looks like the rest of the package. Claude saying part of the list is unreadable covers that, as with the fold on the crackers.
   - The tolerances are a starting point. Step 4.6 tunes them against real phone OCR, where a list in columns or printed in two languages may need more care.
 
+**In the app (step 4.6), before on-device OCR.** Apple Vision needs a development build (step 4.5), so the first version runs in Expo Go without it:
+
+- The scan screen's Ingredients mode shows the taller frame. The shopper presses the shutter.
+- The photo is shrunk to 1,600 pixels on its longer side, as a JPEG of a few hundred kilobytes. It goes to the label-reading function without OCR text, so the function relies on Claude's read and the Sonnet fallback.
+- "Check the label" on a product's result opens Ingredients mode for that product. A trusted read is saved for its barcode, and the product's result opens again with the new list.
+- A photo without a barcode, or a read in doubt, shows its list on the label screen. There the shopper can fix the text, and the phone judges it.
+- The shopper can also type or paste a list, or try a made-up sample. Typed lists aren't saved.
+- Without a signal, the photo can't be read. The screen says so and offers typing the list. The rough on-device answer comes with Apple Vision.
+
 ### The label-reading function
 
 `read-label` is a Supabase Edge Function (`supabase/functions/read-label`) that signed-in shoppers call. The app sends a multipart form:

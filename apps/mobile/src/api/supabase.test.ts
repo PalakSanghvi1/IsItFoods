@@ -18,7 +18,7 @@ function fakeProject(handler: (call: Call) => Response | Promise<Response>) {
   const fetch = (async (input: string | URL | Request, init?: RequestInit) => {
     const call = {
       path: String(input).replace(URL_, ''),
-      body: JSON.parse(String(init?.body)),
+      body: init?.body instanceof FormData ? init.body : JSON.parse(String(init?.body)),
       headers: init?.headers as Record<string, string>,
     };
     calls.push(call);
@@ -203,7 +203,18 @@ describe('Api', () => {
       .rpc('lookup_product', { barcode: 'x' })
       .catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ApiError);
-    expect(error).toMatchObject({ kind: 'server', status: 400 });
+    expect(error).toMatchObject({ kind: 'server', status: 400, detail: 'bad barcode' });
+  });
+
+  it('keeps no detail when the error body has no message', async () => {
+    const project = fakeProject((call) =>
+      call.path === '/auth/v1/signup' ? newSession() : new Response('Bad gateway', { status: 502 }),
+    );
+    const error = await api(project)
+      .rpc('lookup_product', { barcode: 'x' })
+      .catch((e: unknown) => e);
+    expect(error).toMatchObject({ kind: 'server', status: 502, detail: undefined });
+    expect((error as ApiError).message).toContain('Bad gateway');
   });
 
   it('says so when the app was built without the project settings', async () => {
@@ -216,5 +227,113 @@ describe('Api', () => {
     await expect(client.rpc('lookup_product', { barcode: '1' })).rejects.toMatchObject({
       kind: 'config',
     });
+  });
+});
+
+describe('Api.callFunction', () => {
+  function form() {
+    const f = new FormData();
+    f.append('photo', new Blob(['jpeg'], { type: 'image/jpeg' }));
+    return f;
+  }
+
+  it('signs in, then posts the form to the Edge Function as that shopper', async () => {
+    const project = fakeProject((call) =>
+      call.path === '/auth/v1/signup' ? newSession() : json({ outcome: 'read' }),
+    );
+    const store = memoryStore();
+    const sent = form();
+    const result = await api(project, store).callFunction('read-label', sent);
+
+    expect(result).toEqual({ outcome: 'read' });
+    expect(project.calls.map((c) => c.path)).toEqual([
+      '/auth/v1/signup',
+      '/functions/v1/read-label',
+    ]);
+    // No Content-Type: fetch sets it, with the form's boundary.
+    expect(project.calls[1]!.headers).toEqual({
+      apikey: KEY,
+      Authorization: `Bearer ${store.saved!.accessToken}`,
+    });
+    expect(project.calls[1]!.body).toBe(sent);
+  });
+
+  it('renews once and sends the form again when the token is no good', async () => {
+    let rejected = false;
+    const project = fakeProject((call) => {
+      if (call.path.startsWith('/auth/v1/token')) return newSession();
+      if (!rejected) {
+        rejected = true;
+        return json({ message: 'Invalid JWT' }, 401);
+      }
+      return json({ ok: true });
+    });
+    const store = memoryStore({
+      accessToken: 'stale',
+      refreshToken: 'r',
+      expiresAt: NOW / 1000 + 600,
+    });
+    const sent = form();
+    expect(await api(project, store).callFunction('read-label', sent)).toEqual({ ok: true });
+    expect(project.calls.map((c) => c.path)).toEqual([
+      '/functions/v1/read-label',
+      '/auth/v1/token?grant_type=refresh_token',
+      '/functions/v1/read-label',
+    ]);
+    expect(project.calls[2]!.body).toBe(sent);
+    expect(project.calls[2]!.headers.Authorization).toBe(`Bearer ${store.saved!.accessToken}`);
+  });
+
+  it('reports a limit with the project’s own message', async () => {
+    const message = "You've reached the limit of 20 label reads a day. Try again in 3 hours.";
+    const project = fakeProject((call) =>
+      call.path === '/auth/v1/signup'
+        ? newSession()
+        : json({ code: 'PT429', message, details: '{"window":"day"}', hint: null }, 429),
+    );
+    const error = await api(project)
+      .callFunction('read-label', form())
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ kind: 'limit', status: 429, message, detail: message });
+  });
+
+  it('reports a limit without a readable message in plain words', async () => {
+    const project = fakeProject((call) =>
+      call.path === '/auth/v1/signup'
+        ? newSession()
+        : new Response('Too Many Requests', { status: 429 }),
+    );
+    await expect(api(project).callFunction('read-label', form())).rejects.toMatchObject({
+      kind: 'limit',
+      message: 'You’ve reached the limit for now. Try again later.',
+      detail: undefined,
+    });
+  });
+
+  it('reports the function’s errors with their status and message', async () => {
+    const project = fakeProject((call) =>
+      call.path === '/auth/v1/signup'
+        ? newSession()
+        : json({ error: 'photo_too_large', message: 'Send a photo of at most 3.75 MB.' }, 413),
+    );
+    await expect(api(project).callFunction('read-label', form())).rejects.toMatchObject({
+      kind: 'server',
+      status: 413,
+      detail: 'Send a photo of at most 3.75 MB.',
+    });
+  });
+
+  it('waits as long as the call asks before treating the phone as offline', async () => {
+    const fetch = ((input: string | URL | Request, init?: RequestInit) =>
+      String(input).endsWith('/auth/v1/signup')
+        ? Promise.resolve(newSession())
+        : new Promise((_resolve, reject) => {
+            init?.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+          })) as typeof globalThis.fetch;
+    const client = new Api({ url: URL_, key: KEY, fetch, store: memoryStore(), now: () => NOW });
+    await expect(
+      client.callFunction('read-label', form(), { timeoutMs: 10 }),
+    ).rejects.toMatchObject({ kind: 'offline' });
   });
 });

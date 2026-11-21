@@ -1,0 +1,134 @@
+/**
+ * Sends a photo of a package's ingredient list to the Edge Function `read-label` (build plan step
+ * 3.6), which has Claude read it, and reads the answer. Claude only transcribes the list: the
+ * rules engine decides every verdict. Plain TypeScript with no React Native imports, so the tests
+ * run it in Node.
+ *
+ * The phone's own OCR text isn't sent yet: on-device OCR needs a development build, and the
+ * function skips its check against the OCR text without it.
+ */
+import { ApiError, type CallFunctionOptions } from '../api/supabase';
+import { lookupErrorMessage } from '../scan/messages';
+
+/** A JPEG photo of the label, saved on the phone. */
+export interface LabelPhoto {
+  uri: string;
+  width: number;
+  height: number;
+}
+
+/**
+ * - `stored`: read and trusted, and saved as the product's newest list.
+ * - `read`: read and trusted, but not saved (no barcode, or saving failed).
+ * - `unclear`: still in doubt after two models. The text is there, but nothing was saved.
+ * - `no_list`: the photo shows no ingredient list.
+ */
+export type LabelReadOutcome = 'stored' | 'read' | 'unclear' | 'no_list';
+
+export interface LabelRead {
+  outcome: LabelReadOutcome;
+  /** The ingredient list as read, or null when there's none. */
+  text: string | null;
+  /** The label's "may contain" warnings. */
+  mayContain: string[];
+  /**
+   * What couldn't be read, such as "The end of the list is hidden by a fold". Claude leaves an
+   * unreadable part out rather than guess, so the list may be incomplete when this isn't empty.
+   */
+  unreadable: string[];
+  /** Whether the list was saved for the barcode. */
+  stored: boolean;
+  /** How many more label reads the shopper has this hour, when the function said. */
+  remainingThisHour: number | null;
+}
+
+export interface FunctionCaller {
+  callFunction<T>(name: string, form: FormData, options?: CallFunctionOptions): Promise<T>;
+}
+
+/** How a photo goes into the form: React Native's fetch uploads `{ uri, name, type }` as a file. */
+export type PhotoPart = (photo: LabelPhoto) => Blob;
+
+export const reactNativePhotoPart: PhotoPart = (photo) =>
+  ({ uri: photo.uri, name: 'label.jpg', type: 'image/jpeg' }) as unknown as Blob;
+
+/** Two calls to Claude can take a while, so this waits longer than the usual 15 seconds. */
+export const READ_LABEL_TIMEOUT_MS = 90_000;
+
+const OUTCOMES: readonly LabelReadOutcome[] = ['stored', 'read', 'unclear', 'no_list'];
+
+/**
+ * Has the label in the photo read. Pass the product's barcode, in any printed form, to save the
+ * list for it when the read can be trusted. Throws an ApiError when the call fails, and an Error
+ * when the answer can't be read.
+ */
+export async function readLabel(
+  api: FunctionCaller,
+  photo: LabelPhoto,
+  barcode?: string | null,
+  options: { photoPart?: PhotoPart } = {},
+): Promise<LabelRead> {
+  const form = new FormData();
+  form.append('photo', (options.photoPart ?? reactNativePhotoPart)(photo));
+  const code = barcode?.trim();
+  if (code) form.append('barcode', code);
+  const answer = await api.callFunction<unknown>('read-label', form, {
+    timeoutMs: READ_LABEL_TIMEOUT_MS,
+  });
+  return readLabelAnswer(answer);
+}
+
+/** Reads the function's answer. Throws if it isn't one. */
+export function readLabelAnswer(value: unknown): LabelRead {
+  const v = object(value, 'label read');
+  const outcome = v.outcome;
+  if (!OUTCOMES.includes(outcome as LabelReadOutcome)) {
+    throw new Error(`Unknown label read outcome: ${String(outcome)}`);
+  }
+  const read = v.read == null ? null : object(v.read, 'read');
+  const text =
+    outcome !== 'no_list' && typeof read?.text === 'string' && read.text.trim() !== ''
+      ? read.text
+      : null;
+  if (text === null && (outcome === 'stored' || outcome === 'read')) {
+    throw new Error('Missing label text');
+  }
+  const quota = typeof v.quota === 'object' && v.quota !== null ? v.quota : {};
+  const remaining = (quota as { remaining_this_hour?: unknown }).remaining_this_hour;
+  return {
+    outcome: outcome as LabelReadOutcome,
+    text,
+    mayContain: text !== null ? strings(read?.mayContain) : [],
+    unreadable: text !== null ? strings(read?.unreadable) : [],
+    stored: outcome === 'stored',
+    remainingThisHour:
+      typeof remaining === 'number' && Number.isInteger(remaining) && remaining >= 0
+        ? remaining
+        : null,
+  };
+}
+
+/** What to tell the shopper when a label read fails. */
+export function readLabelErrorMessage(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.kind === 'limit') return error.message;
+    if (error.kind === 'offline') {
+      return 'No connection, or the label took too long to read. Check your signal, or type the list instead.';
+    }
+    if (error.kind === 'config') return lookupErrorMessage(error);
+  }
+  return 'We couldn’t read the label just now. Try again, or type the list instead.';
+}
+
+function strings(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((s): s is string => typeof s === 'string' && s.trim() !== '')
+    : [];
+}
+
+function object(value: unknown, what: string): Record<string, unknown> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw new Error(`Not a ${what}`);
+  }
+  return value as Record<string, unknown>;
+}
