@@ -16,14 +16,17 @@
 // products without an ingredient list, or sold outside the US, are skipped; when USDA lists a
 // barcode more than once, the newest record wins. Lists aren't parsed here: the engine parses them
 // on demand, and storing the parsed form would roughly triple the space. Sizes are kept as the
-// package prints them, shortened to their first part ("19 oz/538 g" as "19 oz").
+// package prints them, shortened to their first part ("19 oz/538 g" as "19 oz"). Package text
+// caught with a list, such as the Nutrition Facts panel or the maker's website, is removed with
+// cleanLabelText(); a list it can't be separated from is skipped, and the product's stored USDA
+// list removed, so it shows as having no list rather than a wrong one.
 //
 // The database has little room to spare, and every changed row is written again, so while it
 // writes it vacuums products every 20,000 changed rows, so the space is reused.
 import { closeSync, createReadStream, openSync, readFileSync, readSync } from 'node:fs';
 import process from 'node:process';
 import type { Readable } from 'node:stream';
-import { checkDigit, labelFingerprint, normalizeBarcode } from '@isitfoods/engine';
+import { checkDigit, cleanLabelText, labelFingerprint, normalizeBarcode } from '@isitfoods/engine';
 import { databaseClient } from './database';
 import { packageSize } from './package-size';
 import yauzl from 'yauzl';
@@ -69,6 +72,9 @@ if (!path) {
 // --- Reading ---
 
 const skipped = { noBarcode: 0, noIngredients: 0, notUs: 0, noDate: 0 };
+// Barcodes whose list can't be separated from other package text, and those that had some removed.
+const packageText = new Set<string>();
+const trimmed = new Set<string>();
 let read = 0;
 let duplicates = 0;
 const products = new Map<string, Product>();
@@ -94,6 +100,12 @@ console.log(
     `${skipped.noIngredients.toLocaleString()} without ingredients, ` +
     `${skipped.notUs.toLocaleString()} sold outside the US, and ` +
     `${skipped.noDate.toLocaleString()} without a date.`,
+);
+// A barcode listed again with a usable list keeps that one.
+for (const barcode of products.keys()) packageText.delete(barcode);
+console.log(
+  `Package text removed from ${[...trimmed].filter((b) => products.has(b)).length.toLocaleString()} lists; ` +
+    `${packageText.size.toLocaleString()} lists can't be separated from it.`,
 );
 console.log(
   `${products.size.toLocaleString()} products (${duplicates.toLocaleString()} repeat listings merged), ` +
@@ -127,14 +139,16 @@ try {
     }
   }
   if (sinceVacuum > 0) await client.query('vacuum public.products');
+  const listsRemoved = await removeLists([...packageText]);
+  console.log(
+    `Products: ${productsWritten.toLocaleString()} added or changed. ` +
+      `Ingredient lists: ${listsWritten.toLocaleString()} added or changed, ` +
+      `${(all.length - listsWritten).toLocaleString()} unchanged, ` +
+      `${listsRemoved.toLocaleString()} removed because they can't be separated from package text.`,
+  );
 } finally {
   await client.end();
 }
-console.log(
-  `Products: ${productsWritten.toLocaleString()} added or changed. ` +
-    `Ingredient lists: ${listsWritten.toLocaleString()} added or changed, ` +
-    `${(all.length - listsWritten).toLocaleString()} unchanged.`,
-);
 
 // --- Helpers ---
 
@@ -233,8 +247,26 @@ function toProduct(food: UsdaFood): Product | undefined {
   else if (!ingredients) skipped.noIngredients++;
   else if (food.marketCountry && !/^united states/i.test(food.marketCountry)) skipped.notUs++;
   else if (!date) skipped.noDate++;
-  else return product(barcode, ingredients, date, food);
+  else {
+    const cleaned = cleanLabelText(ingredients);
+    if (!cleaned.usable) packageText.add(barcode);
+    else {
+      if (cleaned.changed) trimmed.add(barcode);
+      return product(barcode, cleaned.text, date, food);
+    }
+  }
   return undefined;
+}
+
+/** Removes the stored USDA lists of these barcodes. Returns how many it removed. */
+async function removeLists(barcodes: string[]): Promise<number> {
+  if (barcodes.length === 0) return 0;
+  const result = await client.query(
+    `delete from public.ingredient_snapshots s using public.products p
+     where s.product_id = p.id and s.source = 'usda' and p.barcode = any($1::text[])`,
+    [barcodes],
+  );
+  return result.rowCount ?? 0;
 }
 
 function product(barcode: string, ingredients: string, date: string, food: UsdaFood): Product {
