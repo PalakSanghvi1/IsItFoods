@@ -17,8 +17,10 @@
 // What it keeps: products sold in the US, with an ingredient list and a valid barcode (stored as
 // normalizeBarcode() gives it), that aren't already in products, and whose list the engine can
 // mostly read (at least half the ingredients recognized), which leaves out lists in other
-// languages. When a barcode appears twice, the most recently edited product wins. Running it
-// again updates what changed and removes products that no longer qualify, such as ones USDA has
+// languages. Package text caught with a list, such as the Nutrition Facts panel or the maker's
+// address, is removed with cleanLabelText(), and a list it can't be separated from is left out.
+// When a barcode appears twice, the most recently edited product wins. Running it again updates
+// what changed and removes products that no longer qualify, such as ones USDA has
 // since added. Sizes are kept as the package prints them, shortened to their first part ("12 oz
 // (340 g)" as "12 oz"). Photos and claims come from products sold in the US with a valid barcode,
 // only for barcodes in products or off_products, each from the most recently edited listing that
@@ -32,6 +34,7 @@ import process from 'node:process';
 import { createInterface } from 'node:readline';
 import { createGunzip } from 'node:zlib';
 import {
+  cleanLabelText,
   labelFingerprint,
   matchLabel,
   normalizeBarcode,
@@ -93,7 +96,17 @@ try {
 
   // --- Reading ---
 
-  const skipped = { notUs: 0, noIngredients: 0, noBarcode: 0, known: 0, unreadable: 0, noDate: 0 };
+  const skipped = {
+    notUs: 0,
+    noIngredients: 0,
+    noBarcode: 0,
+    known: 0,
+    noDate: 0,
+    packageText: 0,
+    unreadable: 0,
+  };
+  // Lists that had package text removed.
+  const trimmed = new Set<string>();
   let read = 0;
   let duplicates = 0;
   const products = new Map<string, OffProduct>();
@@ -137,8 +150,12 @@ try {
       `${skipped.noIngredients.toLocaleString()} without ingredients, ` +
       `${skipped.noBarcode.toLocaleString()} without a valid barcode, ` +
       `${skipped.known.toLocaleString()} we already have, ` +
-      `${skipped.unreadable.toLocaleString()} whose list the engine can't read, and ` +
-      `${skipped.noDate.toLocaleString()} without a date.`,
+      `${skipped.noDate.toLocaleString()} without a date, ` +
+      `${skipped.packageText.toLocaleString()} whose list can't be separated from other package text, and ` +
+      `${skipped.unreadable.toLocaleString()} whose list the engine can't read.`,
+  );
+  console.log(
+    `Package text removed from ${[...trimmed].filter((b) => products.has(b)).length.toLocaleString()} lists kept.`,
   );
   console.log(
     `${products.size.toLocaleString()} products to keep (${duplicates.toLocaleString()} repeat listings merged), ` +
@@ -147,6 +164,16 @@ try {
   console.log(
     `Products we have with a photo: ${photos.size.toLocaleString()}; with claims: ${claims.size.toLocaleString()}.`,
   );
+
+  if (dryRun) {
+    const stored = await client.query<{ barcode: string }>(
+      'select barcode from public.off_products',
+    );
+    const leaving = stored.rows.filter((r) => !products.has(r.barcode)).length;
+    console.log(
+      `Would remove ${leaving.toLocaleString()} of the ${stored.rows.length.toLocaleString()} products stored now.`,
+    );
+  }
 
   // --- Writing ---
 
@@ -221,17 +248,22 @@ try {
     else if (!barcode) skipped.noBarcode++;
     else if (known.has(barcode)) skipped.known++;
     else if (!(seconds > 0)) skipped.noDate++;
-    else if (readableShare(ingredients) < READABLE) skipped.unreadable++;
     else {
-      return {
-        barcode,
-        code: field('code'),
-        name: field('product_name') || null,
-        brands: field('brands') || null,
-        size: packageSize(field('quantity')),
-        ingredients,
-        lastModified: new Date(seconds * 1000).toISOString(),
-      };
+      const cleaned = cleanLabelText(ingredients);
+      if (!cleaned.usable) skipped.packageText++;
+      else if (readableShare(cleaned.text) < READABLE) skipped.unreadable++;
+      else {
+        if (cleaned.changed) trimmed.add(barcode);
+        return {
+          barcode,
+          code: field('code'),
+          name: field('product_name') || null,
+          brands: field('brands') || null,
+          size: packageSize(field('quantity')),
+          ingredients: cleaned.text,
+          lastModified: new Date(seconds * 1000).toISOString(),
+        };
+      }
     }
     return undefined;
   }
