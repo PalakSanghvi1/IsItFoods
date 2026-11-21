@@ -8,9 +8,10 @@
  * - The list ends where package text starts: company text (an address, a website, "Distributed
  *   by") or a nutrition panel. A "Contains:" allergen statement after it is kept.
  * - A list cut short could hide an ingredient and give a wrong Yes, so a cut list is unusable when
- *   ingredients the database recognizes carry on after the package text. A nutrition panel can be
- *   read in columns and mixed into the list, so after one the list must also have ended before
- *   it, with a period or a closing bracket.
+ *   even one ingredient the database recognizes comes after the package text: the list may carry
+ *   on there, and one ingredient ("gelatin") can decide a verdict. A nutrition panel can be read
+ *   in columns and mixed into the list, so after one the list must also have ended before it,
+ *   with a period or a closing bracket.
  * - A cut list with no ingredient the database recognizes is unusable: what's left is package
  *   text too.
  * - A supplement's "Other ingredients:" after its facts panel is unusable, since the panel holds
@@ -67,7 +68,7 @@ export function cleanLabelText(raw: string): CleanedLabel {
     const list = text.slice(0, end).trim();
     const rest = text.slice(end);
     const afterCut = rest.replace(PANEL_WORDS, ' ').replace(COMPANY, ' ');
-    if (recognizedIngredients(afterCut) >= 2) usable = false;
+    if (recognizedIngredients(afterCut) >= 1) usable = false;
     if (end === nutrition && !/[.)\]]$/.test(list)) usable = false;
     text = list.replace(DANGLING_POINTER, '').replace(/[\s,;:\-–—]+$/, '');
     if (recognizedIngredients(text) === 0) usable = false;

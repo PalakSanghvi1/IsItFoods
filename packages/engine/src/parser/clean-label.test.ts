@@ -57,6 +57,12 @@ describe('cleanLabelText', () => {
         'Water, sugar. Nutrition Facts Calories 90 Total Fat 0g Sodium 10mg gelatin, carmine, salt.',
       ).usable,
     ).toBe(false);
+    // One ingredient after the panel is enough: the list may carry on, and it can decide a verdict.
+    expect(cleanLabelText('Water. Nutrition Facts Calories 0. Gelatin.')).toEqual({
+      text: 'Water.',
+      changed: true,
+      usable: false,
+    });
   });
 
   it('gives up when ingredients carry on after company text, or only package text is left', () => {
