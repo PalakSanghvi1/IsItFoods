@@ -22,6 +22,7 @@ import {
   type DietVerdict,
   type IngredientVerdict,
   type Reason,
+  type StructureProblem,
   type Verdict,
 } from '@isitfoods/engine';
 
@@ -154,7 +155,15 @@ function describe(reason: Reason): string {
       return `not in the ingredient database: ${reason.words.join(', ')}`;
     case 'nothing_to_judge':
       return 'no ingredients to judge';
+    case 'unclear_structure':
+      return `the list may be cut short or misread: ${reason.problems.map(problem).join(', ')}`;
   }
+}
+
+function problem(p: StructureProblem): string {
+  return p.kind === 'unclosed_bracket'
+    ? `${p.count} bracket${p.count > 1 ? 's' : ''} never closed`
+    : `a "${p.bracket}" with nothing to close`;
 }
 
 /** The database hints and evidence behind an entry's reason. */

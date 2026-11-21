@@ -441,12 +441,25 @@ describe('parseLabel: damaged text', () => {
     const label = parseLabel('Cheese (milk, salt, Whey');
     expect(outline(label.ingredients)).toEqual(['Cheese(milk, salt, Whey)']);
     expect(label.warnings).toEqual(['1 unclosed bracket']);
+    expect(label.structureProblems).toEqual([{ kind: 'unclosed_bracket', count: 1 }]);
   });
 
   it('ignores an extra closing bracket and warns', () => {
     const label = parseLabel('Salt), Sugar');
     expect(outline(label.ingredients)).toEqual(['Salt', 'Sugar']);
     expect(label.warnings).toEqual(['extra ")" at position 5']);
+    expect(label.structureProblems).toEqual([{ kind: 'extra_bracket', bracket: ')', position: 5 }]);
+  });
+
+  it('records every bracket problem, but not an "or" list it read as all present', () => {
+    const label = parseLabel('Salt], Sugar (Cane (Beet');
+    expect(label.structureProblems).toEqual([
+      { kind: 'extra_bracket', bracket: ']', position: 5 },
+      { kind: 'unclosed_bracket', count: 2 },
+    ]);
+    expect(label.warnings).toEqual(['extra "]" at position 5', '2 unclosed brackets']);
+    // Reading the options as all present can only make a verdict stricter.
+    expect(parseLabel('Flour, Canola Oil, or Soybean Oil').structureProblems).toEqual([]);
   });
 
   it('returns nothing for empty text', () => {
@@ -456,6 +469,7 @@ describe('parseLabel: damaged text', () => {
       mayContain: [],
       notes: [],
       warnings: [],
+      structureProblems: [],
     });
   });
 });

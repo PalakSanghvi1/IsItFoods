@@ -116,6 +116,55 @@ describe('judgeLabel: the product', () => {
   });
 });
 
+describe("judgeLabel: a list whose brackets don't balance", () => {
+  const UNCLOSED = {
+    kind: 'unclear_structure',
+    verdict: 'incomplete',
+    problems: [{ kind: 'unclosed_bracket', count: 1 }],
+  };
+
+  it('is never Yes: it may be cut short or misread', () => {
+    for (const choice of [VEGETARIAN, VEGAN, JAIN_STANDARD, JAIN_STRICT]) {
+      const result = judge('Water, salt (', choice);
+      expect(result.verdict).toBe('incomplete');
+      expect(result.reasons).toEqual([UNCLOSED]);
+      // Every ingredient in it still fits.
+      expect(flagged(result.ingredients)).toEqual([]);
+    }
+    expect(judge('Salt), Sugar', VEGETARIAN).reasons).toEqual([
+      {
+        kind: 'unclear_structure',
+        verdict: 'incomplete',
+        problems: [{ kind: 'extra_bracket', bracket: ')', position: 5 }],
+      },
+    ]);
+  });
+
+  it("leaves a No or Can't confirm as it is", () => {
+    const gelatin = judge('Salt), Gelatin', VEGETARIAN);
+    expect(gelatin.verdict).toBe('no');
+    expect(gelatin.reasons).toEqual([
+      { kind: 'ingredients', verdict: 'no', ingredients: ['Gelatin'] },
+    ]);
+    expect(verdict('Salt, Whey (', VEGETARIAN)).toBe('cant_confirm');
+  });
+
+  it('adds the problem to the reasons for an Incomplete', () => {
+    expect(judge('Salt, Sriracha (', VEGETARIAN).reasons).toEqual([
+      { kind: 'ingredients', verdict: 'incomplete', ingredients: ['Sriracha'] },
+      UNCLOSED,
+    ]);
+    expect(judge('(', VEGETARIAN).reasons).toEqual([
+      { kind: 'nothing_to_judge', verdict: 'incomplete' },
+      UNCLOSED,
+    ]);
+  });
+
+  it('still says Yes for an "or" list read as all present, which can only be stricter', () => {
+    expect(verdict('Flour, Canola Oil, or Soybean Oil', VEGETARIAN)).toBe('yes');
+  });
+});
+
 describe('judgeLabel: presets, settings and overrides', () => {
   it('uses the preset defaults', () => {
     expect(verdict('Yeast', JAIN_STANDARD)).toBe('yes');

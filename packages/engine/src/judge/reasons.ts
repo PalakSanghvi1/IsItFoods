@@ -1,4 +1,5 @@
 import type { Diet, KnowledgeBase } from '../knowledge-base/types';
+import type { StructureProblem } from '../parser/parse-label';
 import type { EvidenceKind, RuleScope, SourceRule } from '../rules/rules';
 import type { Verdict } from '../verdict';
 
@@ -66,13 +67,16 @@ export interface EntryReason {
  * - `options`: the options in "lard and/or soybean oil" that decided it.
  * - `unrecognized`: words that aren't in the ingredient database.
  * - `nothing_to_judge`: the label has no ingredients.
+ * - `unclear_structure`: the list's brackets don't balance, so it may be cut short or misread.
+ *   Only the product has it, and makes what would be Yes Incomplete.
  */
 export type Reason =
   | EntryReason
   | { kind: 'ingredients'; verdict: Verdict; ingredients: string[] }
   | { kind: 'options'; verdict: Verdict; ingredients: string[] }
   | { kind: 'unrecognized'; verdict: 'incomplete'; words: string[] }
-  | { kind: 'nothing_to_judge'; verdict: 'incomplete' };
+  | { kind: 'nothing_to_judge'; verdict: 'incomplete' }
+  | { kind: 'unclear_structure'; verdict: 'incomplete'; problems: StructureProblem[] };
 
 /** Looks up the database text that reasons carry. */
 export interface References {

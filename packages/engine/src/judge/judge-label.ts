@@ -82,9 +82,9 @@ export interface IngredientVerdict {
 export interface DietVerdict {
   diet: string;
   preset: string;
-  /** The worst ingredient's verdict. */
+  /** The worst ingredient's verdict, but never Yes for a list whose brackets don't balance. */
   verdict: Verdict;
-  /** The ingredients that decided it. Never empty. */
+  /** The ingredients that decided it, or the list's structure problems. Never empty. */
   reasons: Reason[];
   excluded: ExcludedCategory[];
   /** Categories the shopper allowed with an override. */
@@ -99,7 +99,7 @@ export interface DietVerdict {
 /**
  * Decides whether a matched label fits one diet, ingredient by ingredient. The worst ingredient
  * decides the product: No, then Incomplete, then Can't confirm, then Yes. It never says Yes while
- * anything is unrecognized. Assumes a US label.
+ * anything is unrecognized, or while the list's brackets don't balance. Assumes a US label.
  *
  * "May contain" and shared-equipment warnings don't count: they're about cross-contact for people
  * with allergies, not what's in the recipe.
@@ -138,16 +138,25 @@ export function judgeLabel(
   const ingredients = label.ingredients
     .filter(isIngredient)
     .map((i) => judgeIngredient(i, context));
-  const verdict = worstVerdict(ingredients.map((i) => i.verdict));
+  const fromIngredients = worstVerdict(ingredients.map((i) => i.verdict));
+  // A list whose brackets don't balance may be cut short, or have sub-ingredients in the wrong
+  // place, so it's never Yes. A No or Can't confirm stands: what's there already rules out Yes.
+  const problems = label.structureProblems;
+  const verdict = fromIngredients === 'yes' && problems.length > 0 ? 'incomplete' : fromIngredients;
+  const reasons: Reason[] = [];
+  if (ingredients.length === 0) reasons.push({ kind: 'nothing_to_judge', verdict: 'incomplete' });
+  else if (verdict === fromIngredients) {
+    reasons.push({ kind: 'ingredients', verdict, ingredients: atVerdict(ingredients, verdict) });
+  }
+  if (verdict === 'incomplete' && problems.length > 0) {
+    reasons.push({ kind: 'unclear_structure', verdict: 'incomplete', problems });
+  }
 
   return {
     diet: diet.id,
     preset,
     verdict,
-    reasons:
-      ingredients.length === 0
-        ? [{ kind: 'nothing_to_judge', verdict: 'incomplete' }]
-        : [{ kind: 'ingredients', verdict, ingredients: atVerdict(ingredients, verdict) }],
+    reasons,
     excluded,
     allowedByOverride,
     ingredients,

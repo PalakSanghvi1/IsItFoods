@@ -27,6 +27,18 @@ export interface ParsedIngredient {
   purpose?: string;
 }
 
+/**
+ * A problem with the list's brackets that the parser worked around. Its guess at where
+ * sub-ingredients start and end could be wrong, and the list could be cut short, so a list with one
+ * is never Yes.
+ * - `unclosed_bracket`: `count` brackets never close, as in "salt (water".
+ * - `extra_bracket`: a closing `bracket` with nothing to close, at `position` in the tidied text
+ *   (counting from 1), as in "salt), sugar".
+ */
+export type StructureProblem =
+  | { kind: 'unclosed_bracket'; count: number }
+  | { kind: 'extra_bracket'; bracket: string; position: number };
+
 export interface ParsedLabel {
   ingredients: ParsedIngredient[];
   /** The allergen statement: "Contains: Milk, Wheat" gives ["Milk", "Wheat"]. */
@@ -35,8 +47,10 @@ export interface ParsedLabel {
   mayContain: string[];
   /** Footnotes (starting with *, † or ‡) and other statements that aren't ingredients. */
   notes: string[];
-  /** Problems the parser worked around, such as unbalanced brackets. */
+  /** Problems the parser worked around, such as unbalanced brackets, in words. */
   warnings: string[];
+  /** Problems with the list's structure: it may be cut short or misread. */
+  structureProblems: StructureProblem[];
 }
 
 const OPENERS = new Set(['(', '[', '{']);
@@ -109,13 +123,15 @@ export function parseLabel(raw: string): ParsedLabel {
     mayContain: [],
     notes: [],
     warnings: [],
+    structureProblems: [],
   };
   const text = raw
     .replace(/\s+/g, ' ')
     .replace(INGREDIENTS_HEADER, '')
     .replace(INS_VARIANT, '$1')
     .trim();
-  label.warnings.push(...bracketProblems(text));
+  label.structureProblems = bracketProblems(text);
+  label.warnings.push(...label.structureProblems.map(describeProblem));
 
   const ingredientSentences: string[] = [];
   for (const sentence of splitSentences(text)) {
@@ -341,19 +357,25 @@ function extractGroups(s: string): { outside: string; groups: string[] } {
   return { outside, groups };
 }
 
-function bracketProblems(text: string): string[] {
-  const problems: string[] = [];
+function bracketProblems(text: string): StructureProblem[] {
+  const problems: StructureProblem[] = [];
   let depth = 0;
   for (let i = 0; i < text.length; i++) {
     const ch = text.charAt(i);
     if (OPENERS.has(ch)) depth++;
     else if (CLOSERS.has(ch)) {
-      if (depth === 0) problems.push(`extra "${ch}" at position ${i + 1}`);
+      if (depth === 0) problems.push({ kind: 'extra_bracket', bracket: ch, position: i + 1 });
       else depth--;
     }
   }
-  if (depth > 0) problems.push(`${depth} unclosed bracket${depth > 1 ? 's' : ''}`);
+  if (depth > 0) problems.push({ kind: 'unclosed_bracket', count: depth });
   return problems;
+}
+
+function describeProblem(problem: StructureProblem): string {
+  return problem.kind === 'extra_bracket'
+    ? `extra "${problem.bracket}" at position ${problem.position}`
+    : `${problem.count} unclosed bracket${problem.count > 1 ? 's' : ''}`;
 }
 
 /** "May contain traces of peanuts" and "Made in a facility that also processes peanuts" → "peanuts". */
