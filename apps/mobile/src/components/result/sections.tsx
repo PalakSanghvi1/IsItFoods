@@ -49,6 +49,31 @@ function labelFor(mark: Mark): string {
 }
 
 /**
+ * Back to the scan screen already open under the result, in Ingredients mode for this product, so
+ * a trusted read is saved for its barcode. Each tap sends a new `at`, so it switches modes again
+ * even for the same product.
+ */
+export function photographLabel(barcode: string) {
+  router.dismissTo({ pathname: '/', params: { mode: 'label', barcode, at: String(Date.now()) } });
+}
+
+/** "Photograph the ingredients", for a product with no list to check yet. */
+export function PhotographLabelButton({ barcode }: { barcode: string }) {
+  return (
+    <Pressable
+      onPress={() => photographLabel(barcode)}
+      accessibilityRole="button"
+      accessibilityHint="Opens the camera to photograph the ingredient list"
+      style={({ pressed }) => [styles.photographButton, pressed && styles.photographPressed]}
+    >
+      <AppText variant="button" color={colors.onAccent}>
+        Photograph the ingredients
+      </AppText>
+    </Pressable>
+  );
+}
+
+/**
  * The product, and where its ingredients came from, with "Check the label", which opens the
  * camera to photograph this product's ingredient list.
  */
@@ -94,13 +119,7 @@ export function ProductCard({ lookup }: { lookup: ProductLookup }) {
             </View>
             {lookup.checkLabel && (
               <Pressable
-                // Back to the scan screen already open under this one, rather than a new one.
-                onPress={() =>
-                  router.dismissTo({
-                    pathname: '/',
-                    params: { mode: 'label', barcode: lookup.barcode, at: String(Date.now()) },
-                  })
-                }
+                onPress={() => photographLabel(lookup.barcode)}
                 accessibilityRole="button"
                 accessibilityHint="Opens the camera to photograph the ingredient list"
                 style={styles.checkButton}
@@ -406,6 +425,17 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: spacing.md,
     paddingTop: spacing.xs,
+  },
+  photographButton: {
+    minHeight: 50,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.card,
+    backgroundColor: colors.accent,
+    borderRadius: radii.button,
+  },
+  photographPressed: {
+    backgroundColor: colors.accentPressed,
   },
   secondaryButton: {
     minHeight: 40,

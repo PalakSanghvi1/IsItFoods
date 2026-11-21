@@ -167,7 +167,12 @@ describe('readLookup', () => {
   it('refuses something that isn’t a lookup', () => {
     expect(() => readLookup(null)).toThrow();
     expect(() => readLookup({ found: true })).toThrow('barcode');
-    expect(() => readLookup({ ...usdaAnswer, product: { brand: 'x' } })).toThrow('product name');
+  });
+
+  it('reads a product saved from a label photo, which has no name yet', () => {
+    const lookup = readLookup({ ...usdaAnswer, product: { name: null, brand: null } });
+    expect(lookup.product?.name).toBe('');
+    expect(productName(lookup.product!.name, null)).toBe('Unnamed product');
   });
 });
 

@@ -15,7 +15,7 @@ import { usePreferences } from '../diets/PreferencesProvider';
 import { keepPhoto } from '../label/photo-store';
 import { takeLabelPhoto } from '../label/take-photo';
 import { lookupErrorMessage } from '../scan/messages';
-import { productName } from '../scan/product';
+import { printedBarcode, productName } from '../scan/product';
 import { useScans } from '../scan/ScansProvider';
 import { colors, minTouchTarget, radii, spacing } from '../theme/tokens';
 
@@ -141,9 +141,11 @@ export default function ScanScreen() {
             </View>
           ))}
         </View>
-        {mode === 'label' && forProduct && (
+        {mode === 'label' && forBarcode && (
           <AppText variant="bodySmall" color={colors.textMuted} style={styles.forProduct}>
-            Photographing the ingredients of {productName(forProduct.name, forProduct.brand)}
+            {forProduct?.name
+              ? `Photographing the ingredients of ${productName(forProduct.name, forProduct.brand)}`
+              : `Photographing the ingredients for barcode ${printedBarcode(forBarcode)}`}
           </AppText>
         )}
         <CameraBox

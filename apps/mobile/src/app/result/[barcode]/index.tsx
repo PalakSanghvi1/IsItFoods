@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '../../../components/AppText';
 import { Card } from '../../../components/controls';
-import { ProductCard } from '../../../components/result/sections';
+import { PhotographLabelButton, ProductCard } from '../../../components/result/sections';
 import { Verdicts } from '../../../components/result/Verdicts';
 import { ScreenHeader } from '../../../components/ScreenHeader';
 import type { ProductLookup } from '../../../scan/lookup';
@@ -37,9 +37,10 @@ export default function ResultScreen() {
           <Card style={styles.gap}>
             <AppText variant="cardTitle">We don’t have this product yet</AppText>
             <AppText variant="bodySmall" color={colors.textBody}>
-              Barcode {printedBarcode(lookup.barcode)} isn’t in our data, so there are no
-              ingredients to check.
+              Barcode {printedBarcode(lookup.barcode)} isn’t in our data. Photograph its ingredient
+              list to check it: the list is saved, so the next scan finds it.
             </AppText>
+            <PhotographLabelButton barcode={lookup.barcode} />
           </Card>
         )}
       </ScrollView>
@@ -62,8 +63,10 @@ function Found({ lookup }: { lookup: ProductLookup }) {
         <Card style={styles.gap}>
           <AppText variant="cardTitle">We don’t have this product’s ingredients yet</AppText>
           <AppText variant="bodySmall" color={colors.textBody}>
-            Without an ingredient list there’s nothing to check it against.
+            Without an ingredient list there’s nothing to check it against. Photograph the list on
+            the package to check it: it’s saved, so the next scan finds it.
           </AppText>
+          <PhotographLabelButton barcode={lookup.barcode} />
         </Card>
       )}
       {lookup.attribution && (
