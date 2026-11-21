@@ -4,6 +4,7 @@
  */
 import { normalizeBarcode } from '@isitfoods/engine';
 
+import { readClaims, type Claim } from './claims';
 import { readPhoto } from './photo';
 
 /** Why the result suggests checking the label: no list, a list from a database, or an old one. */
@@ -14,7 +15,10 @@ export type IngredientSource = 'label_photo' | 'usda' | 'open_food_facts' | 'man
 export interface LookupProduct {
   name: string;
   brand: string | null;
+  /** The package size as printed, such as "19 oz", when known. */
   size: string | null;
+  /** Claims from the package that tell it apart from look-alikes, such as gluten free. */
+  claims: Claim[];
   /** The ids verified rules are scoped to. Open Food Facts products have none. */
   brandId: string | null;
   productLineId: string | null;
@@ -71,6 +75,7 @@ export function readLookup(value: unknown): ProductLookup {
       name: string(product.name, 'product name'),
       brand: optionalString(product.brand),
       size: optionalString(product.size),
+      claims: readClaims(product.claims),
       brandId: optionalString(product.brand_id ?? product.brandId),
       productLineId: optionalString(product.product_line_id ?? product.productLineId),
       manufacturerId: optionalString(product.manufacturer_id ?? product.manufacturerId),

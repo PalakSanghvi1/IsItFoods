@@ -9,6 +9,7 @@
 import { readFileSync } from 'node:fs';
 import process from 'node:process';
 import { checkDigit, normalizeBarcode } from '@isitfoods/engine';
+import { packageSize } from './package-size';
 
 const api = process.env.API_URL;
 const publicKey = process.env.ANON_KEY ?? process.env.PUBLISHABLE_KEY;
@@ -24,6 +25,7 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(api)) {
 interface SampleFood {
   gtinUpc: string;
   description: string;
+  packageWeight: string | null;
   ingredients: string;
 }
 const sample = JSON.parse(readFileSync('data/usda-sample.json', 'utf8')) as { foods: SampleFood[] };
@@ -89,7 +91,7 @@ const count = await fetch(`${api}/rest/v1/products?select=barcode`, {
 const total = Number(count.headers.get('content-range')?.split('/')[1]);
 check(total === 4824, 'all 4,824 sample products with a valid barcode are there', total);
 
-// Open Food Facts, after `scripts/off-import.ts` has loaded data/off-sample.tsv: ten real rows,
+// Open Food Facts, after `scripts/off-import.ts` has loaded data/off-sample.tsv: eleven real rows,
 // one or more per case. Contains data from Open Food Facts, available under the ODbL.
 async function inOpenFoodFacts(code: string): Promise<{ name: string }[]> {
   const res = await fetch(
@@ -124,7 +126,7 @@ for (const [code, why] of [
 // The barcode lookup the app calls (lookup_product), with a scanned barcode normalized first.
 interface Lookup {
   found: boolean;
-  product: { name: string } | null;
+  product: { name: string; size: string | null; claims: string[] | null } | null;
   ingredients: { text: string; source: string; source_date: string } | null;
   check_label: boolean;
   check_label_reasons: string[];
@@ -181,9 +183,40 @@ check(offLookup.body.photo === null, 'a product without a photo has none', offLo
 const photoRows = await fetch(`${api}/rest/v1/product_photos?select=barcode`, { headers });
 const photoCount = ((await photoRows.json()) as unknown[]).length;
 check(
-  photoCount === 2,
+  photoCount === 3,
   "photos of products we don't have, such as ones not sold in the US, aren't kept",
   photoCount,
+);
+
+// Sizes and claims, which tell look-alikes apart.
+// One listed once, so no other listing of its barcode can win.
+const sized = sample.foods.find(
+  (f) =>
+    f.packageWeight &&
+    normalizeBarcode(f.gtinUpc) &&
+    sample.foods.filter((g) => g.gtinUpc === f.gtinUpc).length === 1,
+)!;
+const sizedLookup = await lookUpBarcode(sized.gtinUpc);
+check(
+  sizedLookup.body.product?.size === packageSize(sized.packageWeight),
+  `a USDA product carries its package size ("${sized.packageWeight}")`,
+  sizedLookup,
+);
+const glutenFree = await lookUpBarcode('0044000083779');
+check(
+  glutenFree.body.product?.size === '9.75 oz' &&
+    JSON.stringify(glutenFree.body.product.claims) === '["gluten_free"]' &&
+    glutenFree.body.attribution !== null,
+  'an Open Food Facts product carries its size and claims, with the credit',
+  glutenFree,
+);
+check(offLookup.body.product?.claims === null, 'a product without claims has none', offLookup);
+const claimRows = await fetch(`${api}/rest/v1/product_claims?select=barcode`, { headers });
+const claimCount = ((await claimRows.json()) as unknown[]).length;
+check(
+  claimCount === 1,
+  'only claims that tell versions apart are kept, and only for products we have',
+  claimCount,
 );
 
 const unknown = await lookUpBarcode('036000291452');
@@ -202,6 +235,8 @@ interface SearchResult {
   source: string | null;
   source_date: string | null;
   photo: string | null;
+  size: string | null;
+  claims: string[] | null;
 }
 async function searchByName(
   text: string,
@@ -240,6 +275,18 @@ check(
   ),
   'a search result carries its package photo',
   withPhoto,
+);
+
+const cookie = await searchByName('chips ahoy chewy');
+check(
+  cookie.body.some(
+    (r) =>
+      r.barcode === '00044000083779' &&
+      r.size === '9.75 oz' &&
+      JSON.stringify(r.claims) === '["gluten_free"]',
+  ),
+  'a search result carries its size and claims',
+  cookie,
 );
 
 const noMatch = await searchByName('zzqxv');

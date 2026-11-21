@@ -8,7 +8,14 @@ import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import type { EmailDraft, Mark, Segment, SettleStep, WhyItem } from '../../result/explain';
 import { itemReason } from '../../result/explain';
 import type { ProductLookup } from '../../scan/lookup';
-import { checkLabelNote, displayName, printedBarcode, sourceLine } from '../../scan/product';
+import { claimLabels } from '../../scan/claims';
+import {
+  checkLabelNote,
+  displayName,
+  printedBarcode,
+  productName,
+  sourceLine,
+} from '../../scan/product';
 import {
   colors,
   fonts,
@@ -20,6 +27,7 @@ import {
   type Tone,
 } from '../../theme/tokens';
 import { AppText } from '../AppText';
+import { ClaimTags } from '../ClaimTags';
 import { Card } from '../controls';
 import { Icon, type IconName } from '../Icon';
 import { ProductPhoto } from '../ProductPhoto';
@@ -59,12 +67,13 @@ export function ProductCard({ lookup }: { lookup: ProductLookup }) {
           hideEmpty
         />
         <View style={styles.titleBlock}>
-          <AppText variant="productName">{displayName(product.name)}</AppText>
+          <AppText variant="productName">{productName(product.name, product.brand)}</AppText>
           {details.length > 0 && (
             <AppText variant="bodySmall" color={colors.textMuted}>
               {details.join(' · ')}
             </AppText>
           )}
+          <ClaimTags labels={claimLabels(product.claims, product.name)} />
           <AppText variant="caption" color={colors.textMuted}>
             Barcode {printedBarcode(lookup.barcode)}
           </AppText>

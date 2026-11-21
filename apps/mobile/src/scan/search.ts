@@ -5,6 +5,7 @@
  */
 import { normalizeBarcode } from '@isitfoods/engine';
 
+import { readClaims, type Claim } from './claims';
 import type { IngredientSource, Rpc } from './lookup';
 import { readPhoto } from './photo';
 
@@ -20,6 +21,18 @@ export interface ProductMatch {
   sourceDate: string | null;
   /** Where the package's front photo is on Open Food Facts (see photoUrl), or null. */
   photo: string | null;
+  /** Claims from the package that tell it apart from look-alikes, such as gluten free. */
+  claims: Claim[];
+}
+
+/** The credit Open Food Facts' license asks for wherever its data is shown, as lookup_product gives it. */
+export const OPEN_FOOD_FACTS_CREDIT =
+  'Contains data from Open Food Facts, available under the Open Database License.';
+export const OPEN_DATABASE_LICENSE_URL = 'https://opendatacommons.org/licenses/odbl/1.0/';
+
+/** Whether a result shows data from Open Food Facts: its list, or its claims. */
+export function fromOpenFoodFacts(match: ProductMatch): boolean {
+  return match.source === 'open_food_facts' || match.claims.length > 0;
 }
 
 /** Searches start once this many letters are typed; fewer would match too much to be useful. */
@@ -47,6 +60,7 @@ export function readMatches(value: unknown): ProductMatch[] {
       source: typeof row.source === 'string' ? (row.source as IngredientSource) : null,
       sourceDate: typeof row.source_date === 'string' ? row.source_date : null,
       photo: readPhoto(row.photo),
+      claims: readClaims(row.claims),
     });
   }
   return matches;

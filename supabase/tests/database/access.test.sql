@@ -4,7 +4,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(29);
+select plan(32);
 
 -- Two anonymous shoppers, and a little data, set up as the database owner.
 
@@ -42,6 +42,7 @@ insert into public.evidence (id, note, submitted_by)
   values ('40000000-0000-0000-0000-00000000000b', 'Shopper B''s photo', '00000000-0000-0000-0000-00000000000b');
 
 insert into public.product_photos (barcode, path) values ('00012345678905', '001/234/567/8905/front_en.3');
+insert into public.product_claims (barcode, claims) values ('00012345678905', '{gluten_free}');
 
 -- Without a session, nothing can be read or written.
 
@@ -51,6 +52,8 @@ select throws_ok('select * from public.products', '42501', null,
   'without a session, products can''t be read');
 select throws_ok('select * from public.product_photos', '42501', null,
   'without a session, product photos can''t be read');
+select throws_ok('select * from public.product_claims', '42501', null,
+  'without a session, product claims can''t be read');
 select throws_ok('select * from public.ingredients', '42501', null,
   'without a session, the ingredient database can''t be read');
 select throws_ok(
@@ -71,6 +74,7 @@ select is((select count(*) from public.products), 1::bigint, 'a shopper can read
 select is((select count(*) from public.ingredient_snapshots), 1::bigint,
   'a shopper can read ingredient lists');
 select is((select count(*) from public.product_photos), 1::bigint, 'a shopper can read product photos');
+select is((select count(*) from public.product_claims), 1::bigint, 'a shopper can read product claims');
 select is((select count(*) from public.rules), 1::bigint, 'a shopper sees only active rules');
 select is((select count(*) from public.rule_labels), 1::bigint,
   'a shopper sees only the labels behind active rules');
@@ -85,6 +89,9 @@ select throws_ok(
 select throws_ok(
   $$update public.product_photos set path = '001/234/567/8905/front_en.4'$$,
   '42501', null, 'a shopper can''t change a product''s photo');
+select throws_ok(
+  $$update public.product_claims set claims = '{organic}'$$,
+  '42501', null, 'a shopper can''t change a product''s claims');
 select throws_ok(
   $$update public.ingredient_snapshots set raw_text = 'Lard'$$,
   '42501', null, 'a shopper can''t rewrite an ingredient list');

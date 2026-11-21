@@ -73,6 +73,39 @@ export function displayName(text: string): string {
     .join(' ');
 }
 
+/**
+ * A product's name as it should read, without what USDA's names often repeat: the brand at the
+ * start ("KRUSTEAZ, APPLE CINNAMON PANCAKE MIX"), since the brand is shown beside the name, and a
+ * flavor at the end that the name already says ("BUTTERMILK COMPLETE PANCAKE MIX, BUTTERMILK").
+ * Then put in title case like displayName.
+ */
+export function productName(name: string, brand: string | null): string {
+  // ", " separates parts; a comma inside a number ("1,000") doesn't.
+  let parts = name
+    .trim()
+    .split(/,\s+/)
+    .filter((p) => p !== '');
+  if (parts.length > 1 && brand && sameWords(parts[0]!, brand)) parts = parts.slice(1);
+  while (parts.length > 1) {
+    const before = new Set(parts.slice(0, -1).flatMap(wordsOf));
+    const last = wordsOf(parts[parts.length - 1]!);
+    if (last.length === 0 || !last.every((w) => before.has(w))) break;
+    parts = parts.slice(0, -1);
+  }
+  return displayName(parts.join(', '));
+}
+
+function wordsOf(text: string): string[] {
+  return text
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w !== '' && w !== 'and');
+}
+
+function sameWords(a: string, b: string): boolean {
+  return wordsOf(a).join(' ') === wordsOf(b).join(' ');
+}
+
 const SOURCE_NAMES: Record<IngredientSource, string> = {
   label_photo: 'a label photo',
   usda: 'USDA data',

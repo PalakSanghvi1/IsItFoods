@@ -2,6 +2,7 @@ import { knowledgeBase as kb } from '@isitfoods/engine';
 import { describe, expect, it } from 'vitest';
 
 import { defaultPreferences, setDietEnabled, setSetting } from '../diets/preferences';
+import { claimLabels, readClaims } from './claims';
 import { lookUpBarcode, readLookup, type ProductLookup } from './lookup';
 import { photoCredit, photoUrl, readPhoto } from './photo';
 import {
@@ -10,6 +11,7 @@ import {
   labelVerdicts,
   listOrigin,
   printedBarcode,
+  productName,
   sourceLine,
 } from './product';
 import { addScan, readRecentScans, RECENT_SCANS_KEPT, scanDateLabel, updateScan } from './recent';
@@ -26,6 +28,7 @@ const usdaAnswer = {
     brand_id: '7d2c0d1e-0000-4000-8000-000000000001',
     product_line_id: null,
     manufacturer_id: '7d2c0d1e-0000-4000-8000-000000000002',
+    claims: ['gluten_free', 'made_up_claim'],
   },
   ingredients: {
     text: 'Enriched wheat flour, cheese (milk, cultures, salt, enzymes), whey, salt.',
@@ -106,6 +109,7 @@ describe('readLookup', () => {
         name: 'CHEDDAR CRACKERS',
         brand: '[Brand]',
         size: '7 oz',
+        claims: ['gluten_free'],
         brandId: '7d2c0d1e-0000-4000-8000-000000000001',
         productLineId: null,
         manufacturerId: '7d2c0d1e-0000-4000-8000-000000000002',
@@ -121,6 +125,10 @@ describe('readLookup', () => {
       attribution: null,
       photo: '001/234/567/8905/front_en.3',
     } satisfies ProductLookup);
+  });
+
+  it('reads a product without claims, from before there were claims', () => {
+    expect(readLookup(offAnswer).product?.claims).toEqual([]);
   });
 
   it('reads the package photo only when it’s a photo on Open Food Facts', () => {
@@ -254,6 +262,43 @@ describe('product display', () => {
     expect(displayName("[BRAND]'S FRUIT & GRAIN SNACKS")).toBe("[Brand]'s Fruit & Grain Snacks");
     expect(displayName('Organic Fat Free Cottage Cheese')).toBe('Organic Fat Free Cottage Cheese');
     expect(displayName('100%')).toBe('100%');
+  });
+
+  it('leaves out of a name the brand at its start and a flavor it already says', () => {
+    expect(productName('[BRAND], APPLE CINNAMON PANCAKE MIX', '[BRAND]')).toBe(
+      'Apple Cinnamon Pancake Mix',
+    );
+    expect(productName('BUTTERMILK COMPLETE PANCAKE MIX, BUTTERMILK', '[BRAND]')).toBe(
+      'Buttermilk Complete Pancake Mix',
+    );
+    expect(
+      productName('LIGHT & FLUFFY BUTTERMILK PANCAKE MIX, LIGHT & FLUFFY BUTTERMILK', null),
+    ).toBe('Light & Fluffy Buttermilk Pancake Mix');
+    expect(productName('[BRAND], PANCAKES, BUTTERMILK, BUTTERMILK', '[BRAND]')).toBe(
+      'Pancakes, Buttermilk',
+    );
+  });
+
+  it('keeps what a name says only once', () => {
+    expect(productName('COMPLETE PANCAKE MIX, BLUEBERRY', '[BRAND]')).toBe(
+      'Complete Pancake Mix, Blueberry',
+    );
+    expect(productName('[BRAND]', '[BRAND]')).toBe('[Brand]');
+    expect(productName('1,000 ISLAND DRESSING', null)).toBe('1,000 Island Dressing');
+    expect(productName('Chewy cookies', '[Brand]')).toBe('Chewy cookies');
+  });
+
+  it('reads only the claims it knows, and shows those the name doesn’t say', () => {
+    expect(readClaims(['organic', 'vegan', 'toString', 3])).toEqual(['organic']);
+    expect(readClaims(null)).toEqual([]);
+    expect(claimLabels(['gluten_free', 'organic'], 'Chewy Cookies')).toEqual([
+      'Gluten free',
+      'Organic',
+    ]);
+    expect(claimLabels(['gluten_free', 'organic'], 'GLUTEN-FREE PANCAKE MIX')).toEqual(['Organic']);
+    expect(claimLabels(['no_added_sugar', 'sugar_free'], 'Zero Sugar Syrup')).toEqual([
+      'No added sugar',
+    ]);
   });
 
   it('says where the ingredients came from, and when', () => {

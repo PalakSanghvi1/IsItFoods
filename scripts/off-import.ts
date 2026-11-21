@@ -1,16 +1,16 @@
 // Loads US products from Open Food Facts that USDA lacks into off_products: the barcode, name,
-// brands and ingredient list. It also loads the front-of-package photo of every product we have,
-// from USDA or Open Food Facts, into product_photos. Run it after the USDA import, from the
-// nightly CSV export.
+// brands, package size and ingredient list. It also loads, for every product we have, from USDA or
+// Open Food Facts, its front-of-package photo into product_photos and claims such as "gluten free"
+// into product_claims. Run it after the USDA import, from the nightly CSV export.
 //
 // Usage:
 //   npm run off:import -- <en.openfoodfacts.org.products.csv.gz>
-//   npm run off:import -- data/off-sample.tsv            (ten real rows, for testing)
+//   npm run off:import -- data/off-sample.tsv            (eleven real rows, for testing)
 //   npm run off:import -- <file> --dry-run               (read and count, without writing)
 //
 // Download the export from https://static.openfoodfacts.org/data/en.openfoodfacts.org.products.csv.gz
 // with a User-Agent that names the app, as Open Food Facts asks. Its data is under the Open
-// Database License, so it stays in its own table and the app credits it wherever it appears. Its
+// Database License, so it stays in its own tables and the app credits it wherever it appears. Its
 // photos are under CC BY-SA 3.0: product_photos keeps only where each is on
 // images.openfoodfacts.org, and the app credits Open Food Facts beside them.
 //
@@ -19,8 +19,13 @@
 // mostly read (at least half the ingredients recognized), which leaves out lists in other
 // languages. When a barcode appears twice, the most recently edited product wins. Running it
 // again updates what changed and removes products that no longer qualify, such as ones USDA has
-// since added. Photos come from products sold in the US with a valid barcode, and only for
-// barcodes in products or off_products. It writes to the same database as `npm run usda:import`.
+// since added. Sizes are kept as the package prints them, shortened to their first part ("12 oz
+// (340 g)" as "12 oz"). Photos and claims come from products sold in the US with a valid barcode,
+// only for barcodes in products or off_products, each from the most recently edited listing that
+// has one. Only claims that tell versions of a product apart are kept (see CLAIMS); diet claims
+// such as "vegan" are left out, so they never sit next to a different verdict from the rules.
+// While it writes it vacuums off_products every 20,000 changed rows, so the space is reused. It
+// writes to the same database as `npm run usda:import`.
 import { Buffer } from 'node:buffer';
 import { createReadStream } from 'node:fs';
 import process from 'node:process';
@@ -34,11 +39,22 @@ import {
   type MatchedIngredient,
 } from '@isitfoods/engine';
 import { databaseClient } from './database';
+import { packageSize } from './package-size';
 
 const BATCH = 1000;
+/** How many changed products to write between vacuums. */
+const VACUUM_EVERY = 20_000;
 /** A front photo's link in the export: the part kept is where it is, without the size. */
 const PHOTO_LINK =
   /^https:\/\/images\.openfoodfacts\.org\/images\/products\/([0-9]+(?:\/[0-9]+)*\/front_[a-z]{2}\.[0-9]+)\.200\.jpg$/;
+/** The claims product_claims keeps, and the Open Food Facts labels that mean each. */
+const CLAIMS: [claim: string, labels: string[]][] = [
+  ['gluten_free', ['en:no-gluten', 'en:gluten-free', 'en:certified-gluten-free']],
+  ['organic', ['en:organic', 'en:usda-organic', 'en:eu-organic']],
+  ['no_added_sugar', ['en:no-added-sugar']],
+  ['sugar_free', ['en:no-sugar', 'en:sugar-free']],
+  ['lactose_free', ['en:no-lactose', 'en:lactose-free']],
+];
 /** The share of a list's ingredients the engine must recognize. */
 const READABLE = 0.5;
 
@@ -47,12 +63,14 @@ interface OffProduct {
   code: string;
   name: string | null;
   brands: string | null;
+  size: string | null;
   ingredients: string;
   lastModified: string;
 }
 
-interface Photo {
-  path: string;
+/** A photo's path, or claims joined by commas, and when its listing was last edited. */
+interface Fact {
+  value: string;
   lastModified: string;
 }
 
@@ -79,7 +97,8 @@ try {
   let read = 0;
   let duplicates = 0;
   const products = new Map<string, OffProduct>();
-  const photos = new Map<string, Photo>();
+  const photos = new Map<string, Fact>();
+  const claims = new Map<string, Fact>();
 
   const input = createReadStream(path);
   const lines = createInterface({
@@ -97,11 +116,11 @@ try {
     const fields = line.split('\t');
     const field = (name: string) => fields[column!.get(name) ?? -1]?.trim() ?? '';
     const product = toProduct(field);
-    // The photo of a product we have, from its most recently edited listing that has one.
-    const photo = toPhoto(field);
-    if (photo && (product || known.has(photo.barcode))) {
-      const earlier = photos.get(photo.barcode);
-      if (!(earlier && earlier.lastModified > photo.lastModified)) photos.set(photo.barcode, photo);
+    // The photo and claims of a product we have.
+    const listing = toListing(field);
+    if (listing && (product || known.has(listing.barcode))) {
+      keepNewest(photos, listing.barcode, listing.photo, listing.lastModified);
+      keepNewest(claims, listing.barcode, listing.claims, listing.lastModified);
     }
     if (!product) continue;
     const seen = products.get(product.barcode);
@@ -122,9 +141,12 @@ try {
       `${skipped.noDate.toLocaleString()} without a date.`,
   );
   console.log(
-    `${products.size.toLocaleString()} products to keep (${duplicates.toLocaleString()} repeat listings merged).`,
+    `${products.size.toLocaleString()} products to keep (${duplicates.toLocaleString()} repeat listings merged), ` +
+      `${[...products.values()].filter((p) => p.size).length.toLocaleString()} with a size.`,
   );
-  console.log(`${photos.size.toLocaleString()} products we have with a photo.`);
+  console.log(
+    `Products we have with a photo: ${photos.size.toLocaleString()}; with claims: ${claims.size.toLocaleString()}.`,
+  );
 
   // --- Writing ---
 
@@ -132,54 +154,62 @@ try {
     const all = [...products.values()];
     await client.query('create temporary table seen (barcode text primary key)');
     let written = 0;
+    let sinceVacuum = 0;
     for (let i = 0; i < all.length; i += BATCH) {
       const batch = all.slice(i, i + BATCH);
-      written += await write(batch);
+      const changed = await write(batch);
+      written += changed;
+      sinceVacuum += changed;
       await client.query('insert into seen select unnest($1::text[])', [
         batch.map((p) => p.barcode),
       ]);
+      if (sinceVacuum >= VACUUM_EVERY) {
+        await client.query('vacuum public.off_products');
+        sinceVacuum = 0;
+      }
     }
     // Products that no longer qualify, such as ones USDA has since added.
     const removed = await client.query(
       'delete from public.off_products o where not exists (select 1 from seen s where s.barcode = o.barcode)',
     );
+    if (sinceVacuum > 0 || (removed.rowCount ?? 0) > 0) {
+      await client.query('vacuum public.off_products');
+    }
     console.log(
       `Written: ${written.toLocaleString()} added or changed, ` +
         `${(removed.rowCount ?? 0).toLocaleString()} removed, ` +
         `${(all.length - written).toLocaleString()} unchanged.`,
     );
 
-    const allPhotos = [...photos.entries()];
-    await client.query('create temporary table seen_photos (barcode text primary key)');
-    let photosWritten = 0;
-    for (let i = 0; i < allPhotos.length; i += BATCH) {
-      const batch = allPhotos.slice(i, i + BATCH);
-      photosWritten += await writePhotos(batch);
-      await client.query('insert into seen_photos select unnest($1::text[])', [
-        batch.map(([barcode]) => barcode),
-      ]);
+    for (const [label, table, facts] of [
+      ['Photos', 'product_photos', photos],
+      ['Claims', 'product_claims', claims],
+    ] as const) {
+      const result = await sync(table, facts);
+      console.log(
+        `${label}: ${result.written.toLocaleString()} added or changed, ` +
+          `${result.removed.toLocaleString()} removed, ` +
+          `${(facts.size - result.written).toLocaleString()} unchanged.`,
+      );
     }
-    // Photos of products we no longer have, or that Open Food Facts no longer has.
-    const photosRemoved = await client.query(
-      'delete from public.product_photos p where not exists (select 1 from seen_photos s where s.barcode = p.barcode)',
-    );
-    console.log(
-      `Photos: ${photosWritten.toLocaleString()} added or changed, ` +
-        `${(photosRemoved.rowCount ?? 0).toLocaleString()} removed, ` +
-        `${(allPhotos.length - photosWritten).toLocaleString()} unchanged.`,
-    );
   }
 
-  /** The product's front photo, if it's sold in the US and has a valid barcode and a photo. */
-  function toPhoto(field: (name: string) => string): (Photo & { barcode: string }) | undefined {
-    const where = PHOTO_LINK.exec(field('image_small_url'))?.[1];
+  /** The listing's photo and claims, if it's sold in the US with a valid barcode and a date. */
+  function toListing(field: (name: string) => string) {
     const barcode = normalizeBarcode(field('code'));
     const seconds = Number(field('last_modified_t'));
-    if (!where || !barcode || !(seconds > 0)) return undefined;
+    if (!barcode || !(seconds > 0)) return undefined;
     if (!field('countries_tags').split(',').includes('en:united-states')) return undefined;
-    // A copy: a piece of the line would keep the whole line, ingredients and all, in memory.
-    const copied = Buffer.from(where).toString();
-    return { barcode, path: copied, lastModified: new Date(seconds * 1000).toISOString() };
+    const where = PHOTO_LINK.exec(field('image_small_url'))?.[1];
+    const labels = new Set(field('labels_tags').split(','));
+    const found = CLAIMS.filter(([, tags]) => tags.some((t) => labels.has(t))).map(([c]) => c);
+    return {
+      barcode,
+      // A copy: a piece of the line would keep the whole line, ingredients and all, in memory.
+      photo: where ? Buffer.from(where).toString() : undefined,
+      claims: found.length > 0 ? found.join(',') : undefined,
+      lastModified: new Date(seconds * 1000).toISOString(),
+    };
   }
 
   function toProduct(field: (name: string) => string): OffProduct | undefined {
@@ -198,6 +228,7 @@ try {
         code: field('code'),
         name: field('product_name') || null,
         brands: field('brands') || null,
+        size: packageSize(field('quantity')),
         ingredients,
         lastModified: new Date(seconds * 1000).toISOString(),
       };
@@ -206,6 +237,19 @@ try {
   }
 } finally {
   await client.end();
+}
+
+/** Keeps a product's photo or claims from its most recently edited listing that has them. */
+function keepNewest(
+  facts: Map<string, Fact>,
+  barcode: string,
+  value: string | undefined,
+  lastModified: string,
+) {
+  if (value === undefined) return;
+  const earlier = facts.get(barcode);
+  if (!(earlier && earlier.lastModified > lastModified))
+    facts.set(barcode, { value, lastModified });
 }
 
 /** The share of the list's ingredients the engine recognizes, counting those with nothing under them. */
@@ -223,38 +267,61 @@ function readableShare(text: string): number {
     : statuses.filter((s) => s === 'matched').length / statuses.length;
 }
 
-/** Adds new photos, and updates ones Open Food Facts changed. Returns how many it wrote. */
-async function writePhotos(batch: [string, Photo][]): Promise<number> {
-  const result = await client.query(
-    `insert into public.product_photos (barcode, path)
-     select * from unnest($1::text[], $2::text[])
-     on conflict (barcode) do update set path = excluded.path
-       where product_photos.path is distinct from excluded.path`,
-    [batch.map(([barcode]) => barcode), batch.map(([, photo]) => photo.path)],
+/**
+ * Makes product_photos or product_claims hold exactly these, writing only what changed, and
+ * removing what Open Food Facts no longer has or we no longer sell.
+ */
+async function sync(
+  table: 'product_photos' | 'product_claims',
+  facts: Map<string, Fact>,
+): Promise<{ written: number; removed: number }> {
+  const column = table === 'product_photos' ? 'path' : 'claims';
+  const value = table === 'product_photos' ? 'f.value' : "string_to_array(f.value, ',')";
+  const rows = [...facts.entries()];
+  await client.query(`create temporary table seen_${table} (barcode text primary key)`);
+  let written = 0;
+  for (let i = 0; i < rows.length; i += BATCH) {
+    const batch = rows.slice(i, i + BATCH);
+    const result = await client.query(
+      `insert into public.${table} (barcode, ${column})
+       select f.barcode, ${value} from unnest($1::text[], $2::text[]) as f (barcode, value)
+       on conflict (barcode) do update set ${column} = excluded.${column}
+         where ${table}.${column} is distinct from excluded.${column}`,
+      [batch.map(([barcode]) => barcode), batch.map(([, fact]) => fact.value)],
+    );
+    written += result.rowCount ?? 0;
+    await client.query(`insert into seen_${table} select unnest($1::text[])`, [
+      batch.map(([barcode]) => barcode),
+    ]);
+  }
+  const removed = await client.query(
+    `delete from public.${table} t where not exists (select 1 from seen_${table} s where s.barcode = t.barcode)`,
   );
-  return result.rowCount ?? 0;
+  return { written, removed: removed.rowCount ?? 0 };
 }
 
 /** Adds new products, and updates ones Open Food Facts changed. Returns how many it wrote. */
 async function write(batch: OffProduct[]): Promise<number> {
   const result = await client.query(
     `insert into public.off_products
-       (barcode, code, name, brands, ingredients_text, fingerprint, last_modified)
+       (barcode, code, name, brands, size, ingredients_text, fingerprint, last_modified)
      select * from unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::text[],
-       $7::timestamptz[])
+       $7::text[], $8::timestamptz[])
      on conflict (barcode) do update
        set code = excluded.code, name = excluded.name, brands = excluded.brands,
-           ingredients_text = excluded.ingredients_text, fingerprint = excluded.fingerprint,
-           last_modified = excluded.last_modified, imported_at = now()
-       where (off_products.code, off_products.name, off_products.brands,
+           size = excluded.size, ingredients_text = excluded.ingredients_text,
+           fingerprint = excluded.fingerprint, last_modified = excluded.last_modified,
+           imported_at = now()
+       where (off_products.code, off_products.name, off_products.brands, off_products.size,
               off_products.ingredients_text, off_products.last_modified)
-         is distinct from (excluded.code, excluded.name, excluded.brands,
+         is distinct from (excluded.code, excluded.name, excluded.brands, excluded.size,
               excluded.ingredients_text, excluded.last_modified)`,
     [
       batch.map((p) => p.barcode),
       batch.map((p) => p.code),
       batch.map((p) => p.name),
       batch.map((p) => p.brands),
+      batch.map((p) => p.size),
       batch.map((p) => p.ingredients),
       batch.map((p) => labelFingerprint(p.ingredients)),
       batch.map((p) => p.lastModified),

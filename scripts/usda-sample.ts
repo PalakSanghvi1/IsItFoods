@@ -21,6 +21,7 @@ interface Food {
   brandOwner?: string;
   description?: string;
   publishedDate?: string;
+  packageWeight?: string;
   marketCountry?: string;
   ingredients?: string;
 }
@@ -105,6 +106,7 @@ const sample = [...foods.values()]
     brandOwner: f.brandOwner ?? null,
     description: f.description ?? null,
     publishedDate: f.publishedDate ?? null,
+    packageWeight: f.packageWeight ?? null,
     ingredients: f.ingredients!,
   }));
 writeFileSync(
