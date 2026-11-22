@@ -16,6 +16,7 @@ import { AppText } from '../components/AppText';
 import { Card, PrimaryButton } from '../components/controls';
 import { Verdicts } from '../components/result/Verdicts';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { photoFile } from '../label/photo-file';
 import { keptPhoto } from '../label/photo-store';
 import {
   confirmErrorMessage,
@@ -86,7 +87,7 @@ export default function LabelScreen() {
   useEffect(() => {
     if (!photo || params.mode === 'type' || started.current) return;
     started.current = true;
-    readLabel(api, photo, barcode)
+    readLabel(api, photo, barcode, { photoPart: photoFile })
       .then((read) => {
         if (!alive.current) return;
         if (read.outcome === 'no_list' || !read.text) {
@@ -103,6 +104,8 @@ export default function LabelScreen() {
         }
       })
       .catch((error: unknown) => {
+        // The message to the shopper is general; the dev server's log shows what went wrong.
+        console.warn('Reading the label failed', error);
         if (alive.current) setState({ kind: 'failed', message: readLabelErrorMessage(error) });
       });
   }, [photo, params.mode, barcode]);
@@ -141,6 +144,7 @@ export default function LabelScreen() {
       if (!alive.current) return;
       if (lookup) router.replace(`/result/${lookup.barcode}`);
     } catch (error) {
+      console.warn('Saving the label read failed', error);
       if (alive.current) setSave({ kind: 'failed', message: confirmErrorMessage(error) });
     }
   }

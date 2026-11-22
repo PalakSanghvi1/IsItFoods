@@ -48,11 +48,11 @@ export interface FunctionCaller {
   callFunction<T>(name: string, form: FormData, options?: CallFunctionOptions): Promise<T>;
 }
 
-/** How a photo goes into the form: React Native's fetch uploads `{ uri, name, type }` as a file. */
+/**
+ * How a photo goes into the form. The app passes photoFile (photo-file.ts), which needs React
+ * Native; the tests pass a plain Blob.
+ */
 export type PhotoPart = (photo: LabelPhoto) => Blob;
-
-export const reactNativePhotoPart: PhotoPart = (photo) =>
-  ({ uri: photo.uri, name: 'label.jpg', type: 'image/jpeg' }) as unknown as Blob;
 
 /** Two calls to Claude can take a while, so this waits longer than the usual 15 seconds. */
 export const READ_LABEL_TIMEOUT_MS = 90_000;
@@ -67,11 +67,11 @@ const OUTCOMES: readonly LabelReadOutcome[] = ['read', 'unclear', 'no_list'];
 export async function readLabel(
   api: FunctionCaller,
   photo: LabelPhoto,
-  barcode?: string | null,
-  options: { photoPart?: PhotoPart } = {},
+  barcode: string | null | undefined,
+  options: { photoPart: PhotoPart },
 ): Promise<LabelRead> {
   const form = new FormData();
-  form.append('photo', (options.photoPart ?? reactNativePhotoPart)(photo));
+  form.append('photo', options.photoPart(photo));
   const code = barcode?.trim();
   if (code) form.append('barcode', code);
   const answer = await api.callFunction<unknown>('read-label', form, {

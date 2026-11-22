@@ -4,7 +4,6 @@ import { Api, ApiError, type Session } from '../api/supabase';
 import {
   confirmErrorMessage,
   confirmLabelRead,
-  reactNativePhotoPart,
   readLabel,
   readLabelErrorMessage,
   type LabelPhoto,
@@ -18,7 +17,7 @@ const PHOTO: LabelPhoto = { uri: 'file:///photos/label.jpg', width: 1200, height
 const LIST = 'Organic dried strawberries, organic rice flour.';
 const LIMIT = "You've reached the limit of 20 label reads an hour. Try again in 12 minutes.";
 
-/** A tiny JPEG, standing in for the file React Native would upload. */
+/** A tiny JPEG, standing in for the photo file the app uploads (photo-file.ts). */
 const jpeg = () => new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xd9])], { type: 'image/jpeg' });
 
 interface Call {
@@ -121,14 +120,6 @@ describe('readLabel', () => {
     const form = network.calls[0]!.form;
     expect(form.has('barcode')).toBe(false);
     expect(form.get('photo')).toBeInstanceOf(Blob);
-  });
-
-  it('uploads the photo as a file on the phone, the way React Native’s fetch takes it', () => {
-    expect(reactNativePhotoPart(PHOTO)).toEqual({
-      uri: 'file:///photos/label.jpg',
-      name: 'label.jpg',
-      type: 'image/jpeg',
-    });
   });
 
   it('reads a trusted list that can be saved for the product, once confirmed', async () => {
