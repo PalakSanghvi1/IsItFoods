@@ -459,8 +459,9 @@ const ALLERGENS = new Set(
  * just one of the options, so it doesn't tie the list to the name.
  */
 function isRecipeOfName(node: MatchedIngredient, matches: MatchVerdict[]): boolean {
-  if (node.section && namesProductPart(node.text)) return true;
+  // Options never tie a list to a name, not even a header's: "Salt Mystery Component: Salt or Water".
   if (node.childrenAreAlternatives) return false;
+  if (node.section && namesProductPart(node.text)) return true;
   const listed = new Set<string>();
   const walk = (items: MatchedIngredient[]) => {
     for (const item of items.filter(isIngredient)) {

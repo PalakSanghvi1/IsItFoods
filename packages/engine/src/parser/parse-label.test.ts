@@ -427,6 +427,12 @@ describe('parseLabel: statements', () => {
     expect(eu.notes).toEqual(['EU/non-EU Agriculture', 'Organic: Non-EU agriculture']);
   });
 
+  it('reads an origin statement with a list in it as a list', () => {
+    const label = parseLabel('Water. EU Agriculture, Gelatin.');
+    expect(outline(label.ingredients)).toEqual(['Water', 'EU Agriculture', 'Gelatin']);
+    expect(label.notes).toEqual([]);
+  });
+
   it('reads a list that mentions EU agriculture inside it as a list, not a note', () => {
     const label = parseLabel('Water, Salt. Gelatin, Cocoa (EU Agriculture).');
     expect(outline(label.ingredients)).toEqual([

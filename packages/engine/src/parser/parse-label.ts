@@ -185,6 +185,20 @@ export function parseLabel(raw: string): ParsedLabel {
 }
 
 /**
+ * Whether a sentence has a comma outside brackets. An origin statement with one is a list, not a
+ * note: "EU Agriculture, Gelatin" mustn't hide the gelatin.
+ */
+function hasListComma(sentence: string): boolean {
+  let depth = 0;
+  for (const ch of sentence) {
+    if (OPENERS.has(ch)) depth++;
+    else if (CLOSERS.has(ch)) depth = Math.max(0, depth - 1);
+    else if (ch === ',' && depth === 0) return true;
+  }
+  return false;
+}
+
+/**
  * What a sentence is: a footnote, another note (where the ingredients come from, "Contains no"),
  * the allergen statement, a cross-contact warning, or ingredients.
  */
@@ -192,7 +206,9 @@ function sentenceKind(
   sentence: string,
 ): 'footnote' | 'note' | 'contains' | 'may_contain' | 'ingredients' {
   if (FOOTNOTE.test(sentence)) return 'footnote';
-  if (CONTAINS_NO.test(sentence) || ORIGIN_STATEMENT.test(sentence)) return 'note';
+  if (CONTAINS_NO.test(sentence) || (ORIGIN_STATEMENT.test(sentence) && !hasListComma(sentence))) {
+    return 'note';
+  }
   if (CONTAINS_STATEMENT.test(sentence)) return 'contains';
   if (MAY_CONTAIN.test(sentence) || FACILITY_STATEMENT.test(sentence)) return 'may_contain';
   return 'ingredients';
