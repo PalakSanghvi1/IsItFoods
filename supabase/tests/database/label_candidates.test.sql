@@ -94,7 +94,8 @@ select is(
   'published', 'a different photo of the same list from another shopper publishes it');
 select is(
   (select fingerprint from public.ingredient_snapshots s
-   where s.product_id = '10000000-0000-0000-0000-000000000001' order by created_at desc limit 1),
+   where s.product_id = '10000000-0000-0000-0000-000000000001'
+   order by s.source_date desc, s.created_at desc, s.id desc limit 1),
   'new-print', 'as the product''s newest list');
 select is(
   (select count(*)::integer from public.label_reads
