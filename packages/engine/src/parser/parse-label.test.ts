@@ -422,6 +422,20 @@ describe('parseLabel: statements', () => {
     const label = parseLabel('Wheat Flour, Salt. Flour and malt: origin France; herbs EU/non-EU.');
     expect(outline(label.ingredients)).toEqual(['Wheat Flour', 'Salt']);
     expect(label.notes).toEqual(['Flour and malt: origin France; herbs EU/non-EU']);
+    const eu = parseLabel('Oats, Sugar. EU/non-EU Agriculture. Organic: Non-EU agriculture.');
+    expect(outline(eu.ingredients)).toEqual(['Oats', 'Sugar']);
+    expect(eu.notes).toEqual(['EU/non-EU Agriculture', 'Organic: Non-EU agriculture']);
+  });
+
+  it('reads a list that mentions EU agriculture inside it as a list, not a note', () => {
+    const label = parseLabel('Water, Salt. Gelatin, Cocoa (EU Agriculture).');
+    expect(outline(label.ingredients)).toEqual([
+      'Water',
+      'Salt',
+      'Gelatin',
+      'Cocoa(EU Agriculture)',
+    ]);
+    expect(label.notes).toEqual([]);
   });
 
   it('reads "X is used as a processing aid" as an ingredient and what it\'s for', () => {

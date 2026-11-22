@@ -80,9 +80,13 @@ const CONTAINS_STATEMENT =
 // "May contain one or more of the following" lists options; it isn't a cross-contact warning.
 // "May contains" is a common misprint.
 const MAY_CONTAIN = /^may\s+contains?\b(?!\s+one\s+or\s+more\b)/i;
-/** Where the ingredients come from: "Flour and malt: origin France". */
+/**
+ * Where the ingredients come from: "Flour and malt: origin France", "EU/non-EU Agriculture". Only
+ * at the start of a sentence: "Gelatin, Cocoa (EU Agriculture)" is a list, and setting it aside as
+ * a note would hide the gelatin.
+ */
 const ORIGIN_STATEMENT =
-  /^(?:[^,:]{1,40}:\s*)?(?:country\s+of\s+)?origins?\b|\b(?:non-)?EU\s+agriculture\b/i;
+  /^(?:[^,:]{1,40}:\s*)?(?:(?:country\s+of\s+)?origins?\b|(?:non-)?EU(?:\s*\/\s*non-EU)?\s+agriculture\b)/i;
 /** "Refined sunflower oil is used as a processing aid" names an ingredient and what it's for. */
 const USED_AS_STATEMENT = /^(.+?)\s+(?:is|are)\s+(?:used|added)\s+((?:as|to|for)\s+.+)$/i;
 /** INS and E-number variants: "501(i)" is a kind of 501. */
