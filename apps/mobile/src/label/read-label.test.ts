@@ -354,7 +354,10 @@ describe('confirmLabelRead', () => {
     const network = fakeNetwork(() =>
       json({ status: 'published', snapshot_id: 's', repeat: false }),
     );
-    expect(await confirmLabelRead(api(network.fetch), READ_ID)).toBe('published');
+    expect(await confirmLabelRead(api(network.fetch), READ_ID)).toEqual({
+      status: 'published',
+      current: true,
+    });
     const { url, init, form } = network.calls[0]!;
     expect(url).toBe(FUNCTION_URL);
     expect(init.method).toBe('POST');
@@ -364,7 +367,15 @@ describe('confirmLabelRead', () => {
 
   it('says when the list waits for a second photo or a review', async () => {
     const network = fakeNetwork(() => json({ status: 'pending', repeat: false }));
-    expect(await confirmLabelRead(api(network.fetch), READ_ID)).toBe('pending');
+    expect(await confirmLabelRead(api(network.fetch), READ_ID)).toEqual({
+      status: 'pending',
+      current: false,
+    });
+  });
+
+  it('says when a published list isn’t the one shoppers see yet', async () => {
+    const network = fakeNetwork(() => json({ status: 'published', current: false, repeat: false }));
+    expect((await confirmLabelRead(api(network.fetch), READ_ID)).current).toBe(false);
   });
 
   it('throws on an answer it can’t read', async () => {

@@ -36,7 +36,7 @@ export function serviceKeyFrom(env: (name: string) => string | undefined): strin
 
 export function supabaseDeps(
   env: SupabaseEnv,
-): Pick<Deps, 'useQuota' | 'uploadPhoto' | 'logRead' | 'confirmRead'> {
+): Pick<Deps, 'useQuota' | 'uploadPhoto' | 'logRead' | 'verifyShopper' | 'confirmRead'> {
   // A new secret key goes only in the apikey header; a legacy JWT goes in both.
   const service: Record<string, string> =
     env.serviceKey.split('.').length === 3
@@ -90,6 +90,22 @@ export function supabaseDeps(
       const id = ((await res.json()) as { id?: unknown }[])[0]?.id;
       if (typeof id !== 'string') throw new Error('/rest/v1/label_reads: no id came back');
       return id;
+    },
+
+    async verifyShopper(req) {
+      const authorization = req.headers.get('Authorization');
+      if (!authorization) return null;
+      const res = await fetch(`${env.url}/auth/v1/user`, {
+        headers: {
+          apikey: req.headers.get('apikey') ?? env.anonKey ?? '',
+          Authorization: authorization,
+        },
+      });
+      // 401 or 403: no valid session. Anything else unexpected is an error.
+      if (res.status === 401 || res.status === 403) return null;
+      if (!res.ok) throw new Error(`/auth/v1/user: HTTP ${res.status} ${await res.text()}`);
+      const user = (await res.json()) as { id?: unknown; is_anonymous?: unknown };
+      return typeof user.id === 'string' ? user.id : null;
     },
 
     async confirmRead(readId, shopper): Promise<ConfirmResult> {

@@ -6,7 +6,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(22);
+select plan(24);
 
 -- Three shoppers, a product with a USDA list, and an Open Food Facts product, set up as the
 -- database owner.
@@ -47,7 +47,17 @@ values
    null, null, null, null, now()),
   -- A first photo nobody seconds, for the owner to approve.
   ('20000000-0000-0000-0000-000000000007', '00000000-0000-0000-0000-00000000000c', '00012345678912', 'read', '2', '[]', 0,
-   'Rice, salt', 'rice-print', '00012345678912/r.jpg', repeat('e', 64), now());
+   'Rice, salt', 'rice-print', '00012345678912/r.jpg', repeat('e', 64), now()),
+  -- The crackers' new list with its commas missing: the same fingerprint, read differently.
+  ('20000000-0000-0000-0000-000000000008', '00000000-0000-0000-0000-00000000000a', '00012345678905', 'read', '2', '[]', 0,
+   'Wheat flour salt gelatin', 'new-print', '00012345678905/f.jpg', repeat('f', 64), now());
+
+-- A read confirmed ten days ago, for the owner to approve after a newer list arrived.
+insert into public.label_reads
+  (id, user_id, barcode, outcome, prompt_version, attempts, cost_usd, raw_text, fingerprint, photo_path, photo_sha256, created_at, confirmed_at)
+values
+  ('20000000-0000-0000-0000-000000000009', '00000000-0000-0000-0000-00000000000c', '00012345678905', 'read', '2', '[]', 0,
+   'Wheat flour', 'older-print', '00012345678905/old2.jpg', repeat('9', 64), now() - interval '10 days', now() - interval '10 days');
 
 -- Only the read-label function (the service role) confirms, and only the owner approves.
 
@@ -96,6 +106,9 @@ select is(
   'true', 'confirming a published read again changes nothing');
 select is((select count(*)::integer from public.ingredient_snapshots where source = 'label_photo'), 1,
   'and stores no second list');
+select is(
+  public.confirm_label_read('20000000-0000-0000-0000-000000000008', '00000000-0000-0000-0000-00000000000a') ->> 'status',
+  'pending', 'a list with the same fingerprint but different text isn''t the list shoppers see');
 
 -- The list shoppers already see is published from one photo.
 
@@ -124,6 +137,8 @@ select is(public.approve_label_read('20000000-0000-0000-0000-000000000007') ->> 
   'the owner can approve it');
 select throws_ok($$select public.approve_label_read('20000000-0000-0000-0000-000000000007')$$,
   '22023', null, 'but not twice');
+select is(public.approve_label_read('20000000-0000-0000-0000-000000000009') ->> 'current', 'false',
+  'approving an older photo says when a newer list is still the one shoppers see');
 
 -- The photographed Open Food Facts product keeps its name, size and credit.
 

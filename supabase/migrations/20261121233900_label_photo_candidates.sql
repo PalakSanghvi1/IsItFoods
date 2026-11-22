@@ -10,7 +10,10 @@
 --    taps "This matches the package", publishes the candidate as the product's newest list when
 --    it's the list shoppers already see (the photo only shows it's current), or when another
 --    shopper confirmed the same list from a different photo. Otherwise it waits: a changed or
---    first list needs a second, independent photo, or the owner.
+--    first list needs a second photo, or the owner. Lists are compared by their text, ignoring
+--    spacing and capitals. Its answer says whether the list is now the one shoppers see.
+--    "Another shopper" is another anonymous install, so this stops honest mistakes, not someone
+--    who sets out to publish a list alone; device checks come before launch.
 -- 3. approve_label_read(read_id) publishes a confirmed candidate on the owner's say-so, until the
 --    admin app's review queue exists (build plan step 5.4).
 -- 4. lookup_product takes the name, brand and size from Open Food Facts when a product's row was
@@ -37,17 +40,65 @@ create index label_reads_candidates on public.label_reads (barcode, fingerprint)
 
 -- 2. Confirming a candidate
 
+-- Two lists are the same when their text is, ignoring spacing and capitals. Not only their
+-- fingerprint: it ignores punctuation that changes how a list is read ("Salt. Gelatin" against
+-- "Salt gelatin").
+create function public.label_text_key(list text)
+returns text
+language sql
+immutable
+set search_path = ''
+as $$
+  select lower(regexp_replace(btrim(coalesce(list, '')), '\s+', ' ', 'g'));
+$$;
+
+-- Whether a list is the one lookup_product shows for its product: the newest. A published list
+-- dated by an older photo can be outdated by a newer list.
+create function public.label_snapshot_is_current(snapshot uuid)
+returns boolean
+language sql
+stable
+set search_path = ''
+as $$
+  select coalesce((
+    select newest.id = label_snapshot_is_current.snapshot
+    from public.ingredient_snapshots s
+    cross join lateral (
+      select n.id
+      from public.ingredient_snapshots n
+      where n.product_id = s.product_id
+      order by n.source_date desc, n.created_at desc
+      limit 1
+    ) newest
+    where s.id = label_snapshot_is_current.snapshot
+  ), false);
+$$;
+
+revoke execute on function public.label_text_key(text) from public, anon, authenticated;
+grant execute on function public.label_text_key(text) to service_role;
+revoke execute on function public.label_snapshot_is_current(uuid) from public, anon, authenticated;
+grant execute on function public.label_snapshot_is_current(uuid) to service_role;
+
 create function public.confirm_label_read(read_id uuid, shopper uuid)
 returns jsonb
 language plpgsql
 set search_path = ''
 as $$
 declare
+  read_barcode text;
   candidate public.label_reads;
   second public.label_reads;
-  current_fingerprint text;
+  current_text text;
   stored jsonb;
 begin
+  -- One decision at a time for each barcode, so two shoppers confirming at once can't miss each
+  -- other and the list compared against can't change underneath. The barcode's lock comes before
+  -- any read's row lock, as in approve_label_read, so the two can't deadlock.
+  select r.barcode into read_barcode from public.label_reads r where r.id = confirm_label_read.read_id;
+  if read_barcode is not null then
+    perform pg_advisory_xact_lock(hashtextextended('label-photo:' || read_barcode, 0));
+  end if;
+
   select * into candidate from public.label_reads r where r.id = confirm_label_read.read_id for update;
   if not found or candidate.user_id is distinct from shopper then
     raise exception using errcode = 'P0002', message = 'No such read.';
@@ -59,6 +110,7 @@ begin
       'status', 'published',
       'snapshot_id', candidate.snapshot_id,
       'product_id', (select s.product_id from public.ingredient_snapshots s where s.id = candidate.snapshot_id),
+      'current', public.label_snapshot_is_current(candidate.snapshot_id),
       'rules_to_recheck', 0,
       'repeat', true);
   end if;
@@ -76,33 +128,31 @@ begin
     raise exception using errcode = '22023', message = 'This read is too old to save. Take a new photo.';
   end if;
 
-  -- One decision at a time for each barcode, so two shoppers confirming at once can't miss each
-  -- other, and the list compared against can't change underneath.
-  perform pg_advisory_xact_lock(hashtextextended('label-photo:' || candidate.barcode, 0));
-
   update public.label_reads r set confirmed_at = now() where r.id = candidate.id;
 
   -- The list shoppers see now, as lookup_product picks it: the newest stored list, or else Open
   -- Food Facts'.
-  select s.fingerprint into current_fingerprint
+  select s.raw_text into current_text
   from public.ingredient_snapshots s
   join public.products p on p.id = s.product_id
   where p.barcode = candidate.barcode
   order by s.source_date desc, s.created_at desc
   limit 1;
-  if current_fingerprint is null then
-    select o.fingerprint into current_fingerprint
+  if not found then
+    select o.ingredients_text into current_text
     from public.off_products o
     where o.barcode = candidate.barcode;
   end if;
 
-  if current_fingerprint is distinct from candidate.fingerprint then
+  if current_text is null
+    or public.label_text_key(current_text) <> public.label_text_key(candidate.raw_text) then
     -- A changed or first list needs another shopper's confirmed photo of the same list, and a
     -- different photo, not the same one sent again.
     select * into second
     from public.label_reads r
     where r.barcode = candidate.barcode
       and r.fingerprint = candidate.fingerprint
+      and public.label_text_key(r.raw_text) = public.label_text_key(candidate.raw_text)
       and r.id <> candidate.id
       and r.confirmed_at is not null
       and r.published_at is null
@@ -123,7 +173,10 @@ begin
   update public.label_reads r
   set published_at = now(), snapshot_id = (stored ->> 'snapshot_id')::uuid
   where r.id = candidate.id or r.id = second.id;
-  return stored || jsonb_build_object('status', 'published', 'repeat', false);
+  return stored || jsonb_build_object(
+    'status', 'published',
+    'current', public.label_snapshot_is_current((stored ->> 'snapshot_id')::uuid),
+    'repeat', false);
 end;
 $$;
 
@@ -138,9 +191,16 @@ language plpgsql
 set search_path = ''
 as $$
 declare
+  read_barcode text;
   candidate public.label_reads;
   stored jsonb;
 begin
+  -- The barcode's lock first, as in confirm_label_read.
+  select r.barcode into read_barcode from public.label_reads r where r.id = approve_label_read.read_id;
+  if read_barcode is not null then
+    perform pg_advisory_xact_lock(hashtextextended('label-photo:' || read_barcode, 0));
+  end if;
+
   select * into candidate from public.label_reads r where r.id = approve_label_read.read_id for update;
   if not found then
     raise exception using errcode = 'P0002', message = 'No such read.';
@@ -153,14 +213,15 @@ begin
     raise exception using errcode = '22023', message = 'Only a confirmed read can be approved.';
   end if;
 
-  perform pg_advisory_xact_lock(hashtextextended('label-photo:' || candidate.barcode, 0));
   stored := public.store_label_snapshot(
     candidate.barcode, candidate.raw_text, null, candidate.fingerprint, candidate.photo_path,
     candidate.created_at::date);
   update public.label_reads r
   set published_at = now(), snapshot_id = (stored ->> 'snapshot_id')::uuid
   where r.id = candidate.id;
-  return stored || jsonb_build_object('status', 'published');
+  return stored || jsonb_build_object(
+    'status', 'published',
+    'current', public.label_snapshot_is_current((stored ->> 'snapshot_id')::uuid));
 end;
 $$;
 
@@ -267,7 +328,7 @@ begin
     -- product pages accept our 14-digit barcodes.
     'attribution', case
       when (latest.id is null and off_item.barcode is not null)
-        or (item.id is not null and item.name is null and off_item.name is not null)
+        or (item.id is not null and item.name is null and off_item.barcode is not null)
         or claims is not null then jsonb_build_object(
         'text', 'Contains data from Open Food Facts, available under the Open Database License.',
         'url', 'https://world.openfoodfacts.org/product/' || coalesce(off_item.code, wanted),

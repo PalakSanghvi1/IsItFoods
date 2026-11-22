@@ -120,18 +120,27 @@ export function readLabelAnswer(value: unknown): LabelRead {
  */
 export type ConfirmStatus = 'published' | 'pending';
 
+export interface Confirmation {
+  status: ConfirmStatus;
+  /**
+   * For a published list, whether it's now the one shoppers see. A newer list (say from a later
+   * import) can still come first, when the photo was older.
+   */
+  current: boolean;
+}
+
 /** Saves a read for its product, once the shopper says the list matches the package. */
-export async function confirmLabelRead(
-  api: FunctionCaller,
-  readId: string,
-): Promise<ConfirmStatus> {
+export async function confirmLabelRead(api: FunctionCaller, readId: string): Promise<Confirmation> {
   const form = new FormData();
   form.append('confirm', readId);
   const answer = object(await api.callFunction<unknown>('read-label', form), 'confirmation');
   if (answer.status !== 'published' && answer.status !== 'pending') {
     throw new Error(`Unknown confirmation status: ${String(answer.status)}`);
   }
-  return answer.status;
+  return {
+    status: answer.status,
+    current: answer.status === 'published' && answer.current !== false,
+  };
 }
 
 /** What to tell the shopper when saving a read fails. */

@@ -38,7 +38,12 @@ type ReadState =
 
 /** Saving a read for its product, once the shopper says it matches the package. */
 type SaveState =
-  { kind: 'idle' } | { kind: 'saving' } | { kind: 'pending' } | { kind: 'failed'; message: string };
+  | { kind: 'idle' }
+  | { kind: 'saving' }
+  | { kind: 'pending' }
+  // Published for everyone; `shown` is false when a newer list still comes first.
+  | { kind: 'published'; shown: boolean }
+  | { kind: 'failed'; message: string };
 
 /**
  * A photographed or typed ingredient list, and its verdicts (build plan step 4.6). A photo is read
@@ -107,25 +112,34 @@ export default function LabelScreen() {
   const brand = product?.brand ? displayName(product.brand) : 'the maker';
 
   const read = state.kind === 'read' ? state.read : null;
-  // Only a list as read can be saved: a fixed one is the shopper's own.
+  // Only a list as read can be saved, and not while it's being edited: a fixed one is the
+  // shopper's own.
   const savable =
-    read !== null && read.readId !== null && barcode !== undefined && checked === read.text;
+    read !== null &&
+    read.readId !== null &&
+    barcode !== undefined &&
+    !editing &&
+    checked?.trim() === read.text?.trim();
 
   async function confirm() {
     if (!read?.readId || !barcode || save.kind === 'saving') return;
     setSave({ kind: 'saving' });
     try {
-      const status = await confirmLabelRead(api, read.readId);
+      const confirmation = await confirmLabelRead(api, read.readId);
       if (!alive.current) return;
-      if (status === 'pending') {
+      if (confirmation.status === 'pending') {
         setSave({ kind: 'pending' });
         return;
       }
-      // Published: show the product's result with its new list.
+      if (!confirmation.current) {
+        setSave({ kind: 'published', shown: false });
+        return;
+      }
+      // Published and shown: open the product's result with its new list.
+      setSave({ kind: 'published', shown: true });
       const lookup = await lookUp(barcode).catch(() => null);
       if (!alive.current) return;
       if (lookup) router.replace(`/result/${lookup.barcode}`);
-      else setSave({ kind: 'pending' });
     } catch (error) {
       if (alive.current) setSave({ kind: 'failed', message: confirmErrorMessage(error) });
     }
@@ -136,6 +150,7 @@ export default function LabelScreen() {
     if (text === '') return;
     setChecked(text);
     setEditing(false);
+    if (save.kind === 'failed') setSave({ kind: 'idle' });
   }
 
   return (
@@ -198,7 +213,16 @@ export default function LabelScreen() {
 
         {read !== null && read.readId !== null && barcode !== undefined && checked !== null && (
           <Card style={styles.saveCard}>
-            {save.kind === 'pending' ? (
+            {save.kind === 'published' ? (
+              <>
+                <AppText variant="cardTitle">Thanks, it’s saved for everyone</AppText>
+                <AppText variant="bodySmall" color={colors.textBody}>
+                  {save.shown
+                    ? 'This is now the list other shoppers see for this product.'
+                    : 'A newer list for this product still comes first, so shoppers see that one for now.'}
+                </AppText>
+              </>
+            ) : save.kind === 'pending' ? (
               <>
                 <AppText variant="cardTitle">Thanks, it’s saved</AppText>
                 <AppText variant="bodySmall" color={colors.textBody}>
@@ -212,7 +236,9 @@ export default function LabelScreen() {
                 <AppText variant="bodySmall" color={colors.textBody}>
                   {savable
                     ? 'Compare the list below with the package, word for word. If it matches, save it so the next shopper gets an answer too.'
-                    : 'You fixed the list, so it’s used for you only. Only a list as it was read can be saved.'}
+                    : editing
+                      ? 'Finish checking the list first.'
+                      : 'You fixed the list, so it’s used for you only. Only a list as it was read can be saved.'}
                 </AppText>
                 {savable && (
                   <PrimaryButton

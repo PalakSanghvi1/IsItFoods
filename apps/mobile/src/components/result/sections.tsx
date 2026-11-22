@@ -50,7 +50,7 @@ function labelFor(mark: Mark): string {
 
 /**
  * Back to the scan screen already open under the result, in Ingredients mode for this product, so
- * a trusted read is saved for its barcode. Each tap sends a new `at`, so it switches modes again
+ * a trusted read can be saved for its barcode once the shopper confirms it. Each tap sends a new `at`, so it switches modes again
  * even for the same product.
  */
 export function photographLabel(barcode: string) {

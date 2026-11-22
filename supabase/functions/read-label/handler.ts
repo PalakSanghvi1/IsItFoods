@@ -91,6 +91,12 @@ export interface Deps {
   uploadPhoto(path: string, bytes: Uint8Array, mediaType: string): Promise<void>;
   /** Adds the row to label_reads, and returns its id. */
   logRead(row: LabelReadLog): Promise<string>;
+  /**
+   * The signed-in shopper's id, checked with Supabase Auth (GET /auth/v1/user), or null. Confirming
+   * acts for the shopper with the service role, so it checks the token itself rather than only
+   * trusting the gateway.
+   */
+  verifyShopper(req: Request): Promise<string | null>;
   /** confirm_label_read(read_id, shopper), with the service role. */
   confirmRead(readId: string, shopper: string): Promise<ConfirmResult>;
   now(): Date;
@@ -228,7 +234,13 @@ async function confirm(req: Request, form: FormData, deps: Deps): Promise<Respon
   if (typeof readId !== 'string' || !UUID.test(readId)) {
     return error(400, 'bad_request', 'Send the read_id to confirm in a field named "confirm".');
   }
-  const shopper = userIdOf(req);
+  let shopper: string | null;
+  try {
+    shopper = await deps.verifyShopper(req);
+  } catch (e) {
+    console.error('Checking the shopper failed:', e);
+    return error(500, 'confirm_failed', "Couldn't save the list right now. Try again in a moment.");
+  }
   if (!shopper || !UUID.test(shopper)) {
     return error(401, 'not_signed_in', 'Sign in to save a list.');
   }

@@ -295,6 +295,13 @@ Steps 4.8b to 4.8e come from comparing the app with two similar apps on 2026-11-
 - [ ] **6.1 TestFlight build** (Claude builds; you invite testers)
   - Invite 10–30 strict vegetarian, vegan and Jain testers.
   - *Done when:* the testers have the app installed.
+- [ ] **6.1b Label photo safeguards before outside testers** (Claude)
+  - From the reviews of step 4.6 (Codex and a review agent, 2026-11-21):
+    - "Another shopper" is another anonymous install, so one person could publish a list alone with two installs and two photos. Check devices with Apple's App Attest or DeviceCheck before counting a photo as a second one, and notify the owner when a photo changes a product's list.
+    - Delete photos whose read was never confirmed or published after a set time, and the photo of a read whose log failed to save; decide how long published photos are kept, and say so in the privacy policy.
+    - Skip saving a repeat photo of the same list from the same shopper.
+    - A total cap on AI spending per day, on top of each shopper's limits.
+  - *Done when:* each of these has a test or a check in CI.
 - [ ] **6.2 Feedback and monitoring** (Claude)
   - Crash reporting, a privacy-friendly usage count, and an in-app "report a problem".
   - *Done when:* crashes and reports reach you.

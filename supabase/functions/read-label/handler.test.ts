@@ -75,6 +75,10 @@ function fakeDeps(answers: Record<string, ReadAttempt>, overrides: Partial<Deps>
       logged.push(row);
       return READ_ID;
     }),
+    // The fake checks the token like Supabase Auth would: only a signed-in shopper's token.
+    verifyShopper: vi.fn(async (req: Request) =>
+      req.headers.get('Authorization') === `Bearer ${TOKEN}` ? USER : null,
+    ),
     confirmRead: vi.fn(async (): Promise<ConfirmResult> => ({ ok: true, result: PENDING })),
     now: () => new Date('2026-11-06T18:00:00Z'),
     newId: () => 'abc',
@@ -486,9 +490,11 @@ describe('confirming a read', () => {
     expect(deps.read).not.toHaveBeenCalled();
   });
 
-  it('without a signed-in shopper, is refused', async () => {
+  it('without a signed-in shopper, or with a token Supabase Auth rejects, is refused', async () => {
     const anonKey = `x.${btoa(JSON.stringify({ role: 'anon' }))}.y`;
-    for (const token of ['', anonKey]) {
+    // A token that decodes to the shopper but isn't one Supabase Auth issued.
+    const forged = `x.${btoa(JSON.stringify({ sub: USER, role: 'authenticated' }))}.forged`;
+    for (const token of ['', anonKey, forged]) {
       const { deps } = fakeDeps({});
       const res = await handleReadLabel(confirmRequest({ confirm: READ_ID }, token), deps);
       expect(res.status).toBe(401);
