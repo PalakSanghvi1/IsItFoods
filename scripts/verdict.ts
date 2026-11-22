@@ -22,6 +22,7 @@ import {
   type DietVerdict,
   type IngredientVerdict,
   type Reason,
+  type StructureProblem,
   type Verdict,
 } from '@isitfoods/engine';
 
@@ -154,6 +155,21 @@ function describe(reason: Reason): string {
       return `not in the ingredient database: ${reason.words.join(', ')}`;
     case 'nothing_to_judge':
       return 'no ingredients to judge';
+    case 'unclear_structure':
+      return `the list may be cut short or misread: ${reason.problems.map(problem).join(', ')}`;
+  }
+}
+
+function problem(p: StructureProblem): string {
+  switch (p.kind) {
+    case 'unclosed_bracket':
+      return `${p.count} bracket${p.count > 1 ? 's' : ''} never closed`;
+    case 'extra_bracket':
+      return `a "${p.bracket}" with nothing to close`;
+    case 'mismatched_bracket':
+      return `a "${p.opened}" closed by a "${p.closed}"`;
+    case 'statement_runs_on':
+      return `a bracket hides where a statement ends, before what may be ingredients`;
   }
 }
 

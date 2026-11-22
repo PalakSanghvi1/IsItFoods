@@ -2,6 +2,7 @@ import { knowledgeBase as bundledKnowledgeBase } from '../knowledge-base';
 import type { Diet, Ingredient, KnowledgeBase } from '../knowledge-base/types';
 import {
   matchLabel,
+  namesProductPart,
   type IngredientMatch,
   type MatchedIngredient,
   type MatchedLabel,
@@ -58,8 +59,9 @@ export interface MatchVerdict {
 /**
  * How an ingredient's verdict was reached:
  * - `ingredient`: from its database entries.
- * - `sub_ingredients`: its listed sub-ingredients, plus whatever its entries always contain, and
- *   any entry in its name that the sub-ingredients don't settle (the peppers in "pepper sauce").
+ * - `sub_ingredients`: its listed sub-ingredients, plus whatever its entries always contain or a
+ *   verified rule says, and any entry in its name that the sub-ingredients don't settle (the
+ *   peppers in "pepper sauce").
  * - `both`: the worst of its entries and its sub-ingredients.
  * - `options`: one of the options in "lard and/or soybean oil".
  * - `unrecognized`: something in it isn't in the database.
@@ -82,9 +84,9 @@ export interface IngredientVerdict {
 export interface DietVerdict {
   diet: string;
   preset: string;
-  /** The worst ingredient's verdict. */
+  /** The worst ingredient's verdict, but never Yes for a list whose brackets don't match up. */
   verdict: Verdict;
-  /** The ingredients that decided it. Never empty. */
+  /** The ingredients that decided it, or the list's structure problems. Never empty. */
   reasons: Reason[];
   excluded: ExcludedCategory[];
   /** Categories the shopper allowed with an override. */
@@ -99,13 +101,13 @@ export interface DietVerdict {
 /**
  * Decides whether a matched label fits one diet, ingredient by ingredient. The worst ingredient
  * decides the product: No, then Incomplete, then Can't confirm, then Yes. It never says Yes while
- * anything is unrecognized. Assumes a US label.
+ * anything is unrecognized, or while the list's brackets don't match up. Assumes a US label.
  *
  * "May contain" and shared-equipment warnings don't count: they're about cross-contact for people
  * with allergies, not what's in the recipe.
  *
  * Verified rules for the product (from `rulesForProduct`) replace an ingredient's "may come from"
- * list with its confirmed source.
+ * list with its confirmed source. A composite food's list doesn't overrule them.
  */
 export function judgeLabel(
   label: MatchedLabel,
@@ -138,16 +140,25 @@ export function judgeLabel(
   const ingredients = label.ingredients
     .filter(isIngredient)
     .map((i) => judgeIngredient(i, context));
-  const verdict = worstVerdict(ingredients.map((i) => i.verdict));
+  const fromIngredients = worstVerdict(ingredients.map((i) => i.verdict));
+  // A list whose brackets don't match up may be cut short, or have sub-ingredients in the wrong
+  // place, so it's never Yes. A No or Can't confirm stands: what's there already rules out Yes.
+  const problems = label.structureProblems;
+  const verdict = fromIngredients === 'yes' && problems.length > 0 ? 'incomplete' : fromIngredients;
+  const reasons: Reason[] = [];
+  if (ingredients.length === 0) reasons.push({ kind: 'nothing_to_judge', verdict: 'incomplete' });
+  else if (verdict === fromIngredients) {
+    reasons.push({ kind: 'ingredients', verdict, ingredients: atVerdict(ingredients, verdict) });
+  }
+  if (verdict === 'incomplete' && problems.length > 0) {
+    reasons.push({ kind: 'unclear_structure', verdict: 'incomplete', problems });
+  }
 
   return {
     diet: diet.id,
     preset,
     verdict,
-    reasons:
-      ingredients.length === 0
-        ? [{ kind: 'nothing_to_judge', verdict: 'incomplete' }]
-        : [{ kind: 'ingredients', verdict, ingredients: atVerdict(ingredients, verdict) }],
+    reasons,
     excluded,
     allowedByOverride,
     ingredients,
@@ -221,17 +232,19 @@ function judgeIngredient(
     : worstVerdict(children.map((c) => c.verdict));
 
   // Listed sub-ingredients settle what a composite food may contain ("cheese (milk, cultures,
-  // salt, microbial enzymes)"), and what an unrecognized one is ("leavening (baking soda)"). In
-  // "cayenne pepper sauce (...)" they settle the sauce, but the peppers are judged as usual.
-  const settledBy = (m: MatchVerdict) =>
-    node.status !== 'matched' || context.entries.get(m.ingredientId)?.composite === true;
+  // salt, microbial enzymes)"). Every other entry in the name is judged as usual: in "cayenne
+  // pepper sauce (...)" they settle the sauce, but the peppers count as peppers.
+  const settledBy = (m: MatchVerdict) => context.entries.get(m.ingredientId)?.composite === true;
+  // A verified rule for the product says where the food itself comes from, so its verdict still
+  // counts alongside the list's: a rule that says this seasoning has meat in it wins.
+  const listDecides = (m: MatchVerdict) => settledBy(m) && m.rules === undefined;
 
   const result = (verdict: Verdict, basis: VerdictBasis): IngredientVerdict => {
     // Every reason that could explain it, then the ones at its verdict.
     const candidates: Reason[] = [];
     if (basis !== 'options') {
       for (const m of matches) {
-        const reason = entryReason(m, context, basis === 'sub_ingredients' && settledBy(m));
+        const reason = entryReason(m, context, basis === 'sub_ingredients' && listDecides(m));
         if (reason) candidates.push(reason);
       }
     }
@@ -270,13 +283,19 @@ function judgeIngredient(
 
   if (node.optionsInName) return result(fromChildren, 'options');
 
-  // What a settled entry always contains still counts.
+  // A full list settles a name with nothing recognized ("leavening (baking soda)"), a name with a
+  // composite food in it, along with the words in it the database doesn't know ("ancho kimchi
+  // seasoning (...)"), and a partly recognized name it's plainly the recipe of. The other entries
+  // in the name keep their own verdicts, and what a settled entry always contains still counts, as
+  // does a verified rule about it.
   const settles =
     fromChildren !== 'incomplete' &&
     listsEverything(node) &&
-    (matches.length === 0 || matches.some(settledBy));
+    (matches.length === 0 ||
+      matches.some(settledBy) ||
+      (unrecognized && isRecipeOfName(node, matches)));
   if (settles) {
-    const fromEntries = matches.map((m) => (settledBy(m) ? alwaysVerdict(m) : m.verdict));
+    const fromEntries = matches.map((m) => (listDecides(m) ? alwaysVerdict(m) : m.verdict));
     return result(worstVerdict([...fromEntries, fromChildren]), 'sub_ingredients');
   }
   return unrecognized
@@ -428,6 +447,34 @@ const ALLERGENS = new Set(
 );
 
 /**
+ * Whether a partly recognized name's sub-ingredients are plainly the recipe of the food it names,
+ * so they settle the words the database doesn't know. A section header that names a part of the
+ * product holds its recipe ("Vanilla Sandwich Cookie: ..."). A name whose recognized entries are
+ * all in the list names what the food is made of, and the other words name its form: "rice crisp
+ * (rice flour, sugar, salt)". A name with a composite food in it is settled by that food's list
+ * (see `judgeIngredient`). In "whey mystery (salt)", nothing ties the list to "mystery", so it
+ * stays unrecognized, and the same goes for a header: "salt mystery: water".
+ *
+ * Only what the list definitely contains counts. In "salt mystery (salt or water)" the salt is
+ * just one of the options, so it doesn't tie the list to the name.
+ */
+function isRecipeOfName(node: MatchedIngredient, matches: MatchVerdict[]): boolean {
+  // Options never tie a list to a name, not even a header's: "Salt Mystery Component: Salt or Water".
+  if (node.childrenAreAlternatives) return false;
+  if (node.section && namesProductPart(node.text)) return true;
+  const listed = new Set<string>();
+  const walk = (items: MatchedIngredient[]) => {
+    for (const item of items.filter(isIngredient)) {
+      // "salt or sugar" names both options, but has neither for certain.
+      if (!item.optionsInName) for (const m of item.matches) listed.add(m.ingredientId);
+      if (!item.childrenAreAlternatives) walk(item.children);
+    }
+  };
+  walk(node.children);
+  return matches.every((m) => listed.has(m.ingredientId));
+}
+
+/**
  * Whether the parentheticals list everything in the ingredient, rather than a partial list or
  * the allergens it contains ("seasoning (milk)").
  */
@@ -442,7 +489,8 @@ function listsEverything(node: MatchedIngredient): boolean {
 /**
  * US law requires milk and egg to be declared, even inside flavors and enzymes. So when the label
  * has an allergen statement we can fully read, a missing milk or egg rules those sources out. It
- * can't rule out meat, which isn't an allergen.
+ * can't rule out meat, which isn't an allergen. A statement whose brackets don't match up may be
+ * cut short ("Contains: Soy (") or misread, so it doesn't count.
  */
 function allergenRuledOut(label: MatchedLabel, kb: KnowledgeBase): string[] {
   if (label.contains.length === 0) return [];
@@ -454,8 +502,9 @@ function allergenRuledOut(label: MatchedLabel, kb: KnowledgeBase): string[] {
       for (const c of [...m.alwaysContains, ...m.mayComeFrom]) declared.add(c);
     i.children.forEach(walk);
   };
-  matchLabel(parseLabel(label.contains.join(', ')), kb).ingredients.forEach(walk);
-  if (!readable) return [];
+  const statement = matchLabel(parseLabel(label.contains.join(', ')), kb);
+  statement.ingredients.forEach(walk);
+  if (!readable || statement.structureProblems.length > 0) return [];
 
   const ruledOut: string[] = [];
   if (!declared.has('dairy')) ruledOut.push('dairy', 'butter', 'rennet_byproduct');

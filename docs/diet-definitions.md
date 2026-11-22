@@ -24,18 +24,21 @@ Each diet lists the categories it excludes. Some exclusions are fixed and some a
 - A single substance, like whey or natural flavors, isn't settled by its parenthetical. The worse of the two counts.
 - A parenthetical that only names allergens ("seasoning (milk)") or starts a partial list ("spices (including paprika)") settles nothing.
 - An unrecognized name is settled by a full list ("leavening (baking soda)"), but not by allergens alone.
+- In a name that's only partly recognized, the unrecognized words are settled only when the list is plainly the recipe of the food the name names: the name has a composite food in it ("ancho kimchi seasoning (...)"), it's a section header whose last word names a part of the product ("vanilla sandwich cookie:", "filling:"), or everything recognized in the name is in the list too ("rice crisp (rice flour, sugar, salt)"). Otherwise they stay unrecognized: in "whey mystery (salt)" nothing ties the list to "mystery", so it's Incomplete, and so is "salt mystery: water". Only what the list definitely contains counts: in "salt mystery (salt or water)" the salt is just an option, so that's Incomplete too. Either way, the recognized entries are judged as above, so the whey is still a question.
 
 **Options** (rule 4): "lard and/or soybean oil" is No only if every option is No, and Yes only if every option is Yes. Otherwise it's Can't confirm.
 
-**The US allergen statement** (rule 6): when the label has a "Contains:" statement and every allergen in it is recognized, a missing milk or egg rules out those possible sources everywhere on the label. It never rules out every possible source of an ingredient, and never rules out meat.
+**The US allergen statement** (rule 6): when the label has a "Contains:" statement, every allergen in it is recognized and its brackets match up, a missing milk or egg rules out those possible sources everywhere on the label. It never rules out every possible source of an ingredient, and never rules out meat.
 
 **"May contain" and shared-equipment warnings never count** (decided 2026-10-30). They're about cross-contact for people with allergies, not what's in the recipe. The parser still pulls them out, so "may contain milk" isn't read as an ingredient.
 
 **Product verdict:** the worst ingredient decides. The order, worst first, is No, then Incomplete, then Can't confirm, then Yes.
 
+**A list whose brackets don't balance is never Yes**, and neither is one with a bracket closed by the wrong kind ("salt (sugar]"). The list may be cut short, or the parser may have put sub-ingredients in the wrong place, so a Yes becomes Incomplete, and the reason says so. A No or Can't confirm stands. An "or" list the parser read as all present doesn't count: that can only make a verdict stricter. Only the ingredients count: a stray bracket in a "May contain" warning, a footnote or the allergen statement hides nothing ("May contain milk ("). It does count when it hides where that statement ends and what follows reads as ingredients ("May contain milk (and eggs. Gelatin, sugar).").
+
 **Section headers** like "Filling:" hold the items after them, up to the next header, and are judged like a parenthetical. "Noodles: wheat flour, palm oil, salt" settles the noodles, and "Filling:" is judged by what's under it. A header can still carry an ingredient that a missing comma put there ("salt, kosher rennet crust: water"). A header that names a purpose ("Emulsifier: soy lecithin") is read as what the next ingredient is for.
 
-**Brand and product rules** (the admin-verified database) replace an ingredient's "may come from" list with the confirmed source for that product. That is how a Can't confirm becomes Yes or No. The most specific rule wins, and a rule stops applying when the label it was checked against changes. [architecture.md](architecture.md) has the details.
+**Brand and product rules** (the admin-verified database) replace an ingredient's "may come from" list with the confirmed source for that product. That is how a Can't confirm becomes Yes or No. A rule about a composite food counts alongside its sub-ingredients: if the rule says this product's seasoning has meat in it, "seasoning (salt, paprika)" is No. The most specific rule wins, and a rule stops applying when the label it was checked against changes. [architecture.md](architecture.md) has the details.
 
 ## Source categories
 

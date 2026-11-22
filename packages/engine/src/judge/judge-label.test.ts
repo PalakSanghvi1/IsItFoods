@@ -116,6 +116,111 @@ describe('judgeLabel: the product', () => {
   });
 });
 
+describe("judgeLabel: a list whose brackets don't balance", () => {
+  const UNCLOSED = {
+    kind: 'unclear_structure',
+    verdict: 'incomplete',
+    problems: [{ kind: 'unclosed_bracket', count: 1 }],
+  };
+
+  it('is never Yes: it may be cut short or misread', () => {
+    for (const choice of [VEGETARIAN, VEGAN, JAIN_STANDARD, JAIN_STRICT]) {
+      const result = judge('Water, salt (', choice);
+      expect(result.verdict).toBe('incomplete');
+      expect(result.reasons).toEqual([UNCLOSED]);
+      // Every ingredient in it still fits.
+      expect(flagged(result.ingredients)).toEqual([]);
+    }
+    expect(judge('Salt), Sugar', VEGETARIAN).reasons).toEqual([
+      {
+        kind: 'unclear_structure',
+        verdict: 'incomplete',
+        problems: [{ kind: 'extra_bracket', bracket: ')', position: 5 }],
+      },
+    ]);
+  });
+
+  it('is never Yes when a bracket is closed by the wrong kind', () => {
+    // "Salt (Sugar]" may be "Salt (Sugar) ... ]" with the rest of the list missing.
+    for (const choice of [VEGETARIAN, VEGAN, JAIN_STANDARD, JAIN_STRICT]) {
+      const result = judge('Water, Salt (Sea Salt]', choice);
+      expect(result.verdict).toBe('incomplete');
+      expect(result.reasons).toEqual([
+        {
+          kind: 'unclear_structure',
+          verdict: 'incomplete',
+          problems: [{ kind: 'mismatched_bracket', opened: '(', closed: ']', position: 22 }],
+        },
+      ]);
+    }
+    expect(verdict('Water, Salt (Sea Salt)', VEGETARIAN)).toBe('yes');
+  });
+
+  it("leaves a No or Can't confirm as it is", () => {
+    const gelatin = judge('Salt), Gelatin', VEGETARIAN);
+    expect(gelatin.verdict).toBe('no');
+    expect(gelatin.reasons).toEqual([
+      { kind: 'ingredients', verdict: 'no', ingredients: ['Gelatin'] },
+    ]);
+    expect(verdict('Salt, Whey (', VEGETARIAN)).toBe('cant_confirm');
+  });
+
+  it('adds the problem to the reasons for an Incomplete', () => {
+    expect(judge('Salt, Sriracha (', VEGETARIAN).reasons).toEqual([
+      { kind: 'ingredients', verdict: 'incomplete', ingredients: ['Sriracha'] },
+      UNCLOSED,
+    ]);
+    expect(judge('(', VEGETARIAN).reasons).toEqual([
+      { kind: 'nothing_to_judge', verdict: 'incomplete' },
+      UNCLOSED,
+    ]);
+  });
+
+  it("doesn't count a stray bracket in a warning or footnote, which hides no ingredient", () => {
+    for (const choice of [VEGETARIAN, VEGAN, JAIN_STANDARD, JAIN_STRICT]) {
+      expect(verdict('Water, Salt. May contain milk (', choice)).toBe('yes');
+      expect(verdict('Water, Salt*. *Organic (', choice)).toBe('yes');
+    }
+    // A stray bracket in the ingredients still counts.
+    expect(verdict('Water, Salt). May contain milk.', VEGETARIAN)).toBe('incomplete');
+    expect(verdict('Water, Salt (Sea Salt. May contain milk', VEGETARIAN)).toBe('incomplete');
+  });
+
+  it('is never Yes when a bracket in a warning swallowed what may be ingredients', () => {
+    const result = judge('Water, Salt. May contain milk (and eggs. Gelatin, Sugar).', VEGETARIAN);
+    expect(result.verdict).toBe('incomplete');
+    expect(result.reasons).toEqual([
+      {
+        kind: 'unclear_structure',
+        verdict: 'incomplete',
+        problems: [{ kind: 'statement_runs_on', position: 42 }],
+      },
+    ]);
+    expect(verdict('Water, Salt. May contain milk.) Gelatin, Sugar.', VEGETARIAN)).toBe(
+      'incomplete',
+    );
+  });
+
+  it("doesn't trust an allergen statement whose brackets don't match up", () => {
+    // With no egg in a statement it can read, lecithin is soy. "Soy (" may be cut short.
+    expect(verdict('Lecithin, Sugar. Contains: Soy.', VEGETARIAN)).toBe('yes');
+    for (const text of [
+      'Lecithin, Sugar. Contains: Soy (',
+      'Lecithin, Sugar. Contains: Soy), Milk.',
+    ]) {
+      const result = judge(text, VEGETARIAN);
+      expect(result.verdict, text).toBe('cant_confirm');
+      expect(result.ruledOutByAllergenStatement, text).toEqual([]);
+    }
+    // The ingredients themselves are fine.
+    expect(verdict('Water, Salt. Contains: Milk (', VEGETARIAN)).toBe('yes');
+  });
+
+  it('still says Yes for an "or" list read as all present, which can only be stricter', () => {
+    expect(verdict('Flour, Canola Oil, or Soybean Oil', VEGETARIAN)).toBe('yes');
+  });
+});
+
 describe('judgeLabel: presets, settings and overrides', () => {
   it('uses the preset defaults', () => {
     expect(verdict('Yeast', JAIN_STANDARD)).toBe('yes');
@@ -243,6 +348,70 @@ describe('judgeLabel: sub-ingredients', () => {
     expect(leavening).toMatchObject({ verdict: 'yes', basis: 'sub_ingredients' });
     expect(verdict('Filling (Milk)', VEGETARIAN)).toBe('incomplete');
     expect(verdict('Filling (Salt, Sriracha)', VEGETARIAN)).toBe('incomplete');
+  });
+
+  it("don't settle a partly recognized name they aren't the recipe of", () => {
+    // Nothing ties "(salt)" to "mystery", and the whey is still whey.
+    const whey = first('Whey Mystery (Salt)', VEGETARIAN);
+    expect(whey).toMatchObject({ verdict: 'incomplete', basis: 'unrecognized' });
+    expect(whey.reasons).toEqual([
+      { kind: 'unrecognized', verdict: 'incomplete', words: ['Mystery'] },
+    ]);
+    expect(whey.matches).toMatchObject([{ ingredientId: 'whey', verdict: 'cant_confirm' }]);
+    expect(verdict('Whey Mystery (Salt)', VEGAN)).toBe('no');
+    // The list doesn't name the honey, so it isn't the honey crisp's recipe.
+    expect(verdict('Honey Crisp (Rice Flour, Sugar)', VEGETARIAN)).toBe('incomplete');
+    expect(verdict('Honey Crisp (Rice Flour, Sugar)', VEGAN)).toBe('no');
+  });
+
+  it('only count what the list definitely contains, not its options', () => {
+    // The salt is only one of the options, so nothing ties the list to "mystery".
+    for (const text of [
+      'Salt Mystery (Salt or Water)',
+      'Salt Mystery (Salt and/or Water)',
+      'Salt Mystery (Contains One or More of the Following: Salt, Water)',
+      'Salt Mystery (Water, Salt or Sugar)',
+      'Rice Crisp (Sugar, Flour (Rice Flour or Wheat Flour))',
+    ]) {
+      const item = first(text, VEGETARIAN);
+      expect(item.verdict, text).toBe('incomplete');
+      expect(item.basis, text).toBe('unrecognized');
+    }
+    // An option under something the list does contain is still an option.
+    expect(verdict('Rice Crisp (Rice Flour, Oil (Canola or Sunflower))', VEGETARIAN)).toBe('yes');
+  });
+
+  it('let no partly recognized child slip through as Yes to its parent', () => {
+    // The child is Incomplete, so neither the seasoning nor the filling can be settled by it.
+    expect(verdict('Seasoning (Salt Mystery (Salt or Water))', VEGETARIAN)).toBe('incomplete');
+    expect(verdict('Filling: Salt Mystery (Salt or Water), Sugar', VEGETARIAN)).toBe('incomplete');
+    expect(verdict('Salt Mystery (Salt Gizmo (Salt or Water))', VEGETARIAN)).toBe('incomplete');
+  });
+
+  it('settle a partly recognized name they are plainly the recipe of', () => {
+    // Everything recognized in the name is in the list, so "crisp" names the food's form.
+    const rice = first('Rice Crisp (Rice Flour, Sugar, Salt)', VEGETARIAN);
+    expect(rice).toMatchObject({ verdict: 'yes', basis: 'sub_ingredients' });
+    const soy = 'Soy Protein Crisp (Soy Protein Isolate, Tapioca Starch, Salt)';
+    expect(verdict(soy, VEGAN)).toBe('yes');
+    // A composite food's list settles the words that describe it.
+    const chocolate =
+      'Dark Chocolate Compound (Sugar, Palm Kernel Oil, Cocoa, Sunflower Lecithin, Salt)';
+    expect(first(chocolate, VEGETARIAN)).toMatchObject({
+      verdict: 'yes',
+      basis: 'sub_ingredients',
+    });
+    // A section header's items are its contents.
+    expect(verdict('Vanilla Sandwich Cookie: Wheat Flour, Sugar, Salt', VEGETARIAN)).toBe('yes');
+  });
+
+  it('still judge the other entries in a partly recognized name they settle', () => {
+    const seasoning = first('Whey Mystery Seasoning (Salt, Paprika)', VEGETARIAN);
+    expect(seasoning).toMatchObject({ verdict: 'cant_confirm', basis: 'sub_ingredients' });
+    expect(seasoning.reasons).toMatchObject([
+      { kind: 'may_come_from', ingredient: { id: 'whey' } },
+    ]);
+    expect(verdict('Whey Crisp (Whey, Salt)', VEGETARIAN)).toBe('cant_confirm');
   });
 });
 
@@ -383,6 +552,36 @@ describe('judgeLabel: section headers', () => {
     expect(verdict('Noodle', VEGETARIAN)).toBe('cant_confirm');
     // What the named food always contains still counts.
     expect(verdict('Tuna Ingredients: Water, Salt', VEGETARIAN)).toBe('no');
+  });
+
+  it("doesn't let a header's unrecognized words disappear", () => {
+    // Nothing says "salt mystery" is a part of the product, and its list doesn't have the salt.
+    const header = first('Salt Mystery: Water', VEGETARIAN);
+    expect(header).toMatchObject({ verdict: 'incomplete', basis: 'unrecognized' });
+    expect(header.reasons).toEqual([
+      { kind: 'unrecognized', verdict: 'incomplete', words: ['Mystery'] },
+    ]);
+    expect(verdict('Water, Salt Mystery: Water, Sugar', VEGAN)).toBe('incomplete');
+  });
+
+  it('lets a header that names a part of the product, or lists its recognized words, hold its recipe', () => {
+    // "Cookie" names a part of the product, so the list is the cookie's recipe. The vanilla is
+    // still judged on its own.
+    const cookie = first('Vanilla Sandwich Cookie: Wheat Flour, Sugar, Salt', VEGETARIAN);
+    expect(cookie).toMatchObject({ verdict: 'yes', basis: 'sub_ingredients' });
+    expect(verdict('Vanilla Sandwich Cookie: Wheat Flour, Sugar, Salt', VEGAN)).toBe(
+      'cant_confirm',
+    );
+    expect(verdict('Salt Mystery Filling: Water', VEGETARIAN)).toBe('yes');
+    expect(verdict('Honey Zorble Cookies: Wheat Flour', VEGETARIAN)).toBe('yes');
+    expect(verdict('Honey Zorble Cookies: Wheat Flour', VEGAN)).toBe('no');
+    // Only the last word counts: "Filling Mystery" is a kind of mystery, not a filling.
+    expect(verdict('Salt Filling Mystery: Water', VEGETARIAN)).toBe('incomplete');
+    // Everything recognized in the header is in its list.
+    expect(verdict('Salt Mystery: Salt, Water', VEGETARIAN)).toBe('yes');
+    expect(verdict('Salt Mystery: Salt or Water', VEGETARIAN)).toBe('incomplete');
+    // A header with nothing recognized is settled by its list, like "leavening (baking soda)".
+    expect(verdict('Mystery: Water, Salt', VEGETARIAN)).toBe('yes');
   });
 });
 

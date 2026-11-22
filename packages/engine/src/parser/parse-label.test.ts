@@ -422,6 +422,26 @@ describe('parseLabel: statements', () => {
     const label = parseLabel('Wheat Flour, Salt. Flour and malt: origin France; herbs EU/non-EU.');
     expect(outline(label.ingredients)).toEqual(['Wheat Flour', 'Salt']);
     expect(label.notes).toEqual(['Flour and malt: origin France; herbs EU/non-EU']);
+    const eu = parseLabel('Oats, Sugar. EU/non-EU Agriculture. Organic: Non-EU agriculture.');
+    expect(outline(eu.ingredients)).toEqual(['Oats', 'Sugar']);
+    expect(eu.notes).toEqual(['EU/non-EU Agriculture', 'Organic: Non-EU agriculture']);
+  });
+
+  it('reads an origin statement with a list in it as a list', () => {
+    const label = parseLabel('Water. EU Agriculture, Gelatin.');
+    expect(outline(label.ingredients)).toEqual(['Water', 'EU Agriculture', 'Gelatin']);
+    expect(label.notes).toEqual([]);
+  });
+
+  it('reads a list that mentions EU agriculture inside it as a list, not a note', () => {
+    const label = parseLabel('Water, Salt. Gelatin, Cocoa (EU Agriculture).');
+    expect(outline(label.ingredients)).toEqual([
+      'Water',
+      'Salt',
+      'Gelatin',
+      'Cocoa(EU Agriculture)',
+    ]);
+    expect(label.notes).toEqual([]);
   });
 
   it('reads "X is used as a processing aid" as an ingredient and what it\'s for', () => {
@@ -441,12 +461,84 @@ describe('parseLabel: damaged text', () => {
     const label = parseLabel('Cheese (milk, salt, Whey');
     expect(outline(label.ingredients)).toEqual(['Cheese(milk, salt, Whey)']);
     expect(label.warnings).toEqual(['1 unclosed bracket']);
+    expect(label.structureProblems).toEqual([{ kind: 'unclosed_bracket', count: 1 }]);
   });
 
   it('ignores an extra closing bracket and warns', () => {
     const label = parseLabel('Salt), Sugar');
     expect(outline(label.ingredients)).toEqual(['Salt', 'Sugar']);
     expect(label.warnings).toEqual(['extra ")" at position 5']);
+    expect(label.structureProblems).toEqual([{ kind: 'extra_bracket', bracket: ')', position: 5 }]);
+  });
+
+  it('reads a closing bracket of the wrong kind as closing the open one, and warns', () => {
+    const label = parseLabel('Water, Salt (Sugar]');
+    expect(outline(label.ingredients)).toEqual(['Water', 'Salt(Sugar)']);
+    expect(label.warnings).toEqual(['"]" at position 19 closes "("']);
+    expect(label.structureProblems).toEqual([
+      { kind: 'mismatched_bracket', opened: '(', closed: ']', position: 19 },
+    ]);
+    // Matching kinds, however deeply nested, are fine.
+    expect(parseLabel('Flour [Wheat (Grain {Whole})], Salt').structureProblems).toEqual([]);
+    expect(parseLabel('Cheese [Milk (Cow), Salt), Water').structureProblems).toEqual([
+      { kind: 'mismatched_bracket', opened: '[', closed: ')', position: 25 },
+    ]);
+  });
+
+  it('only counts a stray bracket in the ingredients as a structure problem', () => {
+    // Text set aside as a warning, a footnote or the allergen statement hides no ingredient.
+    for (const text of [
+      'Water, Salt. May contain milk (',
+      'Water, Salt. Made in a facility that also processes eggs].',
+      'Water, Salt*. *Organic (',
+      'Water, Salt. Contains: Soy (',
+    ]) {
+      const label = parseLabel(text);
+      expect(label.structureProblems, text).toEqual([]);
+      expect(label.warnings, text).toHaveLength(1);
+    }
+    expect(parseLabel('Water, Salt). May contain milk.').structureProblems).toEqual([
+      { kind: 'extra_bracket', bracket: ')', position: 12 },
+    ]);
+    // A bracket before the warning keeps the sentence from ending, so the warning is in the list.
+    expect(parseLabel('Water, Salt (Sea Salt. May contain milk').structureProblems).toEqual([
+      { kind: 'unclosed_bracket', count: 1 },
+    ]);
+  });
+
+  it('notes when a bracket in a warning or footnote swallowed what may be ingredients', () => {
+    // Without the bracket, the warning would end before "Gelatin".
+    for (const text of [
+      'Water, Salt. May contain milk (and eggs. Gelatin, Sugar',
+      'Water, Salt. May contain milk (and eggs. Gelatin, Sugar).',
+      'Water, Salt. May contain milk [and eggs. Gelatin, Sugar)',
+    ]) {
+      const label = parseLabel(text);
+      expect(outline(label.ingredients), text).toEqual(['Water', 'Salt']);
+      expect(label.structureProblems, text).toEqual([{ kind: 'statement_runs_on', position: 42 }]);
+    }
+    const footnote = parseLabel('Water, Salt*. *Organic.) Gelatin.');
+    expect(footnote.structureProblems).toEqual([{ kind: 'statement_runs_on', position: 26 }]);
+    expect(footnote.warnings).toEqual([
+      'extra ")" at position 24',
+      'a bracket hides where a statement ends, at position 26',
+    ]);
+    // What it swallowed is another statement, not ingredients.
+    expect(
+      parseLabel('Water, Salt. May contain milk (made in a facility that also processes eggs).')
+        .structureProblems,
+    ).toEqual([]);
+  });
+
+  it('records every bracket problem, but not an "or" list it read as all present', () => {
+    const label = parseLabel('Salt], Sugar (Cane (Beet');
+    expect(label.structureProblems).toEqual([
+      { kind: 'extra_bracket', bracket: ']', position: 5 },
+      { kind: 'unclosed_bracket', count: 2 },
+    ]);
+    expect(label.warnings).toEqual(['extra "]" at position 5', '2 unclosed brackets']);
+    // Reading the options as all present can only make a verdict stricter.
+    expect(parseLabel('Flour, Canola Oil, or Soybean Oil').structureProblems).toEqual([]);
   });
 
   it('returns nothing for empty text', () => {
@@ -456,6 +548,7 @@ describe('parseLabel: damaged text', () => {
       mayContain: [],
       notes: [],
       warnings: [],
+      structureProblems: [],
     });
   });
 });
