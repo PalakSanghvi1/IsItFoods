@@ -140,6 +140,22 @@ describe("judgeLabel: a list whose brackets don't balance", () => {
     ]);
   });
 
+  it('is never Yes when a bracket is closed by the wrong kind', () => {
+    // "Salt (Sugar]" may be "Salt (Sugar) ... ]" with the rest of the list missing.
+    for (const choice of [VEGETARIAN, VEGAN, JAIN_STANDARD, JAIN_STRICT]) {
+      const result = judge('Water, Salt (Sea Salt]', choice);
+      expect(result.verdict).toBe('incomplete');
+      expect(result.reasons).toEqual([
+        {
+          kind: 'unclear_structure',
+          verdict: 'incomplete',
+          problems: [{ kind: 'mismatched_bracket', opened: '(', closed: ']', position: 22 }],
+        },
+      ]);
+    }
+    expect(verdict('Water, Salt (Sea Salt)', VEGETARIAN)).toBe('yes');
+  });
+
   it("leaves a No or Can't confirm as it is", () => {
     const gelatin = judge('Salt), Gelatin', VEGETARIAN);
     expect(gelatin.verdict).toBe('no');

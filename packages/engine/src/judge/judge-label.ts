@@ -83,7 +83,7 @@ export interface IngredientVerdict {
 export interface DietVerdict {
   diet: string;
   preset: string;
-  /** The worst ingredient's verdict, but never Yes for a list whose brackets don't balance. */
+  /** The worst ingredient's verdict, but never Yes for a list whose brackets don't match up. */
   verdict: Verdict;
   /** The ingredients that decided it, or the list's structure problems. Never empty. */
   reasons: Reason[];
@@ -100,7 +100,7 @@ export interface DietVerdict {
 /**
  * Decides whether a matched label fits one diet, ingredient by ingredient. The worst ingredient
  * decides the product: No, then Incomplete, then Can't confirm, then Yes. It never says Yes while
- * anything is unrecognized, or while the list's brackets don't balance. Assumes a US label.
+ * anything is unrecognized, or while the list's brackets don't match up. Assumes a US label.
  *
  * "May contain" and shared-equipment warnings don't count: they're about cross-contact for people
  * with allergies, not what's in the recipe.
@@ -140,7 +140,7 @@ export function judgeLabel(
     .filter(isIngredient)
     .map((i) => judgeIngredient(i, context));
   const fromIngredients = worstVerdict(ingredients.map((i) => i.verdict));
-  // A list whose brackets don't balance may be cut short, or have sub-ingredients in the wrong
+  // A list whose brackets don't match up may be cut short, or have sub-ingredients in the wrong
   // place, so it's never Yes. A No or Can't confirm stands: what's there already rules out Yes.
   const problems = label.structureProblems;
   const verdict = fromIngredients === 'yes' && problems.length > 0 ? 'incomplete' : fromIngredients;

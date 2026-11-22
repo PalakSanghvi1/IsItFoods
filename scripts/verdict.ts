@@ -161,9 +161,14 @@ function describe(reason: Reason): string {
 }
 
 function problem(p: StructureProblem): string {
-  return p.kind === 'unclosed_bracket'
-    ? `${p.count} bracket${p.count > 1 ? 's' : ''} never closed`
-    : `a "${p.bracket}" with nothing to close`;
+  switch (p.kind) {
+    case 'unclosed_bracket':
+      return `${p.count} bracket${p.count > 1 ? 's' : ''} never closed`;
+    case 'extra_bracket':
+      return `a "${p.bracket}" with nothing to close`;
+    case 'mismatched_bracket':
+      return `a "${p.opened}" closed by a "${p.closed}"`;
+  }
 }
 
 /** The database hints and evidence behind an entry's reason. */

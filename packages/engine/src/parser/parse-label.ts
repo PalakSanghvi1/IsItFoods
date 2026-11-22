@@ -34,10 +34,13 @@ export interface ParsedIngredient {
  * - `unclosed_bracket`: `count` brackets never close, as in "salt (water".
  * - `extra_bracket`: a closing `bracket` with nothing to close, at `position` in the tidied text
  *   (counting from 1), as in "salt), sugar".
+ * - `mismatched_bracket`: a bracket `closed` at `position` that doesn't match the one `opened`,
+ *   as in "salt (sugar]". The parser reads it as closing that bracket.
  */
 export type StructureProblem =
   | { kind: 'unclosed_bracket'; count: number }
-  | { kind: 'extra_bracket'; bracket: string; position: number };
+  | { kind: 'extra_bracket'; bracket: string; position: number }
+  | { kind: 'mismatched_bracket'; opened: string; closed: string; position: number };
 
 export interface ParsedLabel {
   ingredients: ParsedIngredient[];
@@ -55,6 +58,7 @@ export interface ParsedLabel {
 
 const OPENERS = new Set(['(', '[', '{']);
 const CLOSERS = new Set([')', ']', '}']);
+const CLOSER_FOR: Record<string, string> = { '(': ')', '[': ']', '{': '}' };
 
 const INGREDIENTS_HEADER = /^\s*ingredients?\s*[:\-–—]?\s*/i;
 const FOOTNOTE = /^[*†‡]/;
@@ -357,25 +361,38 @@ function extractGroups(s: string): { outside: string; groups: string[] } {
   return { outside, groups };
 }
 
+/**
+ * The bracket problems in the text. A closing bracket of the wrong kind still closes the open one,
+ * the way the rest of the parser reads it, but it's a problem too.
+ */
 function bracketProblems(text: string): StructureProblem[] {
   const problems: StructureProblem[] = [];
-  let depth = 0;
+  const open: string[] = [];
   for (let i = 0; i < text.length; i++) {
     const ch = text.charAt(i);
-    if (OPENERS.has(ch)) depth++;
+    if (OPENERS.has(ch)) open.push(ch);
     else if (CLOSERS.has(ch)) {
-      if (depth === 0) problems.push({ kind: 'extra_bracket', bracket: ch, position: i + 1 });
-      else depth--;
+      const opened = open.pop();
+      if (opened === undefined) {
+        problems.push({ kind: 'extra_bracket', bracket: ch, position: i + 1 });
+      } else if (CLOSER_FOR[opened] !== ch) {
+        problems.push({ kind: 'mismatched_bracket', opened, closed: ch, position: i + 1 });
+      }
     }
   }
-  if (depth > 0) problems.push({ kind: 'unclosed_bracket', count: depth });
+  if (open.length > 0) problems.push({ kind: 'unclosed_bracket', count: open.length });
   return problems;
 }
 
 function describeProblem(problem: StructureProblem): string {
-  return problem.kind === 'extra_bracket'
-    ? `extra "${problem.bracket}" at position ${problem.position}`
-    : `${problem.count} unclosed bracket${problem.count > 1 ? 's' : ''}`;
+  switch (problem.kind) {
+    case 'extra_bracket':
+      return `extra "${problem.bracket}" at position ${problem.position}`;
+    case 'mismatched_bracket':
+      return `"${problem.closed}" at position ${problem.position} closes "${problem.opened}"`;
+    case 'unclosed_bracket':
+      return `${problem.count} unclosed bracket${problem.count > 1 ? 's' : ''}`;
+  }
 }
 
 /** "May contain traces of peanuts" and "Made in a facility that also processes peanuts" → "peanuts". */

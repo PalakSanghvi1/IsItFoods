@@ -451,6 +451,20 @@ describe('parseLabel: damaged text', () => {
     expect(label.structureProblems).toEqual([{ kind: 'extra_bracket', bracket: ')', position: 5 }]);
   });
 
+  it('reads a closing bracket of the wrong kind as closing the open one, and warns', () => {
+    const label = parseLabel('Water, Salt (Sugar]');
+    expect(outline(label.ingredients)).toEqual(['Water', 'Salt(Sugar)']);
+    expect(label.warnings).toEqual(['"]" at position 19 closes "("']);
+    expect(label.structureProblems).toEqual([
+      { kind: 'mismatched_bracket', opened: '(', closed: ']', position: 19 },
+    ]);
+    // Matching kinds, however deeply nested, are fine.
+    expect(parseLabel('Flour [Wheat (Grain {Whole})], Salt').structureProblems).toEqual([]);
+    expect(parseLabel('Cheese [Milk (Cow), Salt), Water').structureProblems).toEqual([
+      { kind: 'mismatched_bracket', opened: '[', closed: ')', position: 25 },
+    ]);
+  });
+
   it('records every bracket problem, but not an "or" list it read as all present', () => {
     const label = parseLabel('Salt], Sugar (Cane (Beet');
     expect(label.structureProblems).toEqual([

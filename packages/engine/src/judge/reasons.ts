@@ -67,8 +67,8 @@ export interface EntryReason {
  * - `options`: the options in "lard and/or soybean oil" that decided it.
  * - `unrecognized`: words that aren't in the ingredient database.
  * - `nothing_to_judge`: the label has no ingredients.
- * - `unclear_structure`: the list's brackets don't balance, so it may be cut short or misread.
- *   Only the product has it, and makes what would be Yes Incomplete.
+ * - `unclear_structure`: the list's brackets don't balance or match, so it may be cut short or
+ *   misread. Only the product has it, and makes what would be Yes Incomplete.
  */
 export type Reason =
   | EntryReason
