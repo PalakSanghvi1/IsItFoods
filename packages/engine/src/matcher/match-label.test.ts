@@ -207,6 +207,131 @@ describe('matchLabel: E-numbers', () => {
   });
 });
 
+// Words common on Indian packs, from the Open Food Facts export (build plan step 4.8e).
+describe('matchLabel: Indian label words', () => {
+  /** Every phrase must match fully, to exactly these entries. */
+  const expectAll = (cases: Record<string, string[]>) => {
+    for (const [text, expected] of Object.entries(cases)) {
+      const item = first(text);
+      expect({ text, status: item.status, ids: ids(item) }).toEqual({
+        text,
+        status: 'matched',
+        ids: expected,
+      });
+    }
+  };
+
+  it('reads oils and fats, keeping vegetable ghee apart from dairy ghee', () => {
+    expectAll({
+      Palmolein: ['oil_crops'],
+      'Refined Palmolein Oil': ['oil_crops'],
+      'Edible Vegetable Oil': ['vegetable_oil'],
+      'Cotton Seed Oil': ['oil_crops'],
+      'Kachi Ghani Mustard Oil': ['oil_crops'],
+      'Refined Soyabean Oil': ['soy'],
+      Vanaspati: ['vegetable_oil'],
+      'Vegetable Ghee': ['vegetable_oil'],
+      'Desi Ghee': ['milk_derivatives'],
+      'Fractionated Fat': ['fat_unspecified'],
+    });
+    expect(mayComeFrom('Palm Fat')).toEqual(['plant']);
+  });
+
+  it('reads pulses, flours and grains by their Indian names', () => {
+    expectAll({
+      Besan: ['legumes'],
+      'Bengal Gram Flour': ['legumes', 'flour'],
+      'Black gram splits': ['legumes'],
+      'Urad Dal': ['legumes', 'legumes'],
+      'Moth Dal Flour': ['legumes', 'flour'],
+      Atta: ['wheat'],
+      Sooji: ['wheat'],
+      Jowar: ['other_grains'],
+      'Ragi Flour': ['other_grains', 'flour'],
+      'Finger Millet': ['other_grains'],
+      Poha: ['rice'],
+      'Puffed Rice': ['rice'],
+      Makhana: ['seeds'],
+    });
+  });
+
+  it('reads spices, herbs and roots, with curry leaves as leaves and not curry powder', () => {
+    expectAll({
+      'Curry Leaves': ['herbs'],
+      Jeera: ['spices_single'],
+      'Cummin Seed': ['spices_single'],
+      'Carom Seeds': ['spices_single'],
+      'Compounded Asafoetida': ['asafoetida_compounded'],
+      Asafetida: ['spices_single'],
+      'Kasuri Methi': ['herbs'],
+      'Amchur Powder': ['fruits'],
+      Kalonji: ['seeds'],
+      Haldi: ['turmeric'],
+      Saunth: ['ginger_dried'],
+      Lahsun: ['onion_garlic'],
+      Aloo: ['potato'],
+      'Rock Salt': ['salt'],
+      'Edible Common Salt': ['salt'],
+      'lodised Salt': ['salt'],
+      Khoya: ['milk_derivatives'],
+      'Double Toned Milk': ['milk_derivatives'],
+    });
+  });
+
+  // Decided 2026-11-22.
+  it('reads "chilli powder" as plain chilli, and US "chili powder" as a blend', () => {
+    expectAll({
+      'Red Chilli Powder': ['peppers'],
+      'Red Chilly Powder': ['peppers'],
+      'Green Chillies': ['peppers'],
+      'Chili Powder': ['chili_powder'],
+      'Chile Powder': ['chili_powder'],
+      'Chilli Powder Blend': ['chili_powder'],
+    });
+  });
+
+  it('reads Indian spice blends, which may contain onion and garlic', () => {
+    expectAll({
+      'Spices & Condiments': ['spice_blends_india'],
+      Condiments: ['spice_blends_india'],
+      'Garam Masala': ['spice_blends_india'],
+      'Mixed Spices': ['spices'],
+    });
+    expect(mayComeFrom('Chaat Masala')).toEqual(['plant', 'anantkay', 'anantkay_dried']);
+  });
+
+  it('reads the INS numbers Indian labels use, as the same entry as the E-number', () => {
+    expectAll({
+      'INS 223': ['mineral_salts'],
+      'INS 160c': ['peppers'],
+      'INS 122': ['synthetic_colors'],
+      'INS 307b': ['vitamin_e'],
+      'INS 477': ['mono_diglyceride_esters'],
+      'INS 900a': ['preservatives_synthetic'],
+      'INS 1100': ['enzymes'],
+      'INS 1104': ['lipase'],
+      'INS 442': ['ammonium_phosphatides'],
+      'INS 500ii': ['mineral_salts'],
+    });
+    expect(summary(match('Improver (1100 & 1101)'))).toEqual([
+      'Improver: matched dough_conditioner',
+      '  1100 & 1101: matched enzymes enzymes',
+    ]);
+  });
+
+  it('reads Indian label terms for flavors and preservatives', () => {
+    expectAll({
+      'Nature Identical and Artificial Flavouring Substances': [
+        'artificial_flavors',
+        'artificial_flavors',
+      ],
+      'Permitted Class II Preservatives': ['class_ii_preservatives'],
+      Sago: ['sago'],
+      Vitamins: ['vitamins_unspecified'],
+    });
+  });
+});
+
 describe('matchLabel: spellings', () => {
   it('matches plurals, British spellings, accents, apostrophes and capitals', () => {
     expect(ids(first('Natural Flavours'))).toEqual(['natural_flavors']);

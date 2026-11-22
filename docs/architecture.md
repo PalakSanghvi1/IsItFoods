@@ -331,7 +331,7 @@ The detailed, step-by-step plan is in [build-plan.md](build-plan.md). In short:
 
 1. **Scan to verdict:**
    - barcode lookup, the label-photo pipeline, and the rules engine
-   - the ingredient list (186 entries, chosen from real US labels)
+   - the ingredient list (193 entries, chosen from real US and Indian labels)
    - diet settings and personal overrides
    - brand rules entered by the admin
 2. **Corrections:**

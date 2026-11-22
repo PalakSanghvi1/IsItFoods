@@ -319,6 +319,23 @@ describe('parseLabel: parentheticals that are not sub-ingredients', () => {
     ]);
   });
 
+  it('reads the variants without brackets too, as Indian labels print them', () => {
+    const label = parseLabel('Raising Agents (INS 500ii, INS 503 ii), Calcium Carbonate (E170i)');
+    expect(outline(label.ingredients)).toEqual([
+      'Raising Agents(INS 500, INS 503)',
+      'Calcium Carbonate(E170)',
+    ]);
+    expect(outline(parseLabel('Leavening (500ii & 503 ii)').ingredients)).toEqual([
+      'Leavening(500 & 503)',
+    ]);
+    // Only an additive number: after "INS" or "E", or where an item starts.
+    expect(outline(parseLabel('Salt 500ii, Sugar').ingredients)).toEqual(['Salt 500ii', 'Sugar']);
+    // A lone "I" after a space isn't a variant, and nor is a longer number.
+    expect(
+      outline(parseLabel('Vitamin D3 (400 I.U. per serving), Water (12000ii)').ingredients),
+    ).toEqual(['Vitamin D3(400 I.U. per serving)', 'Water(12000ii)']);
+  });
+
   it('keeps sources and synonyms as children, dropping "from" and "as"', () => {
     const label = parseLabel(
       'Lecithin (from Soy), Vitamin A (as Retinyl Palmitate), Ascorbic Acid (Vitamin C)',

@@ -681,3 +681,111 @@ describe('judgeLabel: "may contain" warnings', () => {
     expect(verdict(oats, VEGETARIAN)).toBe('yes');
   });
 });
+
+// Build plan step 4.8e: Indian packs, as sold at Indian grocers in the US.
+describe('judgeLabel: typical Indian snacks', () => {
+  const all = (text: string) => ({
+    vegetarian: verdict(text, VEGETARIAN),
+    vegan: verdict(text, VEGAN),
+    jainStandard: verdict(text, JAIN_STANDARD),
+    jainStrict: verdict(text, JAIN_STRICT),
+  });
+  /** Ingredients that aren't recognized, for any diet. */
+  const incomplete = (text: string) =>
+    [VEGETARIAN, VEGAN, JAIN_STANDARD, JAIN_STRICT].flatMap((choice) =>
+      judge(text, choice)
+        .ingredients.filter((i) => i.verdict === 'incomplete')
+        .map((i) => i.text),
+    );
+
+  // The puffed rice mix from the USDA sample whose "palmolein" made it Incomplete for every diet but
+  // Jain. "VEG." ends a sentence for the parser, so "VEG" is read on its own, as vegetables.
+  const bhelMix =
+    'PUFFED RICE, CHICK PEA FLOUR, WHEAT FLOUR, CHICK PEAS, VEG. REFINED PALMOLEIN OIL, SUGAR, ' +
+    'IODIZED SALT, TURMERIC, ROCK SALT, CHILLI POWDER, CUMMIN SEED, DRY MANGO POWDER, ' +
+    'BLACK PEPPER, ASAFOETIDA & CONDIMENTS';
+
+  it('recognizes every ingredient of the puffed rice mix', () => {
+    expect(incomplete(bhelMix)).toEqual([]);
+    expect(all(bhelMix)).toEqual({
+      vegetarian: 'yes',
+      vegan: 'cant_confirm',
+      jainStandard: 'no',
+      jainStrict: 'no',
+    });
+    expect(flagged(judge(bhelMix, JAIN_STANDARD).ingredients)).toEqual([
+      'SUGAR: cant_confirm',
+      'TURMERIC: no',
+      'ASAFOETIDA & CONDIMENTS: cant_confirm',
+    ]);
+  });
+
+  it('recognizes a gram flour and rice flakes mix, and it fits every diet', () => {
+    const mix =
+      'Bengal gram flour (34%), Rice flakes (17%), Edible Vegetable Oil (Palmolein), Peanuts, ' +
+      'Rice flour, Fried gram dal, Iodised Salt, Red chilli powder, Cumin, Black pepper, Ajowan, ' +
+      'Curry leaves and Asafoetida. Allergen Note: Contains Peanut.';
+    expect(incomplete(mix)).toEqual([]);
+    expect(all(mix)).toEqual({
+      vegetarian: 'yes',
+      vegan: 'yes',
+      jainStandard: 'yes',
+      jainStrict: 'yes',
+    });
+  });
+
+  // Decided 2026-11-22.
+  it('reads "spices & condiments" as possibly onion and garlic, until the label lists them', () => {
+    const snack =
+      'Gram Pulse Flour, Edible Vegetable Oil (Palmolein Oil), Moth Dal Flour, ' +
+      'Spices & Condiments, Iodised Salt, Acidity Regulator (INS 330), Antioxidant (INS 319)';
+    expect(all(snack)).toEqual({
+      vegetarian: 'yes',
+      vegan: 'yes',
+      jainStandard: 'cant_confirm',
+      jainStrict: 'cant_confirm',
+    });
+    // Unlike US "spices", it stays a question for a shopper who allows dried roots.
+    const allowRoots: DietChoice = {
+      ...JAIN_STANDARD,
+      settings: { jain_avoid_dried_roots: false },
+    };
+    expect(verdict('Gram Flour, Spices & Condiments', allowRoots)).toBe('cant_confirm');
+    expect(verdict('Gram Flour, Spices', allowRoots)).toBe('yes');
+    // The list settles it.
+    expect(verdict('Gram Flour, Spices & Condiments (Onion Powder, Cumin)', JAIN_STANDARD)).toBe(
+      'no',
+    );
+    expect(verdict('Gram Flour, Garam Masala (Cumin, Clove, Cardamom)', JAIN_STANDARD)).toBe('yes');
+  });
+
+  it('reads "chilli powder" as plain chilli and US "chili powder" as a blend', () => {
+    expect(verdict('Peanuts, Red Chilli Powder, Salt', JAIN_STANDARD)).toBe('yes');
+    expect(verdict('Peanuts, Chili Powder, Salt', JAIN_STANDARD)).toBe('cant_confirm');
+  });
+
+  it('reads compounded asafoetida as possibly tapioca starch, until the label names the flour', () => {
+    expect(verdict('Peanuts, Compounded Asafoetida', JAIN_STANDARD)).toBe('cant_confirm');
+    expect(
+      verdict(
+        'Peanuts, Compounded Asafoetida (Wheat Flour, Gum Arabic, Asafoetida)',
+        JAIN_STANDARD,
+      ),
+    ).toBe('yes');
+    expect(verdict('Peanuts, Asafoetida', JAIN_STANDARD)).toBe('yes');
+  });
+
+  it('keeps Class II preservatives a question for vegans: nisin can carry milk solids', () => {
+    expect(verdict('Mango, Sugar, Class II Preservatives', VEGETARIAN)).toBe('yes');
+    expect(flagged(judge('Mango, Class II Preservatives', VEGAN).ingredients)).toEqual([
+      'Class II Preservatives: cant_confirm',
+    ]);
+    expect(verdict('Mango, Class II Preservatives (INS 211)', VEGAN)).toBe('yes');
+  });
+
+  it('no longer reads curry leaves as curry powder, or vegetable ghee as dairy', () => {
+    expect(verdict('Rice Flour, Curry Leaves, Salt', JAIN_STANDARD)).toBe('yes');
+    expect(verdict('Wheat Flour, Vegetable Ghee, Salt', VEGAN)).toBe('yes');
+    expect(verdict('Wheat Flour, Desi Ghee, Salt', VEGAN)).toBe('no');
+  });
+});

@@ -176,7 +176,7 @@ Rules 3 and 4 are handled by the parser in `packages/engine/src/parser`. It also
 
 Rules 1, 2 and 5 are handled by the matcher in `packages/engine/src/matcher`, which also marks every ingredient it can't find as unknown (rule 8). The verdicts in `packages/engine/src/judge` apply rules 3, 4, 6 and 8 (see "How a verdict is decided"). Rule 7 is built into the "Spices (US label)" entry; other markets aren't supported yet.
 
-1. **Longest match wins.** "Cocoa butter" isn't butter, "eggplant" isn't egg, and "microbial enzymes" isn't "enzymes". Matching uses whole words, and ignores case, accents, simple plurals, British spellings, dotted abbreviations ("M.S.G.") and a few common misspellings.
+1. **Longest match wins.** "Cocoa butter" isn't butter, "eggplant" isn't egg, and "microbial enzymes" isn't "enzymes". Matching uses whole words, and ignores case, accents, simple plurals, British spellings, dotted abbreviations ("M.S.G.") and a few common misspellings. "Chilli" is the exception: it stays apart from "chili" (decided 2026-11-22).
 2. **Qualifiers settle the question:** vegetable, plant-based, soy, sunflower, microbial, non-animal, from algae, from lichen, organic (for cane sugar), beet.
    - The words, and what each one rules out, are in `qualifiers.json`. Beet is covered by the "beet sugar" spelling.
    - A qualifier narrows only the ingredient next to it: "soy lecithin", "lecithin (soy)", "lecithin from soy", "modified corn starch". "Soy and/or sunflower lecithin" means one of the two.
@@ -187,9 +187,9 @@ Rules 1, 2 and 5 are handled by the matcher in `packages/engine/src/matcher`, wh
    - Descriptors like "natural", "nonfat" and "pasteurized" don't change the source. "Flavor" isn't one: "butter flavor" is read as butter plus natural flavors.
 3. **Sub-ingredients in parentheses, or after a section header, are checked one by one** and replace the parent when they're complete. For example, "cheese (milk, salt, cultures, microbial enzymes)".
 4. **"And/or" lists and "contains one or more of" lists are alternatives.** "Lard and/or soybean oil" may come from `slaughter` or `plant`.
-5. **E-numbers and INS numbers are the same thing:** E471 = INS 471 = (471). A variant like "501(i)" counts as 501, and "(508 & 412)" is two numbers.
+5. **E-numbers and INS numbers are the same thing:** E471 = INS 471 = (471). A variant like "501(i)" counts as 501, and so do "501i" and "501 i" with two or more letters ("500ii", "503 ii"), as Indian labels print them. "(508 & 412)" is two numbers.
 6. **US allergen statements count as evidence.** US law requires milk, egg, fish, and shellfish to be declared even inside flavors and enzymes. So a US label with no "Contains: Milk, Egg" rules out dairy and egg in "natural flavors". It can't rule out meat, which isn't an allergen.
-7. **US "spices" can't include onion or garlic.** It can include dried ginger, turmeric, or horseradish. Outside the US, treat "spices" as possibly containing onion or garlic.
+7. **US "spices" can't include onion or garlic.** It can include dried ginger, turmeric, or horseradish. Outside the US, treat "spices" as possibly containing onion or garlic. Indian "spices & condiments" and masala blends are read that way (decided 2026-11-22).
 8. **An unrecognized ingredient makes the product Incomplete** and goes to the admin queue. The AI never guesses an ingredient's status.
 
 ## Evidence that can settle a "Can't confirm"
@@ -253,9 +253,19 @@ From the real-label review (build plan step 1.8) and the first label test photos
 
 The tests in `knowledge-base.test.ts` pin the first and third. The reviewed labels in `label-review.test.ts` pin the second, along with every other verdict from the review.
 
+## Decisions made (2026-11-22)
+
+From adding the words common on Indian labels (build plan step 4.8e):
+
+1. **Indian spice blends may contain onion and garlic.** India's food rules count dried onion and garlic as spices and condiments, so "spices & condiments", "condiments" and masala blends (garam, chaat, sambar and others) may come from plants, onion and garlic, or dried roots. They're Yes for vegetarian and vegan, and Can't confirm for Jain unless the label lists what's in them. Under the default settings that's the same as US "spices"; it's stricter only for a shopper who allows dried roots.
+2. **"Chilli powder" is plain ground chilli.** With a double l, as Indian labels spell it ("chilli powder", "red chilli powder", "chilly powder"), it's read as ground chilli, which fits every diet. US "chili powder" and "chile powder" stay a blend that may contain garlic and onion, so they're still Can't confirm for Jain. A label that calls it a blend ("chilli powder blend") is read as one.
+3. **Compounded asafoetida may hold tapioca starch.** Hing powder is asafoetida resin with gum arabic and flour or starch. Most use wheat or rice flour, but India's standard allows any edible starch, so "compounded asafoetida" may come from plants or roots: Can't confirm for Jain unless the label lists the flour. Plain "asafoetida" stays a plant.
+
+The tests in `knowledge-base.test.ts` ("decided ingredient facts") pin all three.
+
 ## Starter ingredient list
 
-[ingredients-starter.csv](../data/ingredients-starter.csv) has 186 entries covering 1,888 label spellings. 66 are ambiguous. The rest are definite: the everyday ingredients most US labels use (water, salt, flours, oils, vitamins, meat and fish), hidden animal ingredients, Jain roots, and a few "sounds animal, isn't" entries that prevent false alarms.
+[ingredients-starter.csv](../data/ingredients-starter.csv) has 193 entries covering 2,336 label spellings. 73 are ambiguous. The rest are definite: the everyday ingredients most US labels use (water, salt, flours, oils, vitamins, meat and fish), hidden animal ingredients, Jain roots, and a few "sounds animal, isn't" entries that prevent false alarms.
 
 The everyday entries were picked from real labels:
 
@@ -263,6 +273,8 @@ The everyday entries were picked from real labels:
 - `npm run coverage:ingredients` runs the sample through the parser and matcher, and ranks what's still unrecognized in `data/ingredient-coverage.csv`.
 
 On the 4,837-product sample from 2026-10-29, 67.8% of products have every ingredient recognized (2.2% before step 1.3b, and 64.7% after it), and so are 95.6% of all ingredient mentions. The rest is a long tail. A sauce, base, bread, coating or filled pasta whose label doesn't list its sub-ingredients is Can't confirm, not Incomplete.
+
+The words common on Indian packs (build plan step 4.8e) were picked the same way, from the 7,257 distinct English ingredient lists of products sold in India in Open Food Facts' export of 2026-11-17: oils (palmolein, vanaspati), pulses and flours (besan, gram, dal, atta, jowar, ragi), spices and roots by their Hindi names (jeera, haldi, kalonji, lahsun), label terms ("edible", "toned milk", "class II preservatives", "spices & condiments") and the INS numbers missing from the database. Every ingredient is now recognized in 45.5% of those lists (17.7% before), and so are 83.0% of all mentions (69.3% before). The rest is mostly cosmetics, nutrition panels and footnotes that Open Food Facts stored as ingredients.
 
 The source of truth is the ingredient database in [packages/engine/data](../packages/engine/data): `categories.json`, `diets.json`, `ingredients.json`, and `qualifiers.json` (qualifier and descriptor words). The CSV is generated from the ingredients so they're easy to review in Excel.
 
@@ -282,14 +294,14 @@ To change something:
 | `vegetarian`, `vegan`, `jain_standard`, `jain_strict` | Results under the default settings. These are computed from the categories, not entered by hand. |
 | `changes_with_settings` | Which settings would change the result |
 
-Results under the default settings across all 186 entries:
+Results under the default settings across all 193 entries:
 
 | | OK | Can't confirm | No |
 |---|---|---|---|
-| Vegetarian | 131 | 42 | 13 |
-| Vegan | 119 | 41 | 26 |
-| Jain (Standard) | 94 | 58 | 34 |
-| Jain (Strict) | 75 | 60 | 51 |
+| Vegetarian | 135 | 45 | 13 |
+| Vegan | 122 | 45 | 26 |
+| Jain (Standard) | 95 | 64 | 34 |
+| Jain (Strict) | 76 | 66 | 51 |
 
 ## Sources
 
@@ -303,3 +315,6 @@ Results under the default settings across all 186 entries:
 - [Disodium inosinate sources](https://en.wikipedia.org/wiki/Disodium_inosinate)
 - [Vegetarian Resource Group: ribonucleotides](https://vrg.org/blog/?p=1625)
 - [Snopes: Parmesan and calf rennet](https://www.snopes.com/fact-check/parmesan-cheese-stomach-lining-calves/)
+- [FSSAI: standards for salt, spices, condiments and related products, including dehydrated onion and garlic](https://www.fssai.gov.in/upload/uploadfiles/files/Chapter%202_9_Salt_Spices_Condiments%20and%20related%20products.pdf)
+- [FSSAI: food additives (Appendix A), for the INS numbers and preservatives on Indian labels](https://www.fssai.gov.in/upload/uploadfiles/files/appendix_a_and_b_revised(30-12-2011).pdf)
+- [Open Food Facts: data export](https://world.openfoodfacts.org/data)

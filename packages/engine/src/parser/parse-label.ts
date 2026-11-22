@@ -91,6 +91,13 @@ const ORIGIN_STATEMENT =
 const USED_AS_STATEMENT = /^(.+?)\s+(?:is|are)\s+(?:used|added)\s+((?:as|to|for)\s+.+)$/i;
 /** INS and E-number variants: "501(i)" is a kind of 501. */
 const INS_VARIANT = /\b(\d{3,4}[a-z]?)\s*\((?:i{1,3}|iv|vi{0,3}|ix|x)\)/gi;
+/**
+ * The same variants without brackets, as Indian labels also print them: "INS 500ii", "E170i" or
+ * "(503 ii)". Only right after "INS" or "E", or where an item starts, so "Salt 500ii" stays as it
+ * is. With a space, a lone "i" or "v" isn't read as one.
+ */
+const INS_VARIANT_UNBRACKETED =
+  /(?<=(?:\b(?:INS|E)[\s-]*|[([{,;&]\s*|^))(\d{3,4}[a-h]?)(?:i{1,3}|iv|vi{0,3}|\s+(?:ii|iii|iv|vi))\b/gi;
 const FACILITY_STATEMENT =
   /^(?:this\s+product\s+(?:is|was)\s+)?(?:manufactured|made|produced|processed|packed|packaged|prepared)\b.*\b(?:facility|equipment|plant)\b/i;
 // A statement that starts mid-sentence, e.g. "..., Sugar CONTAINS: MILK" with no period before it.
@@ -145,6 +152,7 @@ export function parseLabel(raw: string): ParsedLabel {
     .replace(/\s+/g, ' ')
     .replace(INGREDIENTS_HEADER, '')
     .replace(INS_VARIANT, '$1')
+    .replace(INS_VARIANT_UNBRACKETED, '$1')
     .trim();
   // Every bracket problem goes in the warnings, but only those that can hide or misplace an
   // ingredient are structure problems: those in the ingredient sentences, and a statement that
