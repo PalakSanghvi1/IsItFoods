@@ -14,7 +14,14 @@ import {
   productName,
   sourceLine,
 } from './product';
-import { addScan, readRecentScans, RECENT_SCANS_KEPT, scanDateLabel, updateScan } from './recent';
+import {
+  addScan,
+  readRecentScans,
+  RECENT_SCANS_KEPT,
+  savedLookup,
+  scanDateLabel,
+  updateScan,
+} from './recent';
 
 /** `lookup_product`'s answer for a USDA product, in the shape the database function returns. */
 const usdaAnswer = {
@@ -219,6 +226,19 @@ describe('recent scans', () => {
     expect(readRecentScans(saved)).toEqual([cheese, crackers]);
     expect(readRecentScans(null)).toEqual([]);
     expect(readRecentScans({})).toEqual([]);
+  });
+
+  it('finds the copy the phone has of a product, for opening it without a connection', () => {
+    const unknown = { ...readLookup(notFoundAnswer), barcode: '00099999999990' };
+    const newer = { ...crackers.lookup, checkLabelReasons: ['database' as const] };
+    const lookups = { [unknown.barcode]: unknown, [newer.barcode]: newer };
+    // As the scanner reads it: the 12-digit UPC.
+    expect(savedLookup({}, [cheese, crackers], '012345678905')).toBe(crackers.lookup);
+    // This app start's lookup comes first, even for a product we don't have.
+    expect(savedLookup(lookups, [crackers], '012345678905')).toBe(newer);
+    expect(savedLookup(lookups, [], '099999999990')).toBe(unknown);
+    expect(savedLookup({}, [cheese], '012345678905')).toBeUndefined();
+    expect(savedLookup(lookups, [crackers], 'not a barcode')).toBeUndefined();
   });
 
   it('labels when each was scanned', () => {

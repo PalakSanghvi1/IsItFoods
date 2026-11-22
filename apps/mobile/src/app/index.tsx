@@ -14,7 +14,7 @@ import { dietName, enabledDiets } from '../diets/preferences';
 import { usePreferences } from '../diets/PreferencesProvider';
 import { keepPhoto } from '../label/photo-store';
 import { takeLabelPhoto } from '../label/take-photo';
-import { lookupErrorMessage } from '../scan/messages';
+import { isNoConnection, lookupErrorMessage } from '../scan/messages';
 import { printedBarcode, productName } from '../scan/product';
 import { useScans } from '../scan/ScansProvider';
 import { colors, minTouchTarget, radii, spacing } from '../theme/tokens';
@@ -34,7 +34,7 @@ const SHUTTER = 68;
  */
 export default function ScanScreen() {
   const { prefs } = usePreferences();
-  const { lookUp, lookups } = useScans();
+  const { lookUp, lookups, saved } = useScans();
   const params = useLocalSearchParams<{ mode?: string; barcode?: string; at?: string }>();
   const [focused, setFocused] = useState(true);
   const [mode, setMode] = useState<CameraMode>('barcode');
@@ -82,11 +82,9 @@ export default function ScanScreen() {
     }
   }
 
-  function typeInstead() {
-    router.push({
-      pathname: '/label',
-      params: { mode: 'type', ...(forBarcode ? { barcode: forBarcode } : {}) },
-    });
+  /** Type or paste the list, which the phone checks without a connection. */
+  function typeList(barcode: string | null) {
+    router.push({ pathname: '/label', params: { mode: 'type', ...(barcode ? { barcode } : {}) } });
   }
 
   const forProduct = forBarcode ? lookups[forBarcode]?.product : undefined;
@@ -110,7 +108,20 @@ export default function ScanScreen() {
       await lookUp(code);
       router.push(`/result/${barcode}`);
     } catch (error) {
-      setStatus({ kind: 'error', message: lookupErrorMessage(error) });
+      const noConnection = isNoConnection(error);
+      // Without a connection, a product the phone already has opens from that copy, and the
+      // result says so. busy stays set until the screen is back in front, as after a lookup.
+      if (noConnection && saved(barcode)) {
+        router.push(`/result/${barcode}`);
+        return;
+      }
+      setStatus({
+        kind: 'error',
+        message: lookupErrorMessage(error),
+        ...(noConnection && {
+          other: { label: 'Type the list', onPress: () => typeList(barcode) },
+        }),
+      });
       busy.current = false;
     }
   }
@@ -153,7 +164,7 @@ export default function ScanScreen() {
           mode={mode}
           status={status}
           cameraRef={camera}
-          onReady={() => setReady(true)}
+          onReadyChange={setReady}
           onScan={(code) => void handleScan(code)}
           onRetry={() => setStatus({ kind: 'scanning' })}
         />
@@ -180,7 +191,11 @@ export default function ScanScreen() {
           </View>
         )}
         {mode === 'label' ? (
-          <Pressable onPress={typeInstead} accessibilityRole="link" style={styles.typeLink}>
+          <Pressable
+            onPress={() => typeList(forBarcode)}
+            accessibilityRole="link"
+            style={styles.typeLink}
+          >
             <AppText variant="listItem" color={colors.accent}>
               Type the list instead
             </AppText>

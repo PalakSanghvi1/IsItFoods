@@ -14,11 +14,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '../api/client';
 import { AppText } from '../components/AppText';
 import { ClaimTags } from '../components/ClaimTags';
+import { SecondaryButton } from '../components/controls';
 import { ProductPhoto } from '../components/ProductPhoto';
+import { PhotographLabelButton, TypeListLink } from '../components/result/sections';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { ToneChip } from '../components/ToneChip';
 import { claimLabels } from '../scan/claims';
-import { lookupErrorMessage } from '../scan/messages';
+import { isNoConnection, lookupErrorMessage, searchErrorMessage } from '../scan/messages';
 import { photoCredit, PHOTO_LICENSE_URL } from '../scan/photo';
 import { displayName, listOrigin, printedBarcode, productName } from '../scan/product';
 import {
@@ -47,11 +49,14 @@ type SearchState =
  * 4.7). Typing only the numbers under a barcode offers to look that barcode up instead.
  */
 export default function SearchScreen() {
-  const { lookUp } = useScans();
+  const { lookUp, saved } = useScans();
   const [text, setText] = useState('');
   const [state, setState] = useState<SearchState>({ kind: 'idle' });
+  // Each "Try again" runs the same search once more.
+  const [attempt, setAttempt] = useState(0);
   const [opening, setOpening] = useState<string | null>(null);
-  const [openError, setOpenError] = useState<string | null>(null);
+  // Opening a result failed: what to say, and which product, for "Try again".
+  const [openError, setOpenError] = useState<{ message: string; code: string } | null>(null);
   // Only the newest search's answer is shown, even if an older one arrives later.
   const latest = useRef(0);
 
@@ -59,8 +64,9 @@ export default function SearchScreen() {
   const searchable = !barcode && text.trim().length >= MIN_SEARCH_LENGTH;
 
   useEffect(() => {
-    if (!searchable) return;
+    // Any change makes an answer still on its way out of date.
     const id = ++latest.current;
+    if (!searchable) return;
     const timer = setTimeout(() => {
       setState({ kind: 'searching' });
       searchProducts(api, text)
@@ -68,12 +74,13 @@ export default function SearchScreen() {
           if (id === latest.current) setState({ kind: 'done', matches });
         })
         .catch((error: unknown) => {
-          if (id === latest.current)
-            setState({ kind: 'error', message: lookupErrorMessage(error) });
+          if (id === latest.current) {
+            setState({ kind: 'error', message: searchErrorMessage(error) });
+          }
         });
     }, PAUSE_MS);
     return () => clearTimeout(timer);
-  }, [text, searchable]);
+  }, [text, searchable, attempt]);
 
   async function open(code: string) {
     setOpening(code);
@@ -82,7 +89,10 @@ export default function SearchScreen() {
       const lookup = await lookUp(code);
       if (lookup) router.push(`/result/${lookup.barcode}`);
     } catch (error) {
-      setOpenError(lookupErrorMessage(error));
+      // Without a connection, a product the phone already has opens from that copy.
+      const copy = isNoConnection(error) ? saved(code) : undefined;
+      if (copy) router.push(`/result/${copy.barcode}`);
+      else setOpenError({ message: lookupErrorMessage(error), code });
     } finally {
       setOpening(null);
     }
@@ -117,9 +127,16 @@ export default function SearchScreen() {
         </View>
 
         {openError !== null && (
-          <AppText variant="captionStrong" color={verdictTones.no.text} accessibilityRole="alert">
-            {openError}
-          </AppText>
+          <View style={styles.failure}>
+            <AppText variant="captionStrong" color={verdictTones.no.text} accessibilityRole="alert">
+              {openError.message}
+            </AppText>
+            <SecondaryButton
+              label="Try again"
+              disabled={opening !== null}
+              onPress={() => void open(openError.code)}
+            />
+          </View>
         )}
 
         {barcode ? (
@@ -137,13 +154,27 @@ export default function SearchScreen() {
         ) : state.kind === 'searching' || state.kind === 'idle' ? (
           <ActivityIndicator color={colors.textMuted} style={styles.spinner} />
         ) : state.kind === 'error' ? (
-          <AppText variant="captionStrong" color={verdictTones.no.text} accessibilityRole="alert">
-            {state.message}
-          </AppText>
+          <View style={styles.failure}>
+            <AppText variant="captionStrong" color={verdictTones.no.text} accessibilityRole="alert">
+              {state.message}
+            </AppText>
+            <SecondaryButton
+              label="Try again"
+              onPress={() => {
+                setState({ kind: 'searching' });
+                setAttempt((a) => a + 1);
+              }}
+            />
+          </View>
         ) : state.matches.length === 0 ? (
-          <AppText variant="bodySmall" color={colors.textMuted}>
-            Nothing found for “{text.trim()}”. Try fewer words, or the brand’s name.
-          </AppText>
+          <View style={styles.failure}>
+            <AppText variant="bodySmall" color={colors.textMuted}>
+              Nothing found for “{text.trim()}”. Try fewer words, or the brand’s name. Or check the
+              product from its ingredient list instead.
+            </AppText>
+            <PhotographLabelButton />
+            <TypeListLink />
+          </View>
         ) : (
           <View style={styles.results} accessibilityLiveRegion="polite">
             {state.matches.map((m) => (
@@ -275,6 +306,9 @@ const styles = StyleSheet.create({
   },
   spinner: {
     marginTop: spacing.lg,
+  },
+  failure: {
+    gap: spacing.md,
   },
   results: {
     gap: spacing.md,

@@ -3,6 +3,8 @@
  * verdicts: verdicts are worked out again with the shopper's current diets whenever the list is
  * shown. Plain TypeScript with no React Native imports, so the tests run it in Node.
  */
+import { normalizeBarcode } from '@isitfoods/engine';
+
 import { readLookup, type ProductLookup } from './lookup';
 
 export interface RecentScan {
@@ -25,6 +27,21 @@ export function addScan(list: RecentScan[], scan: RecentScan): RecentScan[] {
 /** Replaces a product's saved lookup with a newer one, keeping its place and scan time. */
 export function updateScan(list: RecentScan[], lookup: ProductLookup): RecentScan[] {
   return list.map((s) => (s.lookup.barcode === lookup.barcode ? { ...s, lookup } : s));
+}
+
+/**
+ * The copy of a product the phone already has, for opening it when looking it up again fails: this
+ * app start's newest lookup, or else the saved recent scan. Undefined when there's none, or when the
+ * code isn't a product barcode.
+ */
+export function savedLookup(
+  lookups: Record<string, ProductLookup>,
+  recent: RecentScan[],
+  scanned: string,
+): ProductLookup | undefined {
+  const barcode = normalizeBarcode(scanned);
+  if (!barcode) return undefined;
+  return lookups[barcode] ?? recent.find((s) => s.lookup.barcode === barcode)?.lookup;
 }
 
 /** Reads saved scans back, dropping any entry that can't be read. */
