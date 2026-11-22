@@ -19,6 +19,7 @@ import {
 import {
   colors,
   fonts,
+  minTouchTarget,
   radii,
   spacing,
   verdictLabels,
@@ -53,12 +54,38 @@ function labelFor(mark: Mark): string {
  * a trusted read can be saved for its barcode once the shopper confirms it. Each tap sends a new `at`, so it switches modes again
  * even for the same product.
  */
-export function photographLabel(barcode: string) {
-  router.dismissTo({ pathname: '/', params: { mode: 'label', barcode, at: String(Date.now()) } });
+export function photographLabel(barcode?: string) {
+  router.dismissTo({
+    pathname: '/',
+    params: { mode: 'label', ...(barcode ? { barcode } : {}), at: String(Date.now()) },
+  });
+}
+
+/**
+ * "Type the list instead": the label screen, where a typed or pasted list is checked on the phone,
+ * so it works without a connection too. A typed list isn't saved.
+ */
+export function TypeListLink({ barcode }: { barcode?: string }) {
+  return (
+    <Pressable
+      onPress={() =>
+        router.push({
+          pathname: '/label',
+          params: { mode: 'type', ...(barcode ? { barcode } : {}) },
+        })
+      }
+      accessibilityRole="link"
+      style={styles.typeLink}
+    >
+      <AppText variant="listItem" color={colors.accent}>
+        Type the list instead
+      </AppText>
+    </Pressable>
+  );
 }
 
 /** "Photograph the ingredients", for a product with no list to check yet. */
-export function PhotographLabelButton({ barcode }: { barcode: string }) {
+export function PhotographLabelButton({ barcode }: { barcode?: string }) {
   return (
     <Pressable
       onPress={() => photographLabel(barcode)}
@@ -425,6 +452,12 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: spacing.md,
     paddingTop: spacing.xs,
+  },
+  typeLink: {
+    minHeight: minTouchTarget,
+    alignSelf: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.lg,
   },
   photographButton: {
     minHeight: 50,

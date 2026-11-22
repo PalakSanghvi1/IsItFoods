@@ -14,6 +14,7 @@ import { Card } from '../../../components/controls';
 import { ScreenHeader } from '../../../components/ScreenHeader';
 import { ToneChip } from '../../../components/ToneChip';
 import { usePreferences } from '../../../diets/PreferencesProvider';
+import { CHECK_PACKAGE_NOTE } from '../../../result/check-package';
 import { entryInProduct } from '../../../result/explain';
 import { judgeProduct, productName as nameOf } from '../../../scan/product';
 import { useScans } from '../../../scan/ScansProvider';
@@ -163,6 +164,10 @@ export default function IngredientScreen() {
               ))}
           </Card>
         )}
+
+        <AppText variant="fine" color={colors.textMuted}>
+          {CHECK_PACKAGE_NOTE}
+        </AppText>
       </ScrollView>
     </SafeAreaView>
   );

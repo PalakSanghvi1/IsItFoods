@@ -143,10 +143,19 @@ export async function confirmLabelRead(api: FunctionCaller, readId: string): Pro
   };
 }
 
-/** What to tell the shopper when saving a read fails. */
+/**
+ * What to tell the shopper when saving a read fails. Saving the same read again is safe: the
+ * function answers a repeat with the first answer.
+ */
 export function confirmErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
-    if (error.kind === 'offline') return 'No connection. Check your signal and try again.';
+    // The connection can drop after the server saved it, so this can't say it wasn't.
+    if (error.kind === 'offline') {
+      return 'No connection, so the list may not be saved. Try again when you have a signal.';
+    }
+    if (error.kind === 'timeout') {
+      return 'No answer in time, so the list may not be saved. Try again.';
+    }
     if (error.kind === 'server' && error.status === 409 && error.detail) return error.detail;
     if (error.kind === 'server' && error.status === 404) {
       return 'We couldn’t find that read to save. Take a new photo.';
@@ -155,16 +164,36 @@ export function confirmErrorMessage(error: unknown): string {
   return 'We couldn’t save the list just now. Try again in a moment.';
 }
 
-/** What to tell the shopper when a label read fails. */
+/**
+ * What to tell the shopper when a label read fails. Typing the list is always offered, since the
+ * phone checks a typed list without a connection.
+ */
 export function readLabelErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.kind === 'limit') return error.message;
     if (error.kind === 'offline') {
-      return 'No connection, or the label took too long to read. Check your signal, or type the list instead.';
+      return 'No connection, so the photo can’t be read. Try again when you have a signal, or type the list instead.';
+    }
+    if (error.kind === 'timeout') {
+      return 'The label took too long to read. Try again, or type the list instead.';
+    }
+    if (error.kind === 'request') {
+      return 'Something went wrong sending the photo. Take another photo, or type the list instead.';
     }
     if (error.kind === 'config') return lookupErrorMessage(error);
   }
   return 'We couldn’t read the label just now. Try again, or type the list instead.';
+}
+
+/**
+ * Whether sending the same photo again might work: not when the shopper is over the hourly limit,
+ * or when this copy of the app couldn't send it at all.
+ */
+export function canRetryRead(error: unknown): boolean {
+  return !(
+    error instanceof ApiError &&
+    (error.kind === 'limit' || error.kind === 'request' || error.kind === 'config')
+  );
 }
 
 function strings(value: unknown): string[] {

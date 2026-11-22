@@ -7,6 +7,7 @@ import { PrimaryButton } from '../components/controls';
 import { MyDiets } from '../components/my-diets/MyDiets';
 import { enabledDiets, finishOnboarding } from '../diets/preferences';
 import { usePreferences } from '../diets/PreferencesProvider';
+import { CHECK_PACKAGE_NOTE } from '../result/check-package';
 import { colors, spacing } from '../theme/tokens';
 
 /**
@@ -28,6 +29,9 @@ export default function WelcomeScreen() {
             Scan a packaged food to see whether it fits your diet. When an ingredient could come
             from a plant or an animal and nothing settles it, you’ll see “Can’t confirm” instead of
             a guess.
+          </AppText>
+          <AppText variant="bodySmall" color={colors.textMuted}>
+            {CHECK_PACKAGE_NOTE}
           </AppText>
         </View>
         <MyDiets firstRun />

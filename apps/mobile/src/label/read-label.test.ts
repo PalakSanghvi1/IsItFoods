@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { Api, ApiError, type Session } from '../api/supabase';
 import {
+  canRetryRead,
   confirmErrorMessage,
   confirmLabelRead,
   readLabel,
@@ -251,11 +252,11 @@ describe('readLabel', () => {
     const error = await read('012345678905', network).catch((e: unknown) => e);
     expect(error).toMatchObject({ kind: 'offline' });
     expect(readLabelErrorMessage(error)).toBe(
-      'No connection, or the label took too long to read. Check your signal, or type the list instead.',
+      'No connection, so the photo can’t be read. Try again when you have a signal, or type the list instead.',
     );
   });
 
-  it('waits up to 90 seconds for the two reads, then gives up as offline', async () => {
+  it('waits up to 90 seconds for the two reads, then gives up', async () => {
     vi.useFakeTimers();
     try {
       let aborted = false;
@@ -273,7 +274,7 @@ describe('readLabel', () => {
       expect(aborted).toBe(false);
       await vi.advanceTimersByTimeAsync(30_000);
       expect(aborted).toBe(true);
-      expect(await result).toMatchObject({ kind: 'offline' });
+      expect(await result).toMatchObject({ kind: 'timeout' });
     } finally {
       vi.useRealTimers();
     }
@@ -331,10 +332,37 @@ describe('readLabelErrorMessage', () => {
     );
   });
 
+  it('tells no connection, a slow read and a photo the app couldn’t send apart', () => {
+    expect(readLabelErrorMessage(new ApiError('offline', 'no signal'))).toBe(
+      'No connection, so the photo can’t be read. Try again when you have a signal, or type the list instead.',
+    );
+    expect(readLabelErrorMessage(new ApiError('timeout', 'slow'))).toBe(
+      'The label took too long to read. Try again, or type the list instead.',
+    );
+    expect(readLabelErrorMessage(new ApiError('request', 'Unsupported FormDataPart'))).toBe(
+      'Something went wrong sending the photo. Take another photo, or type the list instead.',
+    );
+  });
+
   it('falls back to a plain message for anything else', () => {
     expect(readLabelErrorMessage(new Error('boom'))).toBe(
       'We couldn’t read the label just now. Try again, or type the list instead.',
     );
+  });
+});
+
+describe('canRetryRead', () => {
+  it('offers sending the same photo again when the connection or the server failed', () => {
+    expect(canRetryRead(new ApiError('offline', 'no signal'))).toBe(true);
+    expect(canRetryRead(new ApiError('timeout', 'slow'))).toBe(true);
+    expect(canRetryRead(new ApiError('server', 'failed', 500))).toBe(true);
+    expect(canRetryRead(new Error('Not a label read'))).toBe(true);
+  });
+
+  it('doesn’t when the shopper is over the limit, or the app couldn’t send it', () => {
+    expect(canRetryRead(new ApiError('limit', 'Over the limit', 429))).toBe(false);
+    expect(canRetryRead(new ApiError('request', 'Unsupported FormDataPart'))).toBe(false);
+    expect(canRetryRead(new ApiError('config', 'no URL'))).toBe(false);
   });
 });
 
@@ -391,8 +419,11 @@ describe('confirmLabelRead', () => {
         await confirmLabelRead(api(missing.fetch), READ_ID).catch((e: unknown) => e),
       ),
     ).toBe('We couldn’t find that read to save. Take a new photo.');
-    expect(confirmErrorMessage(new ApiError('offline', 'timeout'))).toBe(
-      'No connection. Check your signal and try again.',
+    expect(confirmErrorMessage(new ApiError('offline', 'no signal'))).toBe(
+      'No connection, so the list may not be saved. Try again when you have a signal.',
+    );
+    expect(confirmErrorMessage(new ApiError('timeout', 'slow'))).toBe(
+      'No answer in time, so the list may not be saved. Try again.',
     );
     expect(confirmErrorMessage(new Error('boom'))).toBe(
       'We couldn’t save the list just now. Try again in a moment.',

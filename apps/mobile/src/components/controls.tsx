@@ -132,6 +132,31 @@ export function PrimaryButton({
   );
 }
 
+/** A lesser action beside or under the main one, like "Try again" or "Type the list". */
+export function SecondaryButton({
+  label,
+  onPress,
+  disabled = false,
+}: {
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      style={({ pressed }) => [styles.secondary, pressed && styles.secondaryPressed]}
+    >
+      <AppText variant="buttonSmall" color={disabled ? colors.textMuted : colors.accent}>
+        {label}
+      </AppText>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   card: {
     padding: 16,
@@ -217,6 +242,19 @@ const styles = StyleSheet.create({
   },
   primaryDisabled: {
     backgroundColor: colors.sunken,
+  },
+  secondary: {
+    minHeight: minTouchTarget,
+    justifyContent: 'center',
+    alignSelf: 'flex-start',
+    paddingHorizontal: spacing.card,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    borderRadius: radii.control,
+  },
+  secondaryPressed: {
+    backgroundColor: colors.background,
   },
 });
 

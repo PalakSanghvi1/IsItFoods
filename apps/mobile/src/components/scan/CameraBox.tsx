@@ -1,9 +1,17 @@
 import { CameraView, useCameraPermissions, type BarcodeType } from 'expo-camera';
-import { useEffect, useState, type RefObject } from 'react';
-import { ActivityIndicator, Linking, Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useEffectEvent, useState, type RefObject } from 'react';
+import { ActivityIndicator, AppState, Linking, Pressable, StyleSheet, View } from 'react-native';
 
+import {
+  cameraAccess,
+  cameraBlockCopy,
+  type CameraBlock,
+  type CameraMode,
+} from '../../scan/camera-access';
 import { camera, colors, radii, spacing } from '../../theme/tokens';
 import { AppText } from '../AppText';
+
+export type { CameraMode } from '../../scan/camera-access';
 
 /** The barcodes on US grocery packages. */
 const BARCODE_TYPES: BarcodeType[] = ['upc_a', 'upc_e', 'ean13', 'ean8'];
@@ -19,26 +27,25 @@ const SCAN_ZOOM = 0.15;
 /** How long to wait for a barcode before suggesting the shopper moves back. */
 const HINT_AFTER_MS = 5000;
 
-/** What the camera is for: reading barcodes, or photographing an ingredient list. */
-export type CameraMode = 'barcode' | 'label';
-
 export type ScanStatus =
   | { kind: 'scanning' }
   | { kind: 'looking'; code: string }
   | { kind: 'capturing' }
-  | { kind: 'error'; message: string };
+  /** `other`: a second way forward beside "Scan again", such as typing the list with no signal. */
+  | { kind: 'error'; message: string; other?: { label: string; onPress: () => void } };
 
 /**
  * The viewfinder from the mockup's scan screen: the live camera with the barcode frame, or the
  * taller ingredient-list frame, and what's happening under it. Asks for the camera the first time;
- * if the shopper said no, points them to Settings.
+ * if the shopper said no, points them to Settings, and if the camera didn't start, offers to try
+ * again. Either way it points to typing instead, just below.
  */
 export function CameraBox({
   active,
   mode = 'barcode',
   status,
   cameraRef,
-  onReady,
+  onReadyChange,
   onScan,
   onRetry,
 }: {
@@ -48,35 +55,51 @@ export function CameraBox({
   status: ScanStatus;
   /** For taking a photo of the ingredient list. */
   cameraRef?: RefObject<CameraView | null>;
-  onReady?: () => void;
+  /**
+   * True once the live camera can take a photo, and false again when it stops showing (no
+   * permission, or it didn't start) or this box goes away.
+   */
+  onReadyChange?: (ready: boolean) => void;
   onScan: (code: string) => void;
   onRetry: () => void;
 }) {
-  const [permission, requestPermission] = useCameraPermissions();
+  const [permission, requestPermission, getPermission] = useCameraPermissions();
+  const [failed, setFailed] = useState(false);
+  const access = cameraAccess(permission);
+  const blocked = access === 'ask' || access === 'settings';
+  const showing = access === 'granted' && !failed;
 
-  if (!permission) return <View style={styles.box} />;
+  // The shopper may turn the camera on in Settings and come back, so read the permission again
+  // each time the app returns to the front, until it's granted.
+  useEffect(() => {
+    if (!blocked) return;
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void getPermission();
+    });
+    return () => subscription.remove();
+  }, [blocked, getPermission]);
 
-  if (!permission.granted) {
+  // Turns the scan screen's shutter off whenever the live camera isn't showing. onCameraReady
+  // turns it back on.
+  const reportReady = useEffectEvent((ready: boolean) => onReadyChange?.(ready));
+  useEffect(() => {
+    if (!showing) reportReady(false);
+  }, [showing]);
+  useEffect(() => () => reportReady(false), []);
+
+  if (access === 'checking') return <View style={styles.box} />;
+
+  if (access === 'ask') {
+    return <CameraMessage reason="ask" mode={mode} onPress={() => void requestPermission()} />;
+  }
+  if (access === 'settings') {
     return (
-      <View style={[styles.box, styles.center]}>
-        <AppText variant="body" color={camera.text} style={styles.permissionText}>
-          {permission.canAskAgain
-            ? 'Scan a barcode or photograph the ingredients to check a product. The camera is only used while this screen is open.'
-            : 'Camera access is off for [App name]. Turn it on in Settings to scan products.'}
-        </AppText>
-        <Pressable
-          onPress={() =>
-            void (permission.canAskAgain ? requestPermission() : Linking.openSettings())
-          }
-          accessibilityRole="button"
-          style={styles.permissionButton}
-        >
-          <AppText variant="button" color={colors.onAccent}>
-            {permission.canAskAgain ? 'Allow the camera' : 'Open Settings'}
-          </AppText>
-        </Pressable>
-      </View>
+      <CameraMessage reason="settings" mode={mode} onPress={() => void Linking.openSettings()} />
     );
+  }
+  // The message takes the camera's place, so clearing the failure starts a new camera.
+  if (failed) {
+    return <CameraMessage reason="failed" mode={mode} onPress={() => setFailed(false)} />;
   }
 
   return (
@@ -92,7 +115,11 @@ export function CameraBox({
         onBarcodeScanned={
           mode === 'barcode' && status.kind === 'scanning' ? (r) => onScan(r.data) : undefined
         }
-        onCameraReady={onReady}
+        onCameraReady={() => onReadyChange?.(true)}
+        onMountError={(error) => {
+          console.warn('The camera didn’t start', error.message);
+          setFailed(true);
+        }}
         accessibilityLabel="Camera"
       />
       <View style={[StyleSheet.absoluteFill, styles.center]} pointerEvents="box-none">
@@ -105,6 +132,40 @@ export function CameraBox({
           onRetry={onRetry}
         />
       </View>
+    </View>
+  );
+}
+
+/**
+ * What the box shows instead of the camera: why it's off, and the one button that can turn it on.
+ * Only a camera that didn't start is announced, since the other two are what the shopper sees when
+ * the screen opens.
+ */
+function CameraMessage({
+  reason,
+  mode,
+  onPress,
+}: {
+  reason: CameraBlock;
+  mode: CameraMode;
+  onPress: () => void;
+}) {
+  const { message, button } = cameraBlockCopy(reason, mode);
+  return (
+    <View style={[styles.box, styles.center]}>
+      <AppText
+        variant="body"
+        color={camera.text}
+        style={styles.permissionText}
+        accessibilityRole={reason === 'failed' ? 'alert' : undefined}
+      >
+        {message}
+      </AppText>
+      <Pressable onPress={onPress} accessibilityRole="button" style={styles.permissionButton}>
+        <AppText variant="button" color={colors.onAccent}>
+          {button}
+        </AppText>
+      </Pressable>
     </View>
   );
 }
@@ -163,11 +224,24 @@ function StatusLine({
             {status.message}
           </AppText>
         </View>
-        <Pressable onPress={onRetry} accessibilityRole="button" style={styles.retry}>
-          <AppText variant="buttonSmall" color={colors.text}>
-            {mode === 'label' ? 'Try again' : 'Scan again'}
-          </AppText>
-        </Pressable>
+        <View style={styles.errorButtons}>
+          <Pressable onPress={onRetry} accessibilityRole="button" style={styles.retry}>
+            <AppText variant="buttonSmall" color={colors.text}>
+              {mode === 'label' ? 'Try again' : 'Scan again'}
+            </AppText>
+          </Pressable>
+          {status.other && (
+            <Pressable
+              onPress={status.other.onPress}
+              accessibilityRole="button"
+              style={styles.retry}
+            >
+              <AppText variant="buttonSmall" color={colors.text}>
+                {status.other.label}
+              </AppText>
+            </Pressable>
+          )}
+        </View>
       </View>
     );
   }
@@ -291,6 +365,10 @@ const styles = StyleSheet.create({
   },
   error: {
     alignItems: 'center',
+    gap: spacing.md,
+  },
+  errorButtons: {
+    flexDirection: 'row',
     gap: spacing.md,
   },
   retry: {

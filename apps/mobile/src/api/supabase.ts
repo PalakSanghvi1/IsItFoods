@@ -27,18 +27,22 @@ export interface ApiOptions {
   store: SessionStore;
   /** Milliseconds since 1970. */
   now?: () => number;
-  /** How long to wait for an answer before treating the phone as offline. */
+  /** How long to wait for a whole answer before giving up on it. */
   timeoutMs?: number;
 }
 
 /**
- * - `offline`: no answer, from no signal or a timeout.
+ * - `offline`: the connection failed: no signal, a connection lost while answering, or the server
+ *   couldn't be reached.
+ * - `timeout`: no whole answer in time, which a weak signal usually causes.
+ * - `request`: the request couldn't be sent, for a reason other than the network, such as fetch
+ *   refusing a form part it can't send. A bug in the app, so it isn't reported as no connection.
  * - `server`: the project answered with an error.
  * - `limit`: the shopper is over a limit (HTTP 429), such as the hourly label reads. The message
  *   is the project's own, ready to show.
  * - `config`: the app was built without the project URL or key.
  */
-export type ApiErrorKind = 'offline' | 'server' | 'limit' | 'config';
+export type ApiErrorKind = 'offline' | 'timeout' | 'request' | 'server' | 'limit' | 'config';
 
 export class ApiError extends Error {
   constructor(
@@ -103,7 +107,7 @@ export class Api {
   }
 
   /** Sends a request with the shopper's access token, renewing it once if it's refused. */
-  async #asShopper(send: (accessToken: string) => Promise<Response>): Promise<Response> {
+  async #asShopper(send: (accessToken: string) => Promise<Answer>): Promise<Answer> {
     let session = await this.#currentSession(false);
     let res = await send(session.accessToken);
     if (res.status === 401) {
@@ -115,20 +119,13 @@ export class Api {
   }
 
   /** The answer's JSON, or an ApiError for an error status or a body that isn't JSON. */
-  async #readAnswer<T>(res: Response, name: string): Promise<T> {
-    if (!res.ok) throw await this.#failure(res, name);
+  #readAnswer<T>(res: Answer, name: string): T {
+    if (!res.ok) throw failure(res, name);
     try {
-      return (await res.json()) as T;
+      return JSON.parse(res.text) as T;
     } catch {
       throw new ApiError('server', `${name} answered with something other than JSON`, res.status);
     }
-  }
-
-  async #failure(res: Response, what: string): Promise<ApiError> {
-    const text = await res.text().catch(() => '');
-    const detail = messageIn(text);
-    if (res.status === 429) return new ApiError('limit', detail ?? LIMIT_MESSAGE, 429, detail);
-    return new ApiError('server', `${what} failed with ${res.status}: ${text}`, res.status, detail);
   }
 
   #currentSession(renew: boolean): Promise<Session> {
@@ -167,21 +164,22 @@ export class Api {
     return this.#readSession(res, 'Signing in');
   }
 
-  async #readSession(res: Response, what: string): Promise<Session> {
+  #readSession(res: Answer, what: string): Session {
     if (!res.ok) {
-      throw new ApiError(
-        'server',
-        `${what} failed with ${res.status}: ${await res.text()}`,
-        res.status,
-      );
+      throw new ApiError('server', `${what} failed with ${res.status}: ${res.text}`, res.status);
     }
-    const body = (await res.json()) as {
+    let body: {
       access_token?: unknown;
       refresh_token?: unknown;
       expires_at?: unknown;
       expires_in?: unknown;
-    };
-    if (typeof body.access_token !== 'string' || typeof body.refresh_token !== 'string') {
+    } | null;
+    try {
+      body = JSON.parse(res.text) as typeof body;
+    } catch {
+      body = null;
+    }
+    if (typeof body?.access_token !== 'string' || typeof body.refresh_token !== 'string') {
       throw new ApiError('server', `${what} returned no session`, res.status);
     }
     const expiresAt =
@@ -191,7 +189,7 @@ export class Api {
     return { accessToken: body.access_token, refreshToken: body.refresh_token, expiresAt };
   }
 
-  #post(path: string, body: unknown, accessToken?: string): Promise<Response> {
+  #post(path: string, body: unknown, accessToken?: string): Promise<Answer> {
     return this.#send(
       path,
       { 'Content-Type': 'application/json' },
@@ -200,21 +198,27 @@ export class Api {
     );
   }
 
+  /**
+   * Sends a request and reads the whole answer within the timeout, so a server that stalls, or a
+   * connection lost partway through the answer, counts as a failed connection rather than as an
+   * answer that isn't JSON.
+   */
   async #send(
     path: string,
     headers: Record<string, string>,
     body: string | FormData,
     accessToken?: string,
     timeoutMs = this.#options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
-  ): Promise<Response> {
+  ): Promise<Answer> {
     const { url, key, fetch } = this.#options;
     if (!url || !key) {
       throw new ApiError('config', 'The app was built without the Supabase URL or key');
     }
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
+    let answered = false;
     try {
-      return await fetch(`${url.replace(/\/$/, '')}${path}`, {
+      const res = await fetch(`${url.replace(/\/$/, '')}${path}`, {
         method: 'POST',
         headers: {
           apikey: key,
@@ -224,8 +228,18 @@ export class Api {
         body,
         signal: controller.signal,
       });
+      answered = true;
+      return { status: res.status, ok: res.ok, text: await res.text() };
     } catch (error) {
-      throw new ApiError('offline', `No answer from the server: ${String(error)}`);
+      if (controller.signal.aborted) {
+        throw new ApiError('timeout', `No whole answer within ${timeoutMs} ms: ${String(error)}`);
+      }
+      // Once the server has started answering, the request was sent: whatever stops the answer is
+      // the connection. expo/fetch reports a connection lost then as a plain Error.
+      if (answered || isConnectionFailure(error)) {
+        throw new ApiError('offline', `No answer from the server: ${String(error)}`);
+      }
+      throw new ApiError('request', `The request couldn't be sent: ${String(error)}`);
     } finally {
       clearTimeout(timer);
     }
@@ -234,6 +248,36 @@ export class Api {
   #now(): number {
     return (this.#options.now ?? Date.now)();
   }
+}
+
+/** An answer from the project, read in full. */
+interface Answer {
+  status: number;
+  ok: boolean;
+  text: string;
+}
+
+function failure(res: Answer, what: string): ApiError {
+  const detail = messageIn(res.text);
+  if (res.status === 429) return new ApiError('limit', detail ?? LIMIT_MESSAGE, 429, detail);
+  return new ApiError(
+    'server',
+    `${what} failed with ${res.status}: ${res.text}`,
+    res.status,
+    detail,
+  );
+}
+
+/**
+ * Whether fetch itself failed to reach the server. Expo SDK 58's fetch (expo/fetch) reports the
+ * native request's failure (no internet, the connection lost, the server not found) as a
+ * `FetchError`, whose message starts "fetch failed: " (expo/src/winter/fetch/FetchErrors.ts).
+ * Node's fetch says "fetch failed", and React Native's older fetch "Network request failed".
+ * Anything else was thrown before the request left the phone: expo/fetch throws plain errors
+ * while building the request, such as "Unsupported FormDataPart implementation".
+ */
+export function isConnectionFailure(error: unknown): boolean {
+  return error instanceof Error && /^(fetch failed\b|Network request failed$)/.test(error.message);
 }
 
 /** The `message` of a JSON error body, like PostgREST's and the Edge Functions', if it has one. */

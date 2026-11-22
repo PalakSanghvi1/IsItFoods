@@ -234,9 +234,10 @@ The core of the app. It's pure TypeScript with no network or storage access, so 
   - Search our data by name, as the fallback when there's no barcode.
   - *Done when:* typing a product name finds it.
   - *Status:* `search_products` does full-text search over the names and brands of about 517,000 products, closest matches first, in about 300 ms; the scan screen's "Type a name instead" opens it, and typing a barcode's numbers looks that barcode up. The owner found products by name on their iPhone. Testing it, they opened a look-alike cookie whose Open Food Facts list was a different recipe, so each result now shows its barcode number as printed, where its list came from and when, and a package photo from Open Food Facts: 183,551 products have one. A follow-up added each product's package size and claims such as "gluten free", and tidied USDA's names, since names often didn't say what sets a product apart.
-- [ ] **4.8 Errors, offline and disclaimer** (Claude)
+- [x] **4.8 Errors, offline and disclaimer** (Claude)
   - No signal, unknown product, camera permission denied, and the "check the package if unsure" note.
   - *Done when:* each of these has a screen state.
+  - *Status:* the owner tried each state in Expo Go on their iPhone, and all looked right. The app now tells no connection, no answer in time, and a request it couldn't send apart, so the 4.6 kind of bug no longer reads as "No connection". Without a signal, a product the phone already has opens from its saved copy and says so, a typed list still gets checked, and every failed lookup, search and label read has Try again. Unknown products offer photographing or typing the list. The camera box handles permission refused (Settings, and typing instead), coming back from Settings, and a camera that doesn't start. The note's wording and places are the owner's (2026-11-22): the first-run screen, under the verdicts on the result and label screens, and the ingredient screen, without an allergy line. See "When something fails, and the note" in the architecture.
 
 Steps 4.8b to 4.8e come from comparing the app with two similar apps on 2026-11-21. Both read a label photo and flag what it says; neither has a product database or our own checked facts.
 

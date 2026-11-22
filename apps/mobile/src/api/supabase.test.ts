@@ -184,15 +184,82 @@ describe('Api', () => {
     });
   });
 
-  it('reports a slow server as offline', async () => {
+  it('reports Expo’s fetch failing to reach the server as offline', async () => {
+    // What expo/fetch's FetchError says when the native request fails.
+    for (const message of [
+      'fetch failed: The Internet connection appears to be offline.',
+      'fetch failed: A server with the specified hostname could not be found.',
+    ]) {
+      const project = fakeProject(() => {
+        throw new Error(message);
+      });
+      await expect(api(project).rpc('lookup_product', { barcode: '1' })).rejects.toMatchObject({
+        kind: 'offline',
+      });
+    }
+  });
+
+  it('reports a request that couldn’t be built as a failed request, not as no connection', async () => {
+    // expo/fetch throws these while building the request, before anything is sent.
+    for (const error of [
+      new Error('Unsupported FormDataPart implementation'),
+      new TypeError('Unsupported BodyInit type'),
+    ]) {
+      const project = fakeProject(() => {
+        throw error;
+      });
+      await expect(api(project).rpc('lookup_product', { barcode: '1' })).rejects.toMatchObject({
+        kind: 'request',
+      });
+    }
+  });
+
+  it('reports a connection lost partway through the answer as offline', async () => {
+    const project = fakeProject((call) => {
+      if (call.path === '/auth/v1/signup') return newSession();
+      const body = new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('{"barcode":'));
+          controller.error(new Error('The network connection was lost.'));
+        },
+      });
+      return new Response(body, { status: 200 });
+    });
+    await expect(api(project).rpc('lookup_product', { barcode: '1' })).rejects.toMatchObject({
+      kind: 'offline',
+    });
+  });
+
+  it('reports a slow server as a timeout', async () => {
     const fetch = ((_: unknown, init?: RequestInit) =>
       new Promise((_resolve, reject) => {
         init?.signal?.addEventListener('abort', () => reject(new Error('aborted')));
       })) as typeof globalThis.fetch;
     const client = new Api({ url: URL_, key: KEY, fetch, store: memoryStore(), timeoutMs: 10 });
     await expect(client.rpc('lookup_product', { barcode: '1' })).rejects.toMatchObject({
-      kind: 'offline',
+      kind: 'timeout',
     });
+  });
+
+  it('reports an answer that stalls partway through as a timeout', async () => {
+    let signal: AbortSignal | undefined;
+    const fetch = (async (_: unknown, init?: RequestInit) => {
+      signal = init?.signal ?? undefined;
+      const body = new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('{"access_token":'));
+          signal?.addEventListener('abort', () => controller.error(new Error('aborted')));
+        },
+      });
+      return new Response(body, { status: 200 });
+    }) as typeof globalThis.fetch;
+    const client = new Api({ url: URL_, key: KEY, fetch, store: memoryStore(), timeoutMs: 10 });
+    await expect(client.signIn()).rejects.toMatchObject({ kind: 'timeout' });
+  });
+
+  it('reports a sign-in answer that isn’t a session as a server error', async () => {
+    const project = fakeProject(() => new Response('<html>', { status: 200 }));
+    await expect(api(project).signIn()).rejects.toMatchObject({ kind: 'server' });
   });
 
   it('reports a server error with its status', async () => {
@@ -324,7 +391,7 @@ describe('Api.callFunction', () => {
     });
   });
 
-  it('waits as long as the call asks before treating the phone as offline', async () => {
+  it('waits as long as the call asks before giving up', async () => {
     const fetch = ((input: string | URL | Request, init?: RequestInit) =>
       String(input).endsWith('/auth/v1/signup')
         ? Promise.resolve(newSession())
@@ -334,6 +401,6 @@ describe('Api.callFunction', () => {
     const client = new Api({ url: URL_, key: KEY, fetch, store: memoryStore(), now: () => NOW });
     await expect(
       client.callFunction('read-label', form(), { timeoutMs: 10 }),
-    ).rejects.toMatchObject({ kind: 'offline' });
+    ).rejects.toMatchObject({ kind: 'timeout' });
   });
 });

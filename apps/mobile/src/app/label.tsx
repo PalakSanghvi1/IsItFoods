@@ -1,19 +1,12 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  TextInput,
-  View,
-} from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { api } from '../api/client';
 import { AppText } from '../components/AppText';
-import { Card, PrimaryButton } from '../components/controls';
+import { Card, PrimaryButton, SecondaryButton } from '../components/controls';
 import { Verdicts } from '../components/result/Verdicts';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { photoFile } from '../label/photo-file';
@@ -23,9 +16,11 @@ import {
   confirmLabelRead,
   readLabel,
   readLabelErrorMessage,
+  canRetryRead,
   type LabelRead,
 } from '../label/read-label';
 import { SAMPLE_LIST } from '../label/sample';
+import { labelScreenNote } from '../result/check-package';
 import { displayName, productName } from '../scan/product';
 import { useScans } from '../scan/ScansProvider';
 import { colors, radii, spacing, textStyles, verdictTones } from '../theme/tokens';
@@ -34,7 +29,8 @@ type ReadState =
   | { kind: 'reading' }
   | { kind: 'read'; read: LabelRead }
   | { kind: 'no_list' }
-  | { kind: 'failed'; message: string }
+  // `retry`: whether sending the same photo again might work.
+  | { kind: 'failed'; message: string; retry: boolean }
   | { kind: 'typing' };
 
 /** Saving a read for its product, once the shopper says it matches the package. */
@@ -73,7 +69,9 @@ export default function LabelScreen() {
   const [checked, setChecked] = useState<string | null>(null);
   const [editing, setEditing] = useState(state.kind === 'typing');
   const [save, setSave] = useState<SaveState>({ kind: 'idle' });
-  const started = useRef(false);
+  // Each "Try again" sends the same photo once more; `started` is the last attempt sent.
+  const [attempt, setAttempt] = useState(0);
+  const started = useRef(-1);
   // False once the shopper has left, so a read that finishes later changes nothing: the router
   // would otherwise replace whichever screen is in front.
   const alive = useRef(true);
@@ -85,8 +83,8 @@ export default function LabelScreen() {
   );
 
   useEffect(() => {
-    if (!photo || params.mode === 'type' || started.current) return;
-    started.current = true;
+    if (!photo || params.mode === 'type' || started.current >= attempt) return;
+    started.current = attempt;
     readLabel(api, photo, barcode, { photoPart: photoFile })
       .then((read) => {
         if (!alive.current) return;
@@ -106,9 +104,25 @@ export default function LabelScreen() {
       .catch((error: unknown) => {
         // The message to the shopper is general; the dev server's log shows what went wrong.
         console.warn('Reading the label failed', error);
-        if (alive.current) setState({ kind: 'failed', message: readLabelErrorMessage(error) });
+        if (alive.current) {
+          setState({
+            kind: 'failed',
+            message: readLabelErrorMessage(error),
+            retry: canRetryRead(error),
+          });
+        }
       });
-  }, [photo, params.mode, barcode]);
+  }, [photo, params.mode, barcode, attempt]);
+
+  // Not while the shopper is typing, nor once they've checked a list of their own, which a read
+  // would replace.
+  const canRetry = state.kind === 'failed' && state.retry && !editing && checked === null;
+
+  function retryRead() {
+    if (!canRetry) return;
+    setState({ kind: 'reading' });
+    setAttempt((a) => a + 1);
+  }
 
   const product = barcode ? lookups[barcode]?.product : undefined;
   const name = product ? productName(product.name, product.brand) : 'this product';
@@ -181,6 +195,7 @@ export default function LabelScreen() {
 
         {(state.kind === 'read' || state.kind === 'no_list' || state.kind === 'failed') && (
           <View style={styles.buttons}>
+            {canRetry && <SecondaryButton label="Try again" onPress={retryRead} />}
             <SecondaryButton label="Take another photo" onPress={() => router.back()} />
             {/* Not while saving: publishing opens the result, which would drop an edit. */}
             {!editing && save.kind !== 'saving' && (
@@ -270,9 +285,7 @@ export default function LabelScreen() {
 
         {checked !== null && (
           <AppText variant="fine" color={colors.textMuted}>
-            {state.kind === 'read'
-              ? 'The list was read from your photo; the verdict comes from our rules. If anything looks off, check the package.'
-              : 'Verdicts come from the list you typed and our rules. Typed lists aren’t saved.'}
+            {labelScreenNote(state.kind === 'read' ? 'photo' : 'typed')}
           </AppText>
         )}
       </ScrollView>
@@ -346,20 +359,6 @@ function PhotoStatus({ state }: { state: ReadState }) {
   return null;
 }
 
-function SecondaryButton({ label, onPress }: { label: string; onPress: () => void }) {
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      style={({ pressed }) => [styles.secondary, pressed && styles.secondaryPressed]}
-    >
-      <AppText variant="buttonSmall" color={colors.accent}>
-        {label}
-      </AppText>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
@@ -415,18 +414,5 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.borderStrong,
     borderRadius: radii.button,
-  },
-  secondary: {
-    minHeight: 44,
-    justifyContent: 'center',
-    alignSelf: 'flex-start',
-    paddingHorizontal: spacing.card,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    borderRadius: radii.control,
-  },
-  secondaryPressed: {
-    backgroundColor: colors.background,
   },
 });
