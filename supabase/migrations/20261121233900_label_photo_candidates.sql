@@ -11,7 +11,7 @@
 --    it's the list shoppers already see (the photo only shows it's current), or when another
 --    shopper confirmed the same list from a different photo. Otherwise it waits: a changed or
 --    first list needs a second photo, or the owner. Lists are compared by their text, ignoring
---    spacing and capitals. Its answer says whether the list is now the one shoppers see.
+--    only spacing. Its answer says whether the list is now the one shoppers see.
 --    "Another shopper" is another anonymous install, so this stops honest mistakes, not someone
 --    who sets out to publish a list alone; device checks come before launch.
 -- 3. approve_label_read(read_id) publishes a confirmed candidate on the owner's say-so, until the
@@ -40,16 +40,16 @@ create index label_reads_candidates on public.label_reads (barcode, fingerprint)
 
 -- 2. Confirming a candidate
 
--- Two lists are the same when their text is, ignoring spacing and capitals. Not only their
--- fingerprint: it ignores punctuation that changes how a list is read ("Salt. Gelatin" against
--- "Salt gelatin").
+-- Two lists are the same when their text is, ignoring only spacing. Not only their fingerprint: it
+-- ignores punctuation that changes how a list is read ("Salt. Gelatin" against "Salt gelatin"),
+-- and capitals matter too ("CONTAINS MILK" in capitals starts an allergen statement).
 create function public.label_text_key(list text)
 returns text
 language sql
 immutable
 set search_path = ''
 as $$
-  select lower(regexp_replace(btrim(coalesce(list, '')), '\s+', ' ', 'g'));
+  select regexp_replace(btrim(coalesce(list, '')), '\s+', ' ', 'g');
 $$;
 
 -- Whether a list is the one lookup_product shows for its product: the newest. A published list
@@ -67,7 +67,7 @@ as $$
       select n.id
       from public.ingredient_snapshots n
       where n.product_id = s.product_id
-      order by n.source_date desc, n.created_at desc
+      order by n.source_date desc, n.created_at desc, n.id desc
       limit 1
     ) newest
     where s.id = label_snapshot_is_current.snapshot
@@ -136,7 +136,7 @@ begin
   from public.ingredient_snapshots s
   join public.products p on p.id = s.product_id
   where p.barcode = candidate.barcode
-  order by s.source_date desc, s.created_at desc
+  order by s.source_date desc, s.created_at desc, s.id desc
   limit 1;
   if not found then
     select o.ingredients_text into current_text
@@ -260,7 +260,7 @@ begin
     select * into latest
     from public.ingredient_snapshots s
     where s.product_id = item.id
-    order by s.source_date desc, s.created_at desc
+    order by s.source_date desc, s.created_at desc, s.id desc
     limit 1;
     select b.manufacturer_id into manufacturer from public.brands b where b.id = item.brand_id;
   end if;

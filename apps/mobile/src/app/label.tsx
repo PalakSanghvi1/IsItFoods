@@ -178,7 +178,8 @@ export default function LabelScreen() {
         {(state.kind === 'read' || state.kind === 'no_list' || state.kind === 'failed') && (
           <View style={styles.buttons}>
             <SecondaryButton label="Take another photo" onPress={() => router.back()} />
-            {!editing && (
+            {/* Not while saving: publishing opens the result, which would drop an edit. */}
+            {!editing && save.kind !== 'saving' && (
               <SecondaryButton
                 label={state.kind === 'read' ? 'Fix the text' : 'Type the list'}
                 onPress={() => setEditing(true)}
