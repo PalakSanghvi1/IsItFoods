@@ -305,11 +305,19 @@ Imports write straight into `products` and `ingredient_snapshots`, rather than i
 
 **Package text in lists.** Some lists carry text that was photographed with them: the Nutrition Facts panel, the maker's address, a website. Testing name search, the owner opened a cookie whose Open Food Facts list was the whole back of the package. Both imports run each list through the engine's `cleanLabelText()`:
 
-- Package text before an "Ingredients:" heading is dropped, and the list ends where company text (an address, a website, "Distributed by") starts. A "Contains:" statement after it is kept.
-- A nutrition panel can be read in columns and mixed into the list. After one, the list is kept only if it ended before the panel, with a period or a closing bracket, and no ingredients the database recognizes, even in part, follow the panel. A list cut short could hide an ingredient and give a wrong Yes, so anything less is unusable.
+- Package text before an "Ingredients:" heading is dropped, and the list ends where company text (an address, a website, "Distributed by") or a nutrition panel starts. A "Contains:" statement after it is kept.
+- A list cut short could hide an ingredient and give a wrong Yes. So a cut list is unusable when even one ingredient the database recognizes, even in part, comes after the cut, since the list may carry on there.
+- Package text that only names a food counts as an ingredient too, as in "Distributed by [Brand] Gelatin Company", "best by date" (date the fruit) and the safe handling instructions on meat. That throws out some complete lists: about 300 Open Food Facts products in the November 2026 import. Excusing such phrases was tried and dropped (2026-11-22), because every version opened a way to hide a real ingredient, and the products can still be checked from a label photo.
+- A nutrition panel can be read in columns and mixed into the list. After one, the list is also kept only if it ended before the panel, with a period or a closing bracket.
 - A supplement's "Other ingredients:" is unusable too, since its facts panel holds the main ingredients.
 
 An unusable Open Food Facts list leaves its product out, and an unusable USDA list is removed from its product, which then shows as having no list. Footnotes such as "*Adds a trivial amount of total fat" and "limit to 1-2 servings per day" aren't mistaken for a panel.
+
+Known limits after a cut:
+
+- **Unrecognized words don't count.** A word the database doesn't know is far more likely package text than an ingredient. If it is an ingredient, the list is kept without it: "Water, sugar. Nutrition Facts Calories 0. Zorblin." keeps "Water, sugar.".
+- **Words a nutrition panel shares with ingredient lists don't count either**, after company text as well as after a panel: "sugar", "iron", "vitamin D". "Water, salt. Net wt 4 oz. Vitamin D." keeps "Water, salt.".
+- **Run-on statements hide ingredients.** A "May contain" warning or a "Contains no" statement that runs into the ingredients without a period hides them (see "May contain" in [diet-definitions.md](diet-definitions.md)).
 
 **Crediting Open Food Facts.** Its license requires credit wherever its data is used publicly. Every result that comes from `off_products` shows "Contains data from Open Food Facts, available under the Open Database License", with links to Open Food Facts and the license, and so does the About screen.
 
