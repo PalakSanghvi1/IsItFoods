@@ -255,10 +255,11 @@ Steps 4.8b to 4.8e come from comparing the app with two similar apps on 2026-11-
   - Search any ingredient or spelling and see the ingredient database's text: what it is, what it can come from, what it usually is, how to settle it, and what each of the shopper's diets makes of it.
   - Reuses the ingredient detail screen, and the ingredient search in My diets' "My overrides".
   - *Done when:* searching "whey" or "mono and diglycerides" opens its entry.
-- [ ] **4.8e Common Indian label words** (Claude)
+- [x] **4.8e Common Indian label words** (Claude)
   - Many shoppers buy Indian packs at Indian grocers, and those use words the database doesn't know yet: "palmolein" (palm oil) made an Indian snack Incomplete for every diet but Jain.
   - Collect the common ones from real Indian labels (oils, spices, INS additive codes), add them as spellings or ingredients with tests, and publish.
   - *Done when:* a typical Indian snack's label is fully recognized.
+  - *Status:* the words were ranked from the 7,257 English ingredient lists of products sold in India in the Open Food Facts export, and from the US-sold Indian packs in it. The database gained 287 spellings (palmolein, vanaspati, besan, gram, dal, atta, jowar, ragi, jeera, haldi, kalonji and the Hindi names of roots), 168 INS and E-numbers, label words like "edible", "toned" and "lodised" (a misprint of iodised), and six entries: Indian spice blends, Class II preservatives, ammonium phosphatides (E442), fat and vitamins whose source isn't stated, and sago. The parser reads INS variants without brackets ("500ii"). "Curry leaves" no longer reads as curry powder, "mustard oil" as prepared mustard, or "vegetable ghee" as dairy ghee. The owner decided that Indian spice blends may contain onion and garlic, and that "chilli powder" is plain ground chilli (2026-11-22). Every ingredient is now recognized in 46.6% of the Indian lists (17.7% before), and the puffed rice mix that "palmolein" made Incomplete is fully recognized. On the USDA sample, no verdict changed except Incompletes that are now recognized. Publishing waits for the merge.
 - [ ] **4.9 Store test** (You)
   - Scan 50 products in a real store. Every wrong or odd result becomes an issue to fix.
   - *Done when:* you trust the verdicts.
