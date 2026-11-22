@@ -287,7 +287,7 @@ function judgeIngredient(
     listsEverything(node) &&
     (matches.length === 0 ||
       matches.some(settledBy) ||
-      (unrecognized && isRecipeOfName(node, matches, children)));
+      (unrecognized && isRecipeOfName(node, matches)));
   if (settles) {
     const fromEntries = matches.map((m) => (settledBy(m) ? alwaysVerdict(m) : m.verdict));
     return result(worstVerdict([...fromEntries, fromChildren]), 'sub_ingredients');
@@ -447,19 +447,22 @@ const ALLERGENS = new Set(
  * food is made of, and the other words name its form: "rice crisp (rice flour, sugar, salt)". A
  * name with a composite food in it is settled by that food's list (see `judgeIngredient`). In
  * "whey mystery (salt)", nothing ties the list to "mystery", so it stays unrecognized.
+ *
+ * Only what the list definitely contains counts. In "salt mystery (salt or water)" the salt is
+ * just one of the options, so it doesn't tie the list to the name.
  */
-function isRecipeOfName(
-  node: MatchedIngredient,
-  matches: MatchVerdict[],
-  children: IngredientVerdict[],
-): boolean {
+function isRecipeOfName(node: MatchedIngredient, matches: MatchVerdict[]): boolean {
   if (node.section) return true;
+  if (node.childrenAreAlternatives) return false;
   const listed = new Set<string>();
-  const walk = (item: IngredientVerdict) => {
-    for (const m of item.matches) listed.add(m.ingredientId);
-    item.children.forEach(walk);
+  const walk = (items: MatchedIngredient[]) => {
+    for (const item of items.filter(isIngredient)) {
+      // "salt or sugar" names both options, but has neither for certain.
+      if (!item.optionsInName) for (const m of item.matches) listed.add(m.ingredientId);
+      if (!item.childrenAreAlternatives) walk(item.children);
+    }
   };
-  children.forEach(walk);
+  walk(node.children);
   return matches.every((m) => listed.has(m.ingredientId));
 }
 

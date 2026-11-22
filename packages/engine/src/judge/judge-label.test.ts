@@ -308,6 +308,30 @@ describe('judgeLabel: sub-ingredients', () => {
     expect(verdict('Honey Crisp (Rice Flour, Sugar)', VEGAN)).toBe('no');
   });
 
+  it('only count what the list definitely contains, not its options', () => {
+    // The salt is only one of the options, so nothing ties the list to "mystery".
+    for (const text of [
+      'Salt Mystery (Salt or Water)',
+      'Salt Mystery (Salt and/or Water)',
+      'Salt Mystery (Contains One or More of the Following: Salt, Water)',
+      'Salt Mystery (Water, Salt or Sugar)',
+      'Rice Crisp (Sugar, Flour (Rice Flour or Wheat Flour))',
+    ]) {
+      const item = first(text, VEGETARIAN);
+      expect(item.verdict, text).toBe('incomplete');
+      expect(item.basis, text).toBe('unrecognized');
+    }
+    // An option under something the list does contain is still an option.
+    expect(verdict('Rice Crisp (Rice Flour, Oil (Canola or Sunflower))', VEGETARIAN)).toBe('yes');
+  });
+
+  it('let no partly recognized child slip through as Yes to its parent', () => {
+    // The child is Incomplete, so neither the seasoning nor the filling can be settled by it.
+    expect(verdict('Seasoning (Salt Mystery (Salt or Water))', VEGETARIAN)).toBe('incomplete');
+    expect(verdict('Filling: Salt Mystery (Salt or Water), Sugar', VEGETARIAN)).toBe('incomplete');
+    expect(verdict('Salt Mystery (Salt Gizmo (Salt or Water))', VEGETARIAN)).toBe('incomplete');
+  });
+
   it('settle a partly recognized name they are plainly the recipe of', () => {
     // Everything recognized in the name is in the list, so "crisp" names the food's form.
     const rice = first('Rice Crisp (Rice Flour, Sugar, Salt)', VEGETARIAN);
