@@ -507,10 +507,8 @@
     "kashmiri",
     "desi",
     "broken",
-    "fortified",
     "instantized",
     "sequestrant",
-    "mix",
     "wholegrain",
     "wholemeal",
     "rbd",
@@ -527,6 +525,8 @@
     "husk",
     "snf",
     "hydrochloride",
-    "hcl"
+    "hcl",
+    "full fat",
+    "medium fat"
   ]
 }

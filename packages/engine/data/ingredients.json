@@ -290,7 +290,7 @@
       "id": "fat_unspecified",
       "name": "Fat (source not stated)",
       "group": "emulsifiers_fats",
-      "aliases": ["fat", "edible fat", "fractionated fat", "interesterified fat", "fat powder"],
+      "aliases": ["fat", "edible fat", "fractionated fat", "interesterified fat"],
       "mayComeFrom": ["plant", "slaughter", "dairy"],
       "typicalSourceUs": "Usually palm or another vegetable fat, but animal fat and milk fat fit the name too",
       "concern": "Medium",
@@ -2313,10 +2313,10 @@
       "mixture": true,
       "composite": true,
       "aliases": ["class ii preservative", "class ii preservatives", "class 2 preservative"],
-      "mayComeFrom": ["synthetic", "fermentation_additive"],
-      "typicalSourceUs": "Benzoates, sorbates, sulfites, nitrites, propionates or parabens, which are synthetic, or lactates and nisin, which are made by fermentation",
+      "mayComeFrom": ["synthetic", "fermentation_additive", "dairy"],
+      "typicalSourceUs": "Benzoates, sorbates, sulfites, nitrites, propionates or parabens, which are synthetic, or lactates and nisin, which are made by fermentation. Nisin preparations can carry milk solids",
       "concern": "Low",
-      "howToResolve": "The label names the preservative. Only matters if you avoid fermentation-made additives.",
+      "howToResolve": "The label names the preservative; manufacturer statement",
       "commonIn": "Indian sauces, pickles, syrups, snacks",
       "notes": "India's food rules split preservatives into Class I (salt, sugar, spices, vinegar, honey, oil) and Class II (the synthetic and fermentation-made ones)."
     },
@@ -2730,7 +2730,6 @@
         "lycopene",
         "E140",
         "E141",
-        "E160d",
         "E161b"
       ],
       "alwaysContains": ["plant"]
@@ -3376,7 +3375,6 @@
         "grits",
         "corn gluten",
         "cornflour",
-        "cornflakes",
         "makki"
       ],
       "alwaysContains": ["plant"]
@@ -3423,9 +3421,7 @@
         "kuttu",
         "rajgira",
         "ramdana",
-        "cereal",
-        "cereal extract",
-        "multigrain"
+        "cereal extract"
       ],
       "alwaysContains": ["plant"]
     },
@@ -3563,8 +3559,6 @@
         "omum",
         "badiyan",
         "badian",
-        "compounded asafoetida",
-        "compound asafoetida",
         "elettaria cardamomum",
         "asafetida"
       ],
@@ -3692,11 +3686,7 @@
         "sambar masala",
         "sambhar masala",
         "pav bhaji masala",
-        "chana masala",
-        "chole masala",
-        "chhole masala",
         "kitchen king masala",
-        "tikka masala",
         "tandoori masala",
         "biryani masala",
         "chai masala",
@@ -3711,6 +3701,20 @@
       "howToResolve": "The label lists what's in the blend; manufacturer statement",
       "commonIn": "Indian snacks (namkeen), instant noodles, ready meals, pickles",
       "notes": "Unlike US \"spices\", which can't include onion or garlic, these may (decided 2026-11-22)."
+    },
+    {
+      "id": "asafoetida_compounded",
+      "name": "Compounded asafoetida (hing with flour or starch)",
+      "group": "herbs_spices",
+      "mixture": true,
+      "composite": true,
+      "aliases": ["compounded asafoetida", "compound asafoetida", "compounded hing"],
+      "mayComeFrom": ["plant", "anantkay"],
+      "typicalSourceUs": "Asafoetida resin mixed with gum arabic and usually wheat or rice flour. India's standard also allows an unnamed edible starch, which could be tapioca",
+      "concern": "Medium",
+      "howToResolve": "The label lists the flour or starch; manufacturer statement",
+      "commonIn": "Indian snacks (namkeen), pickles, papad, spice blends",
+      "notes": "Plain asafoetida is a plant (decided 2026-11-22)."
     },
     {
       "id": "milk_chocolate",
@@ -3839,7 +3843,7 @@
       "group": "vitamins",
       "mixture": true,
       "composite": true,
-      "aliases": ["vitamins", "vitamin premix", "multivitamin"],
+      "aliases": ["vitamins", "multivitamin"],
       "mayComeFrom": [
         "synthetic",
         "fermentation_additive",
@@ -3882,7 +3886,7 @@
       "group": "herbs_spices",
       "mixture": true,
       "composite": true,
-      "aliases": ["chili powder", "chile powder"],
+      "aliases": ["chili powder", "chile powder", "chilli powder blend", "chilli blend"],
       "mayComeFrom": ["plant", "anantkay"],
       "typicalSourceUs": "Ground chilies with cumin and oregano, and often garlic",
       "concern": "Medium",

@@ -21,13 +21,13 @@ describe('bundled knowledge base', () => {
   it('has the starter contents', () => {
     expect(knowledgeBase.categories).toHaveLength(23);
     expect(knowledgeBase.diets.map((d) => d.id)).toEqual(['vegetarian', 'vegan', 'jain']);
-    expect(knowledgeBase.ingredients).toHaveLength(192);
+    expect(knowledgeBase.ingredients).toHaveLength(193);
     const aliases = new Set(
       knowledgeBase.ingredients.flatMap((i) => i.aliases.map((a) => a.toLowerCase())),
     );
-    expect(aliases.size).toBe(2343);
+    expect(aliases.size).toBe(2336);
     expect(knowledgeBase.qualifiers).toHaveLength(12);
-    expect(knowledgeBase.ingredients.filter((i) => i.composite)).toHaveLength(34);
+    expect(knowledgeBase.ingredients.filter((i) => i.composite)).toHaveLength(35);
     expect(knowledgeBase.ingredients.filter((i) => i.mixture).map((i) => i.id)).toEqual([
       'natural_flavors',
       'spices',
@@ -39,6 +39,7 @@ describe('bundled knowledge base', () => {
       'class_ii_preservatives',
       'curry_powder',
       'spice_blends_india',
+      'asafoetida_compounded',
       'milk_chocolate',
       'artificial_flavors',
       'caramel',
@@ -186,6 +187,13 @@ describe('decided ingredient facts', () => {
     expect(ingredient('peppers').aliases).toContain('chilli powder');
     expect(ingredient('chili_powder').aliases).toContain('chili powder');
     expect(ingredient('chili_powder').mayComeFrom).toContain('anantkay');
+  });
+
+  it('compounded asafoetida may hold tapioca starch, while plain asafoetida is a plant', () => {
+    expect(ingredient('asafoetida_compounded').mayComeFrom).toEqual(['plant', 'anantkay']);
+    expect(ingredient('spices_single').aliases).toEqual(
+      expect.arrayContaining(['asafoetida', 'hing']),
+    );
   });
 });
 

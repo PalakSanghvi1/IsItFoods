@@ -325,6 +325,11 @@ describe('parseLabel: parentheticals that are not sub-ingredients', () => {
       'Raising Agents(INS 500, INS 503)',
       'Calcium Carbonate(E170)',
     ]);
+    expect(outline(parseLabel('Leavening (500ii & 503 ii)').ingredients)).toEqual([
+      'Leavening(500 & 503)',
+    ]);
+    // Only an additive number: after "INS" or "E", or where an item starts.
+    expect(outline(parseLabel('Salt 500ii, Sugar').ingredients)).toEqual(['Salt 500ii', 'Sugar']);
     // A lone "I" after a space isn't a variant, and nor is a longer number.
     expect(
       outline(parseLabel('Vitamin D3 (400 I.U. per serving), Water (12000ii)').ingredients),

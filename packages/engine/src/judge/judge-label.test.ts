@@ -764,6 +764,25 @@ describe('judgeLabel: typical Indian snacks', () => {
     expect(verdict('Peanuts, Chili Powder, Salt', JAIN_STANDARD)).toBe('cant_confirm');
   });
 
+  it('reads compounded asafoetida as possibly tapioca starch, until the label names the flour', () => {
+    expect(verdict('Peanuts, Compounded Asafoetida', JAIN_STANDARD)).toBe('cant_confirm');
+    expect(
+      verdict(
+        'Peanuts, Compounded Asafoetida (Wheat Flour, Gum Arabic, Asafoetida)',
+        JAIN_STANDARD,
+      ),
+    ).toBe('yes');
+    expect(verdict('Peanuts, Asafoetida', JAIN_STANDARD)).toBe('yes');
+  });
+
+  it('keeps Class II preservatives a question for vegans: nisin can carry milk solids', () => {
+    expect(verdict('Mango, Sugar, Class II Preservatives', VEGETARIAN)).toBe('yes');
+    expect(flagged(judge('Mango, Class II Preservatives', VEGAN).ingredients)).toEqual([
+      'Class II Preservatives: cant_confirm',
+    ]);
+    expect(verdict('Mango, Class II Preservatives (INS 211)', VEGAN)).toBe('yes');
+  });
+
   it('no longer reads curry leaves as curry powder, or vegetable ghee as dairy', () => {
     expect(verdict('Rice Flour, Curry Leaves, Salt', JAIN_STANDARD)).toBe('yes');
     expect(verdict('Wheat Flour, Vegetable Ghee, Salt', VEGAN)).toBe('yes');

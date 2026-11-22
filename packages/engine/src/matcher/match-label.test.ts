@@ -261,7 +261,7 @@ describe('matchLabel: Indian label words', () => {
       Jeera: ['spices_single'],
       'Cummin Seed': ['spices_single'],
       'Carom Seeds': ['spices_single'],
-      'Compounded Asafoetida': ['spices_single'],
+      'Compounded Asafoetida': ['asafoetida_compounded'],
       Asafetida: ['spices_single'],
       'Kasuri Methi': ['herbs'],
       'Amchur Powder': ['fruits'],
@@ -286,6 +286,7 @@ describe('matchLabel: Indian label words', () => {
       'Green Chillies': ['peppers'],
       'Chili Powder': ['chili_powder'],
       'Chile Powder': ['chili_powder'],
+      'Chilli Powder Blend': ['chili_powder'],
     });
   });
 
