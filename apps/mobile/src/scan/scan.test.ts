@@ -234,9 +234,10 @@ describe('recent scans', () => {
     const lookups = { [unknown.barcode]: unknown, [newer.barcode]: newer };
     // As the scanner reads it: the 12-digit UPC.
     expect(savedLookup({}, [cheese, crackers], '012345678905')).toBe(crackers.lookup);
-    // This app start's lookup comes first, even for a product we don't have.
+    // This app start's lookup comes first.
     expect(savedLookup(lookups, [crackers], '012345678905')).toBe(newer);
-    expect(savedLookup(lookups, [], '099999999990')).toBe(unknown);
+    // A barcode we didn't have isn't a saved product: it may have been added since.
+    expect(savedLookup(lookups, [], '099999999990')).toBeUndefined();
     expect(savedLookup({}, [cheese], '012345678905')).toBeUndefined();
     expect(savedLookup(lookups, [crackers], 'not a barcode')).toBeUndefined();
   });

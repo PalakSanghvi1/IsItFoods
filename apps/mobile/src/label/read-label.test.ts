@@ -420,7 +420,7 @@ describe('confirmLabelRead', () => {
       ),
     ).toBe('We couldn’t find that read to save. Take a new photo.');
     expect(confirmErrorMessage(new ApiError('offline', 'no signal'))).toBe(
-      'No connection, so the list wasn’t saved. Try again when you have a signal.',
+      'No connection, so the list may not be saved. Try again when you have a signal.',
     );
     expect(confirmErrorMessage(new ApiError('timeout', 'slow'))).toBe(
       'No answer in time, so the list may not be saved. Try again.',

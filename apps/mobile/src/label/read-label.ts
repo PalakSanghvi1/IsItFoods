@@ -149,8 +149,9 @@ export async function confirmLabelRead(api: FunctionCaller, readId: string): Pro
  */
 export function confirmErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
+    // The connection can drop after the server saved it, so this can't say it wasn't.
     if (error.kind === 'offline') {
-      return 'No connection, so the list wasn’t saved. Try again when you have a signal.';
+      return 'No connection, so the list may not be saved. Try again when you have a signal.';
     }
     if (error.kind === 'timeout') {
       return 'No answer in time, so the list may not be saved. Try again.';

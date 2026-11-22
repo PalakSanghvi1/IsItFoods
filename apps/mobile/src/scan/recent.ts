@@ -31,8 +31,9 @@ export function updateScan(list: RecentScan[], lookup: ProductLookup): RecentSca
 
 /**
  * The copy of a product the phone already has, for opening it when looking it up again fails: this
- * app start's newest lookup, or else the saved recent scan. Undefined when there's none, or when the
- * code isn't a product barcode.
+ * app start's newest lookup, or else the saved recent scan. Only a product we have counts: a
+ * barcode we didn't have may have been added since. Undefined when there's none, or when the code
+ * isn't a product barcode.
  */
 export function savedLookup(
   lookups: Record<string, ProductLookup>,
@@ -41,7 +42,8 @@ export function savedLookup(
 ): ProductLookup | undefined {
   const barcode = normalizeBarcode(scanned);
   if (!barcode) return undefined;
-  return lookups[barcode] ?? recent.find((s) => s.lookup.barcode === barcode)?.lookup;
+  const lookup = lookups[barcode] ?? recent.find((s) => s.lookup.barcode === barcode)?.lookup;
+  return lookup?.found && lookup.product ? lookup : undefined;
 }
 
 /** Reads saved scans back, dropping any entry that can't be read. */

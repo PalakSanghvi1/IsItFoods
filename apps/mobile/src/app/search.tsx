@@ -59,6 +59,9 @@ export default function SearchScreen() {
   const [openError, setOpenError] = useState<{ message: string; code: string } | null>(null);
   // Only the newest search's answer is shown, even if an older one arrives later.
   const latest = useRef(0);
+  // Whether a result is being opened, and how many times the text has changed.
+  const busy = useRef(false);
+  const edits = useRef(0);
 
   const barcode = typedBarcode(text);
   const searchable = !barcode && text.trim().length >= MIN_SEARCH_LENGTH;
@@ -83,6 +86,10 @@ export default function SearchScreen() {
   }, [text, searchable, attempt]);
 
   async function open(code: string) {
+    // One at a time, so two taps can't open two results.
+    if (busy.current) return;
+    busy.current = true;
+    const typed = edits.current;
     setOpening(code);
     setOpenError(null);
     try {
@@ -92,8 +99,10 @@ export default function SearchScreen() {
       // Without a connection, a product the phone already has opens from that copy.
       const copy = isNoConnection(error) ? saved(code) : undefined;
       if (copy) router.push(`/result/${copy.barcode}`);
-      else setOpenError({ message: lookupErrorMessage(error), code });
+      // Not once the shopper has typed something else: the product may be gone from the list.
+      else if (typed === edits.current) setOpenError({ message: lookupErrorMessage(error), code });
     } finally {
+      busy.current = false;
       setOpening(null);
     }
   }
@@ -112,6 +121,7 @@ export default function SearchScreen() {
             value={text}
             onChangeText={(t) => {
               setText(t);
+              edits.current++;
               setOpenError(null);
               if (t.trim().length < MIN_SEARCH_LENGTH) setState({ kind: 'idle' });
             }}

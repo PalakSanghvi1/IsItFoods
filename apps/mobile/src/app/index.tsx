@@ -45,6 +45,9 @@ export default function ScanScreen() {
   const camera = useRef<CameraView | null>(null);
   // The scanner reports the same barcode many times a second: handle the first one only.
   const busy = useRef(false);
+  // Counts lookups. Switching modes, or coming back to the screen, starts a new count, so a lookup
+  // still under way from before doesn't open a result or show an error when it finishes.
+  const scans = useRef(0);
 
   // Opened from "Check the label": photograph that product's ingredient list. Each tap sends a new
   // `at`, so it switches to Ingredients again even for the same product.
@@ -65,6 +68,7 @@ export default function ScanScreen() {
     setForBarcode(null);
     setStatus({ kind: 'scanning' });
     busy.current = false;
+    scans.current++;
   }
 
   async function capture() {
@@ -94,6 +98,7 @@ export default function ScanScreen() {
       setFocused(true);
       setStatus({ kind: 'scanning' });
       busy.current = false;
+      scans.current++;
       return () => setFocused(false);
     }, []),
   );
@@ -103,11 +108,13 @@ export default function ScanScreen() {
     // Not a product barcode, or already looking one up.
     if (!barcode || busy.current) return;
     busy.current = true;
+    const scan = ++scans.current;
     setStatus({ kind: 'looking', code });
     try {
       await lookUp(code);
-      router.push(`/result/${barcode}`);
+      if (scan === scans.current) router.push(`/result/${barcode}`);
     } catch (error) {
+      if (scan !== scans.current) return;
       const noConnection = isNoConnection(error);
       // Without a connection, a product the phone already has opens from that copy, and the
       // result says so. busy stays set until the screen is back in front, as after a lookup.
