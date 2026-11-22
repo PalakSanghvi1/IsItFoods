@@ -1,23 +1,35 @@
 /**
- * The label-reading function (build plan step 3.6). In: a label photo, the phone's own reading of
- * it (OCR text) and the product's barcode. Out: the ingredient list Claude read, whether it can be
- * trusted, and, when it can, the list stored as the product's newest one.
+ * The label-reading function (build plan step 3.6, changed in step 4.6). It does two things:
+ *
+ * 1. Read. In: a label photo, the phone's own reading of it (OCR text) and the product's barcode.
+ *    Out: the ingredient list Claude read and whether it can be trusted. A trusted read with a
+ *    barcode is kept, with its photo, as a private candidate in the label_reads log, and the
+ *    answer carries its read_id. Nothing is shown to other shoppers yet: a photo of the wrong
+ *    package, or a read that silently stops early, would give all of them a wrong answer.
+ * 2. Confirm. The shopper checked the list against the package and tapped "This matches the
+ *    package". The database (confirm_label_read) then publishes the read as the product's newest
+ *    list only when it matches the list shoppers already see, or when another shopper confirmed
+ *    the same list from a different photo. Otherwise it stays pending, for a second photo or the
+ *    owner's approval.
  *
  * Haiku reads first. Sonnet reads again when Haiku's read is in doubt: it failed, found no list,
  * said part of it was unreadable, or doesn't match the OCR text (../_shared/label-check.ts). If
- * Sonnet's read is in doubt too, the app asks for a clearer photo, and nothing is stored. Claude
- * only transcribes; the app's rules engine decides every verdict (docs/architecture.md, rule 1).
+ * Sonnet's read is in doubt too, the app asks for a clearer photo, and the read can't be saved.
+ * Claude only transcribes; the app's rules engine decides every verdict (docs/architecture.md,
+ * rule 1).
  *
- * The request is multipart/form-data with these fields:
+ * The request is multipart/form-data. To read a photo:
  * - photo: the label photo, JPEG, PNG or WebP, up to MAX_PHOTO_BYTES
  * - ocr_text (optional): the phone's OCR text for the whole photo
- * - barcode (optional): the product's barcode in any printed form; without it nothing is stored
+ * - barcode (optional): the product's barcode in any printed form; without it the read can't be
+ *   saved
+ * To confirm a read, alone, without a photo:
+ * - confirm: the read_id a read answered with
  *
  * Everything that reaches the network comes in through `deps`, so this file runs in Node for the
  * unit tests and in Deno on Supabase (index.ts).
  */
 import { normalizeBarcode } from '../../../packages/engine/src/barcode.ts';
-import { parseLabel } from '../../../packages/engine/src/parser/parse-label.ts';
 import { labelFingerprint } from '../../../packages/engine/src/rules/fingerprint.ts';
 import {
   HAIKU,
@@ -33,55 +45,66 @@ export const MAX_PHOTO_BYTES = 3_932_160;
 export const MAX_OCR_CHARS = 20_000;
 const EXTENSIONS = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' } as const;
 type MediaType = keyof typeof EXTENSIONS;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MULTIPART = 'Send the photo as multipart/form-data, in a field named "photo".';
+const TOO_LARGE = `Send a photo of at most ${MAX_PHOTO_BYTES / 1024 / 1024} MB.`;
 
-export type Outcome = 'stored' | 'read' | 'unclear' | 'no_list' | 'failed';
+/**
+ * read: trusted. unclear: the app asks for a clearer photo. no_list: the photo shows no
+ * ingredient list. failed: Claude couldn't be reached. (Older rows of label_reads also have
+ * 'stored', from before a read had to be confirmed.)
+ */
+export type Outcome = 'read' | 'unclear' | 'no_list' | 'failed';
 
-export interface SnapshotToStore {
-  barcode: string;
-  raw_text: string;
-  parsed: unknown;
-  fingerprint: string;
-  photo_path: string;
-  source_date: string;
-}
-
-/** What store_label_snapshot returns. */
-export interface StoredSnapshot {
-  snapshot_id: string;
-  product_id: string;
-  new_product: boolean;
-  rules_to_recheck: number;
-}
-
-/** A row of label_reads. */
+/**
+ * A row of label_reads. A trusted read with a barcode also keeps what confirm_label_read needs
+ * to publish it: the text, its fingerprint, the photo, and the photo's SHA-256, so two
+ * confirmations can't come from the same photo.
+ */
 export interface LabelReadLog {
   user_id: string | null;
   barcode: string | null;
   outcome: Outcome;
-  snapshot_id: string | null;
   prompt_version: string;
   attempts: unknown[];
   cost_usd: number;
+  raw_text?: string;
+  fingerprint?: string;
+  photo_path?: string;
+  /** 64 lowercase hex digits. */
+  photo_sha256?: string;
 }
 
 export type QuotaResult =
   { ok: true; quota: Record<string, unknown> } | { ok: false; response: Response };
 
+/** What confirm_label_read answered: its JSON, or the database's error code and message. */
+export type ConfirmResult =
+  { ok: true; result: unknown } | { ok: false; code: string | null; message: string };
+
 export interface Deps {
-  /** False until the function has a Claude API key. */
+  /** False until the function has a Claude API key. Confirming doesn't need one. */
   ready: boolean;
   /** Records one label read as the signed-in shopper (use_ai_quota), or the refusal to return as it is. */
   useQuota(req: Request): Promise<QuotaResult>;
   read(model: string, photo: LabelPhoto): Promise<ReadAttempt>;
   uploadPhoto(path: string, bytes: Uint8Array, mediaType: string): Promise<void>;
-  storeSnapshot(snapshot: SnapshotToStore): Promise<StoredSnapshot>;
-  logRead(row: LabelReadLog): Promise<void>;
+  /** Adds the row to label_reads, and returns its id. */
+  logRead(row: LabelReadLog): Promise<string>;
+  /**
+   * The signed-in shopper's id, checked with Supabase Auth (GET /auth/v1/user), or null. Confirming
+   * acts for the shopper with the service role, so it checks the token itself rather than only
+   * trusting the gateway.
+   */
+  verifyShopper(req: Request): Promise<string | null>;
+  /** confirm_label_read(read_id, shopper), with the service role. */
+  confirmRead(readId: string, shopper: string): Promise<ConfirmResult>;
   now(): Date;
   newId(): string;
 }
 
 interface Input {
-  bytes: Uint8Array;
+  bytes: Uint8Array<ArrayBuffer>;
   mediaType: MediaType;
   ocrText: string | null;
   barcode: string | null;
@@ -92,10 +115,18 @@ interface Attempt {
   check: ReadCheck;
 }
 
+type Candidate = Required<
+  Pick<LabelReadLog, 'raw_text' | 'fingerprint' | 'photo_path' | 'photo_sha256'>
+>;
+
 export async function handleReadLabel(req: Request, deps: Deps): Promise<Response> {
   if (req.method !== 'POST') return error(405, 'method_not_allowed', 'Send the photo with POST.');
+  const form = await readForm(req);
+  if (form instanceof Response) return form;
+  if (form.has('confirm')) return confirm(req, form, deps);
+
   if (!deps.ready) return error(503, 'not_configured', "Label reading isn't set up yet.");
-  const input = await readInput(req);
+  const input = await readInput(form);
   if (input instanceof Response) return input;
 
   const quota = await deps.useQuota(req);
@@ -120,44 +151,44 @@ export async function handleReadLabel(req: Request, deps: Deps): Promise<Respons
   const read = final.attempt.read;
   const fingerprint = read?.found ? labelFingerprint(read.text) : null;
   let outcome: Outcome;
-  let snapshot: (StoredSnapshot & { fingerprint: string; source_date: string }) | null = null;
-  let storeFailed = false;
   if (!read) outcome = 'failed';
   else if (!read.found) outcome = 'no_list';
   else if (final.check.doubts.length > 0) outcome = 'unclear';
-  else if (!input.barcode) outcome = 'read';
-  else {
-    const sourceDate = deps.now().toISOString().slice(0, 10);
-    const path = `${input.barcode}/${sourceDate}-${deps.newId()}.${EXTENSIONS[input.mediaType]}`;
+  else outcome = 'read';
+
+  // A trusted read with a barcode is kept with its photo, so the shopper can confirm it. It
+  // stays private in the log until confirm_label_read publishes it.
+  const savable = outcome === 'read' && input.barcode !== null;
+  let candidate: Candidate | null = null;
+  if (savable && read && fingerprint) {
+    const date = deps.now().toISOString().slice(0, 10);
+    const path = `${input.barcode}/${date}-${deps.newId()}.${EXTENSIONS[input.mediaType]}`;
     try {
+      const photoSha256 = await sha256(input.bytes);
       await deps.uploadPhoto(path, input.bytes, input.mediaType);
-      const stored = await deps.storeSnapshot({
-        barcode: input.barcode,
+      candidate = {
         raw_text: read.text,
-        parsed: parseLabel(read.text),
-        fingerprint: fingerprint!,
+        fingerprint,
         photo_path: path,
-        source_date: sourceDate,
-      });
-      snapshot = { ...stored, fingerprint: fingerprint!, source_date: sourceDate };
-      outcome = 'stored';
+        photo_sha256: photoSha256,
+      };
     } catch (e) {
-      console.error('Storing the read failed:', e);
-      storeFailed = true;
-      outcome = 'read';
+      console.error('Uploading the photo failed:', e);
     }
   }
 
+  let readId: string | null = null;
   try {
-    await deps.logRead({
+    const id = await deps.logRead({
       user_id: userIdOf(req),
       barcode: input.barcode,
       outcome,
-      snapshot_id: snapshot?.snapshot_id ?? null,
       prompt_version: LABEL_PROMPT_VERSION,
       attempts: attempts.map(logEntry),
       cost_usd: Number(attempts.reduce((sum, a) => sum + a.attempt.costUsd, 0).toFixed(6)),
+      ...candidate,
     });
+    if (candidate) readId = id;
   } catch (e) {
     console.error('Logging the read failed:', e);
   }
@@ -178,33 +209,79 @@ export async function handleReadLabel(req: Request, deps: Deps): Promise<Respons
     model: final.attempt.model,
     doubts: final.check.doubts,
     fallback: attempts.length > 1 ? { from: HAIKU, doubts: attempts[0]!.check.doubts } : null,
-    snapshot,
-    ...(storeFailed ? { store_error: 'The list was read but not saved.' } : {}),
+    read_id: readId,
+    can_save: readId !== null,
+    ...(savable && readId === null
+      ? { save_error: "The list was read, but it can't be saved." }
+      : {}),
     prompt_version: LABEL_PROMPT_VERSION,
     quota: quota.quota,
   });
 }
 
-async function readInput(req: Request): Promise<Input | Response> {
-  const multipart = 'Send the photo as multipart/form-data, in a field named "photo".';
-  const tooLarge = `Send a photo of at most ${MAX_PHOTO_BYTES / 1024 / 1024} MB.`;
-  const length = Number(req.headers.get('Content-Length') ?? 0);
-  if (length > MAX_PHOTO_BYTES + MAX_OCR_CHARS * 4 + 64 * 1024) {
-    return error(413, 'photo_too_large', tooLarge);
+/**
+ * The shopper confirms that one of their reads matches the package. No call to Claude, so it
+ * works without a Claude API key and doesn't use the AI quota. The database decides whether the
+ * read is published or stays pending, and answers with JSON that goes back as it is:
+ * { status: 'published', snapshot_id, product_id, rules_to_recheck, repeat } or
+ * { status: 'pending', repeat }.
+ */
+async function confirm(req: Request, form: FormData, deps: Deps): Promise<Response> {
+  if (form.has('photo')) {
+    return error(400, 'bad_request', 'Send either a photo to read or a read to confirm, not both.');
+  }
+  const readId = form.get('confirm');
+  if (typeof readId !== 'string' || !UUID.test(readId)) {
+    return error(400, 'bad_request', 'Send the read_id to confirm in a field named "confirm".');
+  }
+  let shopper: string | null;
+  try {
+    shopper = await deps.verifyShopper(req);
+  } catch (e) {
+    console.error('Checking the shopper failed:', e);
+    return error(500, 'confirm_failed', "Couldn't save the list right now. Try again in a moment.");
+  }
+  if (!shopper || !UUID.test(shopper)) {
+    return error(401, 'not_signed_in', 'Sign in to save a list.');
   }
 
-  let form: FormData;
+  const failed = () =>
+    error(500, 'confirm_failed', "Couldn't save the list right now. Try again in a moment.");
+  let answer: ConfirmResult;
   try {
-    form = await req.formData();
-  } catch {
-    return error(400, 'bad_request', multipart);
+    answer = await deps.confirmRead(readId, shopper);
+  } catch (e) {
+    console.error('Confirming the read failed:', e);
+    return failed();
   }
+  if (answer.ok) return json(200, answer.result);
+  // P0002: no such read, or not this shopper's. 22023: the read can't be saved (not trusted, no
+  // barcode, or too old), with a message the app can show.
+  if (answer.code === 'P0002') return error(404, 'not_found', answer.message || 'No such read.');
+  if (answer.code === '22023') return error(409, 'cannot_save', answer.message);
+  console.error('Confirming the read failed:', answer.code, answer.message);
+  return failed();
+}
+
+async function readForm(req: Request): Promise<FormData | Response> {
+  const length = Number(req.headers.get('Content-Length') ?? 0);
+  if (length > MAX_PHOTO_BYTES + MAX_OCR_CHARS * 4 + 64 * 1024) {
+    return error(413, 'photo_too_large', TOO_LARGE);
+  }
+  try {
+    return await req.formData();
+  } catch {
+    return error(400, 'bad_request', MULTIPART);
+  }
+}
+
+async function readInput(form: FormData): Promise<Input | Response> {
   const photo = form.get('photo');
-  if (!(photo instanceof Blob) || photo.size === 0) return error(400, 'bad_request', multipart);
+  if (!(photo instanceof Blob) || photo.size === 0) return error(400, 'bad_request', MULTIPART);
   if (!(photo.type in EXTENSIONS)) {
     return error(415, 'unsupported_photo', 'Send the photo as a JPEG, PNG or WebP image.');
   }
-  if (photo.size > MAX_PHOTO_BYTES) return error(413, 'photo_too_large', tooLarge);
+  if (photo.size > MAX_PHOTO_BYTES) return error(413, 'photo_too_large', TOO_LARGE);
 
   const ocr = form.get('ocr_text');
   if (ocr !== null && typeof ocr !== 'string') {
@@ -245,7 +322,12 @@ function logEntry({ attempt, check }: Attempt) {
   };
 }
 
-/** The shopper's id, from the token the gateway has already checked. Only the log uses it. */
+/**
+ * The shopper's id: the `sub` claim of the token in the Authorization header. The signature isn't
+ * checked here because the gateway has already verified the token before the function runs
+ * (verify_jwt = true for read-label in supabase/config.toml). Confirming relies on that to know
+ * whose read it is, so keep verify_jwt on.
+ */
 function userIdOf(req: Request): string | null {
   const token = req.headers.get('Authorization')?.replace(/^Bearer\s+/i, '');
   const payload = token?.split('.')[1];
@@ -258,6 +340,12 @@ function userIdOf(req: Request): string | null {
   } catch {
     return null;
   }
+}
+
+/** The SHA-256 of the bytes, as 64 lowercase hex digits. */
+async function sha256(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  return Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 function base64(bytes: Uint8Array): string {

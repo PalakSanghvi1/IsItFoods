@@ -9,6 +9,7 @@ export type IconName =
   | 'sliders'
   | 'close'
   | 'check'
+  | 'capture'
   | 'verdict-yes'
   | 'verdict-cant-confirm'
   | 'verdict-no'
@@ -58,6 +59,16 @@ const paths: Record<IconName, ReactNode> = {
     </>
   ),
   check: <Polyline points="5 12.5 10 17 19 7.5" />,
+  // The mockup's shutter: a frame's corners with a line across.
+  capture: (
+    <>
+      <Path d="M4 8V6a2 2 0 0 1 2-2h2" />
+      <Path d="M16 4h2a2 2 0 0 1 2 2v2" />
+      <Path d="M20 16v2a2 2 0 0 1-2 2h-2" />
+      <Path d="M8 20H6a2 2 0 0 1-2-2v-2" />
+      <Line x1="7" y1="12" x2="17" y2="12" />
+    </>
+  ),
   'verdict-yes': (
     <>
       <Circle cx="12" cy="12" r="9" />

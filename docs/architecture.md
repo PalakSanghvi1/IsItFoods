@@ -95,7 +95,7 @@ Tapping a result runs the same barcode lookup as a scan. Typing only the numbers
 - Each stored ingredient list records its **source, date, raw text, parsed list, and a fingerprint of the text**.
 - The result screen shows that source and date, for example "Label photo, Oct 2026" or "USDA data, Apr 2026".
 - If the data is more than about **6 months** old or came from a database, the result shows **"Check the label?"**, which opens the camera.
-- **A new photo with different text replaces the stored list for everyone.** Every rule verified against the old text goes back to **Can't confirm**, and an admin is notified.
+- **A new photo with different text replaces the stored list for everyone, once it's seconded** (decided 2026-11-21, after a review by Codex). The shopper first confirms that the list matches the package. A photo of the list shoppers already see is published at once: it only shows the list is current. A changed list, or a product's first, waits privately in `label_reads` until another shopper confirms the same list from a different photo, or the owner approves it (`approve_label_read`, until the admin app's queue). One photo of the wrong package, or a read that silently stopped early, can't change everyone's answer. Every rule verified against the old text goes back to **Can't confirm**, and an admin is notified.
 - **A shopper's own photo always wins** for their own verdict.
 - *Decided against:* a setting to trust only recent label photos.
 
@@ -115,7 +115,16 @@ Tapping a result runs the same barcode lookup as a scan. Typing only the numbers
   - If less than half of the read is in the OCR text, the OCR text can't be compared, and the check rests on Claude's read alone.
   - Run against your checked lists as stand-in OCR text, it caught both of Haiku's silent mistakes from the test ("millet sprout" left out, "soy protein" read twice), and passed every read that matched the label.
   - It can't catch a read that stops early, because the OCR text after it looks like the rest of the package. Claude saying part of the list is unreadable covers that, as with the fold on the crackers.
-  - The tolerances are a starting point. Step 4.6 tunes them against real phone OCR, where a list in columns or printed in two languages may need more care.
+  - The tolerances are a starting point, to tune against real phone OCR once Apple Vision is in (step 4.5), where a list in columns or printed in two languages may need more care.
+
+**In the app (step 4.6), before on-device OCR.** Apple Vision needs a development build (step 4.5), so the first version runs in Expo Go without it:
+
+- The scan screen's Ingredients mode shows the taller frame. The shopper presses the shutter.
+- The photo is shrunk to 1,600 pixels on its longer side, as a JPEG of a few hundred kilobytes. It goes to the label-reading function as an expo-file-system `File` (Expo SDK 58's fetch can't send React Native's `{ uri }` file parts), without OCR text, so the function relies on Claude's read and the Sonnet fallback.
+- "Check the label" on a product's result, and "Photograph the ingredients" where there's no list yet, open Ingredients mode for that product. A trusted read shows its verdicts, and "This matches the package" saves it for the barcode, as described in "Ingredient data is a dated cache". If it's published, the product's result opens again with the new list. A list the shopper fixed is theirs only.
+- A photo without a barcode, or a read in doubt, shows its list on the label screen. There the shopper can fix the text, and the phone judges it.
+- The shopper can also type or paste a list, or try a made-up sample. Typed lists aren't saved.
+- Without a signal, the photo can't be read. The screen says so and offers typing the list. The rough on-device answer comes with Apple Vision.
 
 ### The label-reading function
 
@@ -123,28 +132,28 @@ Tapping a result runs the same barcode lookup as a scan. Typing only the numbers
 
 - `photo`: JPEG, PNG or WebP, up to 3.75 MB, which is Claude's 5 MB limit once encoded
 - `ocr_text` (optional): the phone's OCR text for the whole photo
-- `barcode` (optional): in any printed form; without one, the read is returned but not stored
+- `barcode` (optional): in any printed form; with one, a trusted read can be saved for the product once the shopper confirms it
 
 It answers with:
 
 - `outcome`:
-  - `stored`: trusted, and stored as the product's newest list
-  - `read`: trusted, but not stored (no barcode)
+  - `read`: trusted
   - `unclear`: ask for a clearer photo
   - `no_list`: the photo shows no ingredient list
 - `read`: the transcription with its "Contains" and "May contain" lists, certifications, and what couldn't be read
 - `doubts`, and `fallback` with why Haiku's read went to Sonnet
-- `fingerprint`, `snapshot` (the stored list's id, its date, and how many rules now need checking again), `prompt_version` and `quota`
+- `read_id` and `can_save`: for a trusted read with a barcode, the private candidate to confirm (`save_error` when it couldn't be kept)
+- `fingerprint`, `prompt_version` and `quota`
+
+To save a read, the app sends a second form with only `confirm` set to the `read_id`, after the shopper taps "This matches the package". This doesn't call Claude or use the quota. The function checks the shopper's token with Supabase Auth and calls `confirm_label_read`, which answers `published` (with whether it's now the list shoppers see) or `pending`. It returns 401 without a valid session, 404 for a read that isn't the shopper's, and 409 for one that can't be saved (too old, untrusted or without a barcode).
 
 How it works:
 
 1. **Refuse first.** It refuses a bad request (400, 413 or 415) before using the shopper's quota. Then it calls `use_ai_quota` as the shopper and returns a refusal (429) as it is.
 2. **Read.** Haiku reads first, and Sonnet only when Haiku is in doubt. If Claude can't be reached at all, the function returns 502.
-3. **Store.** A trusted read with a barcode is stored:
-   - The photo goes into the private `label-photos` bucket, at `<barcode>/<date>-<id>.<type>`.
-   - `store_label_snapshot` adds the list as a `label_photo` snapshot, with the parsed list and its fingerprint, and creates the product if it's new.
-   - Rules checked against an older version of the label stop applying to the product, and are listed in the `rules_to_recheck` view for an admin.
+3. **Keep as a candidate.** For a trusted read with a barcode, the photo goes into the private `label-photos` bucket, at `<barcode>/<date>-<id>.<type>`, and the read's text, fingerprint, photo path and photo SHA-256 are kept privately in `label_reads`.
 4. **Log.** Every read is logged in `label_reads`: each call to Claude, its doubts, its comparison with the OCR text, tokens and cost. The log shows how often Haiku is unsure in real use, which decides what label reading costs.
+5. **Publish, once confirmed and seconded.** `confirm_label_read` publishes a confirmed candidate through `store_label_snapshot` when it's the list shoppers already see, or when another shopper confirmed the same list from a different photo; otherwise `approve_label_read` lets the owner publish it. `store_label_snapshot` adds a `label_photo` snapshot (the engine parses it on demand) and creates the product if it's new. Rules checked against an older version of the label stop applying to the product, and are listed in the `rules_to_recheck` view for an admin.
 
 `handler.ts` does the work, and gets Claude and Supabase passed in, so the unit tests run it in Node. `index.ts` is the Deno entry point, which only wires them in. In CI, `scripts/check-label-reading.ts` runs the handler against a local Supabase, with Claude's answers stood in. Deploy with `npx supabase functions deploy read-label --use-api`, which bundles the engine files the function imports. The function needs `ANTHROPIC_API_KEY` as a Supabase secret, and answers 503 until it has one.
 - **Cost, measured** on 11 photos with prompt version 2 (step 2.2): about $1.30 per 1,000 labels on Haiku and about $14 per 1,000 on Sonnet. A full-size phone photo is about 5,100 tokens in, which is now most of the cost: about 40% of Haiku's, after its thinking (about 1,200 tokens), and three quarters of Sonnet's. Cropping the photo to the list on the phone would cut it. Each product is read once and then cached, so later scans of it cost nothing.
@@ -264,7 +273,7 @@ The migrations are in `supabase/migrations`, and `supabase/tests` checks who can
 | `submissions` | Claim, product, requested scope, evidence, stricter or safer, status, submitter, reviewer, decision notes |
 | `scans` | User (each install, until accounts exist), product, snapshot used, time. Used for history and for "this verdict changed" alerts later. |
 | `ai_limits`, `ai_usage` | Per-shopper limits on the AI features, and each shopper's uses in the last day. Only `use_ai_quota` writes the usage. |
-| `label_reads` | Every label read: shopper, barcode, outcome, the stored list, prompt version, each call to Claude (model, doubts, the comparison with the OCR text, tokens, cost, time), and the total cost |
+| `label_reads` | Every label read: shopper, barcode, outcome, the published list, prompt version, for a trusted read with a barcode the private candidate (text, fingerprint, photo, photo SHA-256, when it was confirmed and published), each call to Claude (model, doubts, the comparison with the OCR text, tokens, cost, time), and the total cost |
 | `rules_to_recheck` (view) | Active rules checked against a version of a product's label that is no longer its newest list, with both fingerprints, for an admin to check again |
 | `knowledge_base_releases` | Each published ingredient database: version, release format, the release itself, ingredient and rule counts, and when it was published. The app reads it only through `knowledge_base_update`. |
 | `off_products` | US products from Open Food Facts that `products` lacks: barcode, Open Food Facts' own code, name, brands, package size, ingredient list and its fingerprint, and when it was last edited there. Kept apart from our own data because of its license. |
@@ -292,7 +301,7 @@ The ingredient database tables mirror the JSON in `packages/engine/data`, which 
 - Shoppers can record, read and delete only their own scans.
 - Shoppers can submit claims and evidence and read only their own. They can't change a claim once it's submitted, set how it was decided, or attach someone else's evidence.
 - Shoppers can read the AI limits, but can't see or change the usage records.
-- Label photos are in a private storage bucket. Only the service role can read or write them, the label-read log and `rules_to_recheck`, or call `store_label_snapshot`.
+- Label photos are in a private storage bucket. Only the service role can read or write them, the label-read log and `rules_to_recheck`, or call `store_label_snapshot`, `confirm_label_read` and `approve_label_read`.
 - Signed-in users get the ingredient database releases only through `knowledge_base_update`. Only the publish script, connected as the database owner, writes them.
 
 ## Build order

@@ -80,6 +80,7 @@ export function displayName(text: string): string {
  * Then put in title case like displayName.
  */
 export function productName(name: string, brand: string | null): string {
+  if (name.trim() === '') return UNNAMED;
   // ", " separates parts; a comma inside a number ("1,000") doesn't.
   let parts = name
     .trim()
@@ -94,6 +95,9 @@ export function productName(name: string, brand: string | null): string {
   }
   return displayName(parts.join(', '));
 }
+
+/** A product saved from a label photo, before any database names it. */
+const UNNAMED = 'Unnamed product';
 
 function wordsOf(text: string): string[] {
   return text

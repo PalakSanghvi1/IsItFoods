@@ -223,12 +223,13 @@ The core of the app. It's pure TypeScript with no network or storage access, so 
   - Prove that one Apple Vision OCR library works in an Expo development build. This needs the Apple Developer account and an EAS build installed on your iPhone.
   - *Done when:* the phone reads text from a label in a test screen.
   - *Status:* waiting for the Apple Developer Program. From Windows, the only way to put our own native code on an iPhone is an EAS build, which needs the paid program, so the owner will enroll later. The code is ready in draft PR #29: a local Expo module that reads photos with Apple Vision (no packaged option fit: one ignores photo orientation and returns no positions, another is a 0.x library with five native dependencies), a test screen, and the development build setup. Steps 4.7 and 4.8 come first, since they work in Expo Go.
-- [ ] **4.6 Label photo flow** (Claude)
+- [x] **4.6 Label photo flow** (Claude)
   - Ingredient mode on the Scan screen with live framing guidance, then capture, upload and result.
   - A clearly marked rough answer when there's no signal.
   - Besides a photo: type or paste a list, or try a sample, so a list can be checked without a product in hand.
   - Show the list it read, for the shopper to fix before it's checked.
   - *Done when:* photographing an unknown product gives a verdict.
+  - *Status:* built for Expo Go, without on-device OCR: Ingredients mode and a shutter on the scan screen, the photo shrunk and sent to the label-reading function, a label screen with the verdicts, fixing the text, typing or pasting a list, and a sample. "Check the label" on a result, and "Photograph the ingredients" on a product without a list, photograph that product's label; after the shopper confirms the list matches the package, it's published if it matches the list already shown, and otherwise waits for a second shopper's matching photo or the owner's approval. The rough answer without a signal, and tuning the OCR check, wait for Apple Vision in step 4.5. The owner read a label on their iPhone and got its verdicts, then photographed a boxed macaroni and cheese and confirmed the read. Its package has a newer recipe than USDA's 2021 list (annatto instead of Yellow 5 and 6, among other changes), so the read waits for a second photo or the owner's approval, as designed. Testing found that every photo failed as "no connection": Expo SDK 58's fetch can't send React Native's `{ uri, name, type }` file parts, so the photo now goes up as an expo-file-system `File`.
 - [x] **4.7 Name search** (Claude)
   - Search our data by name, as the fallback when there's no barcode.
   - *Done when:* typing a product name finds it.
@@ -294,6 +295,13 @@ Steps 4.8b to 4.8e come from comparing the app with two similar apps on 2026-11-
 - [ ] **6.1 TestFlight build** (Claude builds; you invite testers)
   - Invite 10–30 strict vegetarian, vegan and Jain testers.
   - *Done when:* the testers have the app installed.
+- [ ] **6.1b Label photo safeguards before outside testers** (Claude)
+  - From the reviews of step 4.6 (Codex and a review agent, 2026-11-21):
+    - "Another shopper" is another anonymous install, so one person could publish a list alone with two installs and two photos. Check devices with Apple's App Attest or DeviceCheck before counting a photo as a second one, and notify the owner when a photo changes a product's list.
+    - Delete photos whose read was never confirmed or published after a set time, and the photo of a read whose log failed to save; decide how long published photos are kept, and say so in the privacy policy.
+    - Skip saving a repeat photo of the same list from the same shopper.
+    - A total cap on AI spending per day, on top of each shopper's limits.
+  - *Done when:* each of these has a test or a check in CI.
 - [ ] **6.2 Feedback and monitoring** (Claude)
   - Crash reporting, a privacy-friendly usage count, and an in-app "report a problem".
   - *Done when:* crashes and reports reach you.

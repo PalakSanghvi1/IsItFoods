@@ -1,32 +1,18 @@
-import { knowledgeBase as kb } from '@isitfoods/engine';
 import { useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, Linking, ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect } from 'react';
+import { ActivityIndicator, Linking, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '../../../components/AppText';
-import { Card, SegmentedControl } from '../../../components/controls';
-import {
-  IngredientList,
-  ProductCard,
-  SettleCard,
-  VerdictCard,
-  WhyList,
-} from '../../../components/result/sections';
+import { Card } from '../../../components/controls';
+import { PhotographLabelButton, ProductCard } from '../../../components/result/sections';
+import { Verdicts } from '../../../components/result/Verdicts';
 import { ScreenHeader } from '../../../components/ScreenHeader';
-import { usePreferences } from '../../../diets/PreferencesProvider';
-import {
-  emailDraft,
-  headline,
-  highlightLabel,
-  settleSteps,
-  whyItems,
-} from '../../../result/explain';
 import type { ProductLookup } from '../../../scan/lookup';
 import { photoCredit, PHOTO_LICENSE_URL } from '../../../scan/photo';
-import { displayName, judgeProduct, printedBarcode, productName } from '../../../scan/product';
+import { displayName, printedBarcode, productName } from '../../../scan/product';
 import { useScans } from '../../../scan/ScansProvider';
-import { colors, radii, spacing } from '../../../theme/tokens';
+import { colors, spacing } from '../../../theme/tokens';
 
 /** A scanned product's result, from the mockup: a tab per diet, the verdict, why, and the list. */
 export default function ResultScreen() {
@@ -51,9 +37,10 @@ export default function ResultScreen() {
           <Card style={styles.gap}>
             <AppText variant="cardTitle">We don’t have this product yet</AppText>
             <AppText variant="bodySmall" color={colors.textBody}>
-              Barcode {printedBarcode(lookup.barcode)} isn’t in our data, so there are no
-              ingredients to check.
+              Barcode {printedBarcode(lookup.barcode)} isn’t in our data. Photograph its ingredient
+              list to check it, and save it for the next shopper too.
             </AppText>
+            <PhotographLabelButton barcode={lookup.barcode} />
           </Card>
         )}
       </ScrollView>
@@ -66,13 +53,20 @@ function Found({ lookup }: { lookup: ProductLookup }) {
     <>
       <ProductCard lookup={lookup} />
       {lookup.ingredients ? (
-        <Verdicts lookup={lookup} text={lookup.ingredients.text} />
+        <Verdicts
+          text={lookup.ingredients.text}
+          productName={productName(lookup.product!.name, lookup.product!.brand)}
+          brand={lookup.product!.brand ? displayName(lookup.product!.brand) : 'the maker'}
+          barcode={lookup.barcode}
+        />
       ) : (
         <Card style={styles.gap}>
           <AppText variant="cardTitle">We don’t have this product’s ingredients yet</AppText>
           <AppText variant="bodySmall" color={colors.textBody}>
-            Without an ingredient list there’s nothing to check it against.
+            Without an ingredient list there’s nothing to check it against. Photograph the list on
+            the package to check it, and save it for the next shopper too.
           </AppText>
+          <PhotographLabelButton barcode={lookup.barcode} />
         </Card>
       )}
       {lookup.attribution && (
@@ -106,53 +100,6 @@ function Found({ lookup }: { lookup: ProductLookup }) {
   );
 }
 
-/** The tabs, and everything that depends on which diet is chosen. */
-function Verdicts({ lookup, text }: { lookup: ProductLookup; text: string }) {
-  const { prefs } = usePreferences();
-  const judgements = judgeProduct(text, prefs, kb);
-  const [chosen, setChosen] = useState(judgements[0]?.dietId ?? '');
-  // The chosen diet can disappear if the shopper unticks it in My diets.
-  const judgement = judgements.find((j) => j.dietId === chosen) ?? judgements[0];
-  if (!judgement) return null;
-
-  const items = whyItems(judgement.verdict);
-  const verdict = judgement.verdict.verdict;
-  const head = headline(verdict, items, judgement.diet, judgement.verdict.reasons);
-  const product = lookup.product!;
-  const brand = product.brand ? displayName(product.brand) : 'the maker';
-  const draft = emailDraft(productName(product.name, product.brand), judgement.diet, items);
-
-  return (
-    <>
-      {judgements.length > 1 && (
-        <SegmentedControl
-          options={judgements.map((j) => ({ value: j.dietId, label: j.name }))}
-          value={judgement.dietId}
-          onChange={setChosen}
-        />
-      )}
-      <VerdictCard
-        verdict={verdict}
-        title={judgements.length > 1 ? head.title : `${judgement.name}: ${head.title}`}
-        summary={head.summary}
-        treatAsNo={prefs.treatCantConfirmAsNo}
-      />
-      {verdict === 'cant_confirm' && (
-        <SettleCard steps={settleSteps(items)} draft={draft} brand={brand} />
-      )}
-      {head.alsoUncertain !== undefined && (
-        <View style={styles.note}>
-          <AppText variant="bodySmall" color={colors.textBody}>
-            {head.alsoUncertain}
-          </AppText>
-        </View>
-      )}
-      {items.length > 0 && <WhyList items={items} barcode={lookup.barcode} />}
-      <IngredientList segments={highlightLabel(text, judgement.verdict)} />
-    </>
-  );
-}
-
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
@@ -169,13 +116,5 @@ const styles = StyleSheet.create({
   },
   gap: {
     gap: spacing.md,
-  },
-  note: {
-    paddingVertical: spacing.lg,
-    paddingHorizontal: spacing.card,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radii.tile,
   },
 });

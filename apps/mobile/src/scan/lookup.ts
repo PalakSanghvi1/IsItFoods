@@ -72,7 +72,8 @@ export function readLookup(value: unknown): ProductLookup {
     barcode: string(v.barcode, 'barcode'),
     found: v.found === true,
     product: product && {
-      name: string(product.name, 'product name'),
+      // A product first saved from a label photo has no name yet.
+      name: optionalString(product.name) ?? '',
       brand: optionalString(product.brand),
       size: optionalString(product.size),
       claims: readClaims(product.claims),

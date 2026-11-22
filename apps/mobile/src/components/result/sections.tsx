@@ -48,9 +48,36 @@ function labelFor(mark: Mark): string {
   return mark === 'verified' ? 'Verified by a rule' : verdictLabels[mark];
 }
 
-/** The product, and where its ingredients came from, with "Check the label". */
+/**
+ * Back to the scan screen already open under the result, in Ingredients mode for this product, so
+ * a trusted read can be saved for its barcode once the shopper confirms it. Each tap sends a new `at`, so it switches modes again
+ * even for the same product.
+ */
+export function photographLabel(barcode: string) {
+  router.dismissTo({ pathname: '/', params: { mode: 'label', barcode, at: String(Date.now()) } });
+}
+
+/** "Photograph the ingredients", for a product with no list to check yet. */
+export function PhotographLabelButton({ barcode }: { barcode: string }) {
+  return (
+    <Pressable
+      onPress={() => photographLabel(barcode)}
+      accessibilityRole="button"
+      accessibilityHint="Opens the camera to photograph the ingredient list"
+      style={({ pressed }) => [styles.photographButton, pressed && styles.photographPressed]}
+    >
+      <AppText variant="button" color={colors.onAccent}>
+        Photograph the ingredients
+      </AppText>
+    </Pressable>
+  );
+}
+
+/**
+ * The product, and where its ingredients came from, with "Check the label", which opens the
+ * camera to photograph this product's ingredient list.
+ */
 export function ProductCard({ lookup }: { lookup: ProductLookup }) {
-  const [checking, setChecking] = useState(false);
   const product = lookup.product!;
   const details = [product.brand && displayName(product.brand), product.size].filter(Boolean);
   const ingredients = lookup.ingredients;
@@ -92,9 +119,9 @@ export function ProductCard({ lookup }: { lookup: ProductLookup }) {
             </View>
             {lookup.checkLabel && (
               <Pressable
-                onPress={() => setChecking((c) => !c)}
+                onPress={() => photographLabel(lookup.barcode)}
                 accessibilityRole="button"
-                accessibilityState={{ expanded: checking }}
+                accessibilityHint="Opens the camera to photograph the ingredient list"
                 style={styles.checkButton}
               >
                 <AppText variant="buttonSmall" color={colors.accent}>
@@ -103,12 +130,6 @@ export function ProductCard({ lookup }: { lookup: ProductLookup }) {
               </Pressable>
             )}
           </View>
-          {checking && (
-            <AppText variant="caption" color={colors.textBody}>
-              Compare the list on the package with the one below. If they differ, go by the package:
-              it’s newer than our copy.
-            </AppText>
-          )}
         </View>
       )}
     </Card>
@@ -239,14 +260,15 @@ export function SettleCard({
 }
 
 /** "Why": each ingredient behind the verdict, opening its detail. */
-export function WhyList({ items, barcode }: { items: WhyItem[]; barcode: string }) {
+/** The reasons, each linking to its ingredient's page when there's a product to link from. */
+export function WhyList({ items, barcode }: { items: WhyItem[]; barcode?: string }) {
   return (
     <View style={styles.gap}>
       <AppText variant="heading" accessibilityRole="header">
         Why
       </AppText>
       {items.map((item, i) => {
-        const entry = item.entries[0]?.ingredient.id;
+        const entry = barcode === undefined ? undefined : item.entries[0]?.ingredient.id;
         const name = item.partOf ? `${item.name} (in ${item.partOf})` : item.name;
         const label = item.verdict === 'yes' ? 'Your override' : verdictLabels[item.verdict];
         const tone = item.verdict === 'yes' ? verifiedTone : verdictTones[item.verdict];
@@ -403,6 +425,17 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: spacing.md,
     paddingTop: spacing.xs,
+  },
+  photographButton: {
+    minHeight: 50,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.card,
+    backgroundColor: colors.accent,
+    borderRadius: radii.button,
+  },
+  photographPressed: {
+    backgroundColor: colors.accentPressed,
   },
   secondaryButton: {
     minHeight: 40,

@@ -1,5 +1,5 @@
 import { CameraView, useCameraPermissions, type BarcodeType } from 'expo-camera';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type RefObject } from 'react';
 import { ActivityIndicator, Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { camera, colors, radii, spacing } from '../../theme/tokens';
@@ -19,23 +19,36 @@ const SCAN_ZOOM = 0.15;
 /** How long to wait for a barcode before suggesting the shopper moves back. */
 const HINT_AFTER_MS = 5000;
 
+/** What the camera is for: reading barcodes, or photographing an ingredient list. */
+export type CameraMode = 'barcode' | 'label';
+
 export type ScanStatus =
-  { kind: 'scanning' } | { kind: 'looking'; code: string } | { kind: 'error'; message: string };
+  | { kind: 'scanning' }
+  | { kind: 'looking'; code: string }
+  | { kind: 'capturing' }
+  | { kind: 'error'; message: string };
 
 /**
- * The viewfinder from the mockup's scan screen: the live camera with the barcode frame, and what's
- * happening under it. Asks for the camera the first time; if the shopper said no, points them to
- * Settings.
+ * The viewfinder from the mockup's scan screen: the live camera with the barcode frame, or the
+ * taller ingredient-list frame, and what's happening under it. Asks for the camera the first time;
+ * if the shopper said no, points them to Settings.
  */
 export function CameraBox({
   active,
+  mode = 'barcode',
   status,
+  cameraRef,
+  onReady,
   onScan,
   onRetry,
 }: {
   /** False while another screen is on top, so the camera stops. */
   active: boolean;
+  mode?: CameraMode;
   status: ScanStatus;
+  /** For taking a photo of the ingredient list. */
+  cameraRef?: RefObject<CameraView | null>;
+  onReady?: () => void;
   onScan: (code: string) => void;
   onRetry: () => void;
 }) {
@@ -48,8 +61,8 @@ export function CameraBox({
       <View style={[styles.box, styles.center]}>
         <AppText variant="body" color={camera.text} style={styles.permissionText}>
           {permission.canAskAgain
-            ? 'Scan a barcode to check a product. The camera is only used while this screen is open.'
-            : 'Camera access is off for [App name]. Turn it on in Settings to scan barcodes.'}
+            ? 'Scan a barcode or photograph the ingredients to check a product. The camera is only used while this screen is open.'
+            : 'Camera access is off for [App name]. Turn it on in Settings to scan products.'}
         </AppText>
         <Pressable
           onPress={() =>
@@ -69,38 +82,69 @@ export function CameraBox({
   return (
     <View style={styles.box}>
       <CameraView
+        ref={cameraRef}
         style={StyleSheet.absoluteFill}
         facing="back"
         active={active}
         zoom={SCAN_ZOOM}
         barcodeScannerSettings={{ barcodeTypes: BARCODE_TYPES }}
-        onBarcodeScanned={status.kind === 'scanning' ? (r) => onScan(r.data) : undefined}
+        // Off while photographing a label, so a barcode in view doesn't open a result.
+        onBarcodeScanned={
+          mode === 'barcode' && status.kind === 'scanning' ? (r) => onScan(r.data) : undefined
+        }
+        onCameraReady={onReady}
         accessibilityLabel="Camera"
       />
       <View style={[StyleSheet.absoluteFill, styles.center]} pointerEvents="box-none">
-        <Frame found={status.kind === 'looking'} />
-        {/* Starts over each time the screen comes back, so the hint waits again. */}
-        <StatusLine key={active ? 'active' : 'paused'} status={status} onRetry={onRetry} />
+        <Frame mode={mode} found={status.kind === 'looking' || status.kind === 'capturing'} />
+        {/* Starts over each time the screen or the mode changes, so the hint waits again. */}
+        <StatusLine
+          key={`${mode}-${active ? 'active' : 'paused'}`}
+          mode={mode}
+          status={status}
+          onRetry={onRetry}
+        />
       </View>
     </View>
   );
 }
 
-/** The corner brackets around where the barcode goes, with the scan line across them. */
-function Frame({ found }: { found: boolean }) {
-  const color = found ? camera.guide : camera.frame;
+/**
+ * The corner brackets around where the barcode goes, with the scan line across them, or, taller
+ * and in the guide color, around where the ingredient list goes.
+ */
+function Frame({ mode, found }: { mode: CameraMode; found: boolean }) {
+  const color = found || mode === 'label' ? camera.guide : camera.frame;
   return (
-    <View style={styles.frame} accessible={false}>
+    <View style={[styles.frame, mode === 'label' && styles.labelFrame]} accessible={false}>
       <View style={[styles.corner, styles.topLeft, { borderColor: color }]} />
       <View style={[styles.corner, styles.topRight, { borderColor: color }]} />
       <View style={[styles.corner, styles.bottomLeft, { borderColor: color }]} />
       <View style={[styles.corner, styles.bottomRight, { borderColor: color }]} />
-      {!found && <View style={styles.scanLine} />}
+      {!found && mode === 'barcode' && <View style={styles.scanLine} />}
     </View>
   );
 }
 
-function StatusLine({ status, onRetry }: { status: ScanStatus; onRetry: () => void }) {
+function StatusLine({
+  mode,
+  status,
+  onRetry,
+}: {
+  mode: CameraMode;
+  status: ScanStatus;
+  onRetry: () => void;
+}) {
+  if (status.kind === 'capturing') {
+    return (
+      <View style={[styles.pill, styles.found]} accessibilityLiveRegion="polite">
+        <ActivityIndicator size="small" color={camera.foundText} />
+        <AppText variant="captionStrong" color={camera.foundText}>
+          Taking the photo · hold still
+        </AppText>
+      </View>
+    );
+  }
   if (status.kind === 'looking') {
     return (
       <View style={[styles.pill, styles.found]} accessibilityLiveRegion="polite">
@@ -121,20 +165,20 @@ function StatusLine({ status, onRetry }: { status: ScanStatus; onRetry: () => vo
         </View>
         <Pressable onPress={onRetry} accessibilityRole="button" style={styles.retry}>
           <AppText variant="buttonSmall" color={colors.text}>
-            Scan again
+            {mode === 'label' ? 'Try again' : 'Scan again'}
           </AppText>
         </Pressable>
       </View>
     );
   }
-  return <ScanningHint />;
+  return <ScanningHint mode={mode} />;
 }
 
 /**
  * "Point at the barcode", and after a few seconds without a barcode, the likeliest fix: holding
- * the phone too close is what usually stops a scan.
+ * the phone too close is what usually stops a scan. For a label, where to put the list.
  */
-function ScanningHint() {
+function ScanningHint({ mode }: { mode: CameraMode }) {
   const [slow, setSlow] = useState(false);
 
   useEffect(() => {
@@ -145,7 +189,11 @@ function ScanningHint() {
   return (
     <View style={[styles.pill, styles.scrim]} accessibilityLiveRegion="polite">
       <AppText variant="listItem" color={camera.text}>
-        {slow ? 'Blurry? Hold the phone farther away' : 'Point at the barcode'}
+        {mode === 'label'
+          ? 'Fit the ingredient list in the frame'
+          : slow
+            ? 'Blurry? Hold the phone farther away'
+            : 'Point at the barcode'}
       </AppText>
     </View>
   );
@@ -181,6 +229,9 @@ const styles = StyleSheet.create({
   frame: {
     width: 250,
     height: 140,
+  },
+  labelFrame: {
+    height: 190,
   },
   corner: {
     position: 'absolute',
