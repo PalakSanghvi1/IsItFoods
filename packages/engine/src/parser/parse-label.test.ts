@@ -465,6 +465,51 @@ describe('parseLabel: damaged text', () => {
     ]);
   });
 
+  it('only counts a stray bracket in the ingredients as a structure problem', () => {
+    // Text set aside as a warning, a footnote or the allergen statement hides no ingredient.
+    for (const text of [
+      'Water, Salt. May contain milk (',
+      'Water, Salt. Made in a facility that also processes eggs].',
+      'Water, Salt*. *Organic (',
+      'Water, Salt. Contains: Soy (',
+    ]) {
+      const label = parseLabel(text);
+      expect(label.structureProblems, text).toEqual([]);
+      expect(label.warnings, text).toHaveLength(1);
+    }
+    expect(parseLabel('Water, Salt). May contain milk.').structureProblems).toEqual([
+      { kind: 'extra_bracket', bracket: ')', position: 12 },
+    ]);
+    // A bracket before the warning keeps the sentence from ending, so the warning is in the list.
+    expect(parseLabel('Water, Salt (Sea Salt. May contain milk').structureProblems).toEqual([
+      { kind: 'unclosed_bracket', count: 1 },
+    ]);
+  });
+
+  it('notes when a bracket in a warning or footnote swallowed what may be ingredients', () => {
+    // Without the bracket, the warning would end before "Gelatin".
+    for (const text of [
+      'Water, Salt. May contain milk (and eggs. Gelatin, Sugar',
+      'Water, Salt. May contain milk (and eggs. Gelatin, Sugar).',
+      'Water, Salt. May contain milk [and eggs. Gelatin, Sugar)',
+    ]) {
+      const label = parseLabel(text);
+      expect(outline(label.ingredients), text).toEqual(['Water', 'Salt']);
+      expect(label.structureProblems, text).toEqual([{ kind: 'statement_runs_on', position: 42 }]);
+    }
+    const footnote = parseLabel('Water, Salt*. *Organic.) Gelatin.');
+    expect(footnote.structureProblems).toEqual([{ kind: 'statement_runs_on', position: 26 }]);
+    expect(footnote.warnings).toEqual([
+      'extra ")" at position 24',
+      'a bracket hides where a statement ends, at position 26',
+    ]);
+    // What it swallowed is another statement, not ingredients.
+    expect(
+      parseLabel('Water, Salt. May contain milk (made in a facility that also processes eggs).')
+        .structureProblems,
+    ).toEqual([]);
+  });
+
   it('records every bracket problem, but not an "or" list it read as all present', () => {
     const label = parseLabel('Salt], Sugar (Cane (Beet');
     expect(label.structureProblems).toEqual([

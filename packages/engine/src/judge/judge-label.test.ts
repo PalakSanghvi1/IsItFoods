@@ -176,6 +176,46 @@ describe("judgeLabel: a list whose brackets don't balance", () => {
     ]);
   });
 
+  it("doesn't count a stray bracket in a warning or footnote, which hides no ingredient", () => {
+    for (const choice of [VEGETARIAN, VEGAN, JAIN_STANDARD, JAIN_STRICT]) {
+      expect(verdict('Water, Salt. May contain milk (', choice)).toBe('yes');
+      expect(verdict('Water, Salt*. *Organic (', choice)).toBe('yes');
+    }
+    // A stray bracket in the ingredients still counts.
+    expect(verdict('Water, Salt). May contain milk.', VEGETARIAN)).toBe('incomplete');
+    expect(verdict('Water, Salt (Sea Salt. May contain milk', VEGETARIAN)).toBe('incomplete');
+  });
+
+  it('is never Yes when a bracket in a warning swallowed what may be ingredients', () => {
+    const result = judge('Water, Salt. May contain milk (and eggs. Gelatin, Sugar).', VEGETARIAN);
+    expect(result.verdict).toBe('incomplete');
+    expect(result.reasons).toEqual([
+      {
+        kind: 'unclear_structure',
+        verdict: 'incomplete',
+        problems: [{ kind: 'statement_runs_on', position: 42 }],
+      },
+    ]);
+    expect(verdict('Water, Salt. May contain milk.) Gelatin, Sugar.', VEGETARIAN)).toBe(
+      'incomplete',
+    );
+  });
+
+  it("doesn't trust an allergen statement whose brackets don't match up", () => {
+    // With no egg in a statement it can read, lecithin is soy. "Soy (" may be cut short.
+    expect(verdict('Lecithin, Sugar. Contains: Soy.', VEGETARIAN)).toBe('yes');
+    for (const text of [
+      'Lecithin, Sugar. Contains: Soy (',
+      'Lecithin, Sugar. Contains: Soy), Milk.',
+    ]) {
+      const result = judge(text, VEGETARIAN);
+      expect(result.verdict, text).toBe('cant_confirm');
+      expect(result.ruledOutByAllergenStatement, text).toEqual([]);
+    }
+    // The ingredients themselves are fine.
+    expect(verdict('Water, Salt. Contains: Milk (', VEGETARIAN)).toBe('yes');
+  });
+
   it('still says Yes for an "or" list read as all present, which can only be stricter', () => {
     expect(verdict('Flour, Canola Oil, or Soybean Oil', VEGETARIAN)).toBe('yes');
   });

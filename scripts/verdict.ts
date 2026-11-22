@@ -168,6 +168,8 @@ function problem(p: StructureProblem): string {
       return `a "${p.bracket}" with nothing to close`;
     case 'mismatched_bracket':
       return `a "${p.opened}" closed by a "${p.closed}"`;
+    case 'statement_runs_on':
+      return `a bracket hides where a statement ends, before what may be ingredients`;
   }
 }
 

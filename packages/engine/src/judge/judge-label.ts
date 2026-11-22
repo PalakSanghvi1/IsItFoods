@@ -483,7 +483,8 @@ function listsEverything(node: MatchedIngredient): boolean {
 /**
  * US law requires milk and egg to be declared, even inside flavors and enzymes. So when the label
  * has an allergen statement we can fully read, a missing milk or egg rules those sources out. It
- * can't rule out meat, which isn't an allergen.
+ * can't rule out meat, which isn't an allergen. A statement whose brackets don't match up may be
+ * cut short ("Contains: Soy (") or misread, so it doesn't count.
  */
 function allergenRuledOut(label: MatchedLabel, kb: KnowledgeBase): string[] {
   if (label.contains.length === 0) return [];
@@ -495,8 +496,9 @@ function allergenRuledOut(label: MatchedLabel, kb: KnowledgeBase): string[] {
       for (const c of [...m.alwaysContains, ...m.mayComeFrom]) declared.add(c);
     i.children.forEach(walk);
   };
-  matchLabel(parseLabel(label.contains.join(', ')), kb).ingredients.forEach(walk);
-  if (!readable) return [];
+  const statement = matchLabel(parseLabel(label.contains.join(', ')), kb);
+  statement.ingredients.forEach(walk);
+  if (!readable || statement.structureProblems.length > 0) return [];
 
   const ruledOut: string[] = [];
   if (!declared.has('dairy')) ruledOut.push('dairy', 'butter', 'rennet_byproduct');

@@ -30,17 +30,25 @@ export interface ParsedIngredient {
 /**
  * A problem with the list's brackets that the parser worked around. Its guess at where
  * sub-ingredients start and end could be wrong, and the list could be cut short, so a list with one
- * is never Yes.
+ * is never Yes. Positions are in the tidied text, counting from 1.
  * - `unclosed_bracket`: `count` brackets never close, as in "salt (water".
- * - `extra_bracket`: a closing `bracket` with nothing to close, at `position` in the tidied text
- *   (counting from 1), as in "salt), sugar".
+ * - `extra_bracket`: a closing `bracket` with nothing to close, at `position`, as in "salt),
+ *   sugar".
  * - `mismatched_bracket`: a bracket `closed` at `position` that doesn't match the one `opened`,
  *   as in "salt (sugar]". The parser reads it as closing that bracket.
+ * - `statement_runs_on`: a bracket in a statement that isn't judged as ingredients, such as a "May
+ *   contain" warning or a footnote, hides where the statement ends. The text from `position`,
+ *   which may be ingredients, was read as part of it: "may contain milk (and eggs. gelatin)".
+ *
+ * Only the text judged as ingredients counts, apart from `statement_runs_on`: a stray bracket in a
+ * "May contain" warning, a footnote or the allergen statement hides nothing. (The judge doesn't
+ * trust an allergen statement whose own brackets don't match up.)
  */
 export type StructureProblem =
   | { kind: 'unclosed_bracket'; count: number }
   | { kind: 'extra_bracket'; bracket: string; position: number }
-  | { kind: 'mismatched_bracket'; opened: string; closed: string; position: number };
+  | { kind: 'mismatched_bracket'; opened: string; closed: string; position: number }
+  | { kind: 'statement_runs_on'; position: number };
 
 export interface ParsedLabel {
   ingredients: ParsedIngredient[];
@@ -134,25 +142,34 @@ export function parseLabel(raw: string): ParsedLabel {
     .replace(INGREDIENTS_HEADER, '')
     .replace(INS_VARIANT, '$1')
     .trim();
-  label.structureProblems = bracketProblems(text);
-  label.warnings.push(...label.structureProblems.map(describeProblem));
+  // Every bracket problem goes in the warnings, but only those that can hide or misplace an
+  // ingredient are structure problems: those in the ingredient sentences, and a statement that
+  // swallowed what may be ingredients.
+  label.warnings.push(...bracketProblems(text).map(describeProblem));
 
   const ingredientSentences: string[] = [];
-  for (const sentence of splitSentences(text)) {
-    const usedAs = USED_AS_STATEMENT.exec(sentence);
-    if (FOOTNOTE.test(sentence)) label.notes.push(clean(sentence, false));
-    else if (CONTAINS_NO.test(sentence) || ORIGIN_STATEMENT.test(sentence)) {
-      label.notes.push(clean(sentence));
-    } else if (CONTAINS_STATEMENT.test(sentence)) {
+  for (const { text: sentence, start } of splitSentences(text)) {
+    const kind = sentenceKind(sentence);
+    if (kind === 'ingredients') {
+      const usedAs = USED_AS_STATEMENT.exec(sentence);
+      ingredientSentences.push(usedAs ? `${usedAs[1]} (${usedAs[2]})` : sentence);
+      label.structureProblems.push(...bracketProblems(sentence, start));
+      continue;
+    }
+    if (kind === 'footnote') label.notes.push(clean(sentence, false));
+    else if (kind === 'note') label.notes.push(clean(sentence));
+    else if (kind === 'contains') {
       label.contains.push(
         ...splitAllergens(
           sentence.replace(ALLERGEN_LEAD, '').replace(TRAILING_INGREDIENTS_WORD, ''),
         ),
       );
-    } else if (MAY_CONTAIN.test(sentence) || FACILITY_STATEMENT.test(sentence)) {
-      label.mayContain.push(...splitAllergens(stripCrossContactLead(sentence)));
-    } else if (usedAs) ingredientSentences.push(`${usedAs[1]} (${usedAs[2]})`);
-    else ingredientSentences.push(sentence);
+    } else label.mayContain.push(...splitAllergens(stripCrossContactLead(sentence)));
+    const runOn = swallowedIngredients(sentence, start);
+    if (runOn) {
+      label.structureProblems.push(runOn);
+      label.warnings.push(describeProblem(runOn));
+    }
   }
 
   const list = parseList(ingredientSentences.join(', '));
@@ -161,6 +178,20 @@ export function parseLabel(raw: string): ParsedLabel {
     label.warnings.push('an "or" list at the top level was treated as all present');
   }
   return label;
+}
+
+/**
+ * What a sentence is: a footnote, another note (where the ingredients come from, "Contains no"),
+ * the allergen statement, a cross-contact warning, or ingredients.
+ */
+function sentenceKind(
+  sentence: string,
+): 'footnote' | 'note' | 'contains' | 'may_contain' | 'ingredients' {
+  if (FOOTNOTE.test(sentence)) return 'footnote';
+  if (CONTAINS_NO.test(sentence) || ORIGIN_STATEMENT.test(sentence)) return 'note';
+  if (CONTAINS_STATEMENT.test(sentence)) return 'contains';
+  if (MAY_CONTAIN.test(sentence) || FACILITY_STATEMENT.test(sentence)) return 'may_contain';
+  return 'ingredients';
 }
 
 interface ParsedList {
@@ -308,9 +339,22 @@ function splitTopLevel(text: string, separatorAt: (text: string, i: number) => n
   return parts;
 }
 
+interface Sentence {
+  text: string;
+  /** Where it starts in the text it was split from, counting from 0. */
+  start: number;
+}
+
 /** Splits at depth-0 periods followed by a space, and before statements that start mid-sentence. */
-function splitSentences(text: string): string[] {
-  const sentences: string[] = [];
+function splitSentences(text: string): Sentence[] {
+  const sentences: Sentence[] = [];
+  const add = (from: number, to: number) => {
+    const raw = text.slice(from, to);
+    const sentence = raw.trim().replace(/[\s,;]+$/, '');
+    if (sentence !== '') {
+      sentences.push({ text: sentence, start: from + raw.length - raw.trimStart().length });
+    }
+  };
   let depth = 0;
   let start = 0;
   for (let i = 0; i < text.length; i++) {
@@ -323,19 +367,19 @@ function splitSentences(text: string): string[] {
       (i + 1 === text.length || /\s/.test(text.charAt(i + 1))) &&
       !(NUMBER_ABBREVIATION.test(text.slice(start, i)) && /^\s+\d/.test(text.slice(i + 1)))
     ) {
-      sentences.push(text.slice(start, i));
+      add(start, i);
       start = i + 1;
     } else if (i > start && /[\s,;]/.test(text.charAt(i - 1))) {
       STATEMENT_START.lastIndex = i;
       CAPITAL_CONTAINS_START.lastIndex = i;
       if (STATEMENT_START.test(text) || CAPITAL_CONTAINS_START.test(text)) {
-        sentences.push(text.slice(start, i));
+        add(start, i);
         start = i;
       }
     }
   }
-  sentences.push(text.slice(start));
-  return sentences.map((s) => s.trim().replace(/[\s,;]+$/, '')).filter((s) => s !== '');
+  add(start, text.length);
+  return sentences;
 }
 
 /** The text outside depth-0 brackets, and the contents of each depth-0 bracket group. */
@@ -362,26 +406,42 @@ function extractGroups(s: string): { outside: string; groups: string[] } {
 }
 
 /**
- * The bracket problems in the text. A closing bracket of the wrong kind still closes the open one,
- * the way the rest of the parser reads it, but it's a problem too.
+ * The bracket problems in the text, which starts at `offset` in the tidied text. A closing bracket
+ * of the wrong kind still closes the open one, the way the rest of the parser reads it, but it's a
+ * problem too.
  */
-function bracketProblems(text: string): StructureProblem[] {
+function bracketProblems(text: string, offset = 0): StructureProblem[] {
   const problems: StructureProblem[] = [];
   const open: string[] = [];
   for (let i = 0; i < text.length; i++) {
     const ch = text.charAt(i);
+    const position = offset + i + 1;
     if (OPENERS.has(ch)) open.push(ch);
     else if (CLOSERS.has(ch)) {
       const opened = open.pop();
-      if (opened === undefined) {
-        problems.push({ kind: 'extra_bracket', bracket: ch, position: i + 1 });
-      } else if (CLOSER_FOR[opened] !== ch) {
-        problems.push({ kind: 'mismatched_bracket', opened, closed: ch, position: i + 1 });
+      if (opened === undefined) problems.push({ kind: 'extra_bracket', bracket: ch, position });
+      else if (CLOSER_FOR[opened] !== ch) {
+        problems.push({ kind: 'mismatched_bracket', opened, closed: ch, position });
       }
     }
   }
   if (open.length > 0) problems.push({ kind: 'unclosed_bracket', count: open.length });
   return problems;
+}
+
+/**
+ * Whether the brackets in a statement that isn't judged as ingredients hide where it ends, and
+ * what follows would be judged as ingredients. Read without its brackets, "may contain milk (and
+ * eggs. gelatin)" goes on to "gelatin", which may be an ingredient the warning swallowed. A stray
+ * bracket that hides nothing, as in "may contain milk (", doesn't matter. `offset`: where the
+ * statement starts in the tidied text.
+ */
+function swallowedIngredients(sentence: string, offset: number): StructureProblem | undefined {
+  if (!/[()[\]{}]/.test(sentence)) return undefined;
+  const swallowed = splitSentences(sentence.replace(/[()[\]{}]/g, ' '))
+    .slice(1)
+    .find((s) => sentenceKind(s.text) === 'ingredients');
+  return swallowed && { kind: 'statement_runs_on', position: offset + swallowed.start + 1 };
 }
 
 function describeProblem(problem: StructureProblem): string {
@@ -392,6 +452,8 @@ function describeProblem(problem: StructureProblem): string {
       return `"${problem.closed}" at position ${problem.position} closes "${problem.opened}"`;
     case 'unclosed_bracket':
       return `${problem.count} unclosed bracket${problem.count > 1 ? 's' : ''}`;
+    case 'statement_runs_on':
+      return `a bracket hides where a statement ends, at position ${problem.position}`;
   }
 }
 
