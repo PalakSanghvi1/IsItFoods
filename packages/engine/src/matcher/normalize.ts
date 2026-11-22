@@ -19,7 +19,8 @@ const SPELLINGS: Record<string, string> = {
   savoury: 'savory',
   liquorice: 'licorice',
   chile: 'chili',
-  chilli: 'chili',
+  // Not "chilli": on Indian labels "chilli powder" is plain ground chilli, while US "chili powder"
+  // is a blend that can have garlic and onion (decided 2026-11-22).
   vit: 'vitamin',
   // Common misspellings and lost characters on labels.
   tumeric: 'turmeric',

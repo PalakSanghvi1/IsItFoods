@@ -1,26 +1,86 @@
 {
   "schemaVersion": 1,
   "groups": [
-    { "id": "emulsifiers_fats", "label": "Emulsifiers & fats" },
-    { "id": "enzymes_cheese", "label": "Enzymes & cheese" },
-    { "id": "dairy", "label": "Dairy derivatives" },
-    { "id": "flavors_seasonings", "label": "Flavors & seasonings" },
-    { "id": "colors_glazes", "label": "Colors & glazes" },
-    { "id": "sugars_starches", "label": "Sugars & starches" },
-    { "id": "proteins_additives", "label": "Proteins & other additives" },
-    { "id": "vitamins", "label": "Vitamins & nutrients" },
-    { "id": "roots_tubers", "label": "Roots, bulbs & tubers" },
-    { "id": "fungi_fermentation", "label": "Fungi, yeast & fermentation" },
-    { "id": "many_seeded", "label": "Many-seeded foods" },
-    { "id": "sounds_animal", "label": "Sounds animal, isn't" },
-    { "id": "basics", "label": "Water, salt & minerals" },
-    { "id": "additives", "label": "Acids, leaveners, gums & preservatives" },
-    { "id": "grains", "label": "Grains & flours" },
-    { "id": "produce", "label": "Fruits & vegetables" },
-    { "id": "nuts_seeds_legumes", "label": "Nuts, seeds & legumes" },
-    { "id": "herbs_spices", "label": "Herbs & spices" },
-    { "id": "cocoa_coffee_tea", "label": "Cocoa, coffee & tea" },
-    { "id": "meat_fish", "label": "Meat, poultry & fish" }
+    {
+      "id": "emulsifiers_fats",
+      "label": "Emulsifiers & fats"
+    },
+    {
+      "id": "enzymes_cheese",
+      "label": "Enzymes & cheese"
+    },
+    {
+      "id": "dairy",
+      "label": "Dairy derivatives"
+    },
+    {
+      "id": "flavors_seasonings",
+      "label": "Flavors & seasonings"
+    },
+    {
+      "id": "colors_glazes",
+      "label": "Colors & glazes"
+    },
+    {
+      "id": "sugars_starches",
+      "label": "Sugars & starches"
+    },
+    {
+      "id": "proteins_additives",
+      "label": "Proteins & other additives"
+    },
+    {
+      "id": "vitamins",
+      "label": "Vitamins & nutrients"
+    },
+    {
+      "id": "roots_tubers",
+      "label": "Roots, bulbs & tubers"
+    },
+    {
+      "id": "fungi_fermentation",
+      "label": "Fungi, yeast & fermentation"
+    },
+    {
+      "id": "many_seeded",
+      "label": "Many-seeded foods"
+    },
+    {
+      "id": "sounds_animal",
+      "label": "Sounds animal, isn't"
+    },
+    {
+      "id": "basics",
+      "label": "Water, salt & minerals"
+    },
+    {
+      "id": "additives",
+      "label": "Acids, leaveners, gums & preservatives"
+    },
+    {
+      "id": "grains",
+      "label": "Grains & flours"
+    },
+    {
+      "id": "produce",
+      "label": "Fruits & vegetables"
+    },
+    {
+      "id": "nuts_seeds_legumes",
+      "label": "Nuts, seeds & legumes"
+    },
+    {
+      "id": "herbs_spices",
+      "label": "Herbs & spices"
+    },
+    {
+      "id": "cocoa_coffee_tea",
+      "label": "Cocoa, coffee & tea"
+    },
+    {
+      "id": "meat_fish",
+      "label": "Meat, poultry & fish"
+    }
   ],
   "ingredients": [
     {
@@ -71,7 +131,16 @@
         "propylene glycol mono and diesters of fats and fatty acids",
         "propylene glycol esters of fatty acids",
         "ethoxylated mono and diglycerides",
-        "propylene glycol ester"
+        "propylene glycol ester",
+        "diacetyltartaric and fatty acid esters of glycerol",
+        "diacetyl tartaric and fatty acid esters of glycerol",
+        "E472",
+        "E472d",
+        "E472f",
+        "E473",
+        "E474",
+        "E475",
+        "E477"
       ],
       "mayComeFrom": ["plant", "slaughter"],
       "typicalSourceUs": "Usually plant oils",
@@ -149,7 +218,8 @@
         "calcium stearate",
         "salts of fatty acids",
         "E470a",
-        "E470b"
+        "E470b",
+        "E470"
       ],
       "mayComeFrom": ["plant", "slaughter"],
       "typicalSourceUs": "Usually plant-derived, but tallow-derived is common",
@@ -168,7 +238,8 @@
         "E422",
         "ester gum",
         "glycerol ester of wood rosin",
-        "glycerol ester of rosin"
+        "glycerol ester of rosin",
+        "E445"
       ],
       "mayComeFrom": ["plant", "slaughter", "synthetic"],
       "typicalSourceUs": "Usually plant oils or synthetic",
@@ -188,6 +259,22 @@
       "commonIn": "Chocolate, baked goods, spreads, cooking spray"
     },
     {
+      "id": "ammonium_phosphatides",
+      "name": "Ammonium phosphatides (E442)",
+      "group": "emulsifiers_fats",
+      "aliases": [
+        "ammonium phosphatide",
+        "ammonium phosphatides",
+        "ammonium salts of phosphatidic acid",
+        "E442"
+      ],
+      "mayComeFrom": ["plant", "slaughter"],
+      "typicalSourceUs": "Usually made from rapeseed oil, but the fat and glycerol it is made from could be animal",
+      "concern": "Low",
+      "howToResolve": "Manufacturer statement; vegan certification",
+      "commonIn": "Chocolate and chocolate coatings"
+    },
+    {
       "id": "shortening",
       "name": "Shortening (type not stated)",
       "group": "emulsifiers_fats",
@@ -198,6 +285,17 @@
       "concern": "Medium",
       "howToResolve": "\"Vegetable shortening\" on the label",
       "commonIn": "Pie crusts, biscuits, crackers, frosting"
+    },
+    {
+      "id": "fat_unspecified",
+      "name": "Fat (source not stated)",
+      "group": "emulsifiers_fats",
+      "aliases": ["fat", "edible fat", "fractionated fat", "interesterified fat", "fat powder"],
+      "mayComeFrom": ["plant", "slaughter", "dairy"],
+      "typicalSourceUs": "Usually palm or another vegetable fat, but animal fat and milk fat fit the name too",
+      "concern": "Medium",
+      "howToResolve": "\"Vegetable fat\" or the plant named on the label; manufacturer statement",
+      "commonIn": "Biscuits, snacks, chocolate coatings, frozen desserts"
     },
     {
       "id": "animal_fats",
@@ -243,7 +341,9 @@
         "alpha amylase",
         "protease",
         "catalase",
-        "phospholipase"
+        "phospholipase",
+        "E1100",
+        "E1101"
       ],
       "mayComeFrom": ["slaughter", "fermentation_additive", "plant"],
       "typicalSourceUs": "Usually microbial in US bread and snacks; often animal in cheese",
@@ -272,7 +372,9 @@
         "pectinase",
         "transglutaminase",
         "glucoamylase",
-        "maltogenic amylase"
+        "maltogenic amylase",
+        "E1102",
+        "E1103"
       ],
       "alwaysContains": ["fermentation_additive"],
       "typicalSourceUs": "Made by microorganisms",
@@ -320,7 +422,7 @@
       "id": "lipase",
       "name": "Lipase (source not stated)",
       "group": "enzymes_cheese",
-      "aliases": ["lipase", "lipases"],
+      "aliases": ["lipase", "lipases", "E1104"],
       "mayComeFrom": ["slaughter", "fermentation_additive"],
       "typicalSourceUs": "Animal lipase is common in sharp, Italian-style and blue cheese flavors",
       "concern": "High",
@@ -513,7 +615,15 @@
         "milk protein",
         "galacto-oligosaccharides",
         "half and half",
-        "paneer"
+        "paneer",
+        "khoa",
+        "khoya",
+        "mawa",
+        "chhena",
+        "chenna",
+        "malai",
+        "smp",
+        "butter fat"
       ],
       "alwaysContains": ["dairy"],
       "commonIn": "Everywhere",
@@ -532,7 +642,10 @@
         "buttermilk",
         "creme fraiche",
         "labneh",
-        "skyr"
+        "skyr",
+        "dahi",
+        "chaas",
+        "chhach"
       ],
       "alwaysContains": ["dairy", "cultured"]
     },
@@ -665,7 +778,11 @@
         "leek",
         "chive",
         "welsh onion",
-        "bunching onion"
+        "bunching onion",
+        "pyaz",
+        "pyaaz",
+        "lahsun",
+        "lehsun"
       ],
       "alwaysContains": ["anantkay"],
       "commonIn": "Chips, crackers, sauces, soups, frozen meals",
@@ -703,7 +820,14 @@
         "E635",
         "calcium ribonucleotides",
         "guanylate",
-        "inosinate"
+        "inosinate",
+        "E626",
+        "E628",
+        "E629",
+        "E630",
+        "E632",
+        "E633",
+        "E634"
       ],
       "mayComeFrom": ["slaughter", "fermentation_additive", "yeast"],
       "typicalSourceUs": "Can come from meat or fish, or from fermentation; big makers say they use fermentation, but labels don't say",
@@ -991,7 +1115,8 @@
         "beet powder",
         "beet red",
         "betanin",
-        "E162"
+        "E162",
+        "chukandar"
       ],
       "alwaysContains": ["anantkay"],
       "commonIn": "Colors in candy, yogurt, pasta, chips; veggie chips"
@@ -1007,7 +1132,8 @@
         "carrot juice concentrate",
         "carrot powder",
         "black carrot extract",
-        "carrot extract"
+        "carrot extract",
+        "gajar"
       ],
       "alwaysContains": ["anantkay"],
       "commonIn": "Colors in candy and cheese, soups, baby food, veggie chips"
@@ -1022,7 +1148,8 @@
         "turmeric extract",
         "turmeric oleoresin",
         "curcumin",
-        "E100"
+        "E100",
+        "haldi"
       ],
       "alwaysContains": ["anantkay_dried"],
       "commonIn": "Colors in mustard, chips, cheese, pasta; curry blends",
@@ -1032,7 +1159,14 @@
       "id": "ginger_dried",
       "name": "Ginger (dried / ground)",
       "group": "roots_tubers",
-      "aliases": ["ground ginger", "dried ginger", "dry ginger", "ginger powder", "sonth"],
+      "aliases": [
+        "ground ginger",
+        "dried ginger",
+        "dry ginger",
+        "ginger powder",
+        "sonth",
+        "saunth"
+      ],
       "alwaysContains": ["anantkay_dried"],
       "commonIn": "Cookies, chai, spice blends, sauces"
     },
@@ -1040,7 +1174,7 @@
       "id": "ginger_unspecified",
       "name": "Ginger (form not stated)",
       "group": "roots_tubers",
-      "aliases": ["ginger", "ginger root"],
+      "aliases": ["ginger", "ginger root", "adrak"],
       "mayComeFrom": ["anantkay", "anantkay_dried"],
       "typicalSourceUs": "In dry products usually ground ginger; sauces and drinks often use fresh",
       "concern": "Medium (Jain)",
@@ -1169,7 +1303,15 @@
         "E1422",
         "E1440",
         "E1442",
-        "E1450"
+        "E1450",
+        "E1400",
+        "E1401",
+        "E1402",
+        "E1403",
+        "E1405",
+        "E1413",
+        "E1451",
+        "E1452"
       ],
       "mayComeFrom": ["plant", "anantkay"],
       "typicalSourceUs": "Usually corn in the US (wheat must be declared); potato and tapioca are common too",
@@ -1215,7 +1357,8 @@
         "potato protein",
         "potato fiber",
         "potato dextrin",
-        "mashed potato"
+        "mashed potato",
+        "aloo"
       ],
       "alwaysContains": ["anantkay"],
       "commonIn": "Chips and stacked crisps, bread, gluten-free baking, soups"
@@ -1240,6 +1383,17 @@
       ],
       "alwaysContains": ["anantkay"],
       "commonIn": "Gluten-free products, boba, organic sweeteners (tapioca syrup), dairy-free cheese"
+    },
+    {
+      "id": "sago",
+      "name": "Sago (source not stated)",
+      "group": "roots_tubers",
+      "aliases": ["sago", "sago pearls", "sago starch", "sago flour"],
+      "mayComeFrom": ["anantkay", "plant"],
+      "typicalSourceUs": "Sago sold in India (sabudana) is made from tapioca, a root; elsewhere it can come from the pith of the sago palm",
+      "concern": "High (Jain)",
+      "howToResolve": "Label names tapioca, cassava or sago palm",
+      "commonIn": "Indian snacks and fasting foods, puddings"
     },
     {
       "id": "other_roots",
@@ -1276,7 +1430,16 @@
         "kudzu",
         "ginseng root",
         "panax ginseng root",
-        "maca root"
+        "maca root",
+        "arbi",
+        "suran",
+        "jimikand",
+        "elephant foot yam",
+        "shakarkand",
+        "shakarkandi",
+        "mooli",
+        "lotus stem",
+        "kamal kakdi"
       ],
       "alwaysContains": ["anantkay"],
       "commonIn": "Veggie chips, colors, sauces, candy (licorice)"
@@ -1315,7 +1478,13 @@
       "id": "inulin",
       "name": "Inulin (source not stated)",
       "group": "roots_tubers",
-      "aliases": ["inulin", "oligofructose", "fructooligosaccharides", "FOS"],
+      "aliases": [
+        "inulin",
+        "oligofructose",
+        "fructooligosaccharides",
+        "FOS",
+        "fructo oligosaccharides"
+      ],
       "mayComeFrom": ["anantkay", "plant"],
       "typicalSourceUs": "Usually chicory root; sometimes agave",
       "concern": "High (Jain)",
@@ -1401,7 +1570,10 @@
         "dough conditioners",
         "dough improver",
         "dough strengthener",
-        "flour treatment agent"
+        "flour treatment agent",
+        "improver",
+        "flour improver",
+        "bread improver"
       ],
       "mayComeFrom": ["plant", "slaughter", "fermentation_additive", "synthetic"],
       "typicalSourceUs": "A blend name; usually followed by sub-ingredients",
@@ -1692,7 +1864,25 @@
         "glutamic acid",
         "E331",
         "E260",
-        "E575"
+        "E575",
+        "glutamate",
+        "E261",
+        "E262",
+        "E263",
+        "E315",
+        "E316",
+        "E332",
+        "E333",
+        "E574",
+        "E576",
+        "E577",
+        "E578",
+        "E620",
+        "E622",
+        "E623",
+        "E624",
+        "E625",
+        "E968"
       ],
       "alwaysContains": ["fermentation_additive"],
       "commonIn": "Almost everything",
@@ -1702,7 +1892,7 @@
       "id": "eggplant",
       "name": "Eggplant",
       "group": "many_seeded",
-      "aliases": ["eggplant", "aubergine", "brinjal", "baba ganoush"],
+      "aliases": ["eggplant", "aubergine", "brinjal", "baba ganoush", "baingan"],
       "alwaysContains": ["many_seeded"],
       "commonIn": "Dips, frozen meals, pasta sauces",
       "notes": "Not egg, despite the name."
@@ -1797,7 +1987,16 @@
       "id": "cream_of_tartar",
       "name": "Cream of tartar",
       "group": "sounds_animal",
-      "aliases": ["cream of tartar", "potassium bitartrate", "tartaric acid", "E334", "tartrate"],
+      "aliases": [
+        "cream of tartar",
+        "potassium bitartrate",
+        "tartaric acid",
+        "E334",
+        "tartrate",
+        "E335",
+        "E336",
+        "E337"
+      ],
       "alwaysContains": ["fermentation_additive"],
       "typicalSourceUs": "A by-product of winemaking; no dairy",
       "commonIn": "Baking powder, meringue, candy"
@@ -1829,7 +2028,16 @@
       "id": "salt",
       "name": "Salt",
       "group": "basics",
-      "aliases": ["salt", "sodium chloride"],
+      "aliases": [
+        "salt",
+        "sodium chloride",
+        "rock salt",
+        "common salt",
+        "namak",
+        "sendha namak",
+        "kala namak",
+        "saindhav"
+      ],
       "alwaysContains": ["synthetic"]
     },
     {
@@ -1950,7 +2158,63 @@
         "E508",
         "E509",
         "E516",
-        "E551"
+        "E551",
+        "papad khar",
+        "hydrogen carbonate",
+        "ferrocyanide",
+        "persulfate",
+        "E171",
+        "E172",
+        "E220",
+        "E221",
+        "E222",
+        "E223",
+        "E224",
+        "E225",
+        "E226",
+        "E227",
+        "E228",
+        "E250",
+        "E251",
+        "E252",
+        "E290",
+        "E338",
+        "E342",
+        "E343",
+        "E507",
+        "E510",
+        "E511",
+        "E513",
+        "E514",
+        "E515",
+        "E524",
+        "E525",
+        "E526",
+        "E527",
+        "E528",
+        "E529",
+        "E530",
+        "E535",
+        "E536",
+        "E538",
+        "E541",
+        "E552",
+        "E553a",
+        "E553b",
+        "E554",
+        "E556",
+        "E559",
+        "E923",
+        "E924",
+        "E925",
+        "E926",
+        "E927a",
+        "E928",
+        "E938",
+        "E941",
+        "E942",
+        "E948",
+        "E949"
       ],
       "alwaysContains": ["synthetic"]
     },
@@ -1973,7 +2237,11 @@
         "adipic acid",
         "succinic acid",
         "succinate",
-        "E296"
+        "E296",
+        "E297",
+        "E350",
+        "E351",
+        "E352"
       ],
       "alwaysContains": ["synthetic"]
     },
@@ -2008,9 +2276,49 @@
         "E282",
         "E319",
         "E320",
-        "E321"
+        "E321",
+        "paraben",
+        "methylparaben",
+        "methyl paraben",
+        "propylparaben",
+        "propyl paraben",
+        "E210",
+        "E212",
+        "E213",
+        "E214",
+        "E215",
+        "E216",
+        "E217",
+        "E218",
+        "E219",
+        "E280",
+        "E281",
+        "E283",
+        "E310",
+        "E311",
+        "E312",
+        "E385",
+        "E386",
+        "E900",
+        "E900a",
+        "E1520",
+        "E1521"
       ],
       "alwaysContains": ["synthetic"]
+    },
+    {
+      "id": "class_ii_preservatives",
+      "name": "Class II preservatives (Indian label term)",
+      "group": "additives",
+      "mixture": true,
+      "composite": true,
+      "aliases": ["class ii preservative", "class ii preservatives", "class 2 preservative"],
+      "mayComeFrom": ["synthetic", "fermentation_additive"],
+      "typicalSourceUs": "Benzoates, sorbates, sulfites, nitrites, propionates or parabens, which are synthetic, or lactates and nisin, which are made by fermentation",
+      "concern": "Low",
+      "howToResolve": "The label names the preservative. Only matters if you avoid fermentation-made additives.",
+      "commonIn": "Indian sauces, pickles, syrups, snacks",
+      "notes": "India's food rules split preservatives into Class I (salt, sugar, spices, vinegar, honey, oil) and Class II (the synthetic and fermentation-made ones)."
     },
     {
       "id": "plant_gums",
@@ -2039,7 +2347,10 @@
         "locust bean",
         "E410",
         "E412",
-        "E414"
+        "E414",
+        "E413",
+        "E416",
+        "E417"
       ],
       "alwaysContains": ["plant"]
     },
@@ -2065,7 +2376,13 @@
         "sugarcane fiber",
         "sugar cane fiber",
         "E460",
-        "E466"
+        "E466",
+        "E461",
+        "E463",
+        "E464",
+        "E465",
+        "E468",
+        "E469"
       ],
       "alwaysContains": ["plant"]
     },
@@ -2097,7 +2414,13 @@
         "seatangle",
         "E401",
         "E406",
-        "E407"
+        "E407",
+        "E400",
+        "E402",
+        "E403",
+        "E404",
+        "E405",
+        "E407a"
       ],
       "alwaysContains": ["plant"]
     },
@@ -2119,7 +2442,9 @@
         "candelilla",
         "rice bran wax",
         "sunflower wax",
-        "vegetable wax"
+        "vegetable wax",
+        "E902",
+        "E903"
       ],
       "alwaysContains": ["plant"]
     },
@@ -2127,7 +2452,14 @@
       "id": "mineral_oil",
       "name": "Mineral oil & paraffin",
       "group": "additives",
-      "aliases": ["mineral oil", "paraffin", "paraffin wax", "petrolatum", "microcrystalline wax"],
+      "aliases": [
+        "mineral oil",
+        "paraffin",
+        "paraffin wax",
+        "petrolatum",
+        "microcrystalline wax",
+        "E905"
+      ],
       "alwaysContains": ["synthetic"]
     },
     {
@@ -2255,7 +2587,10 @@
         "E951",
         "E954",
         "E955",
-        "E961"
+        "E961",
+        "E952",
+        "E962",
+        "E969"
       ],
       "alwaysContains": ["synthetic"]
     },
@@ -2280,7 +2615,8 @@
         "luo han guo extract",
         "siraitia grosvenorii",
         "mogrosides",
-        "E960"
+        "E960",
+        "E960a"
       ],
       "alwaysContains": ["plant"]
     },
@@ -2341,7 +2677,21 @@
         "orange b",
         "artificial color",
         "artificial coloring",
-        "yellow 5 and 6"
+        "yellow 5 and 6",
+        "carmoisine",
+        "azorubine",
+        "ponceau 4r",
+        "ponceau",
+        "quinoline yellow",
+        "brilliant black",
+        "brown ht",
+        "E104",
+        "E122",
+        "E123",
+        "E124",
+        "E142",
+        "E151",
+        "E155"
       ],
       "alwaysContains": ["synthetic"]
     },
@@ -2372,7 +2722,17 @@
       "id": "plant_colors",
       "name": "Plant colors (chlorophyll, lutein, lycopene)",
       "group": "colors_glazes",
-      "aliases": ["chlorophyll", "chlorophyllin", "lutein", "marigold extract", "lycopene"],
+      "aliases": [
+        "chlorophyll",
+        "chlorophyllin",
+        "lutein",
+        "marigold extract",
+        "lycopene",
+        "E140",
+        "E141",
+        "E160d",
+        "E161b"
+      ],
       "alwaysContains": ["plant"]
     },
     {
@@ -2429,7 +2789,14 @@
       "id": "riboflavin",
       "name": "Riboflavin (vitamin B2)",
       "group": "vitamins",
-      "aliases": ["riboflavin", "vitamin b2", "b2", "riboflavin 5 phosphate", "vitamin b-2"],
+      "aliases": [
+        "riboflavin",
+        "vitamin b2",
+        "b2",
+        "riboflavin 5 phosphate",
+        "vitamin b-2",
+        "E101"
+      ],
       "alwaysContains": ["fermentation_additive"]
     },
     {
@@ -2607,7 +2974,22 @@
         "apple cider",
         "sour cherry",
         "amla",
-        "indian gooseberry"
+        "indian gooseberry",
+        "amchur",
+        "amchoor",
+        "aamchur",
+        "anardana",
+        "kokum",
+        "imli",
+        "kishmish",
+        "munakka",
+        "litchi",
+        "muskmelon",
+        "blackcurrant",
+        "jamun",
+        "haritaki",
+        "terminalia chebula",
+        "emblica officinalis"
       ],
       "alwaysContains": ["plant"]
     },
@@ -2661,7 +3043,10 @@
         "kohlrabi",
         "rhubarb",
         "caper",
-        "tomatillo"
+        "tomatillo",
+        "palak",
+        "gobi",
+        "veg"
       ],
       "alwaysContains": ["plant"]
     },
@@ -2675,6 +3060,8 @@
         "sweet pepper",
         "chili",
         "chili pepper",
+        "chilli",
+        "chilli powder",
         "jalapeno",
         "chipotle",
         "habanero",
@@ -2692,7 +3079,18 @@
         "pimiento",
         "pimento",
         "piquillo",
-        "peppercorn"
+        "peppercorn",
+        "mirch",
+        "mirchi",
+        "lal mirch",
+        "hari mirch",
+        "kali mirch",
+        "capsicum",
+        "long pepper",
+        "pippali",
+        "piper longum",
+        "piper nigrum",
+        "E160c"
       ],
       "alwaysContains": ["plant"]
     },
@@ -2716,7 +3114,15 @@
         "chestnut",
         "tree nut",
         "mixed nuts",
-        "nut meat"
+        "nut meat",
+        "kaju",
+        "badam",
+        "pista",
+        "akhrot",
+        "cashewnut",
+        "chironji",
+        "charoli",
+        "chilgoza"
       ],
       "alwaysContains": ["plant"]
     },
@@ -2738,7 +3144,20 @@
         "pepitas",
         "nigella",
         "psyllium",
-        "psyllium husk"
+        "psyllium husk",
+        "til",
+        "gingelly",
+        "kalonji",
+        "makhana",
+        "phool makhana",
+        "fox nut",
+        "lotus seed",
+        "isabgol",
+        "khus khus",
+        "khaskhas",
+        "sabja",
+        "basil seed",
+        "alsi"
       ],
       "alwaysContains": ["plant"]
     },
@@ -2775,7 +3194,40 @@
         "peanut",
         "groundnut",
         "pulses",
-        "legumes"
+        "legumes",
+        "gram",
+        "bengal gram",
+        "horse gram",
+        "besan",
+        "chick pea",
+        "dal",
+        "dhal",
+        "daal",
+        "chana",
+        "kabuli chana",
+        "kala chana",
+        "urad",
+        "urd",
+        "moong",
+        "mung",
+        "toor",
+        "tur",
+        "arhar",
+        "masoor",
+        "masur",
+        "rajma",
+        "lobia",
+        "chawli",
+        "kulthi",
+        "moth bean",
+        "moth dal",
+        "moth flour",
+        "matki",
+        "dew bean",
+        "matpe",
+        "pigeon pea",
+        "tepary bean",
+        "matar"
       ],
       "alwaysContains": ["plant"]
     },
@@ -2792,7 +3244,8 @@
         "bean curd",
         "okara",
         "yuba",
-        "soy nuts"
+        "soy nuts",
+        "soyabean"
       ],
       "alwaysContains": ["plant"]
     },
@@ -2811,7 +3264,15 @@
         "palm fruit",
         "palm olein",
         "palm stearin",
-        "carthamus"
+        "carthamus",
+        "palmolein",
+        "palmolien",
+        "superolein",
+        "super olein",
+        "cotton seed",
+        "mustard oil",
+        "sal fat",
+        "sal seed fat"
       ],
       "alwaysContains": ["plant"]
     },
@@ -2826,7 +3287,18 @@
       "id": "vegetable_oil",
       "name": "Vegetable oil (plant not stated)",
       "group": "emulsifiers_fats",
-      "aliases": ["vegetable oil", "vegetable fat", "plant oil", "brominated vegetable oil", "bvo"],
+      "aliases": [
+        "vegetable oil",
+        "vegetable fat",
+        "plant oil",
+        "brominated vegetable oil",
+        "bvo",
+        "vanaspati",
+        "vanaspati ghee",
+        "vegetable ghee",
+        "veg oil",
+        "veg fat"
+      ],
       "alwaysContains": ["plant"]
     },
     {
@@ -2861,7 +3333,15 @@
         "graham",
         "freekeh",
         "ultragrain",
-        "maida"
+        "maida",
+        "atta",
+        "chakki atta",
+        "sooji",
+        "suji",
+        "rava",
+        "rawa",
+        "dalia",
+        "daliya"
       ],
       "alwaysContains": ["plant"]
     },
@@ -2876,7 +3356,7 @@
       "id": "rice",
       "name": "Rice",
       "group": "grains",
-      "aliases": ["rice", "wild rice"],
+      "aliases": ["rice", "wild rice", "ricebran", "poha", "pohe", "murmura", "kurmura"],
       "alwaysContains": ["plant"]
     },
     {
@@ -2894,7 +3374,10 @@
         "masa harina",
         "polenta",
         "grits",
-        "corn gluten"
+        "corn gluten",
+        "cornflour",
+        "cornflakes",
+        "makki"
       ],
       "alwaysContains": ["plant"]
     },
@@ -2909,7 +3392,41 @@
       "id": "other_grains",
       "name": "Other grains (barley, rye, quinoa, millet)",
       "group": "grains",
-      "aliases": ["barley", "rye", "sorghum", "millet", "quinoa", "amaranth", "buckwheat", "teff"],
+      "aliases": [
+        "barley",
+        "rye",
+        "sorghum",
+        "millet",
+        "quinoa",
+        "amaranth",
+        "buckwheat",
+        "teff",
+        "jowar",
+        "jwari",
+        "bajra",
+        "bajri",
+        "ragi",
+        "nachni",
+        "nachani",
+        "finger millet",
+        "pearl millet",
+        "foxtail millet",
+        "kodo",
+        "kodo millet",
+        "little millet",
+        "barnyard millet",
+        "proso millet",
+        "browntop millet",
+        "kangni",
+        "samak",
+        "varagu",
+        "kuttu",
+        "rajgira",
+        "ramdana",
+        "cereal",
+        "cereal extract",
+        "multigrain"
+      ],
       "alwaysContains": ["plant"]
     },
     {
@@ -2965,7 +3482,22 @@
         "hops",
         "milk thistle",
         "holy basil",
-        "tulsi"
+        "tulsi",
+        "curry leaves",
+        "kadi patta",
+        "kadipatta",
+        "curry patta",
+        "methi",
+        "kasuri methi",
+        "kasoori methi",
+        "dhania",
+        "dhaniya",
+        "pudina",
+        "tej patta",
+        "tejpatta",
+        "indian bay leaf",
+        "rose",
+        "rose petal"
       ],
       "alwaysContains": ["plant"]
     },
@@ -3002,7 +3534,39 @@
         "hing",
         "all spice",
         "comino",
-        "bourbon vanilla"
+        "bourbon vanilla",
+        "jeera",
+        "jira",
+        "shahi jeera",
+        "kala jeera",
+        "cummin",
+        "saunf",
+        "sounf",
+        "elaichi",
+        "ilaichi",
+        "badi elaichi",
+        "laung",
+        "lavang",
+        "dalchini",
+        "dalcheeni",
+        "taj",
+        "jaiphal",
+        "javitri",
+        "javantri",
+        "kesar",
+        "rai",
+        "sarson",
+        "carom",
+        "bishops weed",
+        "bishops seed",
+        "ajowan",
+        "omum",
+        "badiyan",
+        "badian",
+        "compounded asafoetida",
+        "compound asafoetida",
+        "elettaria cardamomum",
+        "asafetida"
       ],
       "alwaysContains": ["plant"]
     },
@@ -3113,6 +3677,42 @@
       "typicalSourceUs": "A blend that almost always includes turmeric, and often ginger"
     },
     {
+      "id": "spice_blends_india",
+      "name": "Spices & condiments, masala (blend)",
+      "group": "herbs_spices",
+      "mixture": true,
+      "composite": true,
+      "aliases": [
+        "spices and condiments",
+        "condiments",
+        "masala",
+        "garam masala",
+        "chaat masala",
+        "chat masala",
+        "sambar masala",
+        "sambhar masala",
+        "pav bhaji masala",
+        "chana masala",
+        "chole masala",
+        "chhole masala",
+        "kitchen king masala",
+        "tikka masala",
+        "tandoori masala",
+        "biryani masala",
+        "chai masala",
+        "masala powder",
+        "sambar powder",
+        "sambhar powder",
+        "rasam powder"
+      ],
+      "mayComeFrom": ["plant", "anantkay", "anantkay_dried"],
+      "typicalSourceUs": "An Indian spice blend. India's food rules count dried onion and garlic as spices and condiments, and many blends have dried ginger or turmeric",
+      "concern": "High (Jain)",
+      "howToResolve": "The label lists what's in the blend; manufacturer statement",
+      "commonIn": "Indian snacks (namkeen), instant noodles, ready meals, pickles",
+      "notes": "Unlike US \"spices\", which can't include onion or garlic, these may (decided 2026-11-22)."
+    },
+    {
       "id": "milk_chocolate",
       "name": "Milk & white chocolate",
       "group": "cocoa_coffee_tea",
@@ -3141,7 +3741,9 @@
         "imitation flavor",
         "nature identical flavor",
         "nature identical flavoring",
-        "nature identical flavoring substance"
+        "nature identical flavoring substance",
+        "nature identical",
+        "natural identical"
       ],
       "mayComeFrom": ["synthetic", "alcohol_trace"],
       "typicalSourceUs": "Synthetic flavor compounds, often carried in propylene glycol or alcohol",
@@ -3199,7 +3801,12 @@
         "tocopheryl succinate",
         "E306",
         "E307",
-        "alpha tocopheryl acetate"
+        "alpha tocopheryl acetate",
+        "E307a",
+        "E307b",
+        "E307c",
+        "E308",
+        "E309"
       ],
       "mayComeFrom": ["plant", "synthetic"],
       "typicalSourceUs": "Soybean or other vegetable oils, or synthetic",
@@ -3225,6 +3832,27 @@
       "typicalSourceUs": "Made by exposing yeast or mushrooms to UV light",
       "concern": "Low",
       "howToResolve": "Manufacturer statement on whether it comes from yeast or mushrooms"
+    },
+    {
+      "id": "vitamins_unspecified",
+      "name": "Vitamins (not named)",
+      "group": "vitamins",
+      "mixture": true,
+      "composite": true,
+      "aliases": ["vitamins", "vitamin premix", "multivitamin"],
+      "mayComeFrom": [
+        "synthetic",
+        "fermentation_additive",
+        "plant",
+        "wool",
+        "slaughter",
+        "yeast",
+        "fungi"
+      ],
+      "typicalSourceUs": "Mostly synthetic or made by fermentation, but vitamin D3 often comes from lanolin or fish oil, and vitamin A can be coated in gelatin",
+      "concern": "Medium",
+      "howToResolve": "The label lists which vitamins; manufacturer statement",
+      "commonIn": "Biscuits, breakfast cereals, health drinks, flour"
     },
     {
       "id": "pasta",
@@ -3365,7 +3993,8 @@
         "serine",
         "tyrosine",
         "citrulline",
-        "ornithine"
+        "ornithine",
+        "E640"
       ],
       "mayComeFrom": ["fermentation_additive", "synthetic", "slaughter"],
       "typicalSourceUs": "Usually made by fermentation; some, like leucine, can be made from feathers or hair",

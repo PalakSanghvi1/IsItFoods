@@ -21,13 +21,13 @@ describe('bundled knowledge base', () => {
   it('has the starter contents', () => {
     expect(knowledgeBase.categories).toHaveLength(23);
     expect(knowledgeBase.diets.map((d) => d.id)).toEqual(['vegetarian', 'vegan', 'jain']);
-    expect(knowledgeBase.ingredients).toHaveLength(186);
+    expect(knowledgeBase.ingredients).toHaveLength(192);
     const aliases = new Set(
       knowledgeBase.ingredients.flatMap((i) => i.aliases.map((a) => a.toLowerCase())),
     );
-    expect(aliases.size).toBe(1888);
+    expect(aliases.size).toBe(2343);
     expect(knowledgeBase.qualifiers).toHaveLength(12);
-    expect(knowledgeBase.ingredients.filter((i) => i.composite)).toHaveLength(31);
+    expect(knowledgeBase.ingredients.filter((i) => i.composite)).toHaveLength(34);
     expect(knowledgeBase.ingredients.filter((i) => i.mixture).map((i) => i.id)).toEqual([
       'natural_flavors',
       'spices',
@@ -36,10 +36,13 @@ describe('bundled knowledge base', () => {
       'natural_color',
       'dough_conditioner',
       'gum_base',
+      'class_ii_preservatives',
       'curry_powder',
+      'spice_blends_india',
       'milk_chocolate',
       'artificial_flavors',
       'caramel',
+      'vitamins_unspecified',
       'pasta',
       'chili_powder',
       'prepared_mustard',
@@ -167,6 +170,22 @@ describe('decided ingredient facts', () => {
     expect(ingredient('wheatgrass').alwaysContains).toEqual(['plant']);
     expect(ingredient('barley_oat_grass').alwaysContains).toEqual(['cereal_grass']);
     expect(ingredient('sprouts').aliases).not.toContain('wheatgrass');
+  });
+
+  // Decided 2026-11-22, adding the words on Indian labels (build plan step 4.8e).
+  it('Indian spice blends may contain onion and garlic, unlike US "spices"', () => {
+    const blends = ingredient('spice_blends_india');
+    expect(blends.mayComeFrom).toEqual(['plant', 'anantkay', 'anantkay_dried']);
+    expect(blends.aliases).toEqual(
+      expect.arrayContaining(['spices and condiments', 'garam masala', 'chaat masala']),
+    );
+    expect(ingredient('spices').mayComeFrom).toEqual(['plant', 'anantkay_dried']);
+  });
+
+  it('"chilli powder" is plain ground chilli, while US "chili powder" stays a blend', () => {
+    expect(ingredient('peppers').aliases).toContain('chilli powder');
+    expect(ingredient('chili_powder').aliases).toContain('chili powder');
+    expect(ingredient('chili_powder').mayComeFrom).toContain('anantkay');
   });
 });
 
