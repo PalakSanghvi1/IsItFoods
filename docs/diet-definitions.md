@@ -258,13 +258,14 @@ The tests in `knowledge-base.test.ts` pin the first and third. The reviewed labe
 From adding the words common on Indian labels (build plan step 4.8e):
 
 1. **Indian spice blends may contain onion and garlic.** India's food rules count dried onion and garlic as spices and condiments, so "spices & condiments", "condiments" and masala blends (garam, chaat, sambar and others) may come from plants, onion and garlic, or dried roots. They're Yes for vegetarian and vegan, and Can't confirm for Jain unless the label lists what's in them. Under the default settings that's the same as US "spices"; it's stricter only for a shopper who allows dried roots.
-2. **"Chilli powder" is plain ground chilli.** With a double l, as Indian labels spell it ("chilli powder", "red chilli powder", "chilly powder"), it's read as ground chilli, which fits every diet. US "chili powder" and "chile powder" stay a blend that may contain garlic and onion, so they're still Can't confirm for Jain.
+2. **"Chilli powder" is plain ground chilli.** With a double l, as Indian labels spell it ("chilli powder", "red chilli powder", "chilly powder"), it's read as ground chilli, which fits every diet. US "chili powder" and "chile powder" stay a blend that may contain garlic and onion, so they're still Can't confirm for Jain. A label that calls it a blend ("chilli powder blend") is read as one.
+3. **Compounded asafoetida may hold tapioca starch.** Hing powder is asafoetida resin with gum arabic and flour or starch. Most use wheat or rice flour, but India's standard allows any edible starch, so "compounded asafoetida" may come from plants or roots: Can't confirm for Jain unless the label lists the flour. Plain "asafoetida" stays a plant.
 
-The tests in `knowledge-base.test.ts` ("decided ingredient facts") pin both.
+The tests in `knowledge-base.test.ts` ("decided ingredient facts") pin all three.
 
 ## Starter ingredient list
 
-[ingredients-starter.csv](../data/ingredients-starter.csv) has 192 entries covering 2,343 label spellings. 72 are ambiguous. The rest are definite: the everyday ingredients most US labels use (water, salt, flours, oils, vitamins, meat and fish), hidden animal ingredients, Jain roots, and a few "sounds animal, isn't" entries that prevent false alarms.
+[ingredients-starter.csv](../data/ingredients-starter.csv) has 193 entries covering 2,336 label spellings. 73 are ambiguous. The rest are definite: the everyday ingredients most US labels use (water, salt, flours, oils, vitamins, meat and fish), hidden animal ingredients, Jain roots, and a few "sounds animal, isn't" entries that prevent false alarms.
 
 The everyday entries were picked from real labels:
 
@@ -273,7 +274,7 @@ The everyday entries were picked from real labels:
 
 On the 4,837-product sample from 2026-10-29, 67.8% of products have every ingredient recognized (2.2% before step 1.3b, and 64.7% after it), and so are 95.6% of all ingredient mentions. The rest is a long tail. A sauce, base, bread, coating or filled pasta whose label doesn't list its sub-ingredients is Can't confirm, not Incomplete.
 
-The words common on Indian packs (build plan step 4.8e) were picked the same way, from the 7,257 distinct English ingredient lists of products sold in India in Open Food Facts' export of 2026-11-17: oils (palmolein, vanaspati), pulses and flours (besan, gram, dal, atta, jowar, ragi), spices and roots by their Hindi names (jeera, haldi, kalonji, lahsun), label terms ("edible", "toned milk", "class II preservatives", "spices & condiments") and the INS numbers missing from the database. Every ingredient is now recognized in 46.6% of those lists (17.7% before), and so are 83.2% of all mentions (69.3% before). The rest is mostly cosmetics, nutrition panels and footnotes that Open Food Facts stored as ingredients.
+The words common on Indian packs (build plan step 4.8e) were picked the same way, from the 7,257 distinct English ingredient lists of products sold in India in Open Food Facts' export of 2026-11-17: oils (palmolein, vanaspati), pulses and flours (besan, gram, dal, atta, jowar, ragi), spices and roots by their Hindi names (jeera, haldi, kalonji, lahsun), label terms ("edible", "toned milk", "class II preservatives", "spices & condiments") and the INS numbers missing from the database. Every ingredient is now recognized in 45.5% of those lists (17.7% before), and so are 83.0% of all mentions (69.3% before). The rest is mostly cosmetics, nutrition panels and footnotes that Open Food Facts stored as ingredients.
 
 The source of truth is the ingredient database in [packages/engine/data](../packages/engine/data): `categories.json`, `diets.json`, `ingredients.json`, and `qualifiers.json` (qualifier and descriptor words). The CSV is generated from the ingredients so they're easy to review in Excel.
 
@@ -293,14 +294,14 @@ To change something:
 | `vegetarian`, `vegan`, `jain_standard`, `jain_strict` | Results under the default settings. These are computed from the categories, not entered by hand. |
 | `changes_with_settings` | Which settings would change the result |
 
-Results under the default settings across all 192 entries:
+Results under the default settings across all 193 entries:
 
 | | OK | Can't confirm | No |
 |---|---|---|---|
-| Vegetarian | 134 | 45 | 13 |
-| Vegan | 122 | 44 | 26 |
-| Jain (Standard) | 95 | 63 | 34 |
-| Jain (Strict) | 76 | 65 | 51 |
+| Vegetarian | 135 | 45 | 13 |
+| Vegan | 122 | 45 | 26 |
+| Jain (Standard) | 95 | 64 | 34 |
+| Jain (Strict) | 76 | 66 | 51 |
 
 ## Sources
 
