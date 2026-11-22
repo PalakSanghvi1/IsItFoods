@@ -285,7 +285,7 @@ Imports write straight into `products` and `ingredient_snapshots`, rather than i
 **Package text in lists.** Some lists carry text that was photographed with them: the Nutrition Facts panel, the maker's address, a website. Testing name search, the owner opened a cookie whose Open Food Facts list was the whole back of the package. Both imports run each list through the engine's `cleanLabelText()`:
 
 - Package text before an "Ingredients:" heading is dropped, and the list ends where company text (an address, a website, "Distributed by") starts. A "Contains:" statement after it is kept.
-- A nutrition panel can be read in columns and mixed into the list. After one, the list is kept only if it ended before the panel, with a period or a closing bracket, and no recognized ingredients follow the panel. A list cut short could hide an ingredient and give a wrong Yes, so anything less is unusable.
+- A nutrition panel can be read in columns and mixed into the list. After one, the list is kept only if it ended before the panel, with a period or a closing bracket, and no ingredients the database recognizes, even in part, follow the panel. A list cut short could hide an ingredient and give a wrong Yes, so anything less is unusable.
 - A supplement's "Other ingredients:" is unusable too, since its facts panel holds the main ingredients.
 
 An unusable Open Food Facts list leaves its product out, and an unusable USDA list is removed from its product, which then shows as having no list. Footnotes such as "*Adds a trivial amount of total fat" and "limit to 1-2 servings per day" aren't mistaken for a panel.

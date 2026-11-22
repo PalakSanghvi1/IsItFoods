@@ -8,11 +8,12 @@
  * - The list ends where package text starts: company text (an address, a website, "Distributed
  *   by") or a nutrition panel. A "Contains:" allergen statement after it is kept.
  * - A list cut short could hide an ingredient and give a wrong Yes, so a cut list is unusable when
- *   ingredients the database recognizes carry on after the package text. A nutrition panel can be
- *   read in columns and mixed into the list, so after one the list must also have ended before
- *   it, with a period or a closing bracket.
- * - A cut list with no ingredient the database recognizes is unusable: what's left is package
- *   text too.
+ *   even one ingredient the database recognizes, even in part, comes after the package text: the
+ *   list may carry on there, and one ingredient ("gelatin", "gelatin mystery") can decide a
+ *   verdict. A nutrition panel can be read in columns and mixed into the list, so after one the
+ *   list must also have ended before it, with a period or a closing bracket.
+ * - A cut list with no ingredient the database recognizes, even in part, is unusable: what's left
+ *   is package text too.
  * - A supplement's "Other ingredients:" after its facts panel is unusable, since the panel holds
  *   the main ingredients.
  */
@@ -67,7 +68,7 @@ export function cleanLabelText(raw: string): CleanedLabel {
     const list = text.slice(0, end).trim();
     const rest = text.slice(end);
     const afterCut = rest.replace(PANEL_WORDS, ' ').replace(COMPANY, ' ');
-    if (recognizedIngredients(afterCut) >= 2) usable = false;
+    if (recognizedIngredients(afterCut) >= 1) usable = false;
     if (end === nutrition && !/[.)\]]$/.test(list)) usable = false;
     text = list.replace(DANGLING_POINTER, '').replace(/[\s,;:\-–—]+$/, '');
     if (recognizedIngredients(text) === 0) usable = false;
@@ -92,13 +93,16 @@ function firstMarker(pattern: RegExp, text: string): number {
   return -1;
 }
 
-/** How many ingredients in the text the database recognizes. */
+/**
+ * How many ingredients in the text the database recognizes, at least in part: "gelatin mystery"
+ * and "gelatin (mystery)" each count, since the gelatin can decide a verdict.
+ */
 function recognizedIngredients(text: string): number {
   let count = 0;
   const walk = (items: MatchedIngredient[]) => {
     for (const item of items) {
-      if (item.children.length > 0) walk(item.children);
-      else if (item.status === 'matched') count++;
+      if (item.matches.length > 0) count++;
+      walk(item.children);
     }
   };
   walk(matchLabel(parseLabel(text)).ingredients);

@@ -38,7 +38,7 @@ export function Verdicts({
 
   const items = whyItems(judgement.verdict);
   const verdict = judgement.verdict.verdict;
-  const head = headline(verdict, items, judgement.diet);
+  const head = headline(verdict, items, judgement.diet, judgement.verdict.reasons);
   const draft = emailDraft(productName, judgement.diet, items);
 
   return (
