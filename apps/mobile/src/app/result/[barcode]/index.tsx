@@ -117,7 +117,7 @@ function Verdicts({ lookup, text }: { lookup: ProductLookup; text: string }) {
 
   const items = whyItems(judgement.verdict);
   const verdict = judgement.verdict.verdict;
-  const head = headline(verdict, items, judgement.diet);
+  const head = headline(verdict, items, judgement.diet, judgement.verdict.reasons);
   const product = lookup.product!;
   const brand = product.brand ? displayName(product.brand) : 'the maker';
   const draft = emailDraft(productName(product.name, product.brand), judgement.diet, items);

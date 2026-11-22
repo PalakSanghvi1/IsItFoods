@@ -132,7 +132,13 @@ export interface Headline {
 }
 
 /** The verdict card's title and summary for one diet. */
-export function headline(verdict: Verdict, items: WhyItem[], diet: Diet): Headline {
+export function headline(
+  verdict: Verdict,
+  items: WhyItem[],
+  diet: Diet,
+  /** The diet verdict's own reasons, for what isn't about one ingredient. */
+  reasons: readonly Reason[] = [],
+): Headline {
   const adjective = dietAdjective(diet);
   const at = (v: Verdict) => items.filter((i) => i.verdict === v);
   switch (verdict) {
@@ -155,9 +161,21 @@ export function headline(verdict: Verdict, items: WhyItem[], diet: Diet): Headli
     }
     case 'incomplete': {
       const n = at('incomplete').length;
+      // The list's brackets don't balance: it may be cut short or misread, so it can't be Yes.
+      const unclear = reasons.some((r) => r.kind === 'unclear_structure');
+      const misread =
+        'The list’s brackets don’t match up, so part of it may be missing or misread.';
+      if (unclear && n === 0) {
+        return {
+          title: 'Can’t check every ingredient',
+          summary: `${misread} Check it against the package.`,
+        };
+      }
       return {
         title: 'Can’t check every ingredient',
-        summary: `${count(n, 'ingredient')} ${n === 1 ? 'isn’t' : 'aren’t'} in our ingredient database yet, so we can’t say.`,
+        summary:
+          `${count(n, 'ingredient')} ${n === 1 ? 'isn’t' : 'aren’t'} in our ingredient database yet, so we can’t say.` +
+          (unclear ? ` ${misread}` : ''),
       };
     }
     case 'no': {

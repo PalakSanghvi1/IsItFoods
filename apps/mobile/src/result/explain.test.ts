@@ -119,6 +119,29 @@ describe('the headline', () => {
     ).toBe('Every ingredient fits your settings. Your override allowed whey.');
   });
 
+  it('says when the list’s brackets don’t match up, which keeps it from Yes', () => {
+    const { vegetarian } = judge('Water, salt (');
+    expect(vegetarian.verdict.verdict).toBe('incomplete');
+    expect(
+      headline(
+        'incomplete',
+        whyItems(vegetarian.verdict),
+        vegetarian.diet,
+        vegetarian.verdict.reasons,
+      ),
+    ).toEqual({
+      title: 'Can’t check every ingredient',
+      summary:
+        'The list’s brackets don’t match up, so part of it may be missing or misread. Check it against the package.',
+    });
+    const both = judge('Water, zorbleberry paste (').vegetarian;
+    expect(
+      headline('incomplete', whyItems(both.verdict), both.diet, both.verdict.reasons).summary,
+    ).toBe(
+      '1 ingredient isn’t in our ingredient database yet, so we can’t say. The list’s brackets don’t match up, so part of it may be missing or misread.',
+    );
+  });
+
   it('says how many ingredients it doesn’t know', () => {
     const { vegetarian } = judge('Water, zorbleberry paste.');
     expect(headline('incomplete', whyItems(vegetarian.verdict), vegetarian.diet)).toEqual({
