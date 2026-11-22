@@ -497,6 +497,36 @@ describe('judgeLabel: section headers', () => {
     // What the named food always contains still counts.
     expect(verdict('Tuna Ingredients: Water, Salt', VEGETARIAN)).toBe('no');
   });
+
+  it("doesn't let a header's unrecognized words disappear", () => {
+    // Nothing says "salt mystery" is a part of the product, and its list doesn't have the salt.
+    const header = first('Salt Mystery: Water', VEGETARIAN);
+    expect(header).toMatchObject({ verdict: 'incomplete', basis: 'unrecognized' });
+    expect(header.reasons).toEqual([
+      { kind: 'unrecognized', verdict: 'incomplete', words: ['Mystery'] },
+    ]);
+    expect(verdict('Water, Salt Mystery: Water, Sugar', VEGAN)).toBe('incomplete');
+  });
+
+  it('lets a header that names a part of the product, or lists its recognized words, hold its recipe', () => {
+    // "Cookie" names a part of the product, so the list is the cookie's recipe. The vanilla is
+    // still judged on its own.
+    const cookie = first('Vanilla Sandwich Cookie: Wheat Flour, Sugar, Salt', VEGETARIAN);
+    expect(cookie).toMatchObject({ verdict: 'yes', basis: 'sub_ingredients' });
+    expect(verdict('Vanilla Sandwich Cookie: Wheat Flour, Sugar, Salt', VEGAN)).toBe(
+      'cant_confirm',
+    );
+    expect(verdict('Salt Mystery Filling: Water', VEGETARIAN)).toBe('yes');
+    expect(verdict('Honey Zorble Cookies: Wheat Flour', VEGETARIAN)).toBe('yes');
+    expect(verdict('Honey Zorble Cookies: Wheat Flour', VEGAN)).toBe('no');
+    // Only the last word counts: "Filling Mystery" is a kind of mystery, not a filling.
+    expect(verdict('Salt Filling Mystery: Water', VEGETARIAN)).toBe('incomplete');
+    // Everything recognized in the header is in its list.
+    expect(verdict('Salt Mystery: Salt, Water', VEGETARIAN)).toBe('yes');
+    expect(verdict('Salt Mystery: Salt or Water', VEGETARIAN)).toBe('incomplete');
+    // A header with nothing recognized is settled by its list, like "leavening (baking soda)".
+    expect(verdict('Mystery: Water, Salt', VEGETARIAN)).toBe('yes');
+  });
 });
 
 describe('judgeLabel: label test set findings', () => {

@@ -2,6 +2,7 @@ import { knowledgeBase as bundledKnowledgeBase } from '../knowledge-base';
 import type { Diet, Ingredient, KnowledgeBase } from '../knowledge-base/types';
 import {
   matchLabel,
+  namesProductPart,
   type IngredientMatch,
   type MatchedIngredient,
   type MatchedLabel,
@@ -442,17 +443,18 @@ const ALLERGENS = new Set(
 
 /**
  * Whether a partly recognized name's sub-ingredients are plainly the recipe of the food it names,
- * so they settle the words the database doesn't know. A section header's items are its contents
- * ("Sandwich Cookie: ..."). A name whose recognized entries are all in the list names what the
- * food is made of, and the other words name its form: "rice crisp (rice flour, sugar, salt)". A
- * name with a composite food in it is settled by that food's list (see `judgeIngredient`). In
- * "whey mystery (salt)", nothing ties the list to "mystery", so it stays unrecognized.
+ * so they settle the words the database doesn't know. A section header that names a part of the
+ * product holds its recipe ("Vanilla Sandwich Cookie: ..."). A name whose recognized entries are
+ * all in the list names what the food is made of, and the other words name its form: "rice crisp
+ * (rice flour, sugar, salt)". A name with a composite food in it is settled by that food's list
+ * (see `judgeIngredient`). In "whey mystery (salt)", nothing ties the list to "mystery", so it
+ * stays unrecognized, and the same goes for a header: "salt mystery: water".
  *
  * Only what the list definitely contains counts. In "salt mystery (salt or water)" the salt is
  * just one of the options, so it doesn't tie the list to the name.
  */
 function isRecipeOfName(node: MatchedIngredient, matches: MatchVerdict[]): boolean {
-  if (node.section) return true;
+  if (node.section && namesProductPart(node.text)) return true;
   if (node.childrenAreAlternatives) return false;
   const listed = new Set<string>();
   const walk = (items: MatchedIngredient[]) => {

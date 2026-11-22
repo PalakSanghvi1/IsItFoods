@@ -234,6 +234,16 @@ const HEADER_WORDS = new Set(
   ].flatMap(norms),
 );
 
+/**
+ * Whether a section header names a part of the product, by its last word: "Vanilla Sandwich
+ * Cookie:", "Filling:" and "Vitamins and Minerals:" do. "Salt Mystery:" doesn't, and nor does
+ * "Filling Mystery:", which names a kind of mystery.
+ */
+export function namesProductPart(header: string): boolean {
+  const last = tokenize(header).at(-1);
+  return last !== undefined && HEADER_WORDS.has(last.norm);
+}
+
 // --- One ingredient ---
 
 function matchNode(node: ParsedIngredient, index: MatchIndex): MatchedIngredient {
