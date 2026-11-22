@@ -38,7 +38,7 @@ Each diet lists the categories it excludes. Some exclusions are fixed and some a
 
 **Section headers** like "Filling:" hold the items after them, up to the next header, and are judged like a parenthetical. "Noodles: wheat flour, palm oil, salt" settles the noodles, and "Filling:" is judged by what's under it. A header can still carry an ingredient that a missing comma put there ("salt, kosher rennet crust: water"). A header that names a purpose ("Emulsifier: soy lecithin") is read as what the next ingredient is for.
 
-**Brand and product rules** (the admin-verified database) replace an ingredient's "may come from" list with the confirmed source for that product. That is how a Can't confirm becomes Yes or No. The most specific rule wins, and a rule stops applying when the label it was checked against changes. [architecture.md](architecture.md) has the details.
+**Brand and product rules** (the admin-verified database) replace an ingredient's "may come from" list with the confirmed source for that product. That is how a Can't confirm becomes Yes or No. A rule about a composite food counts alongside its sub-ingredients: if the rule says this product's seasoning has meat in it, "seasoning (salt, paprika)" is No. The most specific rule wins, and a rule stops applying when the label it was checked against changes. [architecture.md](architecture.md) has the details.
 
 ## Source categories
 

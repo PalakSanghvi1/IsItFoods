@@ -174,6 +174,47 @@ describe('judgeLabel with rules', () => {
     expect(result.staleRules).toEqual(['enzymes in cheese']);
   });
 
+  it("doesn't let a composite food's list overrule a rule about the food", () => {
+    const text = 'Seasoning (Salt, Paprika)';
+    const labels = [{ product: crackers.barcode, fingerprint: labelFingerprint(text) }];
+    const seasoning = (id: string, comesFrom: string[]) =>
+      rule({
+        id,
+        scope: 'product',
+        scopeId: crackers.barcode,
+        ingredient: 'seasoning',
+        comesFrom,
+        verifiedLabels: labels,
+      });
+    expect(judge(text, VEGETARIAN, []).verdict).toBe('yes');
+
+    // The maker says this product's seasoning has meat in it, whatever its list says.
+    const meat = judge(text, VEGETARIAN, [seasoning('meat', ['slaughter'])]);
+    expect(meat.verdict).toBe('no');
+    expect(meat.ingredients[0]).toMatchObject({ verdict: 'no', basis: 'sub_ingredients' });
+    expect(meat.ingredients[0]!.reasons).toMatchObject([
+      {
+        kind: 'may_come_from',
+        verdict: 'no',
+        ingredient: { id: 'seasoning' },
+        rules: [{ id: 'meat' }],
+      },
+    ]);
+    const unsure = judge(text, VEGETARIAN, [seasoning('unsure', ['plant', 'slaughter'])]);
+    expect(unsure.verdict).toBe('cant_confirm');
+
+    // A rule that fits still leaves the list to judge.
+    expect(judge(text, VEGETARIAN, [seasoning('plant', ['plant'])]).verdict).toBe('yes');
+    const gelatin = 'Seasoning (Salt, Gelatin)';
+    const gelatinRule = rule({
+      id: 'plant',
+      ingredient: 'seasoning',
+      comesFrom: ['plant'],
+      verifiedLabels: [{ product: crackers.barcode, fingerprint: labelFingerprint(gelatin) }],
+    });
+    expect(judge(gelatin, VEGETARIAN, [gelatinRule]).verdict).toBe('no');
+  });
+
   it("lets the shopper's own override win over a rule", () => {
     const flavors = rule({
       id: 'r1',

@@ -59,8 +59,9 @@ export interface MatchVerdict {
 /**
  * How an ingredient's verdict was reached:
  * - `ingredient`: from its database entries.
- * - `sub_ingredients`: its listed sub-ingredients, plus whatever its entries always contain, and
- *   any entry in its name that the sub-ingredients don't settle (the peppers in "pepper sauce").
+ * - `sub_ingredients`: its listed sub-ingredients, plus whatever its entries always contain or a
+ *   verified rule says, and any entry in its name that the sub-ingredients don't settle (the
+ *   peppers in "pepper sauce").
  * - `both`: the worst of its entries and its sub-ingredients.
  * - `options`: one of the options in "lard and/or soybean oil".
  * - `unrecognized`: something in it isn't in the database.
@@ -106,7 +107,7 @@ export interface DietVerdict {
  * with allergies, not what's in the recipe.
  *
  * Verified rules for the product (from `rulesForProduct`) replace an ingredient's "may come from"
- * list with its confirmed source.
+ * list with its confirmed source. A composite food's list doesn't overrule them.
  */
 export function judgeLabel(
   label: MatchedLabel,
@@ -234,13 +235,16 @@ function judgeIngredient(
   // salt, microbial enzymes)"). Every other entry in the name is judged as usual: in "cayenne
   // pepper sauce (...)" they settle the sauce, but the peppers count as peppers.
   const settledBy = (m: MatchVerdict) => context.entries.get(m.ingredientId)?.composite === true;
+  // A verified rule for the product says where the food itself comes from, so its verdict still
+  // counts alongside the list's: a rule that says this seasoning has meat in it wins.
+  const listDecides = (m: MatchVerdict) => settledBy(m) && m.rules === undefined;
 
   const result = (verdict: Verdict, basis: VerdictBasis): IngredientVerdict => {
     // Every reason that could explain it, then the ones at its verdict.
     const candidates: Reason[] = [];
     if (basis !== 'options') {
       for (const m of matches) {
-        const reason = entryReason(m, context, basis === 'sub_ingredients' && settledBy(m));
+        const reason = entryReason(m, context, basis === 'sub_ingredients' && listDecides(m));
         if (reason) candidates.push(reason);
       }
     }
@@ -282,7 +286,8 @@ function judgeIngredient(
   // A full list settles a name with nothing recognized ("leavening (baking soda)"), a name with a
   // composite food in it, along with the words in it the database doesn't know ("ancho kimchi
   // seasoning (...)"), and a partly recognized name it's plainly the recipe of. The other entries
-  // in the name keep their own verdicts, and what a settled entry always contains still counts.
+  // in the name keep their own verdicts, and what a settled entry always contains still counts, as
+  // does a verified rule about it.
   const settles =
     fromChildren !== 'incomplete' &&
     listsEverything(node) &&
@@ -290,7 +295,7 @@ function judgeIngredient(
       matches.some(settledBy) ||
       (unrecognized && isRecipeOfName(node, matches)));
   if (settles) {
-    const fromEntries = matches.map((m) => (settledBy(m) ? alwaysVerdict(m) : m.verdict));
+    const fromEntries = matches.map((m) => (listDecides(m) ? alwaysVerdict(m) : m.verdict));
     return result(worstVerdict([...fromEntries, fromChildren]), 'sub_ingredients');
   }
   return unrecognized
