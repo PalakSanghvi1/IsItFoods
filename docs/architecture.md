@@ -99,6 +99,27 @@ Tapping a result runs the same barcode lookup as a scan. Typing only the numbers
 - **A shopper's own photo always wins** for their own verdict.
 - *Decided against:* a setting to trust only recent label photos.
 
+### When something fails, and the note (step 4.8)
+
+The app tells three failures apart, in `src/api/supabase.ts`, because only one of them is "no connection":
+
+- **No connection** (`offline`): Expo SDK 58's fetch reports the native request's own failure as a `FetchError` ("fetch failed: …"), and a connection lost partway through an answer also counts.
+- **No answer in time** (`timeout`): the whole answer, body included, has to arrive within 15 seconds (90 for a label read).
+- **The app couldn't send it** (`request`): an error thrown before anything left the phone, such as fetch refusing a form part. It's a bug, so the shopper hears "Something went wrong", and the dev server's log has the details.
+
+No connection and no answer in time both lead to the no-signal states, which point to what still works on the phone:
+
+- **Scan screen.** A product the phone already has (a recent scan, or a lookup since the app started) opens from that copy. Otherwise the camera box says so and offers "Scan again" and "Type the list", since the engine checks a typed list on the phone.
+- **Result.** A saved copy that couldn't be looked up again says "No connection", with Try again; the list's own source and date stay on the product card. With nothing saved, a card says so, with Try again and "Type the list".
+- **Search.** A failed search, or a failed open, has Try again.
+- **Label photo.** No connection and a read that took too long are worded apart, and Try again sends the same photo once more (not over the hourly limit, nor once the shopper has checked a list of their own). Confirming a read twice is safe: the function answers a repeat with the first answer.
+
+**Unknown product.** A barcode we don't have, or a product without a list, offers photographing the ingredients and typing the list; a name search that finds nothing offers both too.
+
+**Camera permission.** Before asking, the camera box says what the camera is for. Once the shopper has said no, it points to Settings and to typing instead, and reads the permission again when the app comes back to the front. A camera that doesn't start says so, with Try again. The shutter is off whenever the camera isn't ready.
+
+**The note.** "Verdicts come from the ingredient list and our rules. Recipes change and lists can be wrong, so if you're unsure, check the package." It shows on the first-run screen, under the verdicts on the result and label screens, and on the ingredient screen. It doesn't mention allergies (decided 2026-11-22).
+
 ## Reading label photos
 
 | Step | Tool | Job |
@@ -335,7 +356,7 @@ The detailed, step-by-step plan is in [build-plan.md](build-plan.md). In short:
 - The freshness threshold (6 months is a starting point)
 - What the paid tier includes
 - A paid data source, if coverage gaps show up
-- Disclaimer and legal wording
+- Legal wording, such as terms of use (the in-app "check the package" note is decided: see step 4.8)
 
 ## Sources
 
