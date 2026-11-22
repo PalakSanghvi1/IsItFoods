@@ -115,12 +115,12 @@ Tapping a result runs the same barcode lookup as a scan. Typing only the numbers
   - If less than half of the read is in the OCR text, the OCR text can't be compared, and the check rests on Claude's read alone.
   - Run against your checked lists as stand-in OCR text, it caught both of Haiku's silent mistakes from the test ("millet sprout" left out, "soy protein" read twice), and passed every read that matched the label.
   - It can't catch a read that stops early, because the OCR text after it looks like the rest of the package. Claude saying part of the list is unreadable covers that, as with the fold on the crackers.
-  - The tolerances are a starting point. Step 4.6 tunes them against real phone OCR, where a list in columns or printed in two languages may need more care.
+  - The tolerances are a starting point, to tune against real phone OCR once Apple Vision is in (step 4.5), where a list in columns or printed in two languages may need more care.
 
 **In the app (step 4.6), before on-device OCR.** Apple Vision needs a development build (step 4.5), so the first version runs in Expo Go without it:
 
 - The scan screen's Ingredients mode shows the taller frame. The shopper presses the shutter.
-- The photo is shrunk to 1,600 pixels on its longer side, as a JPEG of a few hundred kilobytes. It goes to the label-reading function without OCR text, so the function relies on Claude's read and the Sonnet fallback.
+- The photo is shrunk to 1,600 pixels on its longer side, as a JPEG of a few hundred kilobytes. It goes to the label-reading function as an expo-file-system `File` (Expo SDK 58's fetch can't send React Native's `{ uri }` file parts), without OCR text, so the function relies on Claude's read and the Sonnet fallback.
 - "Check the label" on a product's result, and "Photograph the ingredients" where there's no list yet, open Ingredients mode for that product. A trusted read shows its verdicts, and "This matches the package" saves it for the barcode, as described in "Ingredient data is a dated cache". If it's published, the product's result opens again with the new list. A list the shopper fixed is theirs only.
 - A photo without a barcode, or a read in doubt, shows its list on the label screen. There the shopper can fix the text, and the phone judges it.
 - The shopper can also type or paste a list, or try a made-up sample. Typed lists aren't saved.
