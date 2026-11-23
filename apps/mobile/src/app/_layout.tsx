@@ -88,6 +88,7 @@ function Screens() {
         <Stack.Screen name="label" />
         <Stack.Screen name="ingredient/index" />
         <Stack.Screen name="ingredient/[id]" />
+        <Stack.Screen name="correction/[barcode]" />
       </Stack.Protected>
       <Stack.Protected guard={!prefs.onboarded}>
         <Stack.Screen name="welcome" />

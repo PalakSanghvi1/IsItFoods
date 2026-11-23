@@ -290,6 +290,28 @@ Run it after merging changes to the ingredient data, and after rules change. `--
 4. **On approval,** the rule goes live and every affected product is re-scored.
 5. **"Ask the brand":** the app drafts an email to the manufacturer, and the reply becomes evidence.
 
+### Suggesting a correction (step 5.2)
+
+**In the app.** "Something look wrong? Suggest a correction" at the foot of a result, and "I know the answer" on a result's ingredient that can come from more than one kind of place, open the form from the mockup (`src/app/correction/[barcode].tsx`, with its logic in `src/correction/`):
+
+- **What it's about:** an ingredient on the list that a claim can settle (those with something to check first), or something else about the product. Opened from an ingredient, it's that one.
+- **What the shopper found out:** each place the ingredient can come from, in the ingredient database's own category labels (the owner's choice, 2026-11-22), with a line saying what each of their checked diets would make of the ingredient if it's true ("Whey would be: Vegetarian Yes · Vegan No"), or "Something else", explained in the note.
+- **Which products it covers:** just this product, "[Brand] products like this one" or everything from the brand. We rarely know a product's line, so the reviewer narrows it.
+- **Evidence:** a screenshot or photo (from the library, or a new photo), a link, and a note. The photo is shrunk to a 1,600-pixel JPEG, which also leaves out where it was taken, and goes up as an expo-file-system `File`.
+- **The note under a claim:** "This could make the product OK to eat, so it needs evidence before it changes anything." or "This makes the verdict stricter, so it's reviewed faster." (the owner's wording, 2026-11-22). After sending, "Sent for review" promises no notification, since there are none yet, and offers a personal override.
+
+**Stricter or safer comes from the rules engine,** never AI: `claimDirection` (`packages/engine/src/judge/sources.ts`) compares the ingredient's verdict with its database list, and with every active rule's sources for it, against its verdict if the claim were a rule, for every combination of each diet's settings. A claim is `safer`, `stricter`, `mixed` (safer with some settings, stricter with others) or `no_change`. Only a claim that can only be stricter goes without evidence: "the enzymes are from slaughter" does, while "the whey is from animal-rennet cheese" needs a note, because a Jain who avoids fermentation-made additives but not rennet whey would get a Yes. `sourceVerdict` in the same file is the one copy of how sources become an ingredient's verdict, which `judgeLabel` uses too. The file has no imports, so the Edge Function imports it from Deno.
+
+**The `submit-correction` Edge Function** stores it, acting for the shopper with the service role:
+
+1. It checks the shopper's token with Supabase Auth before reading the body, caps the body's real size (3.75 MB photo), takes each field once, and checks the photo's bytes as well as its type (JPEG, PNG or WebP): it must start and end like a whole file of that type, so a cut-off upload isn't stored. It doesn't decode the image.
+2. A request id from the app makes a repeat answer with the first copy, without using the quota again. This comes first, so a retry gets the first answer even if the rules have changed since.
+3. For a claim about a source, it reads the ingredient, the diets and every active rule from the published tables (a page at a time, since PostgREST answers at most 1,000 rows at once), and the engine says whether it needs evidence (422 without).
+4. It uses one of the shopper's claim checks (`use_ai_quota('check_submission')`, 10 an hour and 30 a day, which reads "suggestions"). Every suggestion gets one AI pre-check in step 5.3, and this is the only moment we have the shopper's session.
+5. The photo goes into the private `evidence-photos` bucket at `<shopper>/<request id>.<type>`, never over a photo already there: one at that path is from an earlier try of the same suggestion, and is used as it is. Then `store_submission` writes the evidence and the suggestion in one transaction. It takes the product and its current list from `lookup_product`, so the list's fingerprint, source and date are the server's. The app sends the fingerprint of the list it showed, and a suggestion is refused if the product's list has changed since (the app keeps recent scans on the phone), so a claim and its evidence are always about the list the shopper saw. It writes the claim in the database's words, and refuses a claim that isn't stricter without evidence too. When the database refuses it, or another try of the same suggestion got there first, the function removes the photo it put there itself.
+
+`scripts/check-corrections.ts` runs the handler against a local Supabase in CI. Deploy with `npx supabase functions deploy submit-correction --use-api`; it needs no secrets beyond Supabase's own.
+
 ## Accounts, security, and abuse
 
 - **The Claude API key lives only on the server.** Every AI call goes through an Edge Function.
@@ -320,8 +342,8 @@ The migrations are in `supabase/migrations`, and `supabase/tests` checks who can
 | `ingredient_snapshots` | Per product: source, the source's own id (like USDA's FDC id), the date the data is from, raw text, parsed list, text fingerprint, photo path. The newest is the product's current list. Imports keep one list per product and source, updated in place; label photos keep their history. Imported lists aren't stored parsed, because the engine parses on demand and the parsed form would take about three times the space. |
 | `rules` | Scope and scope id, market, ingredient and optional parent ingredient (`within`), confirmed categories, evidence kind and date, a link to the evidence, status, verified by and when. Only active rules count. |
 | `rule_labels` | The labels each rule was checked against: barcode and text fingerprint |
-| `evidence` | Kind (set by an admin on review), file, link, note, evidence date, AI summary, submitter |
-| `submissions` | Claim, product, requested scope, evidence, stricter or safer, status, submitter, reviewer, decision notes |
+| `evidence` | Kind (set by an admin on review), file (in the private `evidence-photos` bucket), link, note, evidence date, AI summary, submitter |
+| `submissions` | Claim (in the database's words, or "Something else"), barcode and product, ingredient and the source category it claims, requested scope, evidence, the list the shopper was shown (fingerprint, source, date), direction from the rules engine and the diets it's safer and stricter for, request id, the AI pre-check's result (step 5.3), status, submitter, reviewer, decision notes |
 | `scans` | User (each install, until accounts exist), product, snapshot used, time. Used for history and for "this verdict changed" alerts later. |
 | `ai_limits`, `ai_usage` | Per-shopper limits on the AI features, and each shopper's uses in the last day. Only `use_ai_quota` writes the usage. |
 | `label_reads` | Every label read: shopper, barcode, outcome, the published list, prompt version, for a trusted read with a barcode the private candidate (text, fingerprint, photo, photo SHA-256, when it was confirmed and published), each call to Claude (model, doubts, the comparison with the OCR text, tokens, cost, time), and the total cost |
@@ -358,7 +380,7 @@ The ingredient database tables mirror the JSON in `packages/engine/data`, which 
 - Every install signs in anonymously, and nothing is readable without a session.
 - Signed-in users can read the ingredient database, products, ingredient lists, and active rules with the labels behind them. Only the backend writes these, with the service role, so nobody can rewrite a shared ingredient list directly. New label photos go through the label-reading function (step 3.6).
 - Shoppers can record, read and delete only their own scans.
-- Shoppers can submit claims and evidence and read only their own. They can't change a claim once it's submitted, set how it was decided, or attach someone else's evidence.
+- Shoppers send suggestions and evidence only through the `submit-correction` function (step 5.2), so the evidence rule and the limit can't be skipped, and read only their own. They can't change one once it's sent, or set how it was decided. Evidence photos are in a private bucket that only the service role reads or writes, as is `store_submission`.
 - Shoppers can read the AI limits, but can't see or change the usage records.
 - Label photos are in a private storage bucket. Only the service role can read or write them, the label-read log and `rules_to_recheck`, or call `store_label_snapshot`, `confirm_label_read` and `approve_label_read`.
 - Signed-in users get the ingredient database releases only through `knowledge_base_update`. Only the publish script, connected as the database owner, writes them.

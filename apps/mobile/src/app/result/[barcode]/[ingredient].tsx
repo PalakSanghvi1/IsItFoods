@@ -1,9 +1,9 @@
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '../../../components/AppText';
-import { Card } from '../../../components/controls';
+import { Card, SecondaryButton } from '../../../components/controls';
 import { IngredientDetails } from '../../../components/ingredient/IngredientDetails';
 import { ScreenHeader } from '../../../components/ScreenHeader';
 import { ToneChip } from '../../../components/ToneChip';
@@ -82,6 +82,17 @@ export default function IngredientScreen() {
             )}
           </Card>
         </IngredientDetails>
+        {(entry.mayComeFrom ?? []).length > 0 && (
+          <SecondaryButton
+            label="I know the answer"
+            onPress={() =>
+              router.push({
+                pathname: '/correction/[barcode]',
+                params: { barcode, ingredient: entry.id },
+              })
+            }
+          />
+        )}
       </ScrollView>
     </SafeAreaView>
   );

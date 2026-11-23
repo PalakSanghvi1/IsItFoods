@@ -15,9 +15,17 @@ const QUALITY = 0.8;
 /** Takes a photo of the ingredient list, shrunk and compressed for sending. */
 export async function takeLabelPhoto(camera: CameraView): Promise<LabelPhoto> {
   const shot = await camera.takePictureAsync({ quality: 1 });
-  const context = ImageManipulator.manipulate(shot.uri);
-  if (Math.max(shot.width, shot.height) > LONG_SIDE) {
-    context.resize(shot.width >= shot.height ? { width: LONG_SIDE } : { height: LONG_SIDE });
+  return shrinkPhoto(shot.uri, shot.width, shot.height);
+}
+
+/**
+ * A photo or screenshot shrunk to LONG_SIDE and saved as a JPEG, for sending. Saving it again
+ * also leaves out the original's metadata, such as where it was taken.
+ */
+export async function shrinkPhoto(uri: string, width: number, height: number): Promise<LabelPhoto> {
+  const context = ImageManipulator.manipulate(uri);
+  if (Math.max(width, height) > LONG_SIDE) {
+    context.resize(width >= height ? { width: LONG_SIDE } : { height: LONG_SIDE });
   }
   const image = await context.renderAsync();
   const saved = await image.saveAsync({ compress: QUALITY, format: SaveFormat.JPEG });
