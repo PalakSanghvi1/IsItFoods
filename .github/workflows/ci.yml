@@ -101,6 +101,9 @@ jobs:
           grep -q "Photos: 0 added or changed, 0 removed" "$RUNNER_TEMP/second-off-import.txt"
           grep -q "Claims: 0 added or changed, 0 removed" "$RUNNER_TEMP/second-off-import.txt"
 
+      - name: Check that the Open Food Facts import leaves out only products with a USDA list
+        run: npx tsx --env-file="$RUNNER_TEMP/supabase.env" scripts/check-off-import.ts
+
       - name: Check that barcodes return their USDA or Open Food Facts ingredients, and names find products
         run: npx tsx --env-file="$RUNNER_TEMP/supabase.env" scripts/check-product-lookup.ts
 

@@ -83,6 +83,15 @@ describe('readMatches', () => {
   it('refuses something that isn’t a list', () => {
     expect(() => readMatches({ error: 'x' })).toThrow();
   });
+
+  it('keeps only the first row of a barcode found twice, by its USDA and Open Food Facts names', () => {
+    const offRow = { ...ROWS[0], name: 'Cheddar Crackers Original', source: 'open_food_facts' };
+    const matches = readMatches([ROWS[0], ROWS[1], offRow]);
+    expect(matches.map((m) => [m.barcode, m.name])).toEqual([
+      ['00012345678905', 'CHEDDAR CRACKERS'],
+      ['00098765432109', 'Cheddar Crackers'],
+    ]);
+  });
 });
 
 describe('fromOpenFoodFacts', () => {
