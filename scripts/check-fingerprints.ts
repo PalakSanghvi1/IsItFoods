@@ -56,6 +56,9 @@ function withoutFingerprints(rows: { fingerprint: string }[]): string {
 interface Snapshot {
   id: string;
   barcode: string;
+  source: string;
+  /** How many lists the product has. */
+  lists: number;
   raw_text: string;
   fingerprint: string;
   source_date: string;
@@ -76,10 +79,12 @@ await db.connect();
 const snapshotsNow = async () =>
   (
     await db.query<Snapshot>(
-      `select s.id, p.barcode, s.raw_text, s.fingerprint, s.source_date::text,
-         s.created_at::text, s.parsed
+      `select s.id, p.barcode, s.source,
+         (select count(*) from public.ingredient_snapshots o where o.product_id = s.product_id)::int
+           as lists,
+         s.raw_text, s.fingerprint, s.source_date::text, s.created_at::text, s.parsed
        from public.ingredient_snapshots s join public.products p on p.id = s.product_id
-       order by p.barcode`,
+       order by p.barcode, s.id`,
     )
   ).rows;
 const offNow = async () =>
@@ -94,7 +99,9 @@ const offNow = async () =>
 
 let snapshots = await snapshotsNow();
 let offRows = await offNow();
-if (snapshots.length < 3 || offRows.length < 1) {
+// Three products with only a USDA list, so the USDA import is all that writes them.
+const usdaOnly = snapshots.filter((s) => s.source === 'usda' && s.lists === 1);
+if (usdaOnly.length < 3 || offRows.length < 1) {
   console.error('Import the USDA and Open Food Facts samples first.');
   process.exit(1);
 }
@@ -108,7 +115,7 @@ await db.query(
    from unnest($1::text[], $2::text[]) as v (barcode, fingerprint) where o.barcode = v.barcode`,
   [offRows.map((o) => o.barcode), offRows.map((o) => labelFingerprintV1(o.ingredients_text))],
 );
-const [a, b, c] = snapshots as [Snapshot, Snapshot, Snapshot];
+const [a, b, c] = usdaOnly as [Snapshot, Snapshot, Snapshot];
 // A parsed list, to show it's kept.
 await db.query(`update public.ingredient_snapshots set parsed = '{"kept": true}' where id = $1`, [
   a.id,
