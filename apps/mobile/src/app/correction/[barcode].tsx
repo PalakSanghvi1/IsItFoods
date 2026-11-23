@@ -1,4 +1,4 @@
-import { knowledgeBase as kb } from '@isitfoods/engine';
+import type { Product } from '@isitfoods/engine';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
@@ -43,9 +43,10 @@ import {
   type EvidencePhoto,
 } from '../../correction/submit';
 import { usePreferences } from '../../diets/PreferencesProvider';
+import { useKnowledge } from '../../knowledge/KnowledgeProvider';
 import { photoFile } from '../../label/photo-file';
 import { entryInProduct } from '../../result/explain';
-import { displayName, judgeProduct, productName } from '../../scan/product';
+import { displayName, judgeProduct, productName, ruleProduct } from '../../scan/product';
 import { useScans } from '../../scan/ScansProvider';
 import {
   colors,
@@ -68,6 +69,7 @@ export default function CorrectionScreen() {
   const { barcode, ingredient } = useLocalSearchParams<{ barcode: string; ingredient?: string }>();
   const { lookups, recent } = useScans();
   const lookup = lookups[barcode] ?? recent.find((s) => s.lookup.barcode === barcode)?.lookup;
+  const { kb } = useKnowledge();
   const entry = ingredient ? kb.ingredients.find((i) => i.id === ingredient) : undefined;
   const backLabel = entry ? 'Back to ingredient' : 'Back to result';
 
@@ -91,6 +93,7 @@ export default function CorrectionScreen() {
       <ScreenHeader title={TITLE} backLabel={backLabel} />
       <CorrectionForm
         barcode={lookup.barcode}
+        product={ruleProduct(lookup.barcode, lookup.product)}
         text={lookup.ingredients.text}
         fingerprint={lookup.ingredients.fingerprint}
         name={productName(lookup.product.name, lookup.product.brand)}
@@ -103,6 +106,7 @@ export default function CorrectionScreen() {
 
 function CorrectionForm({
   barcode,
+  product,
   text,
   fingerprint,
   name,
@@ -110,6 +114,8 @@ function CorrectionForm({
   fixedEntry,
 }: {
   barcode: string;
+  /** Where the product sits for verified rules. */
+  product: Product;
   text: string;
   /** The list's fingerprint, so the suggestion is refused if the list has changed since. */
   fingerprint: string;
@@ -119,8 +125,13 @@ function CorrectionForm({
   fixedEntry: string | undefined;
 }) {
   const { prefs } = usePreferences();
-  const judgements = useMemo(() => judgeProduct(text, prefs, kb), [text, prefs]);
-  const subjects = useMemo(() => claimSubjects(judgements, kb), [judgements]);
+  const { kb, rules } = useKnowledge();
+  // As the result screen judges it: the downloaded database, with the product's verified rules.
+  const judgements = useMemo(
+    () => judgeProduct(text, prefs, kb, { rules, product }),
+    [text, prefs, kb, rules, product],
+  );
+  const subjects = useMemo(() => claimSubjects(judgements, kb), [judgements, kb]);
 
   const [subject, setSubject] = useState<string | null>(fixedEntry ?? null);
   const [claim, setClaim] = useState<string | null>(null);
@@ -137,7 +148,10 @@ function CorrectionForm({
 
   const entry =
     subject && subject !== 'product' ? kb.ingredients.find((i) => i.id === subject) : undefined;
-  const options = useMemo(() => (entry ? claimOptions(entry.id, prefs, kb) : []), [entry, prefs]);
+  const options = useMemo(
+    () => (entry ? claimOptions(entry.id, prefs, kb, rules) : []),
+    [entry, prefs, kb, rules],
+  );
   const option = options.find((o) => o.category === claim);
   const directionText = option ? directionNote(option) : null;
   const now = entry ? entryInProduct(entry.id, judgements, kb) : [];

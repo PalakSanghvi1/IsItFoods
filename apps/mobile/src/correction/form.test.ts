@@ -1,4 +1,4 @@
-import { knowledgeBase as kb } from '@isitfoods/engine';
+import { knowledgeBase as kb, type SourceRule } from '@isitfoods/engine';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -96,6 +96,32 @@ describe('claimOptions', () => {
     expect(plant).toMatchObject({ direction: 'safer', needsEvidence: true });
     expect(directionNote(egg!)).toBe(STRICTER_NOTE);
     expect(directionNote(plant!)).toBe(SAFER_NOTE);
+  });
+
+  it('compares with the downloaded active rules too, as the server does', () => {
+    // Egg lecithin can only be stricter than the database's list, but not than a rule (for some
+    // other product) saying it comes from slaughter by-products.
+    const rule: SourceRule = {
+      id: 'rule-1',
+      scope: 'brand',
+      scopeId: 'brand-1',
+      market: 'US',
+      ingredient: 'lecithin',
+      comesFrom: ['slaughter'],
+      verifiedLabels: [],
+      evidence: { kind: 'manufacturer_statement', date: '2026-11-01' },
+    };
+    const unrelated = {
+      ...rule,
+      id: 'rule-2',
+      ingredient: 'whey',
+      comesFrom: ['rennet_byproduct'],
+    };
+    const egg = claimOptions('lecithin', checking('vegetarian'), kb, [rule, unrelated]).find(
+      (o) => o.category === 'egg',
+    );
+    expect(egg).toMatchObject({ direction: 'mixed', needsEvidence: true });
+    expect(directionNote(egg!)).toBe(SAFER_NOTE);
   });
 
   it('has nothing to offer for an ingredient that isn’t in the database', () => {

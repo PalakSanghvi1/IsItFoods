@@ -5,7 +5,8 @@
  *
  * A claim names one of the places an ingredient can come from, in the ingredient database's own
  * words (the owner's choice, 2026-11-22). Whether it would make verdicts stricter or safer comes
- * from the rules engine, as on the server, which decides in the end: there, active rules count too.
+ * from the rules engine, compared with the ingredient's list and every active rule for it, as on
+ * the server. The server decides in the end, with its own copy of the rules.
  */
 import {
   claimDirection,
@@ -110,9 +111,12 @@ export function claimOptions(
   entryId: string,
   prefs: Preferences,
   kb: KnowledgeBase,
+  /** The downloaded active rules. Each one's sources for this ingredient count, whatever its scope. */
+  rules: readonly SourceRule[] = [],
 ): ClaimOption[] {
   const entry = kb.ingredients.find((i) => i.id === entryId);
   if (!entry) return [];
+  const ruleSources = rules.filter((r) => r.ingredient === entry.id).map((r) => r.comesFrom);
   const label = entryLabel(entry);
   const choices = dietChoices(prefs, kb);
   return (entry.mayComeFrom ?? []).map((category) => {
@@ -134,7 +138,7 @@ export function claimOptions(
         verdict: judgeLabel(label, choice, { rules: [rule], stale: [] }, kb).verdict,
       };
     });
-    const direction = claimDirection(entry, [category], kb.diets);
+    const direction = claimDirection(entry, [category], kb.diets, ruleSources);
     return {
       category,
       label: kb.categories.find((c) => c.id === category)?.label ?? category,
