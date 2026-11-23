@@ -367,6 +367,10 @@ describe('judgeLabel with rules', () => {
       const lecithin = forIngredient('lecithin', 'r1', ['plant']);
       const result = judge('Soy Lecithin', VEGAN, [lecithin]);
       expect(result.verdict).toBe('yes');
+      expect(result.ingredients[0]!.matches[0]).toMatchObject({
+        mayComeFrom: ['plant'],
+        rules: ['r1'],
+      });
       expect(result.ingredients[0]!.matches[0]!.labelQualifiers).toBeUndefined();
     });
 
@@ -388,10 +392,16 @@ describe('judgeLabel with rules', () => {
           ruleDisagrees: true,
         },
       ]);
-      // The allergen statement doesn't settle it either.
+      // The allergen statement doesn't settle it either, whichever of them names the egg.
       const contains = judge('Animal Lecithin. Contains: Soy.', VEGAN, [lecithin]);
       expect(contains.verdict).toBe('cant_confirm');
       expect(contains.ingredients[0]!.matches[0]!.ruledOut).toEqual([]);
+      const egg = forIngredient('lecithin', 'egg', ['egg']);
+      const soy = judge('Soy Lecithin. Contains: Soy.', VEGAN, [egg]);
+      expect(soy.verdict).toBe('cant_confirm');
+      expect(soy.ingredients[0]!.matches[0]).toMatchObject({ ruleDisagrees: true, ruledOut: [] });
+      // With no conflict, the allergen statement still rules egg out.
+      expect(judge('Lecithin. Contains: Soy.', VEGAN, []).verdict).toBe('yes');
     });
 
     it('is No when the diet excludes both', () => {
@@ -401,11 +411,16 @@ describe('judgeLabel with rules', () => {
     });
 
     it('disagrees with equally specific rules if it disagrees with any of them', () => {
-      const plant = forIngredient('glycerin', 'plant', ['plant']);
+      const plant = forIngredient('glycerin', 'plant', ['plant', 'synthetic']);
       const slaughter = forIngredient('glycerin', 'slaughter', ['slaughter']);
       const result = judge('Vegetable Glycerin', VEGAN, [plant, slaughter]);
       expect(result.verdict).toBe('cant_confirm');
-      expect(result.ingredients[0]!.matches[0]).toMatchObject({ ruleDisagrees: true });
+      // All their sources are the rules' own, and the label's words still show.
+      expect(result.ingredients[0]!.matches[0]).toMatchObject({
+        mayComeFrom: ['plant', 'synthetic', 'slaughter'],
+        labelQualifiers: ['Vegetable'],
+        ruleDisagrees: true,
+      });
     });
   });
 

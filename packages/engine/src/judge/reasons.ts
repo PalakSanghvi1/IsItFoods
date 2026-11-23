@@ -62,7 +62,7 @@ export interface EntryReason {
    * label.
    */
   staleRules?: RuleRef[];
-  /** Qualifiers printed on the label ("animal") that changed what the rules alone say. */
+  /** Qualifiers printed on the label ("animal") that changed what the rules alone say, or disagree. */
   labelQualifiers?: string[];
   /** The rules and the label's qualifiers name no source in common, so all of them count. */
   ruleDisagrees?: true;

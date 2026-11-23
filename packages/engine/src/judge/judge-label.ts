@@ -56,7 +56,7 @@ export interface MatchVerdict {
   rules?: string[];
   /**
    * Qualifiers printed on the label ("animal", "soy / sunflower") that changed what the rules alone
-   * say, as printed. The label in hand counts too.
+   * say or disagree with them, as printed. The label in hand counts too.
    */
   labelQualifiers?: string[];
   /** The rules and the label's qualifiers name no source in common, so all of them count. */
@@ -328,12 +328,10 @@ function judgeMatch(m: IngredientMatch, context: Context, within: string[]): Mat
   const override = context.overrides[m.ingredientId];
   const { rules, stale } = settlingRules(m.ingredientId, within, context);
   const { sources, labelQualifiers, disagrees } = sourcesWithRules(m, rules);
-  // The allergen statement can rule out possible sources, but never every one of them, nor one the
-  // label names against a rule: "animal lecithin" with no egg in "Contains: Soy" and a rule that
-  // says plant is a contradiction for someone to check, not a Yes.
-  const removable = sources.filter(
-    (c) => context.ruledOut.includes(c) && !(disagrees && m.mayComeFrom.includes(c)),
-  );
+  // The allergen statement can rule out possible sources, but never every one of them. Nor does it
+  // settle a label and a rule that disagree: "animal lecithin" with a rule that says plant, or "soy
+  // lecithin" with a rule that says egg, is a contradiction for someone to check, not a Yes.
+  const removable = disagrees ? [] : sources.filter((c) => context.ruledOut.includes(c));
   const ruledOut = removable.length < sources.length ? removable : [];
   const may = sources.filter((c) => !ruledOut.includes(c));
   const excludedAlways = m.alwaysContains.filter((c) => context.excluded.has(c));
@@ -410,7 +408,7 @@ function sourcesWithRules(
   const disagrees = kept.some((k) => k.length === 0);
   const sources = disagrees ? [...new Set([...fromRules, ...label])] : [...new Set(kept.flat())];
   const changed =
-    sources.length !== fromRules.length || sources.some((c) => !fromRules.includes(c));
+    disagrees || sources.length !== fromRules.length || sources.some((c) => !fromRules.includes(c));
   return {
     sources,
     ...(changed && { labelQualifiers: narrowing.map((q) => q.text) }),
