@@ -9,6 +9,7 @@ import {
   type Diet,
   type DietVerdict,
   type KnowledgeBase,
+  type MatchedLabel,
   type Verdict,
 } from '@isitfoods/engine';
 
@@ -36,7 +37,15 @@ export interface DietJudgement {
  * Verified rules arrive with the downloaded ingredient database, which the app doesn't fetch yet.
  */
 export function judgeProduct(text: string, prefs: Preferences, kb: KnowledgeBase): DietJudgement[] {
-  const label = matchLabel(parseLabel(text), kb);
+  return judgeMatched(matchLabel(parseLabel(text), kb), prefs, kb);
+}
+
+/** Each checked diet's verdict for a label the matcher has already read. */
+export function judgeMatched(
+  label: MatchedLabel,
+  prefs: Preferences,
+  kb: KnowledgeBase,
+): DietJudgement[] {
   return dietChoices(prefs, kb).map((choice) => {
     const diet = kb.diets.find((d) => d.id === choice.diet)!;
     return {
