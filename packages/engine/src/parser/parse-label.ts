@@ -6,7 +6,11 @@
  * - "and" never splits ingredients, so "mono- and diglycerides" stays whole. A joined phrase such
  *   as "citric acid and ascorbic acid" is left for the matcher to split.
  * - A period followed by a space ends a sentence, so an abbreviation like "vit. b12" splits.
+ * - A country whose name is also another word ("Turkey", "Malta") is read as a place only straight
+ *   after "product of" and the like, so "Product of USA, Turkey" keeps a turkey ingredient: when
+ *   in doubt, an item stays an ingredient.
  */
+import { isPlace } from './places';
 
 export interface ParsedIngredient {
   /** The ingredient as printed, with spacing tidied and footnote marks removed. */
@@ -87,6 +91,26 @@ const MAY_CONTAIN = /^may\s+contains?\b(?!\s+one\s+or\s+more\b)/i;
  */
 const ORIGIN_STATEMENT =
   /^(?:[^,:]{1,40}:\s*)?(?:(?:country\s+of\s+)?origins?\b|(?:non-)?EU(?:\s*\/\s*non-EU)?\s+agriculture\b)/i;
+/**
+ * Where a product or ingredient comes from, printed as a list item: "Product of Vietnam", "Made in
+ * U.S.A.", "Imported from Italy", "Country of origin: India". It's a note only when countries
+ * follow, so "packed in pork casing", "product of animal origin" and "made in a facility that ..."
+ * stay what they are.
+ */
+const ORIGIN_LEAD =
+  /^(?:(?:products?|produce)\s+of|(?:made|grown|packed|processed|produced|harvested)\s+in|imported\s+from|(?:country\s+of\s+)?origin\s*:?)\s+/i;
+/**
+ * The leads that can only name a country, after which a country that's also a food counts too.
+ * "Made in turkey" or "packed in turkey" can say what a food was cooked or packed in, and a bare
+ * "Origin: turkey" can name an animal source.
+ */
+const COUNTRY_ONLY_LEAD =
+  /^(?:(?:products?|produce)\s+of|country\s+of\s+origin|imported\s+from|grown\s+in)\b/i;
+/** Words that say where something comes from, after a semicolon in an origin statement. */
+const ORIGIN_WORDS =
+  /\b(?:origins?|(?:non-)?EU|agriculture|(?:products?|produce)\s+of|(?:made|grown)\s+in|imported\s+from)\b/i;
+/** Between countries: "Brazil and Vietnam", "USA or Mexico", "U.S./Canada". */
+const PLACE_SEPARATOR = /\s*(?:\band\s*\/\s*or\b|\band\b|\bor\b|&|\/)\s*/i;
 /** "Refined sunflower oil is used as a processing aid" names an ingredient and what it's for. */
 const USED_AS_STATEMENT = /^(.+?)\s+(?:is|are)\s+(?:used|added)\s+((?:as|to|for)\s+.+)$/i;
 /** INS and E-number variants: "501(i)" is a kind of 501. */
@@ -188,8 +212,11 @@ export function parseLabel(raw: string): ParsedLabel {
     }
   }
 
-  const list = parseList(ingredientSentences.join(', '));
+  // A semicolon between sentences separates items like a comma, but ends an origin note's list of
+  // countries: "Product of Canada. Contains: Soy. Malta." keeps the Malta.
+  const list = parseList(ingredientSentences.join('; '));
   label.ingredients = list.items;
+  label.notes.push(...list.notes);
   if (list.alternatives) {
     label.warnings.push('an "or" list at the top level was treated as all present');
   }
@@ -197,15 +224,23 @@ export function parseLabel(raw: string): ParsedLabel {
 }
 
 /**
- * Whether a sentence has a comma outside brackets. An origin statement with one is a list, not a
- * note: "EU Agriculture, Gelatin" mustn't hide the gelatin.
+ * Whether a sentence has a comma outside brackets, or a semicolon followed by something other than
+ * where things come from. An origin statement like that is a list, not a note: "EU Agriculture,
+ * Gelatin" and "Country of origin: India; Pork" mustn't hide the gelatin or the pork, while "Flour
+ * and malt: origin France; herbs EU/non-EU" is a note.
  */
 function hasListComma(sentence: string): boolean {
   let depth = 0;
-  for (const ch of sentence) {
+  let segment = 0;
+  for (let i = 0; i <= sentence.length; i++) {
+    const ch = sentence.charAt(i);
     if (OPENERS.has(ch)) depth++;
     else if (CLOSERS.has(ch)) depth = Math.max(0, depth - 1);
     else if (ch === ',' && depth === 0) return true;
+    else if ((ch === ';' && depth === 0) || i === sentence.length) {
+      if (segment > 0 && !ORIGIN_WORDS.test(sentence.slice(segment, i))) return true;
+      segment = i + 1;
+    }
   }
   return false;
 }
@@ -230,22 +265,48 @@ interface ParsedList {
   items: ParsedIngredient[];
   /** The list is a set of options rather than everything present. */
   alternatives: boolean;
+  /** Where the product or its ingredients come from: "Product of Brazil, India". */
+  notes: string[];
 }
 
 function parseList(text: string): ParsedList {
   const items: ParsedIngredient[] = [];
+  const notes: string[] = [];
   let alternatives = false;
   // The items after a section header are its sub-ingredients, up to the next header.
   let section: ParsedIngredient | undefined;
+  // An origin note takes the countries listed after it, with commas between them: "Product of
+  // Brazil, India, Vietnam". A semicolon or a new sentence ends it.
+  let originOpen = false;
   const separated = text.replace(AND_PERCENT_HEADER, ', ');
-  for (const part of splitTopLevel(separated, separatorAt)) {
+  const before: string[] = [];
+  const parts = splitTopLevel(separated, separatorAt, before);
+  for (const [index, part] of parts.entries()) {
+    const origin = originNote(part);
+    if (origin !== undefined) {
+      notes.push(origin);
+      originOpen = true;
+      // "Country of origin: India" looks like a section header, so it ends a section, as a header
+      // would. "Product of France" doesn't: the items after it stay in theirs.
+      if (part.includes(':')) section = undefined;
+      continue;
+    }
+    if (originOpen && before[index] === ',' && onlyPlaces(part)) {
+      notes[notes.length - 1] += `, ${clean(part)}`;
+      continue;
+    }
+    // A note on the ingredient before can't reach back past an origin note: in "Salt. Product of
+    // Canada. Added to preserve freshness with pork gelatin." it isn't about the salt.
+    const followsOrigin = originOpen;
+    originOpen = false;
     const list = section?.children ?? items;
     const previous = list.at(-1);
-    if (previous && NOTE_ITEM.test(part.trim())) {
+    if (previous && !followsOrigin && NOTE_ITEM.test(part.trim())) {
       previous.purpose ??= clean(part).toLowerCase();
       continue;
     }
     const parsed = parseItem(part);
+    notes.push(...parsed.notes);
     for (const item of parsed.items) {
       if (item.section) {
         section = item;
@@ -255,7 +316,48 @@ function parseList(text: string): ParsedList {
     if (section) section.childrenAreAlternatives ||= parsed.alternativesMarker;
     else alternatives ||= parsed.alternativesMarker;
   }
-  return { items, alternatives };
+  return { items, alternatives, notes };
+}
+
+/**
+ * The note an origin item makes, or undefined: "Product of Brazil", "Made in U.S.A. and Canada".
+ * Only a plain item: "Product of Turkey:" is a section header, and brackets hold sub-ingredients.
+ *
+ * A country that's also a food ("Turkey", "Chile") counts only straight after a lead that can only
+ * name a country ("Product of Turkey"), and without "the".
+ */
+function originNote(part: string): string | undefined {
+  const raw = part.trim().replace(/^[*†‡\s]+/, '');
+  const lead = ORIGIN_LEAD.exec(raw);
+  if (!lead) return undefined;
+  const places = raw.slice(lead[0].length);
+  if (/[:()[\]{}]/.test(places)) return undefined;
+  const [first, ...rest] = placeNames(clean(places));
+  const ambiguous = COUNTRY_ONLY_LEAD.test(lead[0]) && !/^the\s/i.test(first ?? '');
+  return first !== undefined && isPlace(first, ambiguous) && rest.every((p) => isPlace(p, false))
+    ? clean(raw)
+    : undefined;
+}
+
+/**
+ * Whether an item only names countries that are no other kind of word: "India", "Peru and
+ * Ecuador". Not a header ("Togo:") or anything in brackets.
+ */
+function onlyPlaces(part: string): boolean {
+  if (/[:()[\]{}]/.test(part)) return false;
+  const names = placeNames(clean(part));
+  return names.length > 0 && names.every((p) => isPlace(p, false));
+}
+
+/**
+ * "Brazil and Vietnam" → ["Brazil", "Vietnam"]; "Trinidad and Tobago" stays one name. Nothing, if
+ * a place is missing, as in "Product of / Turkey": the first name has to be right after the lead.
+ */
+function placeNames(text: string): string[] {
+  const whole = text.trim();
+  if (isPlace(whole, true)) return [whole];
+  const names = whole.split(PLACE_SEPARATOR).map((p) => p.trim());
+  return names.includes('') ? [] : names;
 }
 
 /** Commas and semicolons separate items, and so does a section header after a closing bracket. */
@@ -270,6 +372,8 @@ interface ParsedItem {
   items: ParsedIngredient[];
   /** The item started with "or"/"and/or" or an "one or more of" header. */
   alternativesMarker: boolean;
+  /** Origin notes from its brackets: "Green peas (Product of Malaysia)". */
+  notes: string[];
 }
 
 function parseItem(raw: string): ParsedItem {
@@ -303,6 +407,7 @@ function parseItem(raw: string): ParsedItem {
     node.purpose = clean(trailing[1]!).toLowerCase();
   }
 
+  const notes: string[] = [];
   for (const group of groups) {
     const inner = group.trim();
     if (inner === '' || PERCENT_ONLY.test(inner)) continue;
@@ -311,6 +416,7 @@ function parseItem(raw: string): ParsedItem {
       continue;
     }
     const sub = parseList(inner.replace(SOURCE_PREFIX, ''));
+    notes.push(...sub.notes);
     const only = sub.items[0];
     // "(Canola and/or Sunflower Oil)": the options become this ingredient's children.
     if (sub.items.length === 1 && only && only.childrenAreAlternatives && isOptionSplit(only)) {
@@ -342,7 +448,7 @@ function parseItem(raw: string): ParsedItem {
       section: true,
     });
   }
-  return { items, alternativesMarker };
+  return { items, alternativesMarker, notes };
 }
 
 function isOptionSplit(node: ParsedIngredient): boolean {
@@ -350,10 +456,16 @@ function isOptionSplit(node: ParsedIngredient): boolean {
 }
 
 /** Splits at depth-0 positions where `separatorAt` returns a length. */
-function splitTopLevel(text: string, separatorAt: (text: string, i: number) => number): string[] {
+function splitTopLevel(
+  text: string,
+  separatorAt: (text: string, i: number) => number,
+  /** Filled with the separator before each part: "" for the first, then "," or ";" and so on. */
+  before?: string[],
+): string[] {
   const parts: string[] = [];
   let depth = 0;
   let start = 0;
+  let separator = '';
   for (let i = 0; i < text.length; i++) {
     const ch = text.charAt(i);
     if (OPENERS.has(ch)) depth++;
@@ -362,12 +474,15 @@ function splitTopLevel(text: string, separatorAt: (text: string, i: number) => n
       const length = separatorAt(text, i);
       if (length > 0) {
         parts.push(text.slice(start, i));
+        before?.push(separator);
+        separator = text.slice(i, i + length);
         start = i + length;
         i += length - 1;
       }
     }
   }
   parts.push(text.slice(start));
+  before?.push(separator);
   return parts;
 }
 

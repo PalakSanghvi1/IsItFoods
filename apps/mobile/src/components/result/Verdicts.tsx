@@ -20,9 +20,9 @@ import { IngredientList, MayContainNote, SettleCard, VerdictCard, WhyList } from
 
 /**
  * Everything on a result that depends on the chosen diet: the tabs, each with its verdict, the
- * verdict with what needs attention, the label's "May contain" warnings, how to settle a doubt,
- * why, and the highlighted list. Used for a looked-up product and for a label photo or a typed
- * list.
+ * verdict with what needs attention, how to settle a doubt, why, the highlighted list, and last,
+ * as the least important, the label's "May contain" warnings. Used for a looked-up product and for
+ * a label photo or a typed list.
  */
 export function Verdicts({
   text,
@@ -73,7 +73,6 @@ export function Verdicts({
         {...(count !== null && { count })}
         {...(judgements.length > 1 && { spokenDiet: judgement.name })}
       />
-      {warnings.length > 0 && <MayContainNote items={warnings} />}
       {verdict === 'cant_confirm' && (
         <SettleCard steps={settleSteps(items)} draft={draft} brand={brand} />
       )}
@@ -86,6 +85,7 @@ export function Verdicts({
       )}
       {items.length > 0 && <WhyList items={items} barcode={barcode} />}
       <IngredientList segments={highlightLabel(text, judgement.verdict)} />
+      {warnings.length > 0 && <MayContainNote items={warnings} />}
     </>
   );
 }

@@ -484,6 +484,68 @@ describe('parseLabel: statements', () => {
     expect(label.notes).toEqual([]);
   });
 
+  it('reads where a product or ingredient comes from as a note, wherever the list prints it', () => {
+    const cashews = parseLabel(
+      'Cashews R/S (Cashews [Product of Brazil, India, Tanzania, Vietnam], Peanut Oil, Salt)',
+    );
+    expect(outline(cashews.ingredients)).toEqual(['Cashews R/S(Cashews, Peanut Oil, Salt)']);
+    expect(cashews.notes).toEqual(['Product of Brazil, India, Tanzania, Vietnam']);
+
+    const nibs = parseLabel('Cacao nibs*, Product of Dominican Republic, Peru.');
+    expect(outline(nibs.ingredients)).toEqual(['Cacao nibs']);
+    expect(nibs.notes).toEqual(['Product of Dominican Republic, Peru']);
+
+    for (const [text, note] of [
+      ['Pecans. Made in U.S.A.', 'Made in U.S.A'],
+      ['Rice. Country of origin: India, Vietnam.', 'Country of origin: India, Vietnam'],
+      ['Pasta. Imported from Italy.', 'Imported from Italy'],
+      ['Shrimp. Product of USA or Mexico.', 'Product of USA or Mexico'],
+      ['Cocoa. Product of Trinidad and Tobago.', 'Product of Trinidad and Tobago'],
+    ]) {
+      const label = parseLabel(text!);
+      expect(label.ingredients, text).toHaveLength(1);
+      expect(label.notes, text).toEqual([note]);
+    }
+  });
+
+  it("ends an origin note at the first item that isn't a country", () => {
+    const label = parseLabel('Sheep milk cheese, Product of France, rice flour.');
+    expect(outline(label.ingredients)).toEqual(['Sheep milk cheese', 'rice flour']);
+    expect(label.notes).toEqual(['Product of France']);
+    const imported = parseLabel('Pecorino (imported from Italy, aged 9 months, sheep milk, salt)');
+    expect(outline(imported.ingredients)).toEqual(['Pecorino(aged 9 months, sheep milk, salt)']);
+  });
+
+  it('keeps a section going past a plain origin note, and ends it at one that looks like a header', () => {
+    // A checked rule can apply within a section, so what follows the note stays in it.
+    const coating = parseLabel('Rice Flour Coating: Salt, Product of France, Artificial Flavors');
+    expect(outline(coating.ingredients)).toEqual(['Rice Flour Coating(Salt, Artificial Flavors)']);
+    const filling = parseLabel('Filling: Salt, Sugar, Country of origin: India, Pork');
+    expect(outline(filling.ingredients)).toEqual(['Filling(Salt, Sugar)', 'Pork']);
+  });
+
+  it('reads a country that is also a food as a place only straight after the origin phrase', () => {
+    const apricots = parseLabel('Apricots (Product of Turkey), Sugar');
+    expect(outline(apricots.ingredients)).toEqual(['Apricots', 'Sugar']);
+    expect(apricots.notes).toEqual(['Product of Turkey']);
+    // On its own after a note, "Turkey" stays an ingredient: a wrong No, never a hidden one.
+    const cocoa = parseLabel('Cocoa. Product of USA, Turkey.');
+    expect(outline(cocoa.ingredients)).toEqual(['Cocoa', 'Turkey']);
+    expect(cocoa.notes).toEqual(['Product of USA']);
+  });
+
+  it('leaves look-alikes of an origin note as they are', () => {
+    const casing = parseLabel('Pork, Salt. Packed in natural pork casing.');
+    expect(outline(casing.ingredients)).toEqual(['Pork', 'Salt', 'Packed in natural pork casing']);
+    expect(casing.notes).toEqual([]);
+    const gelatin = parseLabel('Gelatin (product of animal origin), Sugar');
+    expect(outline(gelatin.ingredients)).toEqual(['Gelatin(product of animal origin)', 'Sugar']);
+    expect(gelatin.notes).toEqual([]);
+    const facility = parseLabel('Oats. Made in a facility that processes peanuts.');
+    expect(facility.mayContain).toEqual(['peanuts']);
+    expect(facility.notes).toEqual([]);
+  });
+
   it('reads "X is used as a processing aid" as an ingredient and what it\'s for', () => {
     const label = parseLabel(
       'Dried Cranberries (Sugar, Cranberries). Refined Sunflower Oil Is Used as a Processing Aid.',
