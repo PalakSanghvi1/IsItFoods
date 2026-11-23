@@ -252,10 +252,11 @@ Steps 4.8b to 4.8e come from comparing the app with two similar apps on 2026-11-
   - "May contain" warnings show as a note that they're about shared equipment and don't change the verdict. They never count (decided 2026-10-30), but the app doesn't show them yet, and strict eaters may still want to know.
   - Fixed templates filled from the ingredient database's text, as for the rest of the result.
   - *Done when:* a real result shows every diet's verdict, the count and its "may contain" note.
-- [ ] **4.8d Ingredient lookup** (Claude)
+- [x] **4.8d Ingredient lookup** (Claude)
   - Search any ingredient or spelling and see the ingredient database's text: what it is, what it can come from, what it usually is, how to settle it, and what each of the shopper's diets makes of it.
   - Reuses the ingredient detail screen, and the ingredient search in My diets' "My overrides".
   - *Done when:* searching "whey" or "mono and diglycerides" opens its entry.
+  - *Status:* "Look up an ingredient" on the scan screen (the owner's choice, 2026-11-22; the mockup has no lookup) finds entries by any spelling, compared as the matcher compares them, so "Mono- & Diglycerides", "E471" and "471" all open mono- and diglycerides, and reads other text as a label would. Each result shows every checked diet's verdict, and opens the result's ingredient screen without the product card: the entry's group, spellings, what it can come from, what it usually is, how likely a problem is, what would settle it, and the settings and override involved. The engine judges a one-ingredient label of the entry. "Soy lecithin" is judged as typed, and says what "soy" rules out; text with more than one ingredient, options or unknown words offers each entry on its own terms. Codex reviewed the plan and the diff; its findings were fixed, apart from two noted in the PR. The owner tried it in Expo Go on their iPhone.
 - [x] **4.8e Common Indian label words** (Claude)
   - Many shoppers buy Indian packs at Indian grocers, and those use words the database doesn't know yet: "palmolein" (palm oil) made an Indian snack Incomplete for every diet but Jain.
   - Collect the common ones from real Indian labels (oils, spices, INS additive codes), add them as spellings or ingredients with tests, and publish.

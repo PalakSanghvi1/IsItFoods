@@ -34,12 +34,26 @@ interface Spelling {
 const indexes = new WeakMap<KnowledgeBase, Spelling[]>();
 
 export function searchIngredients(query: string, kb: KnowledgeBase, limit = 4): IngredientSearch {
-  const key = phraseKey(query);
-  if (key === '') return { suggestions: [] };
-  const spellings = index(kb);
+  const match = findIngredient(query, kb);
+  return match ? { match, suggestions: [] } : { suggestions: suggestIngredients(query, kb, limit) };
+}
 
-  const exact = spellings.find((s) => s.key === key);
-  if (exact) return { match: suggestion(exact), suggestions: [] };
+/** The entry whose name or one of whose label spellings is exactly what was typed. */
+export function findIngredient(query: string, kb: KnowledgeBase): Suggestion | undefined {
+  const key = phraseKey(query);
+  if (key === '') return undefined;
+  const exact = index(kb).find((s) => s.key === key);
+  return exact && suggestion(exact);
+}
+
+/**
+ * Entries with a word that starts with what was typed, best first: names before other spellings,
+ * and a match at the start before one later.
+ */
+export function suggestIngredients(query: string, kb: KnowledgeBase, limit = 4): Suggestion[] {
+  const key = phraseKey(query);
+  if (key === '') return [];
+  const spellings = index(kb);
 
   // Best spelling per entry: names before other spellings, a match at the start before one later.
   const best = new Map<string, { spelling: Spelling; rank: number }>();
@@ -50,7 +64,7 @@ export function searchIngredients(query: string, kb: KnowledgeBase, limit = 4): 
     const current = best.get(s.ingredient.id);
     if (!current || rank < current.rank) best.set(s.ingredient.id, { spelling: s, rank });
   }
-  const suggestions = [...best.values()]
+  return [...best.values()]
     .sort(
       (a, b) =>
         a.rank - b.rank ||
@@ -59,7 +73,6 @@ export function searchIngredients(query: string, kb: KnowledgeBase, limit = 4): 
     )
     .slice(0, limit)
     .map((b) => suggestion(b.spelling));
-  return { suggestions };
 }
 
 function suggestion(s: Spelling): Suggestion {
