@@ -1,0 +1,287 @@
+// Checks the correction function's own code against the real API of a local Supabase: a shopper's
+// suggestion is stored with the list they were shown, a claim that could make a verdict less
+// strict is refused without evidence, a photo lands in the private bucket with its evidence row,
+// the same request sent twice is stored once, shoppers read only their own suggestions and can't
+// write them or read the photos directly, and the limit refuses with a clear message. It runs the
+// function's handler in Node rather than the deployed function. CI runs it after the ingredient
+// database is published to the local Supabase (check-knowledge-base.ts).
+//
+// Usage:
+//   npx supabase status -o env > supabase.env
+//   npx tsx --env-file=supabase.env scripts/check-corrections.ts
+//
+// It adds a product and changes the check_submission limit with the local service role key, so
+// never point it at the hosted project.
+import process from 'node:process';
+import { labelFingerprint } from '../packages/engine/src/rules/fingerprint.ts';
+import { handleSubmitCorrection } from '../supabase/functions/submit-correction/handler.ts';
+import { supabaseDeps } from '../supabase/functions/submit-correction/supabase-rest.ts';
+
+const api = process.env.API_URL;
+const publicKey = process.env.ANON_KEY ?? process.env.PUBLISHABLE_KEY;
+const serviceKey = process.env.SERVICE_ROLE_KEY ?? process.env.SECRET_KEY;
+if (!api || !publicKey || !serviceKey) {
+  console.error('Run with the variables from `npx supabase status -o env`.');
+  process.exit(1);
+}
+if (!/^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(api)) {
+  console.error(`This check only runs against a local Supabase, not ${api}.`);
+  process.exit(1);
+}
+
+let failures = 0;
+function check(ok: boolean, what: string, detail: unknown) {
+  console.log(`${ok ? 'ok    ' : 'FAILED'} ${what}`);
+  if (!ok) {
+    console.log(`       got: ${JSON.stringify(detail)?.slice(0, 2000)}`);
+    failures++;
+  }
+}
+
+// A UPC-A no product in the CI database has, with a list that has lecithin and whey.
+const BARCODE = '041303006016';
+const STORED_BARCODE = '00041303006016';
+const LIST = 'Enriched wheat flour, sugar, palm oil, whey, soy lecithin, salt.';
+const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1]);
+
+const deps = supabaseDeps({ url: api, serviceKey, anonKey: publicKey });
+
+async function service(path: string, init: RequestInit = {}) {
+  const res = await fetch(`${api}${path}`, {
+    ...init,
+    headers: {
+      apikey: serviceKey!,
+      ...(serviceKey!.split('.').length === 3 ? { Authorization: `Bearer ${serviceKey}` } : {}),
+      'Content-Type': 'application/json',
+      ...init.headers,
+    },
+  });
+  const text = await res.text();
+  return { status: res.status, body: text ? (JSON.parse(text) as unknown) : null };
+}
+
+async function asShopper(token: string, path: string, init: RequestInit = {}) {
+  const res = await fetch(`${api}${path}`, {
+    ...init,
+    headers: {
+      apikey: publicKey!,
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+      ...init.headers,
+    },
+  });
+  return { status: res.status, text: await res.text() };
+}
+
+async function signUp() {
+  const res = await fetch(`${api}/auth/v1/signup`, {
+    method: 'POST',
+    headers: { apikey: publicKey!, 'Content-Type': 'application/json' },
+    body: '{}',
+  });
+  const session = (await res.json()) as { access_token?: string; user?: { id?: string } };
+  if (!session.access_token || !session.user?.id) throw new Error('Anonymous sign-in failed');
+  return { token: session.access_token, id: session.user.id };
+}
+
+async function send(token: string, fields: Record<string, string | Blob>) {
+  const form = new FormData();
+  for (const [name, value] of Object.entries(fields)) form.set(name, value);
+  const res = await handleSubmitCorrection(
+    new Request(`${api}/functions/v1/submit-correction`, {
+      method: 'POST',
+      headers: { apikey: publicKey!, Authorization: `Bearer ${token}` },
+      body: form,
+    }),
+    deps,
+  );
+  return { status: res.status, body: (await res.json()) as Record<string, unknown> };
+}
+
+// The ingredient database must be published first, or the engine has no diets to judge with.
+const diets = await service('/rest/v1/diets?select=id');
+if (!Array.isArray(diets.body) || diets.body.length === 0) {
+  console.error('Publish the ingredient database first (scripts/check-knowledge-base.ts).');
+  process.exit(1);
+}
+
+// A product with a list.
+const product = await service('/rest/v1/products?select=id', {
+  method: 'POST',
+  headers: { Prefer: 'return=representation' },
+  body: JSON.stringify({ barcode: STORED_BARCODE, name: 'Test sandwich cookies' }),
+});
+const productId = (product.body as { id: string }[])[0]!.id;
+await service('/rest/v1/ingredient_snapshots', {
+  method: 'POST',
+  body: JSON.stringify({
+    product_id: productId,
+    source: 'usda',
+    source_date: '2026-04-01',
+    raw_text: LIST,
+    fingerprint: labelFingerprint(LIST),
+  }),
+});
+
+const a = await signUp();
+const b = await signUp();
+
+// 1. A claim that can only be stricter needs no evidence.
+const egg = { barcode: BARCODE, scope: 'product', ingredient: 'lecithin', comes_from: 'egg' };
+const first = crypto.randomUUID();
+const stricter = await send(a.token, { ...egg, request_id: first });
+check(
+  stricter.status === 200 &&
+    stricter.body.direction === 'stricter' &&
+    stricter.body.repeat === false,
+  'a claim that can only make verdicts stricter is stored without evidence',
+  stricter,
+);
+const row = await service(
+  `/rest/v1/submissions?request_id=eq.${first}` +
+    '&select=submitted_by,claim,barcode,product_id,label_fingerprint,label_source,status',
+);
+check(
+  JSON.stringify(row.body) ===
+    JSON.stringify([
+      {
+        submitted_by: a.id,
+        claim: 'Eggs',
+        barcode: STORED_BARCODE,
+        product_id: productId,
+        label_fingerprint: labelFingerprint(LIST),
+        label_source: 'usda',
+        status: 'pending',
+      },
+    ]),
+  'it records the shopper, the claim in the database’s words, and the list they were shown',
+  row.body,
+);
+
+// 2. Sent again after a lost answer: stored once.
+const again = await send(a.token, { ...egg, request_id: first });
+const copies = await service(`/rest/v1/submissions?request_id=eq.${first}&select=id`);
+check(
+  again.status === 200 &&
+    again.body.repeat === true &&
+    Array.isArray(copies.body) &&
+    copies.body.length === 1,
+  'the same request sent again is stored once',
+  { again, copies: copies.body },
+);
+
+// 3. A claim that could make a verdict less strict needs evidence.
+const microbial = {
+  barcode: BARCODE,
+  scope: 'product',
+  ingredient: 'whey',
+  comes_from: 'fermentation_additive',
+};
+const bare = await send(a.token, { ...microbial, request_id: crypto.randomUUID() });
+check(
+  bare.status === 422 && bare.body.error === 'needs_evidence',
+  'a claim that could make a verdict less strict is refused without evidence',
+  bare,
+);
+
+// 4. With a photo and a note: the photo in the private bucket, the evidence beside the claim.
+const withPhoto = crypto.randomUUID();
+const safer = await send(a.token, {
+  ...microbial,
+  request_id: withPhoto,
+  note: 'The maker replied that the cheese uses microbial rennet.',
+  photo: new Blob([JPEG], { type: 'image/jpeg' }),
+});
+check(
+  safer.status === 200 && (safer.body.direction === 'safer' || safer.body.direction === 'mixed'),
+  'a safer claim with a photo is stored',
+  safer,
+);
+const evidence = await service(
+  `/rest/v1/submissions?request_id=eq.${withPhoto}&select=evidence(file_path,note,submitted_by)`,
+);
+const path = `${a.id}/${withPhoto}.jpg`;
+check(
+  JSON.stringify(evidence.body) ===
+    JSON.stringify([
+      {
+        evidence: {
+          file_path: path,
+          note: 'The maker replied that the cheese uses microbial rennet.',
+          submitted_by: a.id,
+        },
+      },
+    ]),
+  'its evidence row points to the photo',
+  evidence.body,
+);
+const stored = await fetch(`${api}/storage/v1/object/evidence-photos/${path}`, {
+  headers: {
+    apikey: serviceKey,
+    ...(serviceKey.split('.').length === 3 ? { Authorization: `Bearer ${serviceKey}` } : {}),
+  },
+});
+const storedBytes = new Uint8Array(await stored.arrayBuffer());
+check(
+  stored.ok && storedBytes.length === JPEG.length && storedBytes.every((v, i) => v === JPEG[i]),
+  'the photo is in the evidence-photos bucket',
+  { status: stored.status, bytes: storedBytes.length },
+);
+
+// 5. Shoppers read only their own, and write nothing directly.
+const own = await asShopper(a.token, '/rest/v1/submissions?select=id');
+check(
+  own.status === 200 && (JSON.parse(own.text) as unknown[]).length === 2,
+  'a shopper reads their own suggestions',
+  own,
+);
+const others = await asShopper(b.token, '/rest/v1/submissions?select=id');
+check(others.status === 200 && others.text === '[]', 'another shopper can’t read them', others);
+const direct = await asShopper(a.token, '/rest/v1/submissions', {
+  method: 'POST',
+  body: JSON.stringify({ claim: 'Approve me', barcode: STORED_BARCODE }),
+});
+check(
+  direct.status === 401 || direct.status === 403,
+  'a shopper can’t write a suggestion directly',
+  direct,
+);
+const photoAsShopper = await asShopper(a.token, `/storage/v1/object/evidence-photos/${path}`, {
+  method: 'GET',
+});
+check(
+  photoAsShopper.status >= 400,
+  'a shopper can’t read evidence photos, even their own',
+  photoAsShopper.status,
+);
+const notSignedIn = await handleSubmitCorrection(
+  new Request(`${api}/functions/v1/submit-correction`, { method: 'POST', body: new FormData() }),
+  deps,
+);
+check(notSignedIn.status === 401, 'without a session, nothing is sent', notSignedIn.status);
+
+// 6. The limit: two suggestions an hour for this check.
+const original = await service('/rest/v1/ai_limits?action=eq.check_submission&select=per_hour');
+const limit = await service('/rest/v1/ai_limits?action=eq.check_submission', {
+  method: 'PATCH',
+  body: JSON.stringify({ per_hour: 2 }),
+});
+check(limit.status === 204, 'the check sets the limit to two an hour', limit);
+const over = await send(a.token, { ...egg, request_id: crypto.randomUUID() });
+check(
+  over.status === 429 &&
+    typeof over.body.message === 'string' &&
+    over.body.message.startsWith("You've reached the limit of 2 suggestions an hour."),
+  'over the limit, the shopper hears the limit and when to try again',
+  over,
+);
+await service('/rest/v1/ai_limits?action=eq.check_submission', {
+  method: 'PATCH',
+  body: JSON.stringify({ per_hour: (original.body as { per_hour: number }[])[0]!.per_hour }),
+});
+
+if (failures > 0) {
+  console.error(`\n${failures} check(s) failed.`);
+  process.exit(1);
+}
+console.log('\nAll correction checks passed.');

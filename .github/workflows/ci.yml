@@ -39,7 +39,9 @@ jobs:
           deno-version: v2.x
 
       - name: Type-check the Edge Functions in Deno
-        run: deno check --config supabase/functions/read-label/deno.json supabase/functions/read-label/index.ts
+        run: |
+          deno check --config supabase/functions/read-label/deno.json supabase/functions/read-label/index.ts
+          deno check --config supabase/functions/submit-correction/deno.json supabase/functions/submit-correction/index.ts
 
       # Metro, not TypeScript, decides what the phone runs: this bundles the app the way Expo Go
       # loads it, including the engine and its ingredient data from the workspace.
@@ -109,3 +111,7 @@ jobs:
 
       - name: Check that the ingredient database publishes, downloads and reports changes
         run: npx tsx --env-file="$RUNNER_TEMP/supabase.env" scripts/check-knowledge-base.ts
+
+      # After the ingredient database is published: the engine judges claims with its diets.
+      - name: Check that a suggested correction is stored with its evidence, and limited
+        run: npx tsx --env-file="$RUNNER_TEMP/supabase.env" scripts/check-corrections.ts
