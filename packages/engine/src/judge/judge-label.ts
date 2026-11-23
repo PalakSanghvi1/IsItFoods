@@ -12,6 +12,7 @@ import { parseLabel } from '../parser/parse-label';
 import { ruleRank, type ProductRules, type SourceRule } from '../rules/rules';
 import { worstVerdict, type Verdict } from '../verdict';
 import { references, type EntryReason, type Reason, type References } from './reasons';
+import { sourceVerdict } from './sources';
 
 export type Override = 'allow' | 'avoid';
 
@@ -315,11 +316,11 @@ function judgeMatch(m: IngredientMatch, context: Context, within: string[]): Mat
   const excludedAlways = m.alwaysContains.filter((c) => context.excluded.has(c));
   const excludedMaybe = may.filter((c) => context.excluded.has(c));
 
-  let verdict: Verdict;
-  if (override) verdict = override === 'allow' ? 'yes' : 'no';
-  else if (excludedAlways.length > 0) verdict = 'no';
-  else if (may.length > 0 && excludedMaybe.length === may.length) verdict = 'no';
-  else verdict = excludedMaybe.length > 0 ? 'cant_confirm' : 'yes';
+  const verdict: Verdict = override
+    ? override === 'allow'
+      ? 'yes'
+      : 'no'
+    : sourceVerdict(m.alwaysContains, may, context.excluded);
 
   return {
     ingredientId: m.ingredientId,
