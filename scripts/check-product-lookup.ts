@@ -114,7 +114,7 @@ for (const [code, name] of [
   );
 }
 for (const [code, why] of [
-  ['0000236598784', 'is already in products, from USDA'],
+  ['0000236598784', 'has a USDA list'],
   ['0013409351505', 'has its ingredients in Norwegian'],
   ['0000101209159', "isn't sold in the US"],
   ['0000790310044', 'has no ingredient list'],

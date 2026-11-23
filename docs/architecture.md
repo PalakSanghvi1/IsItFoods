@@ -60,6 +60,7 @@ The app then runs the list through the engine on the phone. The rules that can s
 - **Full text, with English stemming.** "Crackers" finds "cracker", and the last word also matches as the start of a word, once it has three letters, so results appear while the shopper types.
 - **Order.** The closest matches come first: names where the words are close together, and short names over long ones. Only the results are checked for an ingredient list, since checking every candidate made a broad search take seconds.
 - **Limits.** At most 20 results by default and 50 at most. Each table gives at most 2,000 matches to rank, which keeps a broad search like "cheese" fast; more words narrow it.
+- **One result per product.** A product of ours without a USDA list can be in both tables, and both names can match, so the app keeps only the first, best-ranked result of each barcode.
 - **Safety.** Only letters and digits from the search are used, so nothing typed can change the query.
 - **Indexes.** GIN indexes on the searched text: 10 MB for `products` and 3.5 MB for `off_products`.
 - **Speed.** Tried on the hosted data in a transaction that was rolled back, searches took 80 to 230 ms, including broad ones like "che" and "cheese".
@@ -86,7 +87,7 @@ Tapping a result runs the same barcode lookup as a scan. Typing only the numbers
 |---|---|---|---|
 | 1 | Our own database (the cache) | Free | Checked first |
 | 2 | USDA FoodData Central, Branded Foods | Free, public domain (CC0) | Import the full download (updated twice a year, April and October) with `npm run usda:import`. The API searches by keyword, not barcode, and allows 1,000 requests per hour per key, so lookups use our imported copy. |
-| 3 | Open Food Facts | Free (ODbL license) | Import the US products USDA lacks from the nightly export into their own table, `off_products`, with `npm run off:import`. Keeping them apart limits the license's share-alike to their data. The API is meant for one call per real scan and allows 15 product reads per minute per IP, so bulk use goes through the export. |
+| 3 | Open Food Facts | Free (ODbL license) | Import the US products without a USDA list from the nightly export into their own table, `off_products`, with `npm run off:import`. Keeping them apart limits the license's share-alike to their data. The API is meant for one call per real scan and allows 15 product reads per minute per IP, so bulk use goes through the export. |
 | 4 | Paid API (FatSecret, Spoonacular, Nutritionix, Edamam) | Free tiers up to hundreds of dollars a month | Only if we find coverage gaps |
 | 5 | The shopper's label photo | ~$6 per 1,000 labels: Haiku reads each one, and Sonnet rereads the ones Haiku is unsure of (measured in step 2.2) | Whenever the data is missing, old, or the shopper asks |
 
@@ -355,11 +356,11 @@ The migrations are in `supabase/migrations`, and `supabase/tests` checks who can
 | `label_reads` | Every label read: shopper, barcode, outcome, the published list, prompt version, for a trusted read with a barcode the private candidate (text, fingerprint, photo, photo SHA-256, when it was confirmed and published), each call to Claude (model, doubts, the comparison with the OCR text, tokens, cost, time), and the total cost |
 | `rules_to_recheck` (view) | Active rules checked against a version of a product's label that is no longer its current list (`current_ingredient_list`, so Open Food Facts' list for a barcode only it has), with both fingerprints, for an admin to check again |
 | `knowledge_base_releases` | Each published ingredient database: version, release format, the release itself, ingredient and rule counts, and when it was published. The app reads it only through `knowledge_base_update`. |
-| `off_products` | US products from Open Food Facts that `products` lacks: barcode, Open Food Facts' own code, name, brands, package size, ingredient list and its fingerprint, and when it was last edited there. Kept apart from our own data because of its license. |
+| `off_products` | US products from Open Food Facts without a USDA list: barcode, Open Food Facts' own code, name, brands, package size, ingredient list and its fingerprint, and when it was last edited there. That includes products of ours without one. A product first stored from a label photo has only its barcode in `products`, so the barcode lookup takes its name, brand and size from here, and a product whose USDA list was removed falls back to this list. Kept apart from our own data because of its license. |
 | `product_claims` | Claims that tell versions of a product apart (gluten free, organic, no added sugar, sugar free, lactose free), by barcode, from Open Food Facts' labels via `npm run off:import`. Read-only for shoppers. |
 | `product_photos` | Where the front-of-package photo of each product we have is on images.openfoodfacts.org, by barcode, from `npm run off:import`. Read-only for shoppers. |
 
-Imports write straight into `products` and `ingredient_snapshots`, rather than into separate copies of each source, so each list is stored once. USDA's 414,822 US products take 339 MB of the free plan's 500 MB, most of it the ingredient text and the indexes that make barcode lookups fast. Open Food Facts wouldn't fit alongside it in full, so only the US products USDA lacks are imported, and only those whose ingredient list the engine can mostly read: 101,343 products in 42 MB, bringing the database to 381 MB.
+Imports write straight into `products` and `ingredient_snapshots`, rather than into separate copies of each source, so each list is stored once. USDA's 414,822 US products take 339 MB of the free plan's 500 MB, most of it the ingredient text and the indexes that make barcode lookups fast. Open Food Facts wouldn't fit alongside it in full, so only the US products without a USDA list are imported, and only those whose ingredient list the engine can mostly read: 101,343 products in 42 MB, bringing the database to 381 MB. A product with a USDA list would never show Open Food Facts' list, since our own lists come first. Until November 23, 2026 it also left out products of ours without a USDA list.
 
 **Package text in lists.** Some lists carry text that was photographed with them: the Nutrition Facts panel, the maker's address, a website. Testing name search, the owner opened a cookie whose Open Food Facts list was the whole back of the package. Both imports run each list through the engine's `cleanLabelText()`:
 
@@ -369,7 +370,7 @@ Imports write straight into `products` and `ingredient_snapshots`, rather than i
 - A nutrition panel can be read in columns and mixed into the list. After one, the list is also kept only if it ended before the panel, with a period or a closing bracket.
 - A supplement's "Other ingredients:" is unusable too, since its facts panel holds the main ingredients.
 
-An unusable Open Food Facts list leaves its product out, and an unusable USDA list is removed from its product, which then shows as having no list. Footnotes such as "*Adds a trivial amount of total fat" and "limit to 1-2 servings per day" aren't mistaken for a panel.
+An unusable Open Food Facts list leaves its product out, and an unusable USDA list is removed from its product. After the next Open Food Facts import, that product shows Open Food Facts' list if it has a usable one, and otherwise shows as having no list. Footnotes such as "*Adds a trivial amount of total fat" and "limit to 1-2 servings per day" aren't mistaken for a panel.
 
 Known limits after a cut:
 
