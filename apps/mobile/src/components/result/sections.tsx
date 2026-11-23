@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import type { EmailDraft, Mark, Segment, SettleStep, WhyItem } from '../../result/explain';
-import { itemReason } from '../../result/explain';
+import { itemReason, MAY_CONTAIN_NOTE } from '../../result/explain';
 import type { ProductLookup } from '../../scan/lookup';
 import { claimLabels } from '../../scan/claims';
 import {
@@ -34,7 +34,7 @@ import { Icon, type IconName } from '../Icon';
 import { ProductPhoto } from '../ProductPhoto';
 import { ToneChip } from '../ToneChip';
 
-const VERDICT_ICONS: Record<Verdict, IconName> = {
+export const VERDICT_ICONS: Record<Verdict, IconName> = {
   yes: 'verdict-yes',
   cant_confirm: 'verdict-cant-confirm',
   incomplete: 'verdict-incomplete',
@@ -163,39 +163,76 @@ export function ProductCard({ lookup }: { lookup: ProductLookup }) {
   );
 }
 
-/** The verdict for the chosen diet, in its color. */
+const TREAT_AS_NO = 'Your settings treat “Can’t confirm” as No.';
+
+/** The verdict for the chosen diet, in its color, with what needs attention under the title. */
 export function VerdictCard({
   verdict,
   title,
   summary,
   treatAsNo,
+  count,
 }: {
   verdict: Verdict;
   title: string;
   summary: string;
   treatAsNo: boolean;
+  /** What needs attention, such as "3 things to check" (step 4.8c). */
+  count?: string;
 }) {
   const tone = verdictTones[verdict];
+  const showTreatAsNo = verdict === 'cant_confirm' && treatAsNo;
+  const spoken = [title, count, summary, showTreatAsNo ? TREAT_AS_NO : undefined]
+    .filter((s) => s !== undefined)
+    .map((s) => (/[.!?]$/.test(s) ? s : `${s}.`))
+    .join(' ');
   return (
     <View
       style={[styles.verdictCard, { backgroundColor: tone.background }]}
       accessible
-      accessibilityLabel={`${title}. ${summary}`}
+      accessibilityLabel={spoken}
     >
       <View style={styles.verdictTitle}>
         <Icon name={VERDICT_ICONS[verdict]} size={32} color={tone.text} strokeWidth={2.2} />
-        <AppText variant="verdictTitle" color={tone.text} style={styles.flex}>
-          {title}
-        </AppText>
+        <View style={styles.flex}>
+          <AppText variant="verdictTitle" color={tone.text}>
+            {title}
+          </AppText>
+          {count !== undefined && (
+            <AppText variant="itemTitle" color={tone.text}>
+              {count}
+            </AppText>
+          )}
+        </View>
       </View>
       <AppText variant="body" color={tone.text}>
         {summary}
       </AppText>
-      {verdict === 'cant_confirm' && treatAsNo && (
+      {showTreatAsNo && (
         <AppText variant="captionStrong" color={tone.text}>
-          Your settings treat “Can’t confirm” as No.
+          {TREAT_AS_NO}
         </AppText>
       )}
+    </View>
+  );
+}
+
+/**
+ * The label's "May contain" warnings, as printed, under the verdict (step 4.8c). They never change
+ * the verdict, and the note says so. The same on every diet's tab.
+ */
+export function MayContainNote({ items }: { items: string[] }) {
+  return (
+    <View style={styles.note} accessible>
+      <AppText variant="bodySmall" color={colors.text}>
+        <AppText variant="bodySmall" color={colors.text} style={styles.strong}>
+          May contain:
+        </AppText>{' '}
+        {items.join(', ')}
+      </AppText>
+      <AppText variant="caption" color={colors.textMuted}>
+        {MAY_CONTAIN_NOTE}
+      </AppText>
     </View>
   );
 }
@@ -432,6 +469,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
+  },
+  note: {
+    gap: spacing.xs,
+    paddingVertical: spacing.lg,
+    paddingHorizontal: spacing.card,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radii.tile,
   },
   primaryButton: {
     minHeight: 44,

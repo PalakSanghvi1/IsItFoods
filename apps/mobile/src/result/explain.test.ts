@@ -201,9 +201,7 @@ describe('"May contain" warnings', () => {
 
   it('reads shared-equipment statements too, each item once', () => {
     expect(
-      warningsIn(
-        'Oats. May contain milk. Made on shared equipment with milk, fish and Tree Nuts.',
-      ),
+      warningsIn('Oats. May contain milk. Made on shared equipment with milk, fish and Tree Nuts.'),
     ).toEqual(['milk', 'fish', 'Tree Nuts']);
   });
 
@@ -236,9 +234,9 @@ describe('"May contain" warnings', () => {
 
   it('has nothing to show for a label without them', () => {
     expect(warningsIn('Oats, salt.')).toEqual([]);
-    expect(warningsIn('Vegetable oil (may contain one or more of: canola oil, soybean oil).')).toEqual(
-      [],
-    );
+    expect(
+      warningsIn('Vegetable oil (may contain one or more of: canola oil, soybean oil).'),
+    ).toEqual([]);
   });
 });
 
