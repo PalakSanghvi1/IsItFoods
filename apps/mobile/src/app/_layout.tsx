@@ -1,4 +1,3 @@
-import { knowledgeBase } from '@isitfoods/engine';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -9,6 +8,9 @@ import { api } from '../api/client';
 import type { Preferences } from '../diets/preferences';
 import { PreferencesProvider, usePreferences } from '../diets/PreferencesProvider';
 import { loadPreferences } from '../diets/storage';
+import { KnowledgeProvider } from '../knowledge/KnowledgeProvider';
+import { knowledgeInUse, type Download } from '../knowledge/release';
+import { loadDownload } from '../knowledge/storage';
 import type { RecentScan } from '../scan/recent';
 import { ScansProvider } from '../scan/ScansProvider';
 import { loadRecentScans } from '../scan/storage';
@@ -20,8 +22,19 @@ import { colors } from '../theme/tokens';
 void SplashScreen.preventAutoHideAsync();
 
 interface Saved {
+  download: Download | null;
   prefs: Preferences;
   recent: RecentScan[];
+}
+
+/**
+ * What's saved on the phone: the newest ingredient database it downloaded, the diet choices read
+ * against whichever database the engine will judge with, and the recent scans.
+ */
+async function loadSaved(): Promise<Saved> {
+  const [download, recent] = await Promise.all([loadDownload(), loadRecentScans()]);
+  const { kb } = knowledgeInUse(download, { preferBundledData: __DEV__ });
+  return { download, prefs: await loadPreferences(kb), recent };
 }
 
 export default function RootLayout() {
@@ -29,9 +42,7 @@ export default function RootLayout() {
   const [saved, setSaved] = useState<Saved | null>(null);
 
   useEffect(() => {
-    void Promise.all([loadPreferences(knowledgeBase), loadRecentScans()]).then(([prefs, recent]) =>
-      setSaved({ prefs, recent }),
-    );
+    void loadSaved().then(setSaved);
     // Every install signs in anonymously in the background, ready for the first scan. Offline,
     // the first lookup signs in instead.
     api.signIn().catch(() => {});
@@ -47,12 +58,14 @@ export default function RootLayout() {
   if (!ready) return null;
 
   return (
-    <PreferencesProvider initial={saved.prefs}>
-      <ScansProvider initial={saved.recent}>
-        <StatusBar style="dark" />
-        <Screens />
-      </ScansProvider>
-    </PreferencesProvider>
+    <KnowledgeProvider initial={saved.download}>
+      <PreferencesProvider initial={saved.prefs}>
+        <ScansProvider initial={saved.recent}>
+          <StatusBar style="dark" />
+          <Screens />
+        </ScansProvider>
+      </PreferencesProvider>
+    </KnowledgeProvider>
   );
 }
 

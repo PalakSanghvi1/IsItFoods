@@ -11,10 +11,14 @@ import {
   type Diet,
   type DietVerdict,
   type EntryReason,
+  type EvidenceKind,
   type IngredientVerdict,
   type KnowledgeBase,
   type Override,
   type Reason,
+  type RuleRef,
+  type RuleScope,
+  type SourceRule,
   type Verdict,
 } from '@isitfoods/engine';
 
@@ -29,15 +33,26 @@ export interface WhyItem {
   entries: EntryReason[];
   /** Words in it that aren't in the ingredient database. */
   unrecognized: string[];
+  /** Set when a verified rule for it was checked against a different version of the list. */
+  stale?: true;
 }
 
 /**
- * The ingredients behind the verdict, worst first: everything that isn't a plain Yes, and anything
- * the shopper's own override allowed, since the result has to say when an override was used.
+ * The ingredients behind the verdict, worst first: everything that isn't a plain Yes, anything
+ * the shopper's own override allowed, since the result has to say when an override was used, and
+ * anything a verified rule settled (step 4.8b), since that's where checked facts show.
+ *
+ * `stale`: the product's rules that were checked against a different version of this list
+ * (`LabelCheck.stale`), so an ingredient one of them would have covered says so.
  */
-export function whyItems(verdict: DietVerdict): WhyItem[] {
+export function whyItems(verdict: DietVerdict, stale: readonly SourceRule[] = []): WhyItem[] {
   const items: WhyItem[] = [];
   for (const node of verdict.ingredients) collect(node, undefined, items);
+  const staleIngredients = new Set(stale.map((r) => r.ingredient));
+  for (const item of items) {
+    const unsettled = item.entries.filter((e) => !e.rules?.length);
+    if (unsettled.some((e) => staleIngredients.has(e.ingredient.id))) item.stale = true;
+  }
   // Stable, so items at the same verdict keep the label's order.
   return items.sort((a, b) => severity(b.verdict) - severity(a.verdict));
 }
@@ -72,9 +87,25 @@ function collect(node: IngredientVerdict, partOf: string | undefined, out: WhyIt
   for (const child of node.children) collect(child, name.toLowerCase(), out);
 }
 
-/** Entries that count against the ingredient, or that the shopper's override decided. */
+/**
+ * Entries that count against the ingredient, that the shopper's override decided, or that a
+ * verified rule settled.
+ */
 function decidingEntries(reasons: Reason[]): EntryReason[] {
-  return reasons.filter(isEntry).filter((r) => r.verdict !== 'yes' || r.kind === 'override');
+  return reasons
+    .filter(isEntry)
+    .filter((r) => r.verdict !== 'yes' || r.kind === 'override' || (r.rules?.length ?? 0) > 0);
+}
+
+/** Whether the shopper's own override allowed this item. */
+export function allowedByOverride(item: WhyItem): boolean {
+  return item.verdict === 'yes' && item.entries.some((e) => e.kind === 'override');
+}
+
+/** The verified rules that settled where this item comes from, each once. */
+export function itemRules(item: WhyItem): RuleRef[] {
+  const rules = item.entries.filter((e) => e.kind !== 'override').flatMap((e) => e.rules ?? []);
+  return [...new Map(rules.map((r) => [r.id, r])).values()];
 }
 
 function unrecognizedWords(reasons: Reason[]): string[] {
@@ -101,10 +132,16 @@ export function itemReason(item: WhyItem): string {
   if (item.unrecognized.length > 0) {
     sentences.push(`Not in our ingredient database yet: ${item.unrecognized.join(', ')}.`);
   }
+  if (item.stale) sentences.push(STALE_CHECK);
   return [...new Set(sentences)].join(' ');
 }
 
 function entrySentence(entry: EntryReason): string {
+  // A verified rule says where it comes from in this product, which replaces what it could come
+  // from in general. What it always contains, and the shopper's override, still decide first.
+  if (entry.rules?.length && (entry.kind === 'may_come_from' || entry.kind === 'fits')) {
+    return entry.rules.map((r) => checkedSentence(r)).join(' ');
+  }
   switch (entry.kind) {
     case 'contains':
       return `Contains ${joinLabels(entry.categories, 'and')}.`;
@@ -143,7 +180,9 @@ export function headline(
   const at = (v: Verdict) => items.filter((i) => i.verdict === v);
   switch (verdict) {
     case 'yes': {
-      const allowed = at('yes').map((i) => i.name.toLowerCase());
+      const allowed = at('yes')
+        .filter(allowedByOverride)
+        .map((i) => i.name.toLowerCase());
       return {
         title: `Fits your ${adjective} diet`,
         summary:
@@ -192,6 +231,73 @@ export function headline(
       };
     }
   }
+}
+
+// --- Checked by us: verified rules (step 4.8b) ---
+
+/** The chip and legend for an ingredient a verified rule settled. */
+export const CHECKED_BY_US = 'Checked by us';
+
+/** Who a rule covers, as the result says it. */
+const SCOPE_NAMES: Record<RuleScope, string> = {
+  product: 'this product',
+  product_line: 'this product line',
+  brand: 'this brand',
+  manufacturer: 'this maker',
+};
+
+/** The kind of evidence behind a rule, as the result says it (docs/diet-definitions.md). */
+const EVIDENCE_NAMES: Record<EvidenceKind, string> = {
+  manufacturer_statement: 'a statement from the maker',
+  certification: 'a certification',
+  label_qualifier: 'wording printed on the label',
+  community_report: 'reports from shoppers',
+};
+
+/**
+ * What a verified rule says, filled from the ingredient database's category names and the rule's
+ * own evidence: "Checked by us for this brand: comes from other plants. Evidence: a statement from
+ * the maker, Mar 2026." A rule naming more than one source says it "could come from" them. With
+ * the name of the ingredient a rule is limited to (`within`), it says where: "Checked by us for
+ * this product, in the cheese: ...".
+ */
+export function checkedSentence(rule: RuleRef, withinName?: string): string {
+  const scope = SCOPE_NAMES[rule.scope] ?? 'this product';
+  const where = withinName ? `${scope}, in the ${withinName.toLowerCase()}` : scope;
+  const sources = `${rule.comesFrom.length === 1 ? 'comes' : 'could come'} from ${joinLabels(rule.comesFrom, 'or')}`;
+  const when = monthYear(rule.evidence.date);
+  const evidence = `${EVIDENCE_NAMES[rule.evidence.kind] ?? 'our records'}${when ? `, ${when}` : ''}`;
+  return `Checked by us for ${where}: ${sources}. Evidence: ${evidence}.`;
+}
+
+/**
+ * For an ingredient whose verified rule was checked against a different version of this product's
+ * list: the fingerprints differ, so the check doesn't count (CLAUDE.md, rule 6). A different list
+ * isn't necessarily a newer one, so it doesn't say which is.
+ */
+export const STALE_CHECK =
+  'We checked it for this product against a different version of the ingredient list, so that check doesn’t count here.';
+
+const MONTH_NAMES = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
+/** "2026-03-12" as "Mar 2026", or null when it isn't a date. */
+export function monthYear(date: string): string | null {
+  const match = /^(\d{4})-(\d{2})(?:-\d{2})?$/.exec(date);
+  const month = match ? MONTH_NAMES[Number(match[2]) - 1] : undefined;
+  return match && month ? `${month} ${match[1]}` : null;
 }
 
 /**
@@ -465,6 +571,49 @@ export function entryInProduct(
     });
   }
   return result;
+}
+
+/** A verified rule as the ingredient screen says it, with the ingredient it's limited to. */
+export interface EntryCheck {
+  rule: RuleRef;
+  /** The database name of the ingredient the rule is limited to, like "Cheese". */
+  withinName?: string;
+}
+
+/**
+ * The verified rules that settled one ingredient database entry in this product, wherever it is
+ * on the list, each once, with their category names from the ingredient database.
+ */
+export function entryChecks(
+  ingredientId: string,
+  judgements: { verdict: DietVerdict }[],
+  rules: readonly SourceRule[],
+  kb: KnowledgeBase,
+): EntryCheck[] {
+  const used = new Set(
+    judgements
+      .flatMap((j) => allNodes(j.verdict.ingredients))
+      .flatMap((n) => n.matches)
+      .filter((m) => m.ingredientId === ingredientId)
+      .flatMap((m) => m.rules ?? []),
+  );
+  const labels = new Map(kb.categories.map((c) => [c.id, c.label]));
+  return rules
+    .filter((r) => used.has(r.id))
+    .map((r) => {
+      const withinName = r.within && kb.ingredients.find((i) => i.id === r.within)?.name;
+      return {
+        rule: {
+          id: r.id,
+          scope: r.scope,
+          scopeId: r.scopeId,
+          ...(r.within && { within: r.within }),
+          comesFrom: r.comesFrom.map((id) => ({ id, label: labels.get(id) ?? id })),
+          evidence: r.evidence,
+        },
+        ...(withinName && { withinName }),
+      };
+    });
 }
 
 function allNodes(nodes: IngredientVerdict[]): IngredientVerdict[] {
