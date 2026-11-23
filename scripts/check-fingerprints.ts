@@ -188,32 +188,36 @@ await db.query(
   ],
 );
 
-// Claims recorded with the list they were about (step 5.2): claim 1 about product A's list as it
-// is, claim 2 about product C's list before it changed. Their updated_at, which a trigger sets on
-// every change, must stay as it is.
+// Claims recorded with the list they were about (step 5.2), as store_submission records them:
+// claim 1 about product A's USDA list as it is; claim 2 about product C's list before it changed;
+// claim 3 about product D's USDA list, which only its recorded source tells apart from D's older
+// photo (same version 1 fingerprint, read differently). Their updated_at, which a trigger sets on
+// every change, must stay as it is, and so must the claims the other checks stored.
 const SHOPPER = '40000000-0000-0000-0000-000000000301';
-const CLAIMS = ['1', '2'].map((n) => `40000000-0000-0000-0000-00000000040${n}`);
-const [claim1, claim2] = CLAIMS as [string, string];
+const CLAIMS = ['1', '2', '3'].map((n) => `40000000-0000-0000-0000-00000000040${n}`);
+const claim2 = CLAIMS[1]!;
 await db.query(
   `insert into auth.users (id, aud, role) values ($1, 'authenticated', 'authenticated')`,
   [SHOPPER],
 );
 await db.query(
   `insert into public.submissions
-     (id, submitted_by, claim, barcode, label_fingerprint, created_at, updated_at)
-   values
-     ($1, $3, 'The enzymes are microbial.', $4, $5, now(), now() - interval '1 hour'),
-     ($2, $3, 'The enzymes are microbial.', $6, $7, $8::timestamptz - interval '1 day',
-       now() - interval '1 hour')`,
+     (id, submitted_by, claim, barcode, label_fingerprint, label_source, label_date, created_at,
+      updated_at)
+   select id, $1, 'The enzymes are microbial.', barcode, fingerprint, source, date::date,
+     coalesce(at::timestamptz, now()) - before::interval, now() - interval '1 hour'
+   from unnest($2::uuid[], $3::text[], $4::text[], $5::text[], $6::text[], $7::text[], $8::text[])
+     as c (id, barcode, fingerprint, source, date, at, before)`,
   [
-    claim1,
-    claim2,
     SHOPPER,
-    a.barcode,
-    labelFingerprintV1(a.raw_text),
-    c.barcode,
-    labelFingerprintV1(c.raw_text),
-    c.created_at,
+    CLAIMS,
+    [a.barcode, c.barcode, d.barcode],
+    [a.raw_text, c.raw_text, d.raw_text].map(labelFingerprintV1),
+    ['usda', null, 'usda'],
+    [a.source_date, null, d.source_date],
+    // Claims 1 and 3 now, claim 2 a day before product C's list.
+    [null, c.created_at, null],
+    ['0', '1 day', '0'],
   ],
 );
 const claimsNow = async () =>
@@ -224,7 +228,16 @@ const claimsNow = async () =>
       [CLAIMS],
     )
   ).rows;
+const otherClaimsNow = async () =>
+  (
+    await db.query<{ id: string; label_fingerprint: string | null; updated_at: string }>(
+      `select id, label_fingerprint, updated_at::text from public.submissions
+       where id <> all($1::uuid[]) order by id`,
+      [CLAIMS],
+    )
+  ).rows;
 const claimsBefore = await claimsNow();
+const otherClaimsBefore = await otherClaimsNow();
 
 const readsNow = async () =>
   (
@@ -332,14 +345,42 @@ check(
 const claims = await claimsNow();
 check(
   claims[0]?.label_fingerprint === labelFingerprint(a.raw_text) &&
-    claims[0]?.updated_at === claimsBefore[0]?.updated_at &&
     claims[1]?.label_fingerprint === labelFingerprintV1(c.raw_text) &&
-    claims[1]?.updated_at === claimsBefore[1]?.updated_at &&
+    claims.every((cl, i) => cl.updated_at === claimsBefore[i]?.updated_at) &&
     real.includes(
       `pending claim ${claim2}, product ${c.barcode}: the product's lists have changed since`,
     ),
   "claims move the same way, keeping updated_at, and one whose list isn't known is listed",
   { claims, real },
+);
+check(
+  claims[2]?.label_fingerprint === labelFingerprint(d.raw_text),
+  'a claim moves to the list from the source and date it recorded, when another reads differently',
+  { claims, real },
+);
+check(
+  JSON.stringify(await otherClaimsNow()) === JSON.stringify(otherClaimsBefore),
+  'claims already on the current version are left as they are',
+  await otherClaimsNow(),
+);
+const allReads = (
+  await db.query<{ raw_text: string; fingerprint: string }>(
+    'select raw_text, fingerprint from public.label_reads where raw_text is not null and fingerprint is not null',
+  )
+).rows;
+check(
+  allReads.every((r) => r.fingerprint === labelFingerprint(r.raw_text)),
+  'every label read with text has the fingerprint of its text',
+  allReads.filter((r) => r.fingerprint !== labelFingerprint(r.raw_text)),
+);
+await db.query(`update public.submissions set claim = 'The enzymes are animal.' where id = $1`, [
+  claim2,
+]);
+const touched = (await claimsNow())[1];
+check(
+  touched !== undefined && touched.updated_at !== claimsBefore[1]?.updated_at,
+  'and the trigger that sets updated_at works again afterwards',
+  touched,
 );
 
 const again = run('scripts/refingerprint.ts');

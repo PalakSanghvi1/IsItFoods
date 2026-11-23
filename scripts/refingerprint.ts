@@ -242,6 +242,9 @@ interface Recorded {
   fingerprint: string;
   /** When the list was looked at, as text, so it keeps its microseconds. */
   at: string;
+  /** Where the list came from and its date, as lookup_product gave them, when they were recorded. */
+  source?: string | null;
+  date?: string | null;
 }
 
 /**
@@ -265,7 +268,8 @@ async function checkedLabels(hasClaims: boolean): Promise<void> {
 
   if (!hasClaims) return;
   const claims = await client.query<Recorded>(
-    `select id, status, barcode, label_fingerprint as fingerprint, created_at::text as at
+    `select id, status, barcode, label_fingerprint as fingerprint, created_at::text as at,
+       label_source as source, label_date::text as date
      from public.submissions
      where label_fingerprint is not null and barcode is not null
      order by created_at`,
@@ -295,7 +299,7 @@ async function checkedLabels(hasClaims: boolean): Promise<void> {
 /**
  * Gives each recorded fingerprint still on version 1 the current one, when the list it was
  * recorded for is known: none of the product's stored lists has changed since, and those with that
- * version 1 fingerprint all read the same. A list that changed since may have been the one looked
+ * version 1 fingerprint (for a claim, also from the source and date it recorded) all read the same. A list that changed since may have been the one looked
  * at, and another with the same version 1 fingerprint may read differently, so then it can't be
  * known: it's left, and listed.
  */
@@ -315,16 +319,31 @@ async function moveRecorded(
     }
     // A list is dated when it's stored or rewritten (created_at, imported_at), compared in the
     // database so microseconds count.
-    const lists = await client.query<{ text: string; unchanged: boolean }>(
-      `select s.raw_text as text, s.created_at <= $2::timestamptz as unchanged
+    // Source and date as current_ingredient_list gives them, which is what a claim recorded.
+    const lists = await client.query<{
+      text: string;
+      unchanged: boolean;
+      source: string;
+      date: string | null;
+    }>(
+      `select s.raw_text as text, s.created_at <= $2::timestamptz as unchanged, s.source,
+         s.source_date::text as date
        from public.ingredient_snapshots s join public.products p on p.id = s.product_id
        where p.barcode = $1
        union all
-       select o.ingredients_text, o.imported_at <= $2::timestamptz
+       select o.ingredients_text, o.imported_at <= $2::timestamptz, 'open_food_facts',
+         o.last_modified::date::text
        from public.off_products o where o.barcode = $1`,
       [r.barcode, r.at],
     );
-    const matching = lists.rows.filter((l) => labelFingerprintV1(l.text) === r.fingerprint);
+    // A claim also recorded where its list came from and its date, so only a list with those can
+    // be the one it was about: another with the same version 1 fingerprint may read differently.
+    const matching = lists.rows.filter(
+      (l) =>
+        labelFingerprintV1(l.text) === r.fingerprint &&
+        (r.source == null || l.source === r.source) &&
+        (r.date == null || l.date === r.date),
+    );
     const changedSince = lists.rows.some((l) => !l.unchanged);
     const fingerprints = [...new Set(matching.map((l) => labelFingerprint(l.text)))];
     if (!changedSince && fingerprints.length === 1) {
