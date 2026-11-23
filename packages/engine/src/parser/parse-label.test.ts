@@ -516,6 +516,14 @@ describe('parseLabel: statements', () => {
     expect(outline(imported.ingredients)).toEqual(['Pecorino(aged 9 months, sheep milk, salt)']);
   });
 
+  it('keeps a section going past a plain origin note, and ends it at one that looks like a header', () => {
+    // A checked rule can apply within a section, so what follows the note stays in it.
+    const coating = parseLabel('Rice Flour Coating: Salt, Product of France, Artificial Flavors');
+    expect(outline(coating.ingredients)).toEqual(['Rice Flour Coating(Salt, Artificial Flavors)']);
+    const filling = parseLabel('Filling: Salt, Sugar, Country of origin: India, Pork');
+    expect(outline(filling.ingredients)).toEqual(['Filling(Salt, Sugar)', 'Pork']);
+  });
+
   it('reads a country that is also a food as a place only straight after the origin phrase', () => {
     const apricots = parseLabel('Apricots (Product of Turkey), Sugar');
     expect(outline(apricots.ingredients)).toEqual(['Apricots', 'Sugar']);

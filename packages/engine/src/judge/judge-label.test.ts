@@ -827,6 +827,10 @@ describe('judgeLabel: where it comes from, and trade shorthand', () => {
       ['Salt, Product of Canada, I.ndia', 'incomplete'],
       ['Salt, Product of Turkey:, Salt', 'no'],
       ['Salt (Product of Turkey:)', 'no'],
+      // "Packed in" can say what a food is packed in, and "the turkey" is never the country.
+      ['Rice (Packed in turkey), Salt', 'no'],
+      ['Rice (Packed in the turkey), Salt', 'no'],
+      ['Rice (Made in the turkey), Salt', 'no'],
       // A note on the ingredient before can't reach back past an origin note.
       ['Salt. Product of Canada. Added to preserve freshness with pork gelatin.', 'incomplete'],
       // A note ends a section, so what follows isn't one of its options.

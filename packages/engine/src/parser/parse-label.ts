@@ -99,6 +99,8 @@ const ORIGIN_STATEMENT =
  */
 const ORIGIN_LEAD =
   /^(?:(?:products?|produce)\s+of|(?:made|grown|packed|processed|produced|harvested)\s+in|imported\s+from|(?:country\s+of\s+)?origin\s*:?)\s+/i;
+/** Leads that can also say what a food is packed or processed in. */
+const PACKED_LEAD = /^(?:packed|processed|produced|harvested)\s/i;
 /** Words that say where something comes from, after a semicolon in an origin statement. */
 const ORIGIN_WORDS =
   /\b(?:origins?|(?:non-)?EU|agriculture|(?:products?|produce)\s+of|(?:made|grown)\s+in|imported\s+from)\b/i;
@@ -279,8 +281,9 @@ function parseList(text: string): ParsedList {
     if (origin !== undefined) {
       notes.push(origin);
       originOpen = true;
-      // An origin note isn't a sub-ingredient, so it ends a section: what follows is top level.
-      section = undefined;
+      // "Country of origin: India" looks like a section header, so it ends a section, as a header
+      // would. "Product of France" doesn't: the items after it stay in theirs.
+      if (part.includes(':')) section = undefined;
       continue;
     }
     if (originOpen && before[index] === ',' && onlyPlaces(part)) {
@@ -313,8 +316,11 @@ function parseList(text: string): ParsedList {
 
 /**
  * The note an origin item makes, or undefined: "Product of Brazil", "Made in U.S.A. and Canada".
- * A country that's also a food ("Turkey", "Chile") counts only straight after the lead. Only a
- * plain item: "Product of Turkey:" is a section header, and brackets hold sub-ingredients.
+ * Only a plain item: "Product of Turkey:" is a section header, and brackets hold sub-ingredients.
+ *
+ * A country that's also a food ("Turkey", "Chile") counts only straight after the lead, without
+ * "the", and not after "packed in" and the like, which can say what a food is packed in: "Rice
+ * (packed in turkey)".
  */
 function originNote(part: string): string | undefined {
   const raw = part.trim().replace(/^[*†‡\s]+/, '');
@@ -323,7 +329,8 @@ function originNote(part: string): string | undefined {
   const places = raw.slice(lead[0].length);
   if (/[:()[\]{}]/.test(places)) return undefined;
   const [first, ...rest] = placeNames(clean(places));
-  return first !== undefined && isPlace(first, true) && rest.every((p) => isPlace(p, false))
+  const ambiguous = !PACKED_LEAD.test(lead[0]) && !/^the\s/i.test(first ?? '');
+  return first !== undefined && isPlace(first, ambiguous) && rest.every((p) => isPlace(p, false))
     ? clean(raw)
     : undefined;
 }
