@@ -26,6 +26,7 @@
     "off:import": "tsx --env-file=.env scripts/off-import.ts",
     "label:test": "tsx --env-file=.env scripts/label-reading-test.ts",
     "kb:publish": "tsx --env-file=.env scripts/publish-knowledge-base.ts",
+    "fingerprints:update": "tsx --env-file=.env scripts/refingerprint.ts",
     "mobile": "npm run start --workspace apps/mobile --"
   },
   "devDependencies": {

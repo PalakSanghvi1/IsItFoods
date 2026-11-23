@@ -109,3 +109,6 @@ jobs:
 
       - name: Check that the ingredient database publishes, downloads and reports changes
         run: npx tsx --env-file="$RUNNER_TEMP/supabase.env" scripts/check-knowledge-base.ts
+
+      - name: Check that stored fingerprints move to the current version without redating a list
+        run: npx tsx --env-file="$RUNNER_TEMP/supabase.env" scripts/check-fingerprints.ts
