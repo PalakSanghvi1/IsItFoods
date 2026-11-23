@@ -1,4 +1,3 @@
-import { knowledgeBase as kb } from '@isitfoods/engine';
 import { useLocalSearchParams } from 'expo-router';
 import { ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -7,6 +6,7 @@ import { AppText } from '../../components/AppText';
 import { IngredientDetails } from '../../components/ingredient/IngredientDetails';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { usePreferences } from '../../diets/PreferencesProvider';
+import { useKnowledge } from '../../knowledge/KnowledgeProvider';
 import { entryAcrossDiets } from '../../ingredient/entry';
 import { colors, spacing } from '../../theme/tokens';
 
@@ -18,6 +18,7 @@ import { colors, spacing } from '../../theme/tokens';
 export default function LookupEntryScreen() {
   const { id, as } = useLocalSearchParams<{ id: string; as?: string }>();
   const { prefs } = usePreferences();
+  const { kb } = useKnowledge();
   const entry = kb.ingredients.find((i) => i.id === id);
 
   if (!entry) {

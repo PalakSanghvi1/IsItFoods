@@ -112,13 +112,14 @@ select lives_ok(
   $$delete from public.scans where user_id = '00000000-0000-0000-0000-00000000000b'$$,
   'a shopper''s delete runs without touching someone else''s scans');
 
-select lives_ok(
+-- Suggestions and their evidence go through the submit-correction function (corrections.test.sql).
+select throws_ok(
   $$insert into public.evidence (note) values ('Email from the maker')$$,
-  'a shopper can add evidence');
-select lives_ok(
+  '42501', null, 'a shopper can''t add evidence directly');
+select throws_ok(
   $$insert into public.submissions (claim, product_id)
     values ('The enzymes are microbial', '10000000-0000-0000-0000-000000000001')$$,
-  'a shopper can submit a claim');
+  '42501', null, 'a shopper can''t submit a claim directly');
 select throws_ok(
   $$insert into public.submissions (claim, status) values ('Approve me', 'approved')$$,
   '42501', null, 'a shopper can''t decide their own claim');
@@ -129,8 +130,8 @@ select throws_ok(
   $$insert into public.submissions (claim, evidence_id)
     values ('Using B''s photo', '40000000-0000-0000-0000-00000000000b')$$,
   '42501', null, 'a shopper can''t attach someone else''s evidence');
-select is((select count(*) from public.evidence), 1::bigint,
-  'a shopper sees only their own evidence');
+select is((select count(*) from public.evidence), 0::bigint,
+  'a shopper can''t see someone else''s evidence');
 
 -- Shopper B.
 

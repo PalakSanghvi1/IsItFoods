@@ -1,6 +1,6 @@
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect } from 'react';
-import { ActivityIndicator, Linking, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '../../../components/AppText';
@@ -16,9 +16,9 @@ import { CHECK_PACKAGE_NOTE } from '../../../result/check-package';
 import type { ProductLookup } from '../../../scan/lookup';
 import { isNoConnection, lookupErrorMessage, savedCopyNote } from '../../../scan/messages';
 import { photoCredit, PHOTO_LICENSE_URL } from '../../../scan/photo';
-import { displayName, printedBarcode, productName } from '../../../scan/product';
+import { displayName, printedBarcode, productName, ruleProduct } from '../../../scan/product';
 import { useScans } from '../../../scan/ScansProvider';
-import { colors, spacing } from '../../../theme/tokens';
+import { colors, minTouchTarget, spacing } from '../../../theme/tokens';
 
 /** A scanned product's result, from the mockup: a tab per diet, the verdict, why, and the list. */
 export default function ResultScreen() {
@@ -129,6 +129,7 @@ function Found({ lookup }: { lookup: ProductLookup }) {
           productName={productName(lookup.product!.name, lookup.product!.brand)}
           brand={lookup.product!.brand ? displayName(lookup.product!.brand) : 'the maker'}
           barcode={lookup.barcode}
+          product={ruleProduct(lookup.barcode, lookup.product)}
         />
       ) : (
         <Card style={styles.gap}>
@@ -164,6 +165,27 @@ function Found({ lookup }: { lookup: ProductLookup }) {
           {photoCredit(1)}
         </AppText>
       )}
+      {lookup.ingredients && (
+        <View style={styles.suggest}>
+          <AppText variant="bodySmall" color={colors.textMuted}>
+            Something look wrong?
+          </AppText>
+          <Pressable
+            onPress={() =>
+              router.push({
+                pathname: '/correction/[barcode]',
+                params: { barcode: lookup.barcode },
+              })
+            }
+            accessibilityRole="link"
+            style={styles.suggestLink}
+          >
+            <AppText variant="buttonSmall" color={colors.accent}>
+              Suggest a correction
+            </AppText>
+          </Pressable>
+        </View>
+      )}
       <AppText variant="fine" color={colors.textMuted}>
         {CHECK_PACKAGE_NOTE}
       </AppText>
@@ -190,5 +212,15 @@ const styles = StyleSheet.create({
   },
   noteText: {
     gap: spacing.xs,
+  },
+  suggest: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+  },
+  suggestLink: {
+    minHeight: minTouchTarget,
+    justifyContent: 'center',
   },
 });

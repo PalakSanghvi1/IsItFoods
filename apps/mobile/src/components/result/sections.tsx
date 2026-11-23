@@ -6,7 +6,12 @@ import { useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import type { EmailDraft, Mark, Segment, SettleStep, WhyItem } from '../../result/explain';
-import { itemReason, MAY_CONTAIN_NOTE } from '../../result/explain';
+import {
+  allowedByOverride,
+  CHECKED_BY_US,
+  itemReason,
+  MAY_CONTAIN_NOTE,
+} from '../../result/explain';
 import type { ProductLookup } from '../../scan/lookup';
 import { claimLabels } from '../../scan/claims';
 import {
@@ -46,7 +51,7 @@ function toneFor(mark: Mark): Tone {
 }
 
 function labelFor(mark: Mark): string {
-  return mark === 'verified' ? 'Verified by a rule' : verdictLabels[mark];
+  return mark === 'verified' ? CHECKED_BY_US : verdictLabels[mark];
 }
 
 /**
@@ -342,7 +347,14 @@ export function WhyList({ items, barcode }: { items: WhyItem[]; barcode?: string
       {items.map((item, i) => {
         const entry = barcode === undefined ? undefined : item.entries[0]?.ingredient.id;
         const name = item.partOf ? `${item.name} (in ${item.partOf})` : item.name;
-        const label = item.verdict === 'yes' ? 'Your override' : verdictLabels[item.verdict];
+        // A Yes is in the list only because the shopper's override allowed it, or a verified
+        // rule settled it.
+        const label =
+          item.verdict !== 'yes'
+            ? verdictLabels[item.verdict]
+            : allowedByOverride(item)
+              ? 'Your override'
+              : CHECKED_BY_US;
         const tone = item.verdict === 'yes' ? verifiedTone : verdictTones[item.verdict];
         const content = (
           <>

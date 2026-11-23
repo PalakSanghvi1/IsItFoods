@@ -4,17 +4,27 @@
  */
 import {
   judgeLabel,
+  labelFingerprint,
   matchLabel,
   parseLabel,
+  rulesForProduct,
   type Diet,
   type DietVerdict,
   type KnowledgeBase,
   type MatchedLabel,
+  type Product,
+  type ProductRules,
+  type SourceRule,
   type Verdict,
 } from '@isitfoods/engine';
 
 import { dietChoices, dietName, type Preferences } from '../diets/preferences';
-import type { CheckLabelReason, IngredientSource, LookupIngredients } from './lookup';
+import type {
+  CheckLabelReason,
+  IngredientSource,
+  LookupIngredients,
+  LookupProduct,
+} from './lookup';
 
 export interface DietResult {
   dietId: string;
@@ -37,28 +47,84 @@ export interface LabelCheck {
   judgements: DietJudgement[];
   /** The label's "May contain" and shared-equipment warnings, as the parser split them. They never count. */
   mayContain: string[];
+  /**
+   * Verified rules for the product that were checked against a different version of this list,
+   * so they don't count here (CLAUDE.md, rule 6).
+   */
+  stale: SourceRule[];
+}
+
+/**
+ * The verified rules (build plan step 4.8b) that could cover a product, from the downloaded
+ * ingredient database, and the product they're picked for.
+ */
+export interface ProductFacts {
+  rules: readonly SourceRule[];
+  product: Product;
+}
+
+/**
+ * Where a product sits for verified rules: its 14-digit barcode, and the brand, product line and
+ * maker ids its lookup returned (Open Food Facts products have none). US only at launch.
+ */
+export function ruleProduct(barcode: string, product?: LookupProduct | null): Product {
+  return {
+    barcode,
+    ...(product?.brandId && { brand: product.brandId }),
+    ...(product?.productLineId && { productLine: product.productLineId }),
+    ...(product?.manufacturerId && { manufacturer: product.manufacturerId }),
+    market: 'US',
+  };
+}
+
+/**
+ * The rules that apply to this list of this product. The fingerprint is always worked out here,
+ * from the very text being judged, never taken from a lookup, so a rule checked against a
+ * product's label counts only for that label's text (CLAUDE.md, rule 6).
+ */
+export function productRules(text: string, facts?: ProductFacts): ProductRules | undefined {
+  return facts && rulesForProduct(facts.rules, facts.product, labelFingerprint(text));
 }
 
 /**
  * Each checked diet's verdict for an ingredient list, with the shopper's settings and overrides,
- * and the label's "May contain" warnings. Verified rules arrive with the downloaded ingredient
- * database, which the app doesn't fetch yet.
+ * and the label's "May contain" warnings. With `facts`, the product's verified rules settle what
+ * they can.
  */
-export function checkLabel(text: string, prefs: Preferences, kb: KnowledgeBase): LabelCheck {
+export function checkLabel(
+  text: string,
+  prefs: Preferences,
+  kb: KnowledgeBase,
+  facts?: ProductFacts,
+): LabelCheck {
   const label = matchLabel(parseLabel(text), kb);
-  return { judgements: judgeMatched(label, prefs, kb), mayContain: label.mayContain };
+  const rules = productRules(text, facts);
+  return {
+    judgements: judgeMatched(label, prefs, kb, rules),
+    mayContain: label.mayContain,
+    stale: rules?.stale ?? [],
+  };
 }
 
 /** Each checked diet's verdict for an ingredient list (see `checkLabel`). */
-export function judgeProduct(text: string, prefs: Preferences, kb: KnowledgeBase): DietJudgement[] {
-  return judgeMatched(matchLabel(parseLabel(text), kb), prefs, kb);
+export function judgeProduct(
+  text: string,
+  prefs: Preferences,
+  kb: KnowledgeBase,
+  facts?: ProductFacts,
+): DietJudgement[] {
+  return judgeMatched(matchLabel(parseLabel(text), kb), prefs, kb, productRules(text, facts));
 }
 
-/** Each checked diet's verdict for a label the matcher has already read. */
+/**
+ * Each checked diet's verdict for a label the matcher has already read, with the rules
+ * `productRules` picked for that label's text, if any.
+ */
 export function judgeMatched(
   label: MatchedLabel,
   prefs: Preferences,
   kb: KnowledgeBase,
+  rules?: ProductRules,
 ): DietJudgement[] {
   return dietChoices(prefs, kb).map((choice) => {
     const diet = kb.diets.find((d) => d.id === choice.diet)!;
@@ -66,14 +132,19 @@ export function judgeMatched(
       dietId: diet.id,
       name: dietName(diet, prefs.diets[diet.id]!),
       diet,
-      verdict: judgeLabel(label, choice, undefined, kb),
+      verdict: judgeLabel(label, choice, rules, kb),
     };
   });
 }
 
 /** Just each checked diet's verdict, for chips. */
-export function labelVerdicts(text: string, prefs: Preferences, kb: KnowledgeBase): DietResult[] {
-  return judgeProduct(text, prefs, kb).map((j) => ({
+export function labelVerdicts(
+  text: string,
+  prefs: Preferences,
+  kb: KnowledgeBase,
+  facts?: ProductFacts,
+): DietResult[] {
+  return judgeProduct(text, prefs, kb, facts).map((j) => ({
     dietId: j.dietId,
     name: j.name,
     verdict: j.verdict.verdict,

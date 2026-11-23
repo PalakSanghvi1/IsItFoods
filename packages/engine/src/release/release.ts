@@ -68,10 +68,13 @@ export function readRelease(value: unknown): ReadResult {
 
   const knowledgeBase = kb as unknown as KnowledgeBase;
   const rules = value.rules as SourceRule[];
-  const problems = [
-    ...validateKnowledgeBase(knowledgeBase),
-    ...validateRules(rules, knowledgeBase),
-  ];
+  let problems: string[];
+  try {
+    problems = [...validateKnowledgeBase(knowledgeBase), ...validateRules(rules, knowledgeBase)];
+  } catch (error) {
+    // The validators expect the right shapes, and a damaged release may not have them.
+    return fail(`the release is malformed: ${error instanceof Error ? error.message : error}`);
+  }
   if (problems.length > 0) return fail(...problems);
   if (releaseVersion(knowledgeBase, rules) !== value.version) {
     return fail("the content doesn't match its version");

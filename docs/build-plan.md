@@ -241,11 +241,12 @@ The core of the app. It's pure TypeScript with no network or storage access, so 
 
 Steps 4.8b to 4.8e come from comparing the app with two similar apps on 2026-11-21. Both read a label photo and flag what it says; neither has a product database or our own checked facts.
 
-- [ ] **4.8b Verified facts in the app** (Claude)
+- [x] **4.8b Verified facts in the app** (Claude)
   - The app downloads the published ingredient database and the active rules (step 3.7), keeps them on the phone, and judges with them, so checked facts settle doubts and verdicts work offline.
   - An ingredient settled by a rule says so on the result and the ingredient screen: checked by us, with the kind of evidence and its date.
   - This is the app's side of our database of checked facts: step 5.1 fills it, and steps 5.2 to 5.5 grow it. Similar apps can only say what might be animal-based; this is where ours goes further.
   - *Done when:* a rule entered on the hosted project turns a "Can't confirm" into a settled verdict on the phone.
+  - *Status:* built. The app asks for a newer release at launch, when it comes back to the front, and every half hour, saves it, and judges with it; the copy it ships with is the fallback. A product's rules count on its result, ingredient screen, recent-scan chips and a label photo or typed list for its barcode, matched by the fingerprint of the text judged. A settled ingredient shows in the Why list with "Checked by us", the scope, the kind of evidence and its month. The owner saw it work on the iPhone on 2026-11-23: a test rule for one product's natural flavors (published as release 3fbb95e5b99ecc6f) turned its Can't confirm into Yes on all three diets, while the same drink in another size stayed Can't confirm. The test rule was then retired.
 - [x] **4.8c Clearer results** (Claude)
   - Each diet's tab shows its verdict, so every diet reads at a glance.
   - The headline counts what needs attention, such as "3 things to check".
@@ -263,6 +264,12 @@ Steps 4.8b to 4.8e come from comparing the app with two similar apps on 2026-11-
   - Collect the common ones from real Indian labels (oils, spices, INS additive codes), add them as spellings or ingredients with tests, and publish.
   - *Done when:* a typical Indian snack's label is fully recognized.
   - *Status:* the words were ranked from the 7,257 English ingredient lists of products sold in India in the Open Food Facts export, and from the US-sold Indian packs in it. The database gained 281 spellings (palmolein, vanaspati, besan, gram, dal, atta, jowar, ragi, jeera, haldi, kalonji and the Hindi names of roots), 167 INS and E-numbers, label words like "edible", "toned" and "lodised" (a misprint of iodised), and seven entries: Indian spice blends, compounded asafoetida, Class II preservatives, ammonium phosphatides (E442), fat and vitamins whose source isn't stated, and sago. The parser reads INS variants without brackets ("INS 500ii"). "Curry leaves" no longer reads as curry powder, "mustard oil" as prepared mustard, or "vegetable ghee" as dairy ghee. The owner decided that Indian spice blends may contain onion and garlic, that "chilli powder" is plain ground chilli, and that compounded asafoetida may hold tapioca starch (2026-11-22). Codex reviewed the change, and its findings were fixed. Every ingredient is now recognized in 45.5% of the Indian lists (17.7% before), and the puffed rice mix that "palmolein" made Incomplete is fully recognized. On the USDA sample, no verdict changed except Incompletes that are now recognized. Publishing waits for the merge.
+- [ ] **4.8f A label fingerprint that sees what the parser sees** (Claude)
+  - A rule stops counting when the label text it was checked against changes, by comparing fingerprints. Today's fingerprint ignores case and most punctuation, but the parser reads some of it: "Salt. *Gelatin" makes the gelatin a footnote, while "Salt. Gelatin" doesn't, and both get the same fingerprint. In 4,901 real lists (the USDA sample, the reviewed labels, the Open Food Facts sample and the label photos), an edit the fingerprint can't see changes what the parser reads in 370 of 611 lists for periods, 321 of 1,088 for colons, 135 of 451 for "/", 152 of 439 for "&", 31 of 212 for footnote marks and 7 of 4,900 for capitals. On 308 pairs of reads of the same label photos, ignoring punctuation made only 11 more pairs (3.6%) match.
+  - A versioned fingerprint of the text with only spacing tidied, as the parser does, keeping case and punctuation.
+  - Re-fingerprint the stored lists from their text without changing their dates: `ingredient_snapshots`, `off_products` and the label photo candidates in `label_reads`. `rule_labels` stores no text, so each rule's fingerprint is worked out again from the exact list it was checked against, or the rule is checked again. Then the import scripts, the `read-label` function, the app and `kb:publish` all use the new version.
+  - Decided 2026-11-23 as its own step, from Codex's review of step 4.8b. It's cheapest before there are active rules.
+  - *Done when:* every stored fingerprint is the new version, and a list that differs only in a footnote mark no longer matches.
 - [ ] **4.9 Store test** (You)
   - Scan 50 products in a real store. Every wrong or odd result becomes an issue to fix.
   - *Done when:* you trust the verdicts.
@@ -273,10 +280,11 @@ Steps 4.8b to 4.8e come from comparing the app with two similar apps on 2026-11-
   - Enter verified facts for the products you and your testers buy most. Spice blends and sugar sources first, since they affect the most Jain results.
   - Use Supabase's table editor until the admin app exists.
   - *Done when:* at least 20 rules are entered, each with evidence.
-- [ ] **5.2 Suggest a correction** (Claude)
+- [x] **5.2 Suggest a correction** (Claude)
   - The in-app form from the mockup: claim, which products, and evidence (photo, link or note).
   - It refuses a "safer" claim without evidence.
   - *Done when:* a submission arrives in the database with its evidence file.
+  - *Status:* done. The owner sent a real suggestion from their iPhone on 2026-11-23: a note about a soft drink's natural flavors with a photo, stored as pending with the list it was about, and the photo in the private bucket. "Something look wrong? Suggest a correction" on a result, and "I know the answer" on its ingredients, open the mockup's form. A claim names one of the places the ingredient can come from, in the database's own words, with what each checked diet would make of it; the rules engine says whether it's stricter or safer, comparing with active rules too, and only a claim that can only be stricter goes without evidence. The `submit-correction` Edge Function checks it, uses one of the shopper's claim checks, puts the photo in the private `evidence-photos` bucket and stores the suggestion with `store_submission`, which records the list the shopper was shown. Shoppers can no longer write suggestions directly. Wording is the owner's (2026-11-22). Codex reviewed the plan; its findings were taken (rules as a baseline, the label from the server, one category, mixed results, retries, body limits). It reviewed the diff too; taken: a suggestion is refused when the list the shopper saw has changed since, retries can't overwrite a photo, every active rule is read, a retry gets its first answer, cut-off photos are refused. The email draft's "Got a reply? Add it as evidence" link is left out for now.
 - [ ] **5.3 AI pre-check** (Claude)
   - For each submission:
     - summarize the evidence

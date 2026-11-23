@@ -1,19 +1,22 @@
 /** Keeps the shopper's diet choices on the phone, until accounts arrive and they can sync. */
-import type { KnowledgeBase } from '@isitfoods/engine';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { defaultPreferences, readPreferences, type Preferences } from './preferences';
+import type { Preferences } from './preferences';
 
 const KEY = 'preferences';
 
-/** The saved choices, or a new install's when nothing usable is saved. */
-export async function loadPreferences(kb: KnowledgeBase): Promise<Preferences> {
+/**
+ * The saved choices as they were saved, or null when there are none or they can't be read. They
+ * stay the source of truth: `readPreferences` reads them against whichever ingredient database is
+ * in use, which a new release can change.
+ */
+export async function loadSavedPreferences(): Promise<unknown> {
   try {
     const saved = await AsyncStorage.getItem(KEY);
-    return readPreferences(saved === null ? null : JSON.parse(saved), kb);
+    return saved === null ? null : (JSON.parse(saved) as unknown);
   } catch (error) {
     console.warn('Could not read the saved diet choices', error);
-    return defaultPreferences(kb);
+    return null;
   }
 }
 

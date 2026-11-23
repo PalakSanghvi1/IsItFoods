@@ -1,3 +1,4 @@
+import { normalizeBarcode } from '@isitfoods/engine';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -21,7 +22,7 @@ import {
 } from '../label/read-label';
 import { SAMPLE_LIST } from '../label/sample';
 import { labelScreenNote } from '../result/check-package';
-import { displayName, productName } from '../scan/product';
+import { displayName, productName, ruleProduct } from '../scan/product';
 import { useScans } from '../scan/ScansProvider';
 import { colors, radii, spacing, textStyles, verdictTones } from '../theme/tokens';
 
@@ -131,6 +132,10 @@ export default function LabelScreen() {
   }
 
   const product = barcode ? lookups[barcode]?.product : undefined;
+  // A list for a barcode counts that product's verified rules, matched against the list's own
+  // text, so a rule checked against a different list doesn't count.
+  const normalized = barcode ? normalizeBarcode(barcode) : null;
+  const scope = normalized ? ruleProduct(normalized, product) : undefined;
   const name = product ? productName(product.name, product.brand) : 'this product';
   const brand = product?.brand ? displayName(product.brand) : 'the maker';
 
@@ -287,7 +292,14 @@ export default function LabelScreen() {
           </Card>
         )}
 
-        {checked !== null && <Verdicts text={checked} productName={name} brand={brand} />}
+        {checked !== null && (
+          <Verdicts
+            text={checked}
+            productName={name}
+            brand={brand}
+            {...(scope !== undefined && { product: scope })}
+          />
+        )}
 
         {checked !== null && (
           <AppText variant="fine" color={colors.textMuted}>

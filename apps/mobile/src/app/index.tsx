@@ -1,4 +1,4 @@
-import { knowledgeBase as kb, normalizeBarcode } from '@isitfoods/engine';
+import { normalizeBarcode } from '@isitfoods/engine';
 import type { CameraView } from 'expo-camera';
 import { Link, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
@@ -12,6 +12,7 @@ import { CameraBox, type CameraMode, type ScanStatus } from '../components/scan/
 import { RecentScans } from '../components/scan/RecentScans';
 import { dietName, enabledDiets } from '../diets/preferences';
 import { usePreferences } from '../diets/PreferencesProvider';
+import { useKnowledge } from '../knowledge/KnowledgeProvider';
 import { keepPhoto } from '../label/photo-store';
 import { takeLabelPhoto } from '../label/take-photo';
 import { isNoConnection, lookupErrorMessage } from '../scan/messages';
@@ -34,6 +35,7 @@ const SHUTTER = 68;
  */
 export default function ScanScreen() {
   const { prefs } = usePreferences();
+  const { kb } = useKnowledge();
   const { lookUp, lookups, saved } = useScans();
   const params = useLocalSearchParams<{ mode?: string; barcode?: string; at?: string }>();
   const [focused, setFocused] = useState(true);

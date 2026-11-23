@@ -1,4 +1,3 @@
-import { knowledgeBase as kb } from '@isitfoods/engine';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -7,6 +6,7 @@ import { PrimaryButton } from '../components/controls';
 import { MyDiets } from '../components/my-diets/MyDiets';
 import { enabledDiets, finishOnboarding } from '../diets/preferences';
 import { usePreferences } from '../diets/PreferencesProvider';
+import { useKnowledge } from '../knowledge/KnowledgeProvider';
 import { CHECK_PACKAGE_NOTE } from '../result/check-package';
 import { colors, spacing } from '../theme/tokens';
 
@@ -16,6 +16,7 @@ import { colors, spacing } from '../theme/tokens';
  */
 export default function WelcomeScreen() {
   const { prefs, update } = usePreferences();
+  const { kb } = useKnowledge();
   const picked = enabledDiets(prefs, kb).length > 0;
 
   return (
