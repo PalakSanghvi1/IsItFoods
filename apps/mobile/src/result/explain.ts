@@ -348,7 +348,7 @@ function markFor(node: IngredientVerdict, flagged: boolean): { mark?: Mark } {
 // --- "May contain" warnings ---
 
 /**
- * What the note under the verdict says about a label's "May contain" and shared-equipment
+ * What the note after the ingredient list says about a label's "May contain" and shared-equipment
  * warnings. They never count toward a verdict (decided 2026-10-30). Labels also use "May contain"
  * for optional recipe ingredients ("May contain sugar or honey"), so it says "usually". The wording
  * is the owner's (2026-11-22).

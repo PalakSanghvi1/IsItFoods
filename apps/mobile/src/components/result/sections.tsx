@@ -225,8 +225,9 @@ export function VerdictCard({
 }
 
 /**
- * The label's "May contain" warnings, as printed, under the verdict (step 4.8c). They never change
- * the verdict, and the note says so. The same on every diet's tab.
+ * The label's "May contain" warnings, as printed, after the ingredient list (step 4.8c): they're
+ * the least important part, since they never change the verdict, and the note says so. The same
+ * on every diet's tab.
  */
 export function MayContainNote({ items }: { items: string[] }) {
   return (
