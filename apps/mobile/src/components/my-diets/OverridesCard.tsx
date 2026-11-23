@@ -1,10 +1,11 @@
-import { knowledgeBase as kb, type Override } from '@isitfoods/engine';
+import type { Override } from '@isitfoods/engine';
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { searchIngredients } from '../../diets/ingredient-search';
 import { removeOverride, setOverride } from '../../diets/preferences';
 import { usePreferences } from '../../diets/PreferencesProvider';
+import { useKnowledge } from '../../knowledge/KnowledgeProvider';
 import { colors, radii, spacing, textStyles, verdictTones, type Tone } from '../../theme/tokens';
 import { AppText } from '../AppText';
 import { Card, hitSlopFor } from '../controls';
@@ -22,6 +23,7 @@ const modes: Record<Override, { label: string; tone: Tone }> = {
  */
 export function OverridesCard() {
   const { prefs, update } = usePreferences();
+  const { kb } = useKnowledge();
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState('');
   const [error, setError] = useState<string | null>(null);

@@ -1,9 +1,10 @@
-import { knowledgeBase as kb, phraseKey, type Ingredient } from '@isitfoods/engine';
+import { phraseKey, type Ingredient } from '@isitfoods/engine';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { Narrowing } from '../../ingredient/entry';
+import { useKnowledge } from '../../knowledge/KnowledgeProvider';
 import { CHECK_PACKAGE_NOTE } from '../../result/check-package';
 import type { EntryInDiet } from '../../result/explain';
 import {
@@ -36,6 +37,7 @@ export function IngredientDetails({
   narrowing?: Narrowing;
   children?: ReactNode;
 }) {
+  const { kb } = useKnowledge();
   const labels = new Map(kb.categories.map((c) => [c.id, c.label]));
   const group = kb.groups.find((g) => g.id === entry.group)?.label;
   const nameKey = phraseKey(entry.name);

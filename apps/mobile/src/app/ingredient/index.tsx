@@ -1,4 +1,3 @@
-import { knowledgeBase as kb } from '@isitfoods/engine';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -16,6 +15,7 @@ import { Icon } from '../../components/Icon';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { VerdictChip } from '../../components/VerdictChip';
 import { usePreferences } from '../../diets/PreferencesProvider';
+import { useKnowledge } from '../../knowledge/KnowledgeProvider';
 import { entryAcrossDiets } from '../../ingredient/entry';
 import { lookUpIngredients, type LookupRow } from '../../ingredient/lookup';
 import { colors, minTouchTarget, radii, spacing, textStyles } from '../../theme/tokens';
@@ -29,8 +29,9 @@ const OVERRIDE_LABELS = { allow: 'Always OK', avoid: 'Always avoid' } as const;
  * without a connection, since the ingredient database is on the phone.
  */
 export default function IngredientLookupScreen() {
+  const { kb } = useKnowledge();
   const [text, setText] = useState('');
-  const lookup = useMemo(() => lookUpIngredients(text, kb), [text]);
+  const lookup = useMemo(() => lookUpIngredients(text, kb), [text, kb]);
   const typed = text.trim();
   const found = lookup.rows.length;
 
@@ -127,6 +128,7 @@ export default function IngredientLookupScreen() {
 
 function ResultRow({ row, onPress }: { row: LookupRow; onPress: () => void }) {
   const { prefs } = usePreferences();
+  const { kb } = useKnowledge();
   const { diets } = entryAcrossDiets(row.ingredient.id, prefs, kb, row.narrowing?.phrase);
   const detail = row.narrowing
     ? `As “${row.narrowing.phrase}”`

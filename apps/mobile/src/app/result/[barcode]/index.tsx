@@ -16,7 +16,7 @@ import { CHECK_PACKAGE_NOTE } from '../../../result/check-package';
 import type { ProductLookup } from '../../../scan/lookup';
 import { isNoConnection, lookupErrorMessage, savedCopyNote } from '../../../scan/messages';
 import { photoCredit, PHOTO_LICENSE_URL } from '../../../scan/photo';
-import { displayName, printedBarcode, productName } from '../../../scan/product';
+import { displayName, printedBarcode, productName, ruleProduct } from '../../../scan/product';
 import { useScans } from '../../../scan/ScansProvider';
 import { colors, minTouchTarget, spacing } from '../../../theme/tokens';
 
@@ -129,6 +129,7 @@ function Found({ lookup }: { lookup: ProductLookup }) {
           productName={productName(lookup.product!.name, lookup.product!.brand)}
           brand={lookup.product!.brand ? displayName(lookup.product!.brand) : 'the maker'}
           barcode={lookup.barcode}
+          product={ruleProduct(lookup.barcode, lookup.product)}
         />
       ) : (
         <Card style={styles.gap}>

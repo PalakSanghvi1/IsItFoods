@@ -1,4 +1,4 @@
-import { knowledgeBase as kb, type Diet } from '@isitfoods/engine';
+import type { Diet } from '@isitfoods/engine';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -14,6 +14,7 @@ import {
   setTreatCantConfirmAsNo,
 } from '../../diets/preferences';
 import { usePreferences } from '../../diets/PreferencesProvider';
+import { useKnowledge } from '../../knowledge/KnowledgeProvider';
 import { colors, radii, spacing, verdictTones, verifiedTone } from '../../theme/tokens';
 import { AppText } from '../AppText';
 import { Card, CheckboxCard, SegmentedControl, SettingRow } from '../controls';
@@ -35,6 +36,7 @@ const SUMMARIES: Record<string, string> = {
  */
 export function MyDiets({ firstRun = false }: { firstRun?: boolean }) {
   const { prefs, update } = usePreferences();
+  const { kb } = useKnowledge();
   const [lastDietNote, setLastDietNote] = useState(false);
   const checked = enabledDiets(prefs, kb);
 
@@ -99,6 +101,7 @@ export function MyDiets({ firstRun = false }: { firstRun?: boolean }) {
 /** A checked diet's card: what it always avoids, its presets and its settings. */
 function DietCard({ diet }: { diet: Diet }) {
   const { prefs, update } = usePreferences();
+  const { kb } = useKnowledge();
   const pref = prefs.diets[diet.id]!;
   const values = settingValues(diet, pref);
   const hasPresets = diet.presets.length > 1;
