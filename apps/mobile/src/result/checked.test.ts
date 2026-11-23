@@ -197,6 +197,20 @@ describe('what the result says about a checked fact', () => {
     expect(itemReason(item)).toMatch(/^Checked by us for this product, in the cheese: /);
   });
 
+  it('names the ingredient the rule is limited to, not just the one right around it', () => {
+    const nested = 'Wheat flour, cheese (milk, cultures (enzymes)), salt.';
+    const enzymes = rule({
+      ingredient: 'enzymes',
+      within: 'cheese',
+      comesFrom: ['fermentation_additive'],
+      verifiedLabels: [{ product: BARCODE, fingerprint: labelFingerprint(nested) }],
+    });
+    const { items } = result(nested, only('vegetarian'), facts([enzymes]));
+    const item = items.find((i) => i.name === 'Enzymes')!;
+    expect(item.partOf).toBe('cultures');
+    expect(itemReason(item)).toMatch(/^Checked by us for this product, in the cheese: /);
+  });
+
   it('lists a checked fact that settled an option in an "and/or" group', () => {
     const options = 'Water, sunflower oil and/or natural flavors.';
     const checked = rule({

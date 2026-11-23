@@ -268,11 +268,14 @@ describe('validateRules', () => {
         rule({ id: 'r1', evidence: { kind: 'certification', date: '2026-13-01' } }),
         rule({ id: 'r2', evidence: { kind: 'certification', date: undefined as never } }),
         rule({ id: 'r3', verifiedLabels: [{ product: '000111', fingerprint: '' }] }),
+        rule({ id: 'r4', evidence: { kind: 'certification', date: '2025-02-29' } }),
+        rule({ id: 'r5', evidence: { kind: 'certification', date: '2024-02-29' } }),
       ]),
     ).toEqual([
       'rule r1: evidence date "2026-13-01" isn\'t a date',
       'rule r2: evidence date "undefined" isn\'t a date',
       'rule r3: a label it was checked against has no barcode or fingerprint',
+      'rule r4: evidence date "2025-02-29" isn\'t a date',
     ]);
   });
 

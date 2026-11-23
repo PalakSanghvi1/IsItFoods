@@ -35,6 +35,8 @@ export interface WhyItem {
   unrecognized: string[];
   /** Set when a verified rule for it was checked against a different version of the list. */
   stale?: true;
+  /** By rule id, the ingredient a rule limited to one spot settled it in, as printed: "cheese". */
+  spots?: Record<string, string>;
 }
 
 /**
@@ -47,7 +49,7 @@ export interface WhyItem {
  */
 export function whyItems(verdict: DietVerdict, stale: readonly SourceRule[] = []): WhyItem[] {
   const items: WhyItem[] = [];
-  for (const node of verdict.ingredients) collect(node, undefined, items);
+  for (const node of verdict.ingredients) collect(node, undefined, items, []);
   const staleIngredients = new Set(stale.map((r) => r.ingredient));
   for (const item of items) {
     const unsettled = item.entries.filter((e) => !e.rules?.length);
@@ -57,36 +59,76 @@ export function whyItems(verdict: DietVerdict, stale: readonly SourceRule[] = []
   return items.sort((a, b) => severity(b.verdict) - severity(a.verdict));
 }
 
-function collect(node: IngredientVerdict, partOf: string | undefined, out: WhyItem[]) {
+/** An entry that decided an ingredient, with the ingredients around it, outermost first. */
+interface Found {
+  entry: EntryReason;
+  around: IngredientVerdict[];
+}
+
+/** `around`: the ingredients this one sits inside, outermost first. */
+function collect(
+  node: IngredientVerdict,
+  partOf: string | undefined,
+  out: WhyItem[],
+  around: IngredientVerdict[],
+) {
   const name = readable(node.text);
-  if (node.childrenAreAlternatives) {
-    // "Lard and/or soybean oil": the options decide together, so they're one item. A Yes is
-    // listed only when an override or a verified rule decided an option.
-    const options = [node, ...node.children];
-    const entries = options.flatMap((n) => decidingEntries(n.reasons));
-    if (node.verdict !== 'yes' || entries.length > 0) {
-      out.push({
-        name,
-        ...(partOf !== undefined && { partOf }),
-        verdict: node.verdict,
-        entries,
-        unrecognized: options.flatMap((n) => unrecognizedWords(n.reasons)),
-      });
-    }
-    return;
-  }
-  const entries = decidingEntries(node.reasons);
-  const unrecognized = unrecognizedWords(node.reasons);
-  if (entries.length > 0 || unrecognized.length > 0) {
-    out.push({
+  const item = (found: Found[], unrecognized: string[]): WhyItem => {
+    const spots = spotsOf(found);
+    return {
       name,
       ...(partOf !== undefined && { partOf }),
       verdict: node.verdict,
-      entries,
+      entries: found.map((f) => f.entry),
       unrecognized,
-    });
+      ...(Object.keys(spots).length > 0 && { spots }),
+    };
+  };
+  const deciding = (n: IngredientVerdict, a: IngredientVerdict[]): Found[] =>
+    decidingEntries(n.reasons).map((entry) => ({ entry, around: a }));
+
+  if (node.childrenAreAlternatives) {
+    // "Lard and/or soybean oil": the options decide together, so they're one item, options
+    // within options included. A Yes is listed only when an override or a verified rule decided
+    // an option.
+    const found: Found[] = [];
+    const walk = (n: IngredientVerdict, a: IngredientVerdict[]) => {
+      found.push(...deciding(n, a));
+      for (const child of n.children) walk(child, [...a, n]);
+    };
+    walk(node, around);
+    if (node.verdict !== 'yes' || found.length > 0) {
+      out.push(
+        item(
+          found,
+          allNodes([node]).flatMap((n) => unrecognizedWords(n.reasons)),
+        ),
+      );
+    }
+    return;
   }
-  for (const child of node.children) collect(child, name.toLowerCase(), out);
+  const found = deciding(node, around);
+  const unrecognized = unrecognizedWords(node.reasons);
+  if (found.length > 0 || unrecognized.length > 0) out.push(item(found, unrecognized));
+  for (const child of node.children) collect(child, name.toLowerCase(), out, [...around, node]);
+}
+
+/**
+ * For each rule limited to one spot (`within`), the nearest ingredient around the entry that it's
+ * limited to, as printed, which is where the engine applied it.
+ */
+function spotsOf(found: Found[]): Record<string, string> {
+  const spots: Record<string, string> = {};
+  for (const { entry, around } of found) {
+    for (const rule of entry.rules ?? []) {
+      if (!rule.within || rule.id in spots) continue;
+      const spot = [...around]
+        .reverse()
+        .find((a) => a.matches.some((m) => m.ingredientId === rule.within));
+      if (spot) spots[rule.id] = readable(spot.text).toLowerCase();
+    }
+  }
+  return spots;
 }
 
 /**
@@ -130,7 +172,7 @@ function severity(verdict: Verdict): number {
 
 /** One line on why an item got its verdict, from the database's category names and hints. */
 export function itemReason(item: WhyItem): string {
-  const sentences = item.entries.map((e) => entrySentence(e, item.partOf)).filter((s) => s !== '');
+  const sentences = item.entries.map((e) => entrySentence(e, item.spots)).filter((s) => s !== '');
   if (item.unrecognized.length > 0) {
     sentences.push(`Not in our ingredient database yet: ${item.unrecognized.join(', ')}.`);
   }
@@ -138,12 +180,12 @@ export function itemReason(item: WhyItem): string {
   return [...new Set(sentences)].join(' ');
 }
 
-/** `partOf`: what the ingredient is part of, as printed, for a rule limited to that spot. */
-function entrySentence(entry: EntryReason, partOf?: string): string {
+/** `spots`: where each rule limited to one spot applied, as printed (`WhyItem.spots`). */
+function entrySentence(entry: EntryReason, spots?: Record<string, string>): string {
   // A verified rule says where it comes from in this product, which replaces what it could come
   // from in general. What it always contains, and the shopper's override, still decide first.
   if (entry.rules?.length && (entry.kind === 'may_come_from' || entry.kind === 'fits')) {
-    return entry.rules.map((r) => checkedSentence(r, r.within ? partOf : undefined)).join(' ');
+    return entry.rules.map((r) => checkedSentence(r, spots?.[r.id])).join(' ');
   }
   switch (entry.kind) {
     case 'contains':

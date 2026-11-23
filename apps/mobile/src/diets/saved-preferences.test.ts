@@ -59,6 +59,29 @@ describe('preferencesToSave', () => {
     expect(readPreferences(toSave, kb).diets.vegan?.enabled).toBe(true);
   });
 
+  it('keeps a preset the database in use lacks while the shopper changes something else', () => {
+    const before = saved();
+    const strict = { ...setDietEnabled(before, 'jain', true), diets: { ...before.diets } };
+    strict.diets.jain = { enabled: true, preset: 'strict', settings: {} };
+    const withoutStrict: KnowledgeBase = {
+      ...kb,
+      diets: kb.diets.map((d) =>
+        d.id === 'jain' ? { ...d, presets: d.presets.filter((p) => p !== 'strict') } : d,
+      ),
+    };
+    const shown = readPreferences(strict, withoutStrict);
+    expect(shown.diets.jain?.preset).toBe('standard');
+    const toSave = preferencesToSave(setTreatCantConfirmAsNo(shown, false), strict, withoutStrict);
+    expect(readPreferences(toSave, kb).diets.jain).toEqual({
+      enabled: true,
+      preset: 'strict',
+      settings: {},
+    });
+    // A diet the shopper did change is saved as changed.
+    const unticked = preferencesToSave(setDietEnabled(shown, 'jain', false), strict, withoutStrict);
+    expect(unticked.diets.jain?.enabled).toBe(false);
+  });
+
   it('drops an override the shopper removed, for an ingredient the database has', () => {
     const before = saved();
     const shown = readPreferences(before, kb);

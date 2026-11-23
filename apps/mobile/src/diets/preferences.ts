@@ -93,9 +93,10 @@ export function readPreferences(saved: unknown, kb: KnowledgeBase): Preferences 
 /**
  * What to save after the shopper changes something: the new preferences, plus whatever the saved
  * ones hold that the ingredient database in use doesn't have, such as an override for an
- * ingredient this release lacks, or a diet it dropped. A release that drops something and a later
- * one that brings it back then never lose the shopper's choice, and `readPreferences` ignores what
- * it doesn't know in the meantime.
+ * ingredient this release lacks, or a diet it dropped. A diet the shopper didn't change keeps its
+ * saved record, so a preset or setting this release lacks isn't replaced by the fallback
+ * `readPreferences` shows meanwhile. A release that drops something and a later one that brings
+ * it back then never lose the shopper's choice.
  */
 export function preferencesToSave(
   next: Preferences,
@@ -105,9 +106,17 @@ export function preferencesToSave(
   if (!isObject(saved) || saved.version !== 1) return next;
   const knownDiets = new Set(kb.diets.map((d) => d.id));
   const knownIngredients = new Set(kb.ingredients.map((i) => i.id));
-  const otherDiets = Object.entries(isObject(saved.diets) ? saved.diets : {}).filter(
-    ([id]) => !knownDiets.has(id),
-  ) as [string, DietPreference][];
+  const savedDiets = isObject(saved.diets) ? saved.diets : {};
+  const shown = readPreferences(saved, kb);
+  const diets: Record<string, DietPreference> = {};
+  for (const [id, value] of Object.entries(savedDiets)) {
+    if (!knownDiets.has(id)) diets[id] = value as DietPreference;
+  }
+  for (const [id, pref] of Object.entries(next.diets)) {
+    const unchanged = shown.diets[id] !== undefined && sameDiet(pref, shown.diets[id]);
+    diets[id] =
+      unchanged && isObject(savedDiets[id]) ? (savedDiets[id] as unknown as DietPreference) : pref;
+  }
   const otherOverrides: IngredientOverride[] = [];
   for (const o of Array.isArray(saved.overrides) ? saved.overrides : []) {
     if (!isObject(o) || typeof o.ingredient !== 'string' || knownIngredients.has(o.ingredient)) {
@@ -117,11 +126,12 @@ export function preferencesToSave(
     if (otherOverrides.some((p) => p.ingredient === o.ingredient)) continue;
     otherOverrides.push({ ingredient: o.ingredient, override: o.override });
   }
-  return {
-    ...next,
-    diets: { ...Object.fromEntries(otherDiets), ...next.diets },
-    overrides: [...next.overrides, ...otherOverrides],
-  };
+  return { ...next, diets, overrides: [...next.overrides, ...otherOverrides] };
+}
+
+function sameDiet(a: DietPreference, b: DietPreference): boolean {
+  const settings = (p: DietPreference) => JSON.stringify(Object.entries(p.settings).sort());
+  return a.enabled === b.enabled && a.preset === b.preset && settings(a) === settings(b);
 }
 
 // --- Changes. Each returns new preferences and leaves the old ones as they were. ---
