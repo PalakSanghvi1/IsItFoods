@@ -92,6 +92,7 @@ export default function CorrectionScreen() {
       <CorrectionForm
         barcode={lookup.barcode}
         text={lookup.ingredients.text}
+        fingerprint={lookup.ingredients.fingerprint}
         name={productName(lookup.product.name, lookup.product.brand)}
         brand={lookup.product.brand ? displayName(lookup.product.brand) : null}
         fixedEntry={entry?.id}
@@ -103,12 +104,15 @@ export default function CorrectionScreen() {
 function CorrectionForm({
   barcode,
   text,
+  fingerprint,
   name,
   brand,
   fixedEntry,
 }: {
   barcode: string;
   text: string;
+  /** The list's fingerprint, so the suggestion is refused if the list has changed since. */
+  fingerprint: string;
   name: string;
   brand: string | null;
   /** Opened from an ingredient: the suggestion is about it. */
@@ -163,14 +167,14 @@ function CorrectionForm({
       note: note.trim() || null,
       photo,
     };
-    const key = JSON.stringify({ ...content, photo: photo?.uri ?? null });
+    const key = JSON.stringify({ ...content, fingerprint, photo: photo?.uri ?? null });
     if (attempt.current?.key !== key) attempt.current = { key, id: newRequestId() };
     setSending(true);
     setError(null);
     try {
       await submitCorrection(
         api,
-        { requestId: attempt.current.id, barcode, ...content },
+        { requestId: attempt.current.id, barcode, labelFingerprint: fingerprint, ...content },
         { photoPart: photoFile },
       );
       setSent(true);

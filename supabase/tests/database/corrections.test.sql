@@ -5,7 +5,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(36);
+select plan(38);
 
 -- Two shoppers, whey in the ingredient database, a product with a USDA list, and an evidence
 -- photo, set up as the database owner.
@@ -57,7 +57,7 @@ select throws_ok(
 select throws_ok(
   $$select public.store_submission('00000000-0000-0000-0000-00000000000a',
       gen_random_uuid(), '00012345678905', 'whey', '{rennet_byproduct}', 'stricter',
-      '{}', '{vegetarian}', 'product', null, null, null)$$,
+      '{}', '{vegetarian}', 'product', null, null, null, 'print-1')$$,
   '42501', null, 'a shopper can''t store a suggestion themselves');
 select throws_ok(
   $$insert into storage.objects (bucket_id, name)
@@ -75,7 +75,7 @@ set local role service_role;
 select lives_ok(
   $$select public.store_submission('00000000-0000-0000-0000-00000000000a',
       '50000000-0000-0000-0000-000000000001', '00012345678905', 'whey', '{rennet_byproduct}',
-      'stricter', '{}', '{vegetarian}', 'product', null, null, null)$$,
+      'stricter', '{}', '{vegetarian}', 'product', null, null, null, 'print-1')$$,
   'a claim that can only be stricter needs no evidence');
 select is(
   (select row(claim, barcode, product_id, direction, requested_scope_id, label_fingerprint,
@@ -88,7 +88,7 @@ select is(
 select is(
   public.store_submission('00000000-0000-0000-0000-00000000000a',
     '50000000-0000-0000-0000-000000000001', '00012345678905', 'whey', '{rennet_byproduct}',
-    'stricter', '{}', '{vegetarian}', 'product', null, null, null) -> 'repeat',
+    'stricter', '{}', '{vegetarian}', 'product', null, null, null, 'print-1') -> 'repeat',
   'true'::jsonb,
   'the same request again answers with the first');
 select is(
@@ -98,13 +98,13 @@ select is(
 select throws_ok(
   $$select public.store_submission('00000000-0000-0000-0000-00000000000a', gen_random_uuid(),
       '00012345678905', 'whey', '{fermentation_additive}', 'mixed', '{vegetarian,jain}',
-      '{jain}', 'product', null, null, '   ')$$,
+      '{jain}', 'product', null, null, '   ', 'print-1')$$,
   '22023', 'Add evidence first: a screenshot, photo, link, or a note about what you found.',
   'a claim that could make a verdict less strict needs evidence');
 select throws_ok(
   $$select public.store_submission('00000000-0000-0000-0000-00000000000a', gen_random_uuid(),
       '00012345678905', 'whey', '{fermentation_additive}', null, null, null, 'product', null,
-      null, null)$$,
+      null, null, 'print-1')$$,
   '22023', 'A claim about a source needs its direction.',
   'a source claim without a direction is refused');
 select lives_ok(
@@ -112,7 +112,7 @@ select lives_ok(
       '50000000-0000-0000-0000-000000000002', '00012345678905', 'whey',
       '{fermentation_additive}', 'mixed', '{vegetarian,jain}', '{jain}', 'brand',
       '00000000-0000-0000-0000-00000000000a/50000000-0000-0000-0000-000000000002.jpg',
-      ' https://example.com/reply ', ' The maker said microbial rennet. ')$$,
+      ' https://example.com/reply ', ' The maker said microbial rennet. ', 'print-1')$$,
   'a safer claim with evidence is stored');
 select is(
   (select row(e.file_path, e.link, e.note, e.submitted_by, s.requested_scope, s.requested_scope_id,
@@ -128,38 +128,38 @@ select is(
 select throws_ok(
   $$select public.store_submission('00000000-0000-0000-0000-00000000000a', gen_random_uuid(),
       '00012345678905', 'whey', '{slaughter}', 'stricter', '{}', '{vegan}', 'product', null,
-      null, null)$$,
+      null, null, 'print-1')$$,
   '22023', 'Pick one of the places the ingredient can come from.',
   'a claim must name one of the ingredient''s own sources');
 select throws_ok(
   $$select public.store_submission('00000000-0000-0000-0000-00000000000a', gen_random_uuid(),
       '00012345678905', 'whey', '{rennet_byproduct,fermentation_additive}', 'mixed', '{jain}',
-      '{jain}', 'product', null, null, 'Both?')$$,
+      '{jain}', 'product', null, null, 'Both?', 'print-1')$$,
   '22023', 'Pick one of the places the ingredient can come from.',
   'and only one of them');
 select throws_ok(
   $$select public.store_submission('00000000-0000-0000-0000-00000000000a', gen_random_uuid(),
       '00012345678905', 'gelatin', '{slaughter}', 'stricter', '{}', '{vegan}', 'product', null,
-      null, null)$$,
+      null, null, 'print-1')$$,
   '22023', 'That ingredient isn''t in our database.',
   'an ingredient must be in the database');
 select throws_ok(
   $$select public.store_submission('00000000-0000-0000-0000-00000000000a', gen_random_uuid(),
       '00012345678905', null, '{rennet_byproduct}', 'stricter', '{}', '{vegan}', 'product', null,
-      null, null)$$,
+      null, null, 'print-1')$$,
   '22023', 'Say which ingredient the claim is about.',
   'a source claim names its ingredient');
 select throws_ok(
   $$select public.store_submission('00000000-0000-0000-0000-00000000000a', gen_random_uuid(),
       '00012345678905', 'whey', null, null, null, null, 'product',
       '00000000-0000-0000-0000-00000000000a/50000000-0000-0000-0000-000000000009.jpg', null,
-      null)$$,
+      null, 'print-1')$$,
   '22023', 'Explain what you found first.',
   'something else needs the shopper''s explanation, even with a photo');
 select lives_ok(
   $$select public.store_submission('00000000-0000-0000-0000-00000000000a',
       '50000000-0000-0000-0000-000000000003', '00012345678905', null, null, null, null, null,
-      'product', null, null, 'The list on the package has changed.')$$,
+      'product', null, null, 'The list on the package has changed.', 'print-1')$$,
   'something else about the product, with an explanation, is stored');
 select is(
   (select row(claim, ingredient_id, comes_from, direction)::text
@@ -168,45 +168,58 @@ select is(
   'as something else, with no source or direction');
 select throws_ok(
   $$select public.store_submission('00000000-0000-0000-0000-00000000000a', gen_random_uuid(),
-      '00012345678905', null, null, 'stricter', null, null, 'product', null, null, 'Meat!')$$,
+      '00012345678905', null, null, 'stricter', null, null, 'product', null, null, 'Meat!', 'print-1')$$,
   '22023', 'Only a claim about a source has a direction.',
   'something else can''t claim to be stricter to skip the evidence');
 
 select throws_ok(
   $$select public.store_submission('00000000-0000-0000-0000-00000000000a', gen_random_uuid(),
+      '00012345678905', 'whey', '{rennet_byproduct}', 'stricter', '{}', '{vegan}', 'product',
+      null, null, null, 'print-0')$$,
+  '22023',
+  'This product''s ingredient list has changed since you opened it. Go back to the result to see the new list.',
+  'a claim about a list that has been replaced since is refused');
+select throws_ok(
+  $$select public.store_submission('00000000-0000-0000-0000-00000000000a', gen_random_uuid(),
+      '00012345678905', 'whey', '{rennet_byproduct}', 'stricter', '{}', '{vegan}', 'product',
+      null, null, null, null)$$,
+  '22023', 'Send the fingerprint of the ingredient list the shopper was shown.',
+  'a suggestion says which list the shopper was shown');
+select throws_ok(
+  $$select public.store_submission('00000000-0000-0000-0000-00000000000a', gen_random_uuid(),
       '00099999999997', 'whey', '{rennet_byproduct}', 'stricter', '{}', '{vegan}', 'product',
-      null, null, null)$$,
+      null, null, null, 'print-1')$$,
   'P0002', 'We don''t have that product.', 'the product must be one we have');
 select throws_ok(
   $$select public.store_submission('00000000-0000-0000-0000-00000000000a', gen_random_uuid(),
       'abc', 'whey', '{rennet_byproduct}', 'stricter', '{}', '{vegan}', 'product', null, null,
-      null)$$,
+      null, 'print-1')$$,
   '22023', null, 'a barcode must be a barcode');
 select throws_ok(
   $$select public.store_submission('00000000-0000-0000-0000-00000000000a',
       '50000000-0000-0000-0000-000000000004', '00012345678905', 'whey', '{rennet_byproduct}',
       'stricter', '{}', '{vegan}', 'product',
       '00000000-0000-0000-0000-00000000000b/50000000-0000-0000-0000-000000000004.jpg', null,
-      null)$$,
+      null, 'print-1')$$,
   '22023', 'That photo isn''t this suggestion''s.', 'a photo must be this suggestion''s own');
 select throws_ok(
   $$select public.store_submission('00000000-0000-0000-0000-00000000000a', gen_random_uuid(),
       '00012345678905', 'whey', '{rennet_byproduct}', 'stricter', '{}', '{vegan}', 'everything',
-      null, null, null)$$,
+      null, null, null, 'print-1')$$,
   '22023', 'Say which products the claim covers.', 'the scope must be one the form offers');
 select throws_ok(
   $$select public.store_submission('00000000-0000-0000-0000-00000000000a', gen_random_uuid(),
       '00012345678905', 'whey', '{fermentation_additive}', 'mixed', '{jain}', '{jain}',
-      'product', null, 'javascript:alert(1)', null)$$,
+      'product', null, 'javascript:alert(1)', null, 'print-1')$$,
   '23514', null, 'a link must be a web address');
 select throws_ok(
   $$select public.store_submission(null, gen_random_uuid(), '00012345678905', 'whey',
-      '{rennet_byproduct}', 'stricter', '{}', '{vegan}', 'product', null, null, null)$$,
+      '{rennet_byproduct}', 'stricter', '{}', '{vegan}', 'product', null, null, null, 'print-1')$$,
   '22023', 'Say who sent the suggestion.', 'a suggestion has a shopper');
 select throws_ok(
   $$select public.store_submission('00000000-0000-0000-0000-00000000000a', null,
       '00012345678905', 'whey', '{rennet_byproduct}', 'stricter', '{}', '{vegan}', 'product',
-      null, null, null)$$,
+      null, null, null, 'print-1')$$,
   '22023', 'Send a request_id with each suggestion.', 'a suggestion has a request id');
 
 -- Shoppers read only their own suggestions, and can't change them.

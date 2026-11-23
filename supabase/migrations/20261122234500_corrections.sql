@@ -92,6 +92,9 @@ on conflict (id) do nothing;
 
 -- Writes a shopper's suggestion and its evidence, for the submit-correction function. Answers
 -- {submission_id, status, direction, repeat}; the same request_id again answers with the first.
+-- shown_fingerprint is the fingerprint of the ingredient list the shopper was shown. It must
+-- still be the product's current list, so a claim and its evidence are always about the list the
+-- shopper saw, never one that replaced it since (the app keeps recent scans on the phone).
 -- Errors: P0002 for a product we don't have, 22023 with a message the app can show for anything
 -- else wrong.
 create function public.store_submission(
@@ -106,7 +109,8 @@ create function public.store_submission(
   requested_scope text,
   file_path text,
   link text,
-  note text
+  note text,
+  shown_fingerprint text
 )
 returns jsonb
 language plpgsql
@@ -132,6 +136,11 @@ begin
   if store_submission.request_id is null then
     raise exception using errcode = '22023', message = 'Send a request_id with each suggestion.';
   end if;
+  if shown_fingerprint is null then
+    raise exception using
+      errcode = '22023',
+      message = 'Send the fingerprint of the ingredient list the shopper was shown.';
+  end if;
 
   -- One answer per request, even when the same one arrives twice at once.
   perform pg_advisory_xact_lock(
@@ -151,6 +160,12 @@ begin
   lookup := public.lookup_product(store_submission.barcode);
   if not (lookup ->> 'found')::boolean then
     raise exception using errcode = 'P0002', message = 'We don''t have that product.';
+  end if;
+  if shown_fingerprint is distinct from lookup -> 'ingredients' ->> 'fingerprint' then
+    raise exception using
+      errcode = '22023',
+      message = 'This product''s ingredient list has changed since you opened it. Go back to the '
+        || 'result to see the new list.';
   end if;
 
   if store_submission.ingredient_id is not null then
@@ -239,10 +254,10 @@ end;
 $$;
 
 revoke execute on function public.store_submission(
-  uuid, uuid, text, text, text[], text, text[], text[], text, text, text, text
+  uuid, uuid, text, text, text[], text, text[], text[], text, text, text, text, text
 ) from public, anon, authenticated;
 grant execute on function public.store_submission(
-  uuid, uuid, text, text, text[], text, text[], text[], text, text, text, text
+  uuid, uuid, text, text, text[], text, text[], text[], text, text, text, text, text
 ) to service_role;
 -- store_submission reads the product the way the app was shown it.
 grant execute on function public.lookup_product(text) to service_role;

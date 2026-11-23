@@ -16,6 +16,8 @@
  * - request_id: a UUID the app picks for each suggestion, so sending it again after a lost answer
  *   stores it once
  * - barcode: the product's barcode in any printed form
+ * - label_fingerprint: the fingerprint of the ingredient list the shopper was shown, which must
+ *   still be the product's current one
  * - scope: which products it covers: product, product_line or brand
  * - ingredient (optional): the ingredient database id it's about
  * - comes_from (optional, needs ingredient): the source category it claims
@@ -53,6 +55,7 @@ type Scope = (typeof SCOPES)[number];
 const FIELDS = new Set([
   'request_id',
   'barcode',
+  'label_fingerprint',
   'scope',
   'ingredient',
   'comes_from',
@@ -62,11 +65,15 @@ const FIELDS = new Set([
 ]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATA_ID = /^[a-z0-9_]{1,64}$/;
+/** labelFingerprint's form, with room for a version prefix ("v2:…"). */
+const FINGERPRINT = /^[a-z0-9:]{1,64}$/;
 
 export const NEEDS_EVIDENCE =
   'Add evidence first: a screenshot, photo, link, or a note about what you found.';
 export const NEEDS_NOTE = 'Explain what you found first.';
 const TOO_LARGE = `Send a photo of at most ${MAX_PHOTO_BYTES / 1024 / 1024} MB.`;
+const NOT_AN_IMAGE = 'Send the photo as a JPEG, PNG or WebP image.';
+const CUT_OFF = 'That photo didn’t arrive whole. Add it again.';
 const FAILED = "Couldn't send your suggestion right now. Try again in a moment.";
 
 /** What the database knows about an ingredient's sources, and the diets that judge them. */
@@ -92,6 +99,7 @@ export interface StoreArgs {
   file_path: string | null;
   link: string | null;
   note: string | null;
+  shown_fingerprint: string;
 }
 
 /** A suggestion already stored for this request. */
@@ -110,8 +118,11 @@ export interface Deps {
   findStored(shopper: string, requestId: string): Promise<Stored | null>;
   /** Uses one of the shopper's claim checks (use_ai_quota), or the refusal to return as it is. */
   useQuota(req: Request): Promise<QuotaResult>;
-  /** Puts the photo in the evidence-photos bucket, replacing one at the same path. */
-  uploadPhoto(path: string, bytes: Uint8Array, mediaType: string): Promise<void>;
+  /**
+   * Puts the photo in the evidence-photos bucket, never over one already there: 'exists' when an
+   * earlier try of the same suggestion put one at that path.
+   */
+  uploadPhoto(path: string, bytes: Uint8Array, mediaType: string): Promise<'stored' | 'exists'>;
   removePhoto(path: string): Promise<void>;
   /** store_submission, with the service role. Throws only when the database can't be reached. */
   storeSubmission(args: StoreArgs): Promise<RpcResult>;
@@ -120,6 +131,7 @@ export interface Deps {
 interface Input {
   requestId: string;
   barcode: string;
+  labelFingerprint: string;
   scope: Scope;
   ingredient: string | null;
   comesFrom: string | null;
@@ -148,6 +160,16 @@ export async function handleSubmitCorrection(req: Request, deps: Deps): Promise<
   const input = await readInput(form);
   if (input instanceof Response) return input;
 
+  // Sent before, and the answer was lost: answer the same, without using the quota again. First,
+  // so a retry gets the first answer even if the rules have changed since.
+  try {
+    const stored = await deps.findStored(shopper, input.requestId);
+    if (stored) return json(200, { ...stored, repeat: true });
+  } catch (e) {
+    console.error('Looking for an earlier copy failed:', e);
+    return error(500, 'submit_failed', FAILED);
+  }
+
   // Stricter or safer, from the rules engine.
   let direction: ReturnType<typeof claimDirection> | null = null;
   if (input.comesFrom !== null) {
@@ -171,30 +193,30 @@ export async function handleSubmitCorrection(req: Request, deps: Deps): Promise<
     return error(422, 'needs_evidence', NEEDS_EVIDENCE);
   }
 
-  // Sent before, and the answer was lost: answer the same, without using the quota again.
-  try {
-    const stored = await deps.findStored(shopper, input.requestId);
-    if (stored) return json(200, { ...stored, repeat: true });
-  } catch (e) {
-    console.error('Looking for an earlier copy failed:', e);
-    return error(500, 'submit_failed', FAILED);
-  }
-
   const quota = await deps.useQuota(req);
   if (!quota.ok) return quota.response;
 
-  // One path per suggestion, so sending it again replaces the photo rather than adding one.
+  // One path per suggestion. A photo already there is from an earlier try of the same suggestion,
+  // which the database may store at the same moment: it stays as it is, and isn't ours to remove.
   const path = input.photo
     ? `${shopper}/${input.requestId}.${EXTENSIONS[input.photo.mediaType]}`
     : null;
+  let uploaded = false;
   if (input.photo && path) {
     try {
-      await deps.uploadPhoto(path, input.photo.bytes, input.photo.mediaType);
+      const put = await deps.uploadPhoto(path, input.photo.bytes, input.photo.mediaType);
+      uploaded = put === 'stored';
     } catch (e) {
       console.error('Storing the photo failed:', e);
       return error(500, 'submit_failed', FAILED);
     }
   }
+  const removeOurPhoto = async () => {
+    if (!uploaded || !path) return;
+    await deps.removePhoto(path).catch((e: unknown) => {
+      console.error('Removing the photo failed:', e);
+    });
+  };
 
   let answer: RpcResult;
   try {
@@ -211,20 +233,22 @@ export async function handleSubmitCorrection(req: Request, deps: Deps): Promise<
       file_path: path,
       link: input.link,
       note: input.note,
+      shown_fingerprint: input.labelFingerprint,
     });
   } catch (e) {
     // The database may have stored it before the connection failed, so the photo stays.
     console.error('Storing the suggestion failed:', e);
     return error(500, 'submit_failed', FAILED);
   }
-  if (answer.ok) return json(200, answer.result);
+  if (answer.ok) {
+    // Another try of the same suggestion got there first, with its own photo or none: nothing
+    // points to the one we just put there.
+    if ((answer.result as { repeat?: unknown } | null)?.repeat === true) await removeOurPhoto();
+    return json(200, answer.result);
+  }
 
   // The database refused it, so nothing points to the photo.
-  if (path) {
-    await deps.removePhoto(path).catch((e: unknown) => {
-      console.error('Removing the photo failed:', e);
-    });
-  }
+  await removeOurPhoto();
   // P0002: a product we don't have. 22023: something else wrong, with a message the app can show.
   if (answer.code === 'P0002') return error(404, 'unknown_product', answer.message);
   if (answer.code === '22023') return error(400, 'bad_request', answer.message);
@@ -289,6 +313,12 @@ async function readInput(form: FormData): Promise<Input | Response> {
   const barcode = rawBarcode ? normalizeBarcode(rawBarcode) : undefined;
   if (!barcode) return error(400, 'bad_barcode', "That barcode isn't valid.");
 
+  const labelFingerprint = text('label_fingerprint');
+  if (labelFingerprint instanceof Response) return labelFingerprint;
+  if (!labelFingerprint || !FINGERPRINT.test(labelFingerprint)) {
+    return bad('Send the fingerprint of the ingredient list the shopper was shown.');
+  }
+
   const scope = text('scope');
   if (scope instanceof Response) return scope;
   if (!SCOPES.includes(scope as Scope)) return bad('Say which products the claim covers.');
@@ -322,6 +352,7 @@ async function readInput(form: FormData): Promise<Input | Response> {
   return {
     requestId: requestId.toLowerCase(),
     barcode,
+    labelFingerprint,
     scope: scope as Scope,
     ingredient,
     comesFrom,
@@ -341,8 +372,9 @@ async function readPhoto(value: ReturnType<FormData['get']>): Promise<Input['pho
   // The bytes must be the image the type says, not just labelled as one.
   const mediaType = value.type in EXTENSIONS ? (value.type as MediaType) : null;
   if (!mediaType || imageType(bytes) !== mediaType) {
-    return error(415, 'unsupported_photo', 'Send the photo as a JPEG, PNG or WebP image.');
+    return error(415, 'unsupported_photo', NOT_AN_IMAGE);
   }
+  if (!endsWhole(bytes, mediaType)) return error(415, 'unsupported_photo', CUT_OFF);
   return { bytes, mediaType };
 }
 
@@ -354,6 +386,29 @@ export function imageType(bytes: Uint8Array): MediaType | null {
   // "RIFF", four bytes of size, "WEBP".
   if (starts([0x52, 0x49, 0x46, 0x46]) && starts([0x57, 0x45, 0x42, 0x50], 8)) return 'image/webp';
   return null;
+}
+
+/**
+ * Whether the image ends the way a whole file of its type does, so a cut-off upload isn't stored
+ * as evidence. The app always sends a JPEG it just encoded; this doesn't decode the image.
+ */
+export function endsWhole(bytes: Uint8Array, mediaType: MediaType): boolean {
+  if (mediaType === 'image/jpeg') {
+    // End of image (FF D9), allowing for zero padding after it.
+    let end = bytes.length;
+    while (end > 0 && bytes[end - 1] === 0) end--;
+    return end >= 4 && bytes[end - 2] === 0xff && bytes[end - 1] === 0xd9;
+  }
+  if (mediaType === 'image/png') {
+    // The IEND chunk: no data, its name, and its fixed checksum.
+    const iend = [0, 0, 0, 0, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82];
+    const at = bytes.length - iend.length;
+    return at >= 8 && iend.every((b, i) => bytes[at + i] === b);
+  }
+  // RIFF: the size after the first 8 bytes, which the file must hold.
+  if (bytes.length < 12) return false;
+  const size = (bytes[4]! | (bytes[5]! << 8) | (bytes[6]! << 16) | (bytes[7]! << 24)) >>> 0;
+  return size >= 4 && size + 8 <= bytes.length;
 }
 
 /** An http or https address with a host name, like https://example.com/reply. */

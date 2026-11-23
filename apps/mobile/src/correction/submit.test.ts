@@ -20,6 +20,7 @@ const jpeg = () => new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xd9])], { type: 
 const CORRECTION: Correction = {
   requestId: '11111111-2222-4333-8444-555555555555',
   barcode: '00012345678905',
+  labelFingerprint: '0123456789abcdef',
   scope: 'product',
   ingredient: 'whey',
   comesFrom: 'fermentation_additive',
@@ -63,6 +64,7 @@ describe('submitCorrection', () => {
     expect(Object.fromEntries([...form.keys()].map((k) => [k, form.getAll(k).length]))).toEqual({
       request_id: 1,
       barcode: 1,
+      label_fingerprint: 1,
       scope: 1,
       ingredient: 1,
       comes_from: 1,
@@ -71,6 +73,7 @@ describe('submitCorrection', () => {
       photo: 1,
     });
     expect(form.get('comes_from')).toBe('fermentation_additive');
+    expect(form.get('label_fingerprint')).toBe('0123456789abcdef');
     expect(form.get('photo')).toBeInstanceOf(Blob);
   });
 
@@ -81,7 +84,13 @@ describe('submitCorrection', () => {
       { ...CORRECTION, comesFrom: null, link: null, photo: null, ingredient: null },
       { photoPart: jpeg },
     );
-    expect([...calls[0]!.form.keys()].sort()).toEqual(['barcode', 'note', 'request_id', 'scope']);
+    expect([...calls[0]!.form.keys()].sort()).toEqual([
+      'barcode',
+      'label_fingerprint',
+      'note',
+      'request_id',
+      'scope',
+    ]);
   });
 
   it('throws on an answer that isn’t a submission', async () => {

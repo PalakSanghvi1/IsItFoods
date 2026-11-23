@@ -2,7 +2,9 @@
 // suggestion is stored with the list they were shown, a claim that could make a verdict less
 // strict is refused without evidence, a photo lands in the private bucket with its evidence row,
 // the same request sent twice is stored once, shoppers read only their own suggestions and can't
-// write them or read the photos directly, and the limit refuses with a clear message. It runs the
+// write them or read the photos directly, a suggestion about a list that has changed since is
+// refused, a photo an earlier try left is never replaced, and the limit refuses with a clear
+// message. It runs the
 // function's handler in Node rather than the deployed function. CI runs it after the ingredient
 // database is published to the local Supabase (check-knowledge-base.ts).
 //
@@ -17,6 +19,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { labelFingerprint } from '../packages/engine/src/rules/fingerprint.ts';
 import { handleSubmitCorrection } from '../supabase/functions/submit-correction/handler.ts';
 import { supabaseDeps } from '../supabase/functions/submit-correction/supabase-rest.ts';
+import { TINY_JPEG as JPEG } from '../supabase/functions/submit-correction/test-images.ts';
 
 const api = process.env.API_URL;
 const publicKey = process.env.ANON_KEY ?? process.env.PUBLISHABLE_KEY;
@@ -43,19 +46,27 @@ function check(ok: boolean, what: string, detail: unknown) {
 const BARCODE = '041303006016';
 const STORED_BARCODE = '00041303006016';
 const LIST = 'Enriched wheat flour, sugar, palm oil, whey, soy lecithin, salt.';
-const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1]);
+const SHOWN = labelFingerprint(LIST);
 
 const deps = supabaseDeps({ url: api, serviceKey, anonKey: publicKey });
+const serviceAuth: Record<string, string> = {
+  apikey: serviceKey,
+  ...(serviceKey.split('.').length === 3 ? { Authorization: `Bearer ${serviceKey}` } : {}),
+};
+
+async function photoBytes(path: string) {
+  const res = await fetch(`${api}/storage/v1/object/evidence-photos/${path}`, {
+    headers: serviceAuth,
+  });
+  return { ok: res.ok, status: res.status, bytes: new Uint8Array(await res.arrayBuffer()) };
+}
+const same = (a: Uint8Array, b: Uint8Array) =>
+  a.length === b.length && a.every((v, i) => v === b[i]);
 
 async function service(path: string, init: RequestInit = {}) {
   const res = await fetch(`${api}${path}`, {
     ...init,
-    headers: {
-      apikey: serviceKey!,
-      ...(serviceKey!.split('.').length === 3 ? { Authorization: `Bearer ${serviceKey}` } : {}),
-      'Content-Type': 'application/json',
-      ...init.headers,
-    },
+    headers: { ...serviceAuth, 'Content-Type': 'application/json', ...init.headers },
   });
   const text = await res.text();
   return { status: res.status, body: text ? (JSON.parse(text) as unknown) : null };
@@ -120,7 +131,7 @@ await service('/rest/v1/ingredient_snapshots', {
     source: 'usda',
     source_date: '2026-04-01',
     raw_text: LIST,
-    fingerprint: labelFingerprint(LIST),
+    fingerprint: SHOWN,
   }),
 });
 
@@ -128,7 +139,13 @@ const a = await signUp();
 const b = await signUp();
 
 // 1. A claim that can only be stricter needs no evidence.
-const egg = { barcode: BARCODE, scope: 'product', ingredient: 'lecithin', comes_from: 'egg' };
+const egg = {
+  barcode: BARCODE,
+  label_fingerprint: SHOWN,
+  scope: 'product',
+  ingredient: 'lecithin',
+  comes_from: 'egg',
+};
 const first = crypto.randomUUID();
 const stricter = await send(a.token, { ...egg, request_id: first });
 check(
@@ -149,7 +166,7 @@ check(
       claim: 'Eggs',
       barcode: STORED_BARCODE,
       product_id: productId,
-      label_fingerprint: labelFingerprint(LIST),
+      label_fingerprint: SHOWN,
       label_source: 'usda',
       status: 'pending',
     },
@@ -173,6 +190,7 @@ check(
 // 3. A claim that could make a verdict less strict needs evidence.
 const microbial = {
   barcode: BARCODE,
+  label_fingerprint: SHOWN,
   scope: 'product',
   ingredient: 'whey',
   comes_from: 'fermentation_additive',
@@ -214,18 +232,11 @@ check(
   'its evidence row points to the photo',
   evidence.body,
 );
-const stored = await fetch(`${api}/storage/v1/object/evidence-photos/${path}`, {
-  headers: {
-    apikey: serviceKey,
-    ...(serviceKey.split('.').length === 3 ? { Authorization: `Bearer ${serviceKey}` } : {}),
-  },
+const stored = await photoBytes(path);
+check(stored.ok && same(stored.bytes, JPEG), 'the photo is in the evidence-photos bucket', {
+  status: stored.status,
+  bytes: stored.bytes.length,
 });
-const storedBytes = new Uint8Array(await stored.arrayBuffer());
-check(
-  stored.ok && storedBytes.length === JPEG.length && storedBytes.every((v, i) => v === JPEG[i]),
-  'the photo is in the evidence-photos bucket',
-  { status: stored.status, bytes: storedBytes.length },
-);
 
 // 5. Shoppers read only their own, and write nothing directly.
 const own = await asShopper(a.token, '/rest/v1/submissions?select=id');
@@ -259,7 +270,44 @@ const notSignedIn = await handleSubmitCorrection(
 );
 check(notSignedIn.status === 401, 'without a session, nothing is sent', notSignedIn.status);
 
-// 6. The limit: two suggestions an hour for this check.
+// 6. A list that has changed since the shopper saw it, and a photo an earlier try left (as the
+// other shopper, so the counts above stay as they are).
+const stale = await send(b.token, {
+  ...egg,
+  label_fingerprint: 'v2:0000000000000000',
+  request_id: crypto.randomUUID(),
+});
+check(
+  stale.status === 400 &&
+    typeof stale.body.message === 'string' &&
+    stale.body.message.startsWith(
+      "This product's ingredient list has changed since you opened it.",
+    ),
+  'a suggestion about a list that has changed since is refused',
+  stale,
+);
+const retried = crypto.randomUUID();
+const earlierPath = `${b.id}/${retried}.jpg`;
+const earlier = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 0xff, 0xd9]);
+const put = await fetch(`${api}/storage/v1/object/evidence-photos/${earlierPath}`, {
+  method: 'POST',
+  headers: { ...serviceAuth, 'Content-Type': 'image/jpeg' },
+  body: new Blob([earlier], { type: 'image/jpeg' }),
+});
+const retry = await send(b.token, {
+  ...microbial,
+  request_id: retried,
+  note: 'The maker replied that the cheese uses microbial rennet.',
+  photo: new Blob([JPEG], { type: 'image/jpeg' }),
+});
+const kept = await photoBytes(earlierPath);
+check(
+  put.ok && retry.status === 200 && kept.ok && same(kept.bytes, earlier),
+  'a photo an earlier try of the same suggestion left is used as it is, never replaced',
+  { put: put.status, retry, kept: kept.bytes.length },
+);
+
+// 7. The limit: two suggestions an hour for this check.
 const original = await service('/rest/v1/ai_limits?action=eq.check_submission&select=per_hour');
 const limit = await service('/rest/v1/ai_limits?action=eq.check_submission', {
   method: 'PATCH',

@@ -21,6 +21,11 @@ export interface Correction {
   /** Chosen once per suggestion (newRequestId), and sent again unchanged on Try again. */
   requestId: string;
   barcode: string;
+  /**
+   * The fingerprint of the ingredient list the form showed. The function refuses the suggestion
+   * if the product's list has changed since, so it's always about the list the shopper saw.
+   */
+  labelFingerprint: string;
   scope: Scope;
   /** The ingredient's entry id, or null for something else about the product. */
   ingredient: string | null;
@@ -48,6 +53,7 @@ export async function submitCorrection(
   const form = new FormData();
   form.append('request_id', correction.requestId);
   form.append('barcode', correction.barcode);
+  form.append('label_fingerprint', correction.labelFingerprint);
   form.append('scope', correction.scope);
   if (correction.ingredient) form.append('ingredient', correction.ingredient);
   if (correction.comesFrom) form.append('comes_from', correction.comesFrom);

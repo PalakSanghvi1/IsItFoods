@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { knowledgeBase } from '../../../packages/engine/src/knowledge-base/index.ts';
 import type { RpcResult } from '../_shared/supabase-rest.ts';
 import {
+  endsWhole,
   handleSubmitCorrection,
   imageType,
   isWebLink,
@@ -13,12 +14,11 @@ import {
   type Sources,
   type StoreArgs,
 } from './handler.ts';
+import { TINY_JPEG as JPEG, TINY_PNG as PNG } from './test-images.ts';
 
 const USER = '00000000-0000-0000-0000-00000000000a';
 const TOKEN = 'signed-in-token';
 const REQUEST = '11111111-2222-4333-8444-555555555555';
-const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
-const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]);
 const STORED = { submission_id: 'sub-1', status: 'pending', direction: 'stricter', repeat: false };
 
 /** The ingredient's sources and the diets, from the bundled ingredient database. */
@@ -47,6 +47,7 @@ function fakeDeps(overrides: Partial<Deps> = {}) {
     useQuota: vi.fn(async () => ({ ok: true as const, quota: { remaining_this_hour: 9 } })),
     uploadPhoto: vi.fn(async (path: string, bytes: Uint8Array, mediaType: string) => {
       uploaded.push({ path, bytes: bytes.length, mediaType });
+      return 'stored' as const;
     }),
     removePhoto: vi.fn(async (path: string) => {
       removed.push(path);
@@ -75,7 +76,12 @@ function request(fields: Fields, init: { token?: string | null; method?: string 
   });
 }
 
-const BASE = { request_id: REQUEST, barcode: '0 12345 67890 5', scope: 'product' };
+const BASE = {
+  request_id: REQUEST,
+  barcode: '0 12345 67890 5',
+  label_fingerprint: 'v2:0123456789abcdef',
+  scope: 'product',
+};
 /** A claim that can only be stricter: egg lecithin. */
 const STRICTER = { ...BASE, ingredient: 'lecithin', comes_from: 'egg' };
 /** A claim that could make verdicts less strict: whey from microbial rennet. */
@@ -104,6 +110,7 @@ describe('handleSubmitCorrection', () => {
         file_path: null,
         link: null,
         note: null,
+        shown_fingerprint: 'v2:0123456789abcdef',
       },
     ]);
     expect(uploaded).toEqual([]);
@@ -188,6 +195,44 @@ describe('handleSubmitCorrection', () => {
     expect(deps.useQuota).not.toHaveBeenCalled();
   });
 
+  it('answers a repeat with the first even if the rules have changed since', async () => {
+    // Stored without evidence; a rule added since would make the same claim need some.
+    const first = { submission_id: 'sub-0', status: 'pending', direction: 'stricter' };
+    const { deps } = fakeDeps({
+      findStored: async () => first,
+      loadSources: vi.fn(async (id: string) => sourcesOf(id, [['slaughter']])),
+    });
+    const res = await answer(await handleSubmitCorrection(request(STRICTER), deps));
+    expect(res).toEqual({ status: 200, body: { ...first, repeat: true } });
+    expect(deps.loadSources).not.toHaveBeenCalled();
+  });
+
+  it('keeps a photo an earlier try put there, and never removes it', async () => {
+    const { deps, stored, removed } = fakeDeps({
+      uploadPhoto: async () => 'exists' as const,
+      storeSubmission: async (args: StoreArgs): Promise<RpcResult> => {
+        stored.push(args);
+        return { ok: false, code: '22023', message: 'Say which products.' };
+      },
+    });
+    const photo = new Blob([JPEG], { type: 'image/jpeg' });
+    const res = await handleSubmitCorrection(request({ ...SAFER, photo }), deps);
+    expect(res.status).toBe(400);
+    expect(stored[0]!.file_path).toBe(`${USER}/${REQUEST}.jpg`);
+    expect(removed).toEqual([]);
+  });
+
+  it('removes its own photo when another try of the same suggestion was stored first', async () => {
+    const first = { submission_id: 'sub-0', status: 'pending', direction: 'mixed', repeat: true };
+    const { deps, removed } = fakeDeps({
+      storeSubmission: async () => ({ ok: true, result: first }),
+    });
+    const photo = new Blob([PNG], { type: 'image/png' });
+    const res = await answer(await handleSubmitCorrection(request({ ...SAFER, photo }), deps));
+    expect(res).toEqual({ status: 200, body: first });
+    expect(removed).toEqual([`${USER}/${REQUEST}.png`]);
+  });
+
   it('returns the quota refusal as it is', async () => {
     const refusal = new Response(JSON.stringify({ message: 'Over the limit' }), { status: 429 });
     const { deps, stored } = fakeDeps({ useQuota: async () => ({ ok: false, response: refusal }) });
@@ -257,6 +302,8 @@ describe('handleSubmitCorrection', () => {
     ['a source the ingredient can’t come from', { ...STRICTER, comes_from: 'insect' }, 'bad_claim'],
     ['a source without its ingredient', { ...BASE, comes_from: 'egg' }, 'bad_request'],
     ['a bad barcode', { ...STRICTER, barcode: '123' }, 'bad_barcode'],
+    ['no list fingerprint', { ...STRICTER, label_fingerprint: ' ' }, 'bad_request'],
+    ['a bad list fingerprint', { ...STRICTER, label_fingerprint: 'DROP TABLE' }, 'bad_request'],
     ['a missing request id', { ...STRICTER, request_id: 'x' }, 'bad_request'],
     ['an unknown scope', { ...STRICTER, scope: 'everything' }, 'bad_request'],
     ['a link that isn’t a web address', { ...SAFER, link: 'javascript:alert(1)' }, 'bad_link'],
@@ -281,6 +328,20 @@ describe('handleSubmitCorrection', () => {
     expect((await handleSubmitCorrection(request({ ...SAFER, photo: gif }), deps)).status).toBe(
       415,
     );
+  });
+
+  it('refuses a photo that didn’t arrive whole', async () => {
+    const { deps, uploaded } = fakeDeps();
+    const cut = new Blob([JPEG.slice(0, 200)], { type: 'image/jpeg' });
+    const res = await answer(await handleSubmitCorrection(request({ ...SAFER, photo: cut }), deps));
+    expect(res).toEqual({
+      status: 415,
+      body: {
+        error: 'unsupported_photo',
+        message: 'That photo didn’t arrive whole. Add it again.',
+      },
+    });
+    expect(uploaded).toEqual([]);
   });
 
   it('refuses a photo or a body that is too large, whatever Content-Length says', async () => {
@@ -321,6 +382,22 @@ describe('imageType', () => {
     const webp = new Uint8Array([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50]);
     expect(imageType(webp)).toBe('image/webp');
     expect(imageType(new Uint8Array([0x47, 0x49, 0x46]))).toBeNull();
+  });
+});
+
+describe('endsWhole', () => {
+  it('takes whole JPEG, PNG and WebP files, and refuses cut-off ones', () => {
+    expect(endsWhole(JPEG, 'image/jpeg')).toBe(true);
+    expect(endsWhole(new Uint8Array([...JPEG, 0, 0]), 'image/jpeg')).toBe(true);
+    expect(endsWhole(JPEG.slice(0, -1), 'image/jpeg')).toBe(false);
+    expect(endsWhole(PNG, 'image/png')).toBe(true);
+    expect(endsWhole(PNG.slice(0, -4), 'image/png')).toBe(false);
+    // RIFF, a size of 8 bytes after the first 8, WEBP, and 4 more bytes.
+    const webp = new Uint8Array([
+      0x52, 0x49, 0x46, 0x46, 8, 0, 0, 0, 0x57, 0x45, 0x42, 0x50, 1, 2, 3, 4,
+    ]);
+    expect(endsWhole(webp, 'image/webp')).toBe(true);
+    expect(endsWhole(webp.slice(0, -1), 'image/webp')).toBe(false);
   });
 });
 
