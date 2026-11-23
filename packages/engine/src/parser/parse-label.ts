@@ -99,8 +99,13 @@ const ORIGIN_STATEMENT =
  */
 const ORIGIN_LEAD =
   /^(?:(?:products?|produce)\s+of|(?:made|grown|packed|processed|produced|harvested)\s+in|imported\s+from|(?:country\s+of\s+)?origin\s*:?)\s+/i;
-/** Leads that can also say what a food is packed or processed in. */
-const PACKED_LEAD = /^(?:packed|processed|produced|harvested)\s/i;
+/**
+ * The leads that can only name a country, after which a country that's also a food counts too.
+ * "Made in turkey" or "packed in turkey" can say what a food was cooked or packed in, and a bare
+ * "Origin: turkey" can name an animal source.
+ */
+const COUNTRY_ONLY_LEAD =
+  /^(?:(?:products?|produce)\s+of|country\s+of\s+origin|imported\s+from|grown\s+in)\b/i;
 /** Words that say where something comes from, after a semicolon in an origin statement. */
 const ORIGIN_WORDS =
   /\b(?:origins?|(?:non-)?EU|agriculture|(?:products?|produce)\s+of|(?:made|grown)\s+in|imported\s+from)\b/i;
@@ -318,9 +323,8 @@ function parseList(text: string): ParsedList {
  * The note an origin item makes, or undefined: "Product of Brazil", "Made in U.S.A. and Canada".
  * Only a plain item: "Product of Turkey:" is a section header, and brackets hold sub-ingredients.
  *
- * A country that's also a food ("Turkey", "Chile") counts only straight after the lead, without
- * "the", and not after "packed in" and the like, which can say what a food is packed in: "Rice
- * (packed in turkey)".
+ * A country that's also a food ("Turkey", "Chile") counts only straight after a lead that can only
+ * name a country ("Product of Turkey"), and without "the".
  */
 function originNote(part: string): string | undefined {
   const raw = part.trim().replace(/^[*†‡\s]+/, '');
@@ -329,7 +333,7 @@ function originNote(part: string): string | undefined {
   const places = raw.slice(lead[0].length);
   if (/[:()[\]{}]/.test(places)) return undefined;
   const [first, ...rest] = placeNames(clean(places));
-  const ambiguous = !PACKED_LEAD.test(lead[0]) && !/^the\s/i.test(first ?? '');
+  const ambiguous = COUNTRY_ONLY_LEAD.test(lead[0]) && !/^the\s/i.test(first ?? '');
   return first !== undefined && isPlace(first, ambiguous) && rest.every((p) => isPlace(p, false))
     ? clean(raw)
     : undefined;

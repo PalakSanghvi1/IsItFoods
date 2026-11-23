@@ -831,6 +831,9 @@ describe('judgeLabel: where it comes from, and trade shorthand', () => {
       ['Rice (Packed in turkey), Salt', 'no'],
       ['Rice (Packed in the turkey), Salt', 'no'],
       ['Rice (Made in the turkey), Salt', 'no'],
+      // Only "product of", "country of origin", "imported from" and "grown in" can't mean a food.
+      ['Rice Stuffing (Rice, Salt, Made in turkey)', 'no'],
+      ['Seasoning (Salt, Origin: Turkey)', 'no'],
       // A note on the ingredient before can't reach back past an origin note.
       ['Salt. Product of Canada. Added to preserve freshness with pork gelatin.', 'incomplete'],
       // A note ends a section, so what follows isn't one of its options.
