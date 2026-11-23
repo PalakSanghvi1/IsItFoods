@@ -9,7 +9,8 @@
 //   package text) gets its Open Food Facts row, so the lookup falls back to that list.
 //
 // Then it puts both products back and imports the sample once more, which removes the second
-// product's row again, as for any product USDA lists. CI runs it.
+// product's row again, as for any product USDA lists. It leaves both products as the samples load
+// them even when something fails, for the checks that run after it. CI runs it.
 //
 // Usage:
 //   npx supabase status -o env > supabase.env
@@ -21,7 +22,8 @@ import process from 'node:process';
 import { labelFingerprint, normalizeBarcode } from '@isitfoods/engine';
 import { databaseClient } from './database';
 
-const dbUrl = process.env.DB_URL ?? process.env.DATABASE_URL;
+// The URL databaseClient() and the import connect to, in the same order.
+const dbUrl = process.env.DATABASE_URL ?? process.env.DB_URL;
 if (!dbUrl) {
   console.error('Run with the variables from `npx supabase status -o env`.');
   process.exit(1);
@@ -53,10 +55,7 @@ function importSample(): string {
     encoding: 'utf8',
     shell: true,
   });
-  if (run.status !== 0)
-    throw new Error(`The import failed:
-${run.stdout}
-${run.stderr}`);
+  if (run.status !== 0) throw new Error(['The import failed:', run.stdout, run.stderr].join('\n'));
   return /^Written: .*$/m.exec(run.stdout)?.[0] ?? run.stdout;
 }
 
@@ -160,35 +159,44 @@ try {
       unlisted,
     );
   });
-} finally {
-  // Put both products back as the samples load them.
+
+  // USDA lists the product again, and the photo is gone, so the other product is only in
+  // Open Food Facts again.
+  await withDatabase(putBack);
+  const restored = importSample();
+  check(
+    restored.startsWith('Written: 0 added or changed, 1 removed'),
+    'once the product has a USDA list again, the import removes its Open Food Facts row',
+    restored,
+  );
   await withDatabase(async (db) => {
-    await db.query('delete from public.products where barcode = $1', [PHOTOGRAPHED]);
-    await db.query(
-      `insert into public.ingredient_snapshots
-       select * from jsonb_populate_record(null::public.ingredient_snapshots, $1::jsonb)
-       on conflict do nothing`,
-      [JSON.stringify(usdaList)],
+    const unlisted = await lookUp(db, UNLISTED);
+    check(
+      (await offName(db, UNLISTED)) === undefined &&
+        unlisted.ingredients?.source === 'usda' &&
+        (await offName(db, PHOTOGRAPHED)) === offRyeName,
+      'and the lookup shows its USDA list again, while Lithuanian Rye Bread stays',
+      unlisted,
     );
+  });
+} finally {
+  // Whatever failed, leave both products as the samples load them, for the checks after this one.
+  await withDatabase(async (db) => {
+    await putBack(db);
+    await db.query('delete from public.off_products where barcode = $1', [UNLISTED]);
   });
 }
 
-const restored = importSample();
-check(
-  restored.startsWith('Written: 0 added or changed, 1 removed'),
-  'once the product has a USDA list again, the import removes its Open Food Facts row',
-  restored,
-);
-await withDatabase(async (db) => {
-  const unlisted = await lookUp(db, UNLISTED);
-  check(
-    (await offName(db, UNLISTED)) === undefined &&
-      unlisted.ingredients?.source === 'usda' &&
-      (await offName(db, PHOTOGRAPHED)) === offRyeName,
-    'and the lookup shows its USDA list again, while Lithuanian Rye Bread stays',
-    unlisted,
+/** Removes the photographed product from products, and gives the other its USDA list back. */
+async function putBack(db: ReturnType<typeof databaseClient>) {
+  await db.query('delete from public.products where barcode = $1', [PHOTOGRAPHED]);
+  await db.query(
+    `insert into public.ingredient_snapshots
+     select * from jsonb_populate_record(null::public.ingredient_snapshots, $1::jsonb)
+     on conflict do nothing`,
+    [JSON.stringify(usdaList)],
   );
-});
+}
 
 if (failures > 0) {
   console.error(`\n${failures} check(s) failed.`);
