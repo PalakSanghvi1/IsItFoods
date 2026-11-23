@@ -172,6 +172,7 @@ export function VerdictCard({
   summary,
   treatAsNo,
   count,
+  spokenDiet,
 }: {
   verdict: Verdict;
   title: string;
@@ -179,10 +180,16 @@ export function VerdictCard({
   treatAsNo: boolean;
   /** What needs attention, such as "3 things to check" (step 4.8c). */
   count?: string;
+  /**
+   * The diet VoiceOver names first, when the title may not ("Can't check every ingredient"),
+   * because the diet is only shown on its tab.
+   */
+  spokenDiet?: string;
 }) {
   const tone = verdictTones[verdict];
   const showTreatAsNo = verdict === 'cant_confirm' && treatAsNo;
-  const spoken = [title, count, summary, showTreatAsNo ? TREAT_AS_NO : undefined]
+  const spokenTitle = spokenDiet === undefined ? title : `${spokenDiet}: ${title}`;
+  const spoken = [spokenTitle, count, summary, showTreatAsNo ? TREAT_AS_NO : undefined]
     .filter((s) => s !== undefined)
     .map((s) => (/[.!?]$/.test(s) ? s : `${s}.`))
     .join(' ');

@@ -23,7 +23,8 @@ export interface DietTab {
 /**
  * A tab for each checked diet over a result, each showing its verdict, so every diet reads at a
  * glance (build plan step 4.8c). The mockup's segmented track, with the verdict's icon and word
- * under each diet's name. A tab is one stop for VoiceOver: "Vegan: Can't confirm".
+ * under each diet's name, both wrapping when the tab is narrow. A tab is one stop for VoiceOver:
+ * "Vegan: Can't confirm".
  */
 export function DietTabs({
   tabs,
@@ -63,14 +64,7 @@ export function DietTabs({
                 color={tone.text}
                 strokeWidth={2.5}
               />
-              <AppText
-                variant="chip"
-                color={tone.text}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.8}
-                style={styles.verdictText}
-              >
+              <AppText variant="chip" color={tone.text} style={styles.verdictText}>
                 {label}
               </AppText>
             </View>
@@ -115,10 +109,12 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
     maxWidth: '100%',
     paddingVertical: 2,
-    paddingHorizontal: spacing.sm,
+    paddingHorizontal: spacing.xs,
     borderRadius: radii.pill,
   },
+  // Wraps rather than shrinks or cuts off, at large text sizes and on narrow phones.
   verdictText: {
     flexShrink: 1,
+    textAlign: 'center',
   },
 });

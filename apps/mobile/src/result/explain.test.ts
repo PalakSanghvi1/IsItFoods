@@ -225,6 +225,21 @@ describe('"May contain" warnings', () => {
     ]);
   });
 
+  it('opens a bracketed warning with an Oxford comma, leaving no "and" behind', () => {
+    expect(warningsIn('Oats, salt. May contain (MILK, EGGS, and SOY).')).toEqual([
+      'milk',
+      'eggs',
+      'soy',
+    ]);
+  });
+
+  it('never lists a facility statement that warns about nothing', () => {
+    expect(warningsIn('Oats, salt. Made in a peanut-free facility.')).toEqual([]);
+    expect(
+      warningsIn('Oats. May contain milk. Made in a facility free of peanuts and tree nuts.'),
+    ).toEqual(['milk']);
+  });
+
   it('drops what "and/or" leaves behind', () => {
     expect(warningsIn('Bread. May contain sesame and/or poppy seeds.')).toEqual([
       'sesame',

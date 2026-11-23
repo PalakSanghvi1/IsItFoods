@@ -71,6 +71,7 @@ export function Verdicts({
         summary={head.summary}
         treatAsNo={prefs.treatCantConfirmAsNo}
         {...(count !== null && { count })}
+        {...(judgements.length > 1 && { spokenDiet: judgement.name })}
       />
       {warnings.length > 0 && <MayContainNote items={warnings} />}
       {verdict === 'cant_confirm' && (

@@ -249,7 +249,7 @@ Steps 4.8b to 4.8e come from comparing the app with two similar apps on 2026-11-
 - [ ] **4.8c Clearer results** (Claude)
   - Each diet's tab shows its verdict, so every diet reads at a glance.
   - The headline counts what needs attention, such as "3 things to check".
-  - "May contain" warnings show as a note that they're about shared equipment and don't change the verdict. They never count (decided 2026-10-30), but the app doesn't show them yet, and strict eaters may still want to know.
+  - "May contain" warnings show as a note that they're about shared equipment and don't change the verdict. They never count (decided 2026-10-30), but the app didn't show them, and strict eaters may still want to know.
   - Fixed templates filled from the ingredient database's text, as for the rest of the result.
   - *Done when:* a real result shows every diet's verdict, the count and its "may contain" note.
   - *Status:* built. Each diet's tab shows its verdict's icon and word in its color. A Can't confirm or Incomplete counts the Why list's open items under its title ("3 things to check"); a No names what rules it out instead (the owner's choice, 2026-11-22). The label's "May contain" items show in a note under the verdict, every item on every tab, with the owner's wording: "Warnings like this are usually about shared equipment, not the recipe, so they don't change the verdict." It says "usually" because, in the USDA sample, most "May contain" sentences list optional recipe ingredients ("May contain sugar or honey"), which the engine doesn't count either (see "May contain" in the diet definitions). Waiting for the owner to see it in Expo Go.

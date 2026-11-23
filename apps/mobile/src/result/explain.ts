@@ -359,15 +359,16 @@ export const MAY_CONTAIN_NOTE =
 /**
  * A label's "May contain" items (the parsed label's `mayContain`), as printed but made readable for
  * the note: an item in capitals in lower case, a bracketed group that is the whole item opened up
- * ("May contain (wheat, milk)"), the "/or" that "and/or" leaves behind dropped, and each item
- * once. The note lists them after "May contain:", so the label's "or" never becomes "and".
+ * ("May contain (wheat, milk, and soy)"), the "and" or "/or" left in front of an item dropped, and
+ * each item once. The note lists them after "May contain:", so the label's "or" never becomes
+ * "and".
  */
 export function mayContainItems(items: readonly string[]): string[] {
   const shown: string[] = [];
   const seen = new Set<string>();
   for (const item of items.flatMap(openGroup)) {
     const text = tidy(item)
-      .replace(/^(?:(?:and\s*)?\/\s*)?or\s+/i, '')
+      .replace(/^(?:(?:and\s*)?\/\s*)?or\s+|^and\s+/i, '')
       .replace(/^[\s/]+|[\s.,;:]+$/g, '');
     if (text === '') continue;
     const readableText = /[a-z]/.test(text) ? text : text.toLowerCase();
