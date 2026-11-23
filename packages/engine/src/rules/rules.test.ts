@@ -41,21 +41,6 @@ function judge(text: string, choice: DietChoice, rules: SourceRule[], product = 
   return expectExplained(judgeLabel(matchLabel(parseLabel(text)), choice, productRules));
 }
 
-describe('labelFingerprint', () => {
-  it('ignores case, spacing, bracket style and punctuation', () => {
-    expect(labelFingerprint('Ingredients: Cheese [Milk, Salt], Whey.')).toBe(
-      labelFingerprint('cheese (milk,salt),  WHEY'),
-    );
-  });
-
-  it('changes when an ingredient changes, moves, or moves into a group', () => {
-    const base = labelFingerprint('Cheese (Milk, Salt), Whey');
-    expect(labelFingerprint('Cheese (Milk, Salt), Lard')).not.toBe(base);
-    expect(labelFingerprint('Whey, Cheese (Milk, Salt)')).not.toBe(base);
-    expect(labelFingerprint('Cheese (Milk, Salt, Whey)')).not.toBe(base);
-  });
-});
-
 describe('rulesForProduct', () => {
   it("keeps only rules in the product's scopes and market, most specific first", () => {
     const rules = [
@@ -199,6 +184,26 @@ describe('judgeLabel with rules', () => {
     const cheese = result.ingredients.find((i) => i.text === 'cheese')!;
     expect(cheese.verdict).toBe('cant_confirm');
     expect(result.staleRules).toEqual(['enzymes in cheese']);
+  });
+
+  it('stops counting when the list differs only in a footnote mark, which the parser reads', () => {
+    const checked = 'Natural Flavors, Salt. *Gelatin';
+    const flavors = rule({
+      id: 'flavors',
+      scope: 'product',
+      scopeId: crackers.barcode,
+      ingredient: 'natural_flavors',
+      comesFrom: ['plant'],
+      verifiedLabels: [{ product: crackers.barcode, fingerprint: labelFingerprint(checked) }],
+    });
+    expect(judge(checked, VEGETARIAN, [flavors]).verdict).toBe('yes');
+
+    // Without the mark the gelatin is an ingredient, not a footnote: a different label.
+    const result = judge('Natural Flavors, Salt. Gelatin', VEGETARIAN, [flavors]);
+    expect(result.staleRules).toEqual(['flavors']);
+    expect(result.ingredients[0]!.matches[0]!.rules).toBeUndefined();
+    // Spacing alone doesn't make it a different label.
+    expect(judge('Natural Flavors,\nSalt.  *Gelatin ', VEGETARIAN, [flavors]).verdict).toBe('yes');
   });
 
   it("doesn't let a composite food's list overrule a rule about the food", () => {

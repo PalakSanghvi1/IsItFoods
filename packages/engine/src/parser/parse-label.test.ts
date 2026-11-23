@@ -330,6 +330,8 @@ describe('parseLabel: parentheticals that are not sub-ingredients', () => {
     ]);
     // Only an additive number: after "INS" or "E", or where an item starts.
     expect(outline(parseLabel('Salt 500ii, Sugar').ingredients)).toEqual(['Salt 500ii', 'Sugar']);
+    // The list starts after any spacing, as the label fingerprint sees it.
+    expect(outline(parseLabel('\n 500ii, Sugar').ingredients)).toEqual(['500', 'Sugar']);
     // A lone "I" after a space isn't a variant, and nor is a longer number.
     expect(
       outline(parseLabel('Vitamin D3 (400 I.U. per serving), Water (12000ii)').ingredients),

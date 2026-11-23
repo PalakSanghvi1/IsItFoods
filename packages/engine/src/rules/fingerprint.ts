@@ -1,20 +1,33 @@
+// The read-label Edge Function imports this file under Deno, so it imports nothing: Deno needs
+// import paths to end in .ts, and the app's type check refuses them.
+
+/** The fingerprint's version, at its start, so fingerprints from different versions never match. */
+export const LABEL_FINGERPRINT_VERSION = 'v2';
+
 /**
  * A short fingerprint of a label's ingredient text, so a rule can tell when the label it was
- * checked against has changed. Case, accents, spacing, bracket style and most punctuation don't
- * count; any change to the words, their order, or how they're grouped does.
+ * checked against has changed. Only spacing doesn't count: the text is tidied as the parser tidies
+ * it, so two texts with the same fingerprint parse the same. Case, punctuation, footnote marks,
+ * accents and the "Ingredients:" heading all count, because the parser reads some of them: "Salt.
+ * *Gelatin" makes the gelatin a footnote, and "CONTAINS MILK" in capitals starts an allergen
+ * statement.
+ *
+ * Version 1 (16 hex digits, no prefix) ignored case and most punctuation. It's kept only in
+ * `scripts/fingerprint-v1.ts`, to find the list a rule was checked against.
  */
 export function labelFingerprint(text: string): string {
-  const normal = text
-    .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/[[{]/g, '(')
-    .replace(/[\]}]/g, ')')
-    .replace(/[^a-z0-9(),;%]+/g, ' ')
-    .replace(/\s*([(),;])\s*/g, '$1')
-    .trim()
-    .replace(/^ingredients?\s+/, '');
-  return fnv1a(normal, 0x811c9dc5) + fnv1a(normal, 0x01000193);
+  const tidy = tidySpacing(text);
+  return `${LABEL_FINGERPRINT_VERSION}:${fnv1a(tidy, 0x811c9dc5)}${fnv1a(tidy, 0x01000193)}`;
+}
+
+/**
+ * A label's text with every run of spacing (spaces, tabs, line breaks, no-break spaces) made one
+ * space, and none at either end. The parser starts from this, so two texts that tidy the same
+ * parse the same, and the fingerprint hashes it. `label_text_key` in the database tidies the same
+ * way.
+ */
+export function tidySpacing(text: string): string {
+  return text.replace(/\s+/g, ' ').trim();
 }
 
 /** 32-bit FNV-1a as 8 hex digits. Two of these with different seeds make the fingerprint. */
