@@ -13,6 +13,7 @@
 // It adds a product and changes the check_submission limit with the local service role key, so
 // never point it at the hosted project.
 import process from 'node:process';
+import { isDeepStrictEqual } from 'node:util';
 import { labelFingerprint } from '../packages/engine/src/rules/fingerprint.ts';
 import { handleSubmitCorrection } from '../supabase/functions/submit-correction/handler.ts';
 import { supabaseDeps } from '../supabase/functions/submit-correction/supabase-rest.ts';
@@ -142,18 +143,17 @@ const row = await service(
     '&select=submitted_by,claim,barcode,product_id,label_fingerprint,label_source,status',
 );
 check(
-  JSON.stringify(row.body) ===
-    JSON.stringify([
-      {
-        submitted_by: a.id,
-        claim: 'Eggs',
-        barcode: STORED_BARCODE,
-        product_id: productId,
-        label_fingerprint: labelFingerprint(LIST),
-        label_source: 'usda',
-        status: 'pending',
-      },
-    ]),
+  isDeepStrictEqual(row.body, [
+    {
+      submitted_by: a.id,
+      claim: 'Eggs',
+      barcode: STORED_BARCODE,
+      product_id: productId,
+      label_fingerprint: labelFingerprint(LIST),
+      label_source: 'usda',
+      status: 'pending',
+    },
+  ]),
   'it records the shopper, the claim in the database’s words, and the list they were shown',
   row.body,
 );
@@ -202,16 +202,15 @@ const evidence = await service(
 );
 const path = `${a.id}/${withPhoto}.jpg`;
 check(
-  JSON.stringify(evidence.body) ===
-    JSON.stringify([
-      {
-        evidence: {
-          file_path: path,
-          note: 'The maker replied that the cheese uses microbial rennet.',
-          submitted_by: a.id,
-        },
+  isDeepStrictEqual(evidence.body, [
+    {
+      evidence: {
+        file_path: path,
+        note: 'The maker replied that the cheese uses microbial rennet.',
+        submitted_by: a.id,
       },
-    ]),
+    },
+  ]),
   'its evidence row points to the photo',
   evidence.body,
 );
