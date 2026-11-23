@@ -269,15 +269,21 @@ const AMBIGUOUS_PLACES = new Set([
 
 const PLACES = new Set(COUNTRIES);
 
-/** "U.S.A." → "usa", "The Netherlands" → "netherlands", "Trinidad & Tobago" → "... and ...". */
+/** "u.s.a.", "u. s.", "u.k": letters with periods between them. */
+const INITIALS = /^(?:[a-z] ?\. ?)+[a-z]?\.?$/;
+
+/**
+ * "U.S.A." → "usa", "The Netherlands" → "netherlands", "Trinidad & Tobago" → "... and ...". Periods
+ * go only from initials and the end, so "I.ndia" isn't India.
+ */
 export function placeKey(text: string): string {
-  return text
+  const key = text
     .toLowerCase()
-    .replace(/\./g, '')
     .replace(/\s*&\s*/g, ' and ')
     .replace(/\s+/g, ' ')
     .trim()
     .replace(/^the /, '');
+  return INITIALS.test(key) ? key.replace(/[.\s]/g, '') : key.replace(/\.$/, '');
 }
 
 /**

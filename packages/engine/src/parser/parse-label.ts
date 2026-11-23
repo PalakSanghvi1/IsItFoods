@@ -287,10 +287,13 @@ function parseList(text: string): ParsedList {
       notes[notes.length - 1] += `, ${clean(part)}`;
       continue;
     }
+    // A note on the ingredient before can't reach back past an origin note: in "Salt. Product of
+    // Canada. Added to preserve freshness with pork gelatin." it isn't about the salt.
+    const followsOrigin = originOpen;
     originOpen = false;
     const list = section?.children ?? items;
     const previous = list.at(-1);
-    if (previous && NOTE_ITEM.test(part.trim())) {
+    if (previous && !followsOrigin && NOTE_ITEM.test(part.trim())) {
       previous.purpose ??= clean(part).toLowerCase();
       continue;
     }
@@ -310,15 +313,18 @@ function parseList(text: string): ParsedList {
 
 /**
  * The note an origin item makes, or undefined: "Product of Brazil", "Made in U.S.A. and Canada".
- * A country that's also a food ("Turkey", "Chile") counts only straight after the lead.
+ * A country that's also a food ("Turkey", "Chile") counts only straight after the lead. Only a
+ * plain item: "Product of Turkey:" is a section header, and brackets hold sub-ingredients.
  */
 function originNote(part: string): string | undefined {
-  const text = clean(part);
-  const lead = ORIGIN_LEAD.exec(text);
+  const raw = part.trim().replace(/^[*†‡\s]+/, '');
+  const lead = ORIGIN_LEAD.exec(raw);
   if (!lead) return undefined;
-  const [first, ...rest] = placeNames(text.slice(lead[0].length));
+  const places = raw.slice(lead[0].length);
+  if (/[:()[\]{}]/.test(places)) return undefined;
+  const [first, ...rest] = placeNames(clean(places));
   return first !== undefined && isPlace(first, true) && rest.every((p) => isPlace(p, false))
-    ? text
+    ? clean(raw)
     : undefined;
 }
 

@@ -824,6 +824,11 @@ describe('judgeLabel: where it comes from, and trade shorthand', () => {
       // A country that's also something else, or a header, isn't taken.
       ['Salt, Sauce (salt, Product of India, Malta)', 'incomplete'],
       ['Salt, Product of Canada, t.o.g.o.', 'incomplete'],
+      ['Salt, Product of Canada, I.ndia', 'incomplete'],
+      ['Salt, Product of Turkey:, Salt', 'no'],
+      ['Salt (Product of Turkey:)', 'no'],
+      // A note on the ingredient before can't reach back past an origin note.
+      ['Salt. Product of Canada. Added to preserve freshness with pork gelatin.', 'incomplete'],
       // A note ends a section, so what follows isn't one of its options.
       ['Salt, Filling: salt, or sugar, Country of origin: India, Pork', 'no'],
       ['Salt, Filling: salt, or sugar, Product of Canada, ToGo:, Pork', 'no'],
