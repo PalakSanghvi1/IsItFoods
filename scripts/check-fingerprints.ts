@@ -1,10 +1,10 @@
 // Checks moving stored fingerprints to the current version (build plan step 4.8f) against a local
-// Supabase: it puts the imported samples' fingerprints back to version 1, adds a photo candidate
-// and three rules, runs `npm run fingerprints:update` as a dry run and then for real, and checks
-// that every list has the fingerprint of its own text with its dates untouched, that each rule's
-// label moved only when the list it was checked against is known, and that the USDA and Open Food
-// Facts imports give a list a new fingerprint without redating it. CI runs it after the imports
-// and the knowledge base check (which loads the ingredients the rules point to).
+// Supabase: it puts the stored lists' fingerprints back to version 1, adds a photo candidate, four
+// rules and two claims, runs `npm run fingerprints:update` as a dry run and then for real, and
+// checks that every list has the fingerprint of its own text with its dates untouched, that each
+// rule's and claim's label moved only when the list it was recorded for is known, and that the USDA
+// and Open Food Facts imports give a list a new fingerprint without redating it. CI runs it last,
+// after the imports and the knowledge base check (which loads the ingredients the rules point to).
 //
 // Usage:
 //   npx supabase status -o env > supabase.env
@@ -13,8 +13,9 @@
 // It rewrites fingerprints and lists with the local database connection, so never point it at the
 // hosted project.
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import process from 'node:process';
-import { labelFingerprint } from '@isitfoods/engine';
+import { labelFingerprint, normalizeBarcode } from '@isitfoods/engine';
 import { databaseClient } from './database';
 import { labelFingerprintV1 } from './fingerprint-v1';
 
@@ -99,8 +100,18 @@ const offNow = async () =>
 
 let snapshots = await snapshotsNow();
 let offRows = await offNow();
-// Products with only a USDA list, so the USDA import is all that writes them.
-const usdaOnly = snapshots.filter((s) => s.source === 'usda' && s.lists === 1);
+// Products from the USDA sample with only a USDA list, so the USDA import is all that writes them
+// (other checks store products of their own).
+const sample = new Set(
+  (
+    JSON.parse(readFileSync('data/usda-sample.json', 'utf8')) as { foods: { gtinUpc?: string }[] }
+  ).foods
+    .map((f) => normalizeBarcode(f.gtinUpc ?? ''))
+    .filter((b) => b !== undefined),
+);
+const usdaOnly = snapshots.filter(
+  (s) => s.source === 'usda' && s.lists === 1 && sample.has(s.barcode),
+);
 if (usdaOnly.length < 4 || offRows.length < 1) {
   console.error('Import the USDA and Open Food Facts samples first.');
   process.exit(1);
@@ -176,6 +187,45 @@ await db.query(
     labelFingerprintV1(d.raw_text),
   ],
 );
+
+// Claims recorded with the list they were about (step 5.2): claim 1 about product A's list as it
+// is, claim 2 about product C's list before it changed. Their updated_at, which a trigger sets on
+// every change, must stay as it is.
+const SHOPPER = '40000000-0000-0000-0000-000000000301';
+const CLAIMS = ['1', '2'].map((n) => `40000000-0000-0000-0000-00000000040${n}`);
+const [claim1, claim2] = CLAIMS as [string, string];
+await db.query(
+  `insert into auth.users (id, aud, role) values ($1, 'authenticated', 'authenticated')`,
+  [SHOPPER],
+);
+await db.query(
+  `insert into public.submissions
+     (id, submitted_by, claim, barcode, label_fingerprint, created_at, updated_at)
+   values
+     ($1, $3, 'The enzymes are microbial.', $4, $5, now(), now() - interval '1 hour'),
+     ($2, $3, 'The enzymes are microbial.', $6, $7, $8::timestamptz - interval '1 day',
+       now() - interval '1 hour')`,
+  [
+    claim1,
+    claim2,
+    SHOPPER,
+    a.barcode,
+    labelFingerprintV1(a.raw_text),
+    c.barcode,
+    labelFingerprintV1(c.raw_text),
+    c.created_at,
+  ],
+);
+const claimsNow = async () =>
+  (
+    await db.query<{ id: string; label_fingerprint: string; updated_at: string }>(
+      `select id, label_fingerprint, updated_at::text from public.submissions
+       where id = any($1::uuid[]) order by id`,
+      [CLAIMS],
+    )
+  ).rows;
+const claimsBefore = await claimsNow();
+
 const readsNow = async () =>
   (
     await db.query<{ id: string; fingerprint: string | null }>(
@@ -212,7 +262,8 @@ check(
   JSON.stringify(await snapshotsNow()) === JSON.stringify(snapshots) &&
     JSON.stringify(await offNow()) === JSON.stringify(offRows) &&
     JSON.stringify(await labelsNow()) === JSON.stringify(labelsBefore) &&
-    JSON.stringify(await readsNow()) === JSON.stringify(readsBefore),
+    JSON.stringify(await readsNow()) === JSON.stringify(readsBefore) &&
+    JSON.stringify(await claimsNow()) === JSON.stringify(claimsBefore),
   'and writes nothing',
   dry,
 );
@@ -278,6 +329,18 @@ check(
   'and so is one whose list may have been rewritten since, though an older photo still fits',
   { labels, real },
 );
+const claims = await claimsNow();
+check(
+  claims[0]?.label_fingerprint === labelFingerprint(a.raw_text) &&
+    claims[0]?.updated_at === claimsBefore[0]?.updated_at &&
+    claims[1]?.label_fingerprint === labelFingerprintV1(c.raw_text) &&
+    claims[1]?.updated_at === claimsBefore[1]?.updated_at &&
+    real.includes(
+      `pending claim ${claim2}, product ${c.barcode}: the product's lists have changed since`,
+    ),
+  "claims move the same way, keeping updated_at, and one whose list isn't known is listed",
+  { claims, real },
+);
 
 const again = run('scripts/refingerprint.ts');
 check(
@@ -292,6 +355,10 @@ check(
 );
 
 // --- The imports never redate a list for its fingerprint ---
+
+// Both imports once as they are, so what the other checks stored doesn't count below.
+run('scripts/usda-import.ts', 'data/usda-sample.json');
+run('scripts/off-import.ts', 'data/off-sample.tsv');
 
 // Product A's list back on version 1; B's with different spacing; C's changed.
 await db.query('update public.ingredient_snapshots set fingerprint = $2 where id = $1', [
@@ -327,7 +394,7 @@ check(
   imported.get(c.id),
 );
 
-const off = offRows[0]!;
+const off = (await offNow())[0]!;
 await db.query('update public.off_products set fingerprint = $2 where barcode = $1', [
   off.barcode,
   labelFingerprintV1(off.ingredients_text),
@@ -345,6 +412,8 @@ check(
 // --- Tidy up ---
 
 await db.query('delete from public.rules where id = any($1::uuid[])', [RULES]);
+await db.query('delete from public.submissions where id = any($1::uuid[])', [CLAIMS]);
+await db.query('delete from auth.users where id = $1', [SHOPPER]);
 await db.query(`delete from public.label_reads where id::text like '40000000-%'`);
 await db.query(
   `delete from public.ingredient_snapshots where id = '40000000-0000-0000-0000-000000000201'`,

@@ -117,6 +117,7 @@ describe('judgeLabel with rules', () => {
             id: 'enzymes in cheese',
             scope: 'brand',
             scopeId: 'brand',
+            within: 'cheese',
             comesFrom: [{ id: 'fermentation_additive' }],
             evidence: { kind: 'manufacturer_statement', date: '2026-03-12' },
           },
@@ -472,6 +473,23 @@ describe('validateRules', () => {
     ).toEqual([
       "rule r1: wasn't checked against any label",
       "rule r2: wasn't checked against its own product's label",
+    ]);
+  });
+
+  it('catches an evidence date that isn’t a date, and a label with no barcode or fingerprint', () => {
+    expect(
+      validateRules([
+        rule({ id: 'r1', evidence: { kind: 'certification', date: '2026-13-01' } }),
+        rule({ id: 'r2', evidence: { kind: 'certification', date: undefined as never } }),
+        rule({ id: 'r3', verifiedLabels: [{ product: '000111', fingerprint: '' }] }),
+        rule({ id: 'r4', evidence: { kind: 'certification', date: '2025-02-29' } }),
+        rule({ id: 'r5', evidence: { kind: 'certification', date: '2024-02-29' } }),
+      ]),
+    ).toEqual([
+      'rule r1: evidence date "2026-13-01" isn\'t a date',
+      'rule r2: evidence date "undefined" isn\'t a date',
+      'rule r3: a label it was checked against has no barcode or fingerprint',
+      'rule r4: evidence date "2025-02-29" isn\'t a date',
     ]);
   });
 

@@ -39,7 +39,9 @@ jobs:
           deno-version: v2.x
 
       - name: Type-check the Edge Functions in Deno
-        run: deno check --config supabase/functions/read-label/deno.json supabase/functions/read-label/index.ts
+        run: |
+          deno check --config supabase/functions/read-label/deno.json supabase/functions/read-label/index.ts
+          deno check --config supabase/functions/submit-correction/deno.json supabase/functions/submit-correction/index.ts
 
       # Metro, not TypeScript, decides what the phone runs: this bundles the app the way Expo Go
       # loads it, including the engine and its ingredient data from the workspace.
@@ -101,6 +103,9 @@ jobs:
           grep -q "Photos: 0 added or changed, 0 removed" "$RUNNER_TEMP/second-off-import.txt"
           grep -q "Claims: 0 added or changed, 0 removed" "$RUNNER_TEMP/second-off-import.txt"
 
+      - name: Check that the Open Food Facts import leaves out only products with a USDA list
+        run: npx tsx --env-file="$RUNNER_TEMP/supabase.env" scripts/check-off-import.ts
+
       - name: Check that barcodes return their USDA or Open Food Facts ingredients, and names find products
         run: npx tsx --env-file="$RUNNER_TEMP/supabase.env" scripts/check-product-lookup.ts
 
@@ -110,5 +115,10 @@ jobs:
       - name: Check that the ingredient database publishes, downloads and reports changes
         run: npx tsx --env-file="$RUNNER_TEMP/supabase.env" scripts/check-knowledge-base.ts
 
+      # After the ingredient database is published: the engine judges claims with its diets.
+      - name: Check that a suggested correction is stored with its evidence, and limited
+        run: npx tsx --env-file="$RUNNER_TEMP/supabase.env" scripts/check-corrections.ts
+
+      # Last, so it also moves what the other checks stored.
       - name: Check that stored fingerprints move to the current version without redating a list
         run: npx tsx --env-file="$RUNNER_TEMP/supabase.env" scripts/check-fingerprints.ts

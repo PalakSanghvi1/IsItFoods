@@ -1,7 +1,11 @@
-// Loads US products from Open Food Facts that USDA lacks into off_products: the barcode, name,
-// brands, package size and ingredient list. It also loads, for every product we have, from USDA or
-// Open Food Facts, its front-of-package photo into product_photos and claims such as "gluten free"
-// into product_claims. Run it after the USDA import, from the nightly CSV export.
+// Loads US products from Open Food Facts that have no USDA list into off_products: the barcode,
+// name, brands, package size and ingredient list. That includes products we have without one: a
+// product first stored from a label photo has only its barcode in products, and takes its name,
+// brand and size from here, and a product whose USDA list was removed (usda-import.ts removes a
+// list it can't separate from package text) falls back to this list. It also loads, for every
+// product we have, from USDA or Open Food Facts, its front-of-package photo into product_photos and
+// claims such as "gluten free" into product_claims. Run it after the USDA import, from the nightly
+// CSV export.
 //
 // Usage:
 //   npm run off:import -- <en.openfoodfacts.org.products.csv.gz>
@@ -15,19 +19,20 @@
 // images.openfoodfacts.org, and the app credits Open Food Facts beside them.
 //
 // What it keeps: products sold in the US, with an ingredient list and a valid barcode (stored as
-// normalizeBarcode() gives it), that aren't already in products, and whose list the engine can
-// mostly read (at least half the ingredients recognized), which leaves out lists in other
-// languages. Package text caught with a list, such as the Nutrition Facts panel or the maker's
-// address, is removed with cleanLabelText(), and a list it can't be separated from is left out.
-// When a barcode appears twice, the most recently edited product wins. Running it again updates
-// what changed and removes products that no longer qualify, such as ones USDA has
-// since added. Sizes are kept as the package prints them, shortened to their first part ("12 oz
-// (340 g)" as "12 oz"). Photos and claims come from products sold in the US with a valid barcode,
-// only for barcodes in products or off_products, each from the most recently edited listing that
-// has one. Only claims that tell versions of a product apart are kept (see CLAIMS); diet claims
-// such as "vegan" are left out, so they never sit next to a different verdict from the rules.
-// While it writes it vacuums off_products every 20,000 changed rows, so the space is reused. It
-// writes to the same database as `npm run usda:import`.
+// normalizeBarcode() gives it), that have no USDA list in ingredient_snapshots, and whose list the
+// engine can mostly read (at least half the ingredients recognized), which leaves out lists in
+// other languages. A product with a USDA list is left out to save space: our own lists come before
+// Open Food Facts', so its list would never show. Package text caught with a list, such as the
+// Nutrition Facts panel or the maker's address, is removed with cleanLabelText(), and a list it
+// can't be separated from is left out. When a barcode appears twice, the most recently edited
+// product wins. Running it again updates what changed and removes products that no longer
+// qualify, such as ones USDA has since listed. Sizes are kept as the package prints them,
+// shortened to their first part ("12 oz (340 g)" as "12 oz"). Photos and claims come from products
+// sold in the US with a valid barcode, only for barcodes in products or off_products, each from
+// the most recently edited listing that has one. Only claims that tell versions of a product apart
+// are kept (see CLAIMS); diet claims such as "vegan" are left out, so they never sit next to a
+// different verdict from the rules. While it writes it vacuums off_products every 20,000 changed
+// rows, so the space is reused. It writes to the same database as `npm run usda:import`.
 import { Buffer } from 'node:buffer';
 import { createReadStream } from 'node:fs';
 import process from 'node:process';
@@ -87,12 +92,20 @@ if (!path) {
 const client = databaseClient();
 await client.connect();
 try {
-  // Barcodes we already have, from USDA or a label photo.
-  const known = new Set(
-    (await client.query<{ barcode: string }>('select barcode from public.products')).rows.map(
-      (r) => r.barcode,
-    ),
+  // Every product we have, from USDA or a label photo, and the ones with a USDA list, which are
+  // left out of off_products. A product without one keeps its Open Food Facts row.
+  const ours = new Set<string>();
+  const usdaListed = new Set<string>();
+  const stored = await client.query<{ barcode: string; usda_list: boolean }>(
+    `select p.barcode, exists (
+       select 1 from public.ingredient_snapshots s where s.product_id = p.id and s.source = 'usda'
+     ) as usda_list
+     from public.products p`,
   );
+  for (const { barcode, usda_list } of stored.rows) {
+    ours.add(barcode);
+    if (usda_list) usdaListed.add(barcode);
+  }
 
   // --- Reading ---
 
@@ -100,7 +113,7 @@ try {
     notUs: 0,
     noIngredients: 0,
     noBarcode: 0,
-    known: 0,
+    usdaListed: 0,
     noDate: 0,
     packageText: 0,
     unreadable: 0,
@@ -131,7 +144,7 @@ try {
     const product = toProduct(field);
     // The photo and claims of a product we have.
     const listing = toListing(field);
-    if (listing && (product || known.has(listing.barcode))) {
+    if (listing && (product || ours.has(listing.barcode))) {
       keepNewest(photos, listing.barcode, listing.photo, listing.lastModified);
       keepNewest(claims, listing.barcode, listing.claims, listing.lastModified);
     }
@@ -149,7 +162,7 @@ try {
     `Skipped ${skipped.notUs.toLocaleString()} not sold in the US, ` +
       `${skipped.noIngredients.toLocaleString()} without ingredients, ` +
       `${skipped.noBarcode.toLocaleString()} without a valid barcode, ` +
-      `${skipped.known.toLocaleString()} we already have, ` +
+      `${skipped.usdaListed.toLocaleString()} with a USDA list, ` +
       `${skipped.noDate.toLocaleString()} without a date, ` +
       `${skipped.packageText.toLocaleString()} whose list can't be separated from other package text, and ` +
       `${skipped.unreadable.toLocaleString()} whose list the engine can't read.`,
@@ -159,19 +172,24 @@ try {
   );
   console.log(
     `${products.size.toLocaleString()} products to keep (${duplicates.toLocaleString()} repeat listings merged), ` +
-      `${[...products.values()].filter((p) => p.size).length.toLocaleString()} with a size.`,
+      `${[...products.values()].filter((p) => p.size).length.toLocaleString()} with a size. ` +
+      `Products of ours without a USDA list among them: ${[...products.keys()].filter((b) => ours.has(b)).length.toLocaleString()}.`,
   );
   console.log(
     `Products we have with a photo: ${photos.size.toLocaleString()}; with claims: ${claims.size.toLocaleString()}.`,
   );
 
   if (dryRun) {
-    const stored = await client.query<{ barcode: string }>(
-      'select barcode from public.off_products',
+    const now = new Set(
+      (await client.query<{ barcode: string }>('select barcode from public.off_products')).rows.map(
+        (r) => r.barcode,
+      ),
     );
-    const leaving = stored.rows.filter((r) => !products.has(r.barcode)).length;
+    const leaving = [...now].filter((b) => !products.has(b)).length;
+    const arriving = [...products.keys()].filter((b) => !now.has(b)).length;
     console.log(
-      `Would remove ${leaving.toLocaleString()} of the ${stored.rows.length.toLocaleString()} products stored now.`,
+      `Would add ${arriving.toLocaleString()} products, and remove ${leaving.toLocaleString()} ` +
+        `of the ${now.size.toLocaleString()} stored now.`,
     );
   }
 
@@ -197,7 +215,7 @@ try {
         sinceVacuum = 0;
       }
     }
-    // Products that no longer qualify, such as ones USDA has since added.
+    // Products that no longer qualify, such as ones USDA has since listed.
     const removed = await client.query(
       'delete from public.off_products o where not exists (select 1 from seen s where s.barcode = o.barcode)',
     );
@@ -249,7 +267,7 @@ try {
     if (!field('countries_tags').split(',').includes('en:united-states')) skipped.notUs++;
     else if (!ingredients) skipped.noIngredients++;
     else if (!barcode) skipped.noBarcode++;
-    else if (known.has(barcode)) skipped.known++;
+    else if (usdaListed.has(barcode)) skipped.usdaListed++;
     else if (!(seconds > 0)) skipped.noDate++;
     else {
       const cleaned = cleanLabelText(ingredients);

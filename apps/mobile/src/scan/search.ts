@@ -45,12 +45,19 @@ export async function searchProducts(api: Rpc, text: string): Promise<ProductMat
   return readMatches(await api.rpc<unknown>('search_products', { search, max_results: 20 }));
 }
 
-/** Reads `search_products`' rows, leaving out any that can't be read. */
+/**
+ * Reads `search_products`' rows, leaving out any that can't be read. A barcode can come back twice:
+ * a product of ours without a USDA list keeps its Open Food Facts row, and both names can match.
+ * Only its first, best-ranked row is kept, since the screen lists results by barcode.
+ */
 export function readMatches(value: unknown): ProductMatch[] {
   if (!Array.isArray(value)) throw new Error('Not a list of products');
   const matches: ProductMatch[] = [];
+  const seen = new Set<string>();
   for (const row of value as Record<string, unknown>[]) {
     if (typeof row?.barcode !== 'string' || typeof row.name !== 'string') continue;
+    if (seen.has(row.barcode)) continue;
+    seen.add(row.barcode);
     matches.push({
       barcode: row.barcode,
       name: row.name,

@@ -21,6 +21,14 @@ export type {
   MatchStatus,
 } from './matcher/match-label';
 export { judgeLabel } from './judge/judge-label';
+export { claimDirection, needsEvidence, overallDirection, sourceVerdict } from './judge/sources';
+export type {
+  ClaimDirection,
+  DietExclusions,
+  Direction,
+  SourceEntry,
+  SourceVerdict,
+} from './judge/sources';
 export type {
   CategoryRef,
   EntryReason,

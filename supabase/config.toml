@@ -392,6 +392,11 @@ enabled = true
 verify_jwt = true
 import_map = "./functions/read-label/deno.json"
 
+[functions.submit-correction]
+enabled = true
+verify_jwt = true
+import_map = "./functions/submit-correction/deno.json"
+
 [analytics]
 enabled = true
 port = 54327

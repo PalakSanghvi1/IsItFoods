@@ -1,8 +1,9 @@
-import { knowledgeBase as kb } from '@isitfoods/engine';
+import type { Product } from '@isitfoods/engine';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { usePreferences } from '../../diets/PreferencesProvider';
+import { useKnowledge } from '../../knowledge/KnowledgeProvider';
 import {
   attentionCount,
   emailDraft,
@@ -22,13 +23,15 @@ import { IngredientList, MayContainNote, SettleCard, VerdictCard, WhyList } from
  * Everything on a result that depends on the chosen diet: the tabs, each with its verdict, the
  * verdict with what needs attention, how to settle a doubt, why, the highlighted list, and last,
  * as the least important, the label's "May contain" warnings. Used for a looked-up product and for
- * a label photo or a typed list.
+ * a label photo or a typed list. With the product the list is for, its verified rules (step 4.8b)
+ * settle what they can, and the Why list says which ingredients we checked.
  */
 export function Verdicts({
   text,
   productName,
   brand,
   barcode,
+  product,
 }: {
   /** The ingredient list to judge. */
   text: string;
@@ -37,15 +40,23 @@ export function Verdicts({
   brand: string;
   /** Links each reason to its ingredient's page; without one, reasons aren't links. */
   barcode?: string;
+  /** The product the list is for (`ruleProduct`), so its verified rules count. */
+  product?: Product;
 }) {
   const { prefs } = usePreferences();
-  const { judgements, mayContain } = checkLabel(text, prefs, kb);
+  const { kb, rules } = useKnowledge();
+  const { judgements, mayContain, stale } = checkLabel(
+    text,
+    prefs,
+    kb,
+    product && { rules, product },
+  );
   const [chosen, setChosen] = useState(judgements[0]?.dietId ?? '');
   // The chosen diet can disappear if the shopper unticks it in My diets.
   const judgement = judgements.find((j) => j.dietId === chosen) ?? judgements[0];
   if (!judgement) return null;
 
-  const items = whyItems(judgement.verdict);
+  const items = whyItems(judgement.verdict, stale);
   const verdict = judgement.verdict.verdict;
   const head = headline(verdict, items, judgement.diet, judgement.verdict.reasons);
   const count = attentionCount(verdict, items);
