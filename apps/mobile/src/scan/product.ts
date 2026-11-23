@@ -31,13 +31,21 @@ export interface DietJudgement {
   verdict: DietVerdict;
 }
 
+/** What a result shows for one ingredient list, from a single parse. */
+export interface LabelCheck {
+  judgements: DietJudgement[];
+  /** The label's "May contain" and shared-equipment warnings, as the parser split them. They never count. */
+  mayContain: string[];
+}
+
 /**
- * Each checked diet's verdict for an ingredient list, with the shopper's settings and overrides.
- * Verified rules arrive with the downloaded ingredient database, which the app doesn't fetch yet.
+ * Each checked diet's verdict for an ingredient list, with the shopper's settings and overrides,
+ * and the label's "May contain" warnings. Verified rules arrive with the downloaded ingredient
+ * database, which the app doesn't fetch yet.
  */
-export function judgeProduct(text: string, prefs: Preferences, kb: KnowledgeBase): DietJudgement[] {
+export function checkLabel(text: string, prefs: Preferences, kb: KnowledgeBase): LabelCheck {
   const label = matchLabel(parseLabel(text), kb);
-  return dietChoices(prefs, kb).map((choice) => {
+  const judgements = dietChoices(prefs, kb).map((choice) => {
     const diet = kb.diets.find((d) => d.id === choice.diet)!;
     return {
       dietId: diet.id,
@@ -46,6 +54,12 @@ export function judgeProduct(text: string, prefs: Preferences, kb: KnowledgeBase
       verdict: judgeLabel(label, choice, undefined, kb),
     };
   });
+  return { judgements, mayContain: label.mayContain };
+}
+
+/** Each checked diet's verdict for an ingredient list (see `checkLabel`). */
+export function judgeProduct(text: string, prefs: Preferences, kb: KnowledgeBase): DietJudgement[] {
+  return checkLabel(text, prefs, kb).judgements;
 }
 
 /** Just each checked diet's verdict, for chips. */

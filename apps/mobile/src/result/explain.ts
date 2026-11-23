@@ -194,6 +194,21 @@ export function headline(
   }
 }
 
+/**
+ * What the verdict card counts under its title: the Why list's open items, as "3 things to check".
+ * Only a Can't confirm or an Incomplete has one (the owner's choice, 2026-11-22): a No already
+ * names what rules it out, and its open questions don't matter, and a Yes has nothing to check.
+ * Null when there's nothing to count, such as a list whose only problem is its brackets: then the
+ * summary says what to check.
+ */
+export function attentionCount(verdict: Verdict, items: WhyItem[]): string | null {
+  if (verdict !== 'cant_confirm' && verdict !== 'incomplete') return null;
+  // An item the shopper's override allowed is in the Why list, but there's nothing to check.
+  const n = items.filter((i) => i.verdict !== 'yes').length;
+  if (n === 0) return null;
+  return `${n} ${n === 1 ? 'thing' : 'things'} to check`;
+}
+
 export interface SettleStep {
   /** The ingredient as printed. */
   name: string;
@@ -328,6 +343,75 @@ function markFor(node: IngredientVerdict, flagged: boolean): { mark?: Mark } {
     return { mark: 'verified' };
   }
   return {};
+}
+
+// --- "May contain" warnings ---
+
+/**
+ * What the note under the verdict says about a label's "May contain" and shared-equipment
+ * warnings. They never count toward a verdict (decided 2026-10-30). Labels also use "May contain"
+ * for optional recipe ingredients ("May contain sugar or honey"), so it says "usually". The wording
+ * is the owner's (2026-11-22).
+ */
+export const MAY_CONTAIN_NOTE =
+  'Warnings like this are usually about shared equipment, not the recipe, so they don’t change the verdict.';
+
+/**
+ * A label's "May contain" items (the parsed label's `mayContain`), as printed but made readable for
+ * the note: an item in capitals in lower case, a bracketed group that is the whole item opened up
+ * ("May contain (wheat, milk)"), the "/or" that "and/or" leaves behind dropped, and each item
+ * once. The note lists them after "May contain:", so the label's "or" never becomes "and".
+ */
+export function mayContainItems(items: readonly string[]): string[] {
+  const shown: string[] = [];
+  const seen = new Set<string>();
+  for (const item of items.flatMap(openGroup)) {
+    const text = tidy(item)
+      .replace(/^(?:(?:and\s*)?\/\s*)?or\s+/i, '')
+      .replace(/^[\s/]+|[\s.,;:]+$/g, '');
+    if (text === '') continue;
+    const readableText = /[a-z]/.test(text) ? text : text.toLowerCase();
+    const key = readableText.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    shown.push(readableText);
+  }
+  return shown;
+}
+
+/** "(wheat, milk, egg)" as three items, when one bracketed group is the whole item. */
+function openGroup(item: string): string[] {
+  const text = tidy(item);
+  if (!/^[([{]/.test(text) || closingIndex(text) !== text.length - 1) return [text];
+  return splitTopLevel(text.slice(1, -1));
+}
+
+/** Where the bracket that opens the text closes, or -1. */
+function closingIndex(text: string): number {
+  let depth = 0;
+  for (let i = 0; i < text.length; i++) {
+    if ('([{'.includes(text[i]!)) depth++;
+    else if (')]}'.includes(text[i]!) && --depth === 0) return i;
+  }
+  return -1;
+}
+
+/** Splits at commas and semicolons outside brackets. */
+function splitTopLevel(text: string): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]!;
+    if ('([{'.includes(ch)) depth++;
+    else if (')]}'.includes(ch)) depth = Math.max(0, depth - 1);
+    else if ((ch === ',' || ch === ';') && depth === 0) {
+      parts.push(text.slice(start, i));
+      start = i + 1;
+    }
+  }
+  parts.push(text.slice(start));
+  return parts;
 }
 
 // --- One ingredient across the shopper's diets ---
