@@ -58,6 +58,16 @@ export interface EntryReason {
   override?: 'allow' | 'avoid';
   /** Verified rules that settled where it comes from. */
   rules?: RuleRef[];
+  /**
+   * Rules for it here that were checked against a different version of this product's label, so
+   * they don't count, and no broader rule took over from them unless it was checked against this
+   * label.
+   */
+  staleRules?: RuleRef[];
+  /** Qualifiers printed on the label ("animal") that changed what the rules alone say, or disagree. */
+  labelQualifiers?: string[];
+  /** The rules and the label's qualifiers name no source in common, so all of them count. */
+  ruleDisagrees?: true;
   /** Possible sources the US allergen statement ruled out. */
   ruledOut?: CategoryRef[];
 }

@@ -55,6 +55,19 @@ export interface MatchVerdict {
   override?: Override;
   /** Verified brand or product rules that settled where it comes from, by rule id. */
   rules?: string[];
+  /**
+   * Qualifiers printed on the label ("animal", "soy / sunflower") that changed what the rules alone
+   * say or disagree with them, as printed. The label in hand counts too.
+   */
+  labelQualifiers?: string[];
+  /** The rules and the label's qualifiers name no source in common, so all of them count. */
+  ruleDisagrees?: true;
+  /**
+   * Rules for this spot checked against a different version of this product's label, by rule id.
+   * They don't count, and no broader rule takes over from them unless it was checked against
+   * this label.
+   */
+  staleRules?: string[];
 }
 
 /**
@@ -108,7 +121,9 @@ export interface DietVerdict {
  * with allergies, not what's in the recipe.
  *
  * Verified rules for the product (from `rulesForProduct`) replace an ingredient's "may come from"
- * list with its confirmed source. A composite food's list doesn't overrule them.
+ * list with its confirmed source. A composite food's list doesn't overrule them, but a qualifier
+ * printed on the label still counts (see `sourcesWithRules`). A rule checked against a different
+ * version of the label doesn't count, and still holds its place (see `settlingRules`).
  */
 export function judgeLabel(
   label: MatchedLabel,
@@ -135,6 +150,8 @@ export function judgeLabel(
     ruledOut: allergenRuledOut(label, kb),
     entries,
     rules: rules.rules,
+    stale: rules.stale,
+    checked: new Set(rules.checked ?? []),
     refs: references(kb, diet, excluded, allowedByOverride),
   };
 
@@ -175,6 +192,10 @@ interface Context {
   entries: Map<string, Ingredient>;
   /** Most specific first. */
   rules: SourceRule[];
+  /** Rules checked against a different version of this product's label. */
+  stale: SourceRule[];
+  /** The ids of the rules checked against this very label. */
+  checked: Set<string>;
   refs: References;
 }
 
@@ -306,11 +327,12 @@ function judgeIngredient(
 
 function judgeMatch(m: IngredientMatch, context: Context, within: string[]): MatchVerdict {
   const override = context.overrides[m.ingredientId];
-  const rules = settlingRules(m.ingredientId, within, context.rules);
-  const sources =
-    rules.length > 0 ? [...new Set(rules.flatMap((r) => r.comesFrom))] : m.mayComeFrom;
-  // The allergen statement can rule out possible sources, but never every one of them.
-  const removable = sources.filter((c) => context.ruledOut.includes(c));
+  const { rules, stale } = settlingRules(m.ingredientId, within, context);
+  const { sources, labelQualifiers, disagrees } = sourcesWithRules(m, rules);
+  // The allergen statement can rule out possible sources, but never every one of them. Nor does it
+  // settle a label and a rule that disagree: "animal lecithin" with a rule that says plant, or "soy
+  // lecithin" with a rule that says egg, is a contradiction for someone to check, not a Yes.
+  const removable = disagrees ? [] : sources.filter((c) => context.ruledOut.includes(c));
   const ruledOut = removable.length < sources.length ? removable : [];
   const may = sources.filter((c) => !ruledOut.includes(c));
   const excludedAlways = m.alwaysContains.filter((c) => context.excluded.has(c));
@@ -332,19 +354,67 @@ function judgeMatch(m: IngredientMatch, context: Context, within: string[]): Mat
     ruledOut,
     ...(override && { override }),
     ...(rules.length > 0 && { rules: rules.map((r) => r.id) }),
+    ...(labelQualifiers && { labelQualifiers }),
+    ...(disagrees && { ruleDisagrees: true as const }),
+    ...(stale.length > 0 && { staleRules: stale.map((r) => r.id) }),
   };
 }
 
 /**
  * The most specific rules for an ingredient at this spot. Rules tied for most specific all count,
  * so if they disagree the ingredient stays Can't confirm.
+ *
+ * A rule checked against a different version of this product's label doesn't count, but it still
+ * holds its place: a rule no more specific than it settles the ingredient only if it was checked
+ * against this very label. It didn't settle it before the label changed either, and the change may
+ * be the very one the stale rule was about. `stale` is the stale rules that would have come first.
  */
-function settlingRules(ingredient: string, within: string[], rules: SourceRule[]): SourceRule[] {
-  const fitting = rules.filter(
-    (r) => r.ingredient === ingredient && (!r.within || within.includes(r.within)),
+function settlingRules(
+  ingredient: string,
+  within: string[],
+  context: Context,
+): { rules: SourceRule[]; stale: SourceRule[] } {
+  const fits = (r: SourceRule) =>
+    r.ingredient === ingredient && (!r.within || within.includes(r.within));
+  const stale = context.stale.filter(fits);
+  const held = Math.min(...stale.map(ruleRank));
+  const fitting = context.rules.filter(
+    (r) => fits(r) && (ruleRank(r) < held || context.checked.has(r.id)),
   );
-  const best = fitting[0];
-  return best ? fitting.filter((r) => ruleRank(r) === ruleRank(best)) : [];
+  const best = Math.min(...fitting.map(ruleRank));
+  return {
+    rules: fitting.filter((r) => ruleRank(r) === best),
+    stale: stale.filter((r) => ruleRank(r) <= best),
+  };
+}
+
+/**
+ * Where an entry may come from once verified rules count. The rules replace the database's list,
+ * but a qualifier printed on the label still counts, since the label in hand is the source of
+ * truth: "soy" in "soy lecithin", "animal" in "enzymes (animal)". When one narrowed the list, each
+ * rule keeps only the sources the label allows. When a rule names none of them, the label and the
+ * rule disagree, and all their sources count, so it's Yes only if the diet allows all of them.
+ */
+function sourcesWithRules(
+  m: IngredientMatch,
+  rules: SourceRule[],
+): { sources: string[]; labelQualifiers?: string[]; disagrees?: true } {
+  if (rules.length === 0) return { sources: m.mayComeFrom };
+  const fromRules = [...new Set(rules.flatMap((r) => r.comesFrom))];
+  const narrowing = m.qualifiers.filter((q) => q.narrowed);
+  if (narrowing.length === 0) return { sources: fromRules };
+
+  const label = m.mayComeFrom;
+  const kept = rules.map((r) => r.comesFrom.filter((c) => label.includes(c)));
+  const disagrees = kept.some((k) => k.length === 0);
+  const sources = disagrees ? [...new Set([...fromRules, ...label])] : [...new Set(kept.flat())];
+  const changed =
+    disagrees || sources.length !== fromRules.length || sources.some((c) => !fromRules.includes(c));
+  return {
+    sources,
+    ...(changed && { labelQualifiers: narrowing.map((q) => q.text) }),
+    ...(disagrees && { disagrees: true as const }),
+  };
 }
 
 /** The texts of the ingredients at this verdict. */
@@ -364,8 +434,12 @@ function entryReason(
   const { refs } = context;
   const ingredient = refs.ingredient(m.ingredientId);
   const rules = m.rules?.map((id) => refs.rule(context.rules.find((r) => r.id === id)!));
+  const stale = m.staleRules?.map((id) => refs.rule(context.stale.find((r) => r.id === id)!));
   const evidence = {
     ...(rules && { rules }),
+    ...(stale && { staleRules: stale }),
+    ...(m.labelQualifiers && { labelQualifiers: m.labelQualifiers }),
+    ...(m.ruleDisagrees && { ruleDisagrees: m.ruleDisagrees }),
     ...(m.ruledOut.length > 0 && { ruledOut: m.ruledOut.map(refs.category) }),
   };
   const all = [...m.alwaysContains, ...m.mayComeFrom].map(refs.category);
