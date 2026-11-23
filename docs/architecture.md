@@ -118,7 +118,7 @@ No connection and no answer in time both lead to the no-signal states, which poi
 
 **Camera permission.** Before asking, the camera box says what the camera is for. Once the shopper has said no, it points to Settings and to typing instead, and reads the permission again when the app comes back to the front. A camera that doesn't start says so, with Try again. The shutter is off whenever the camera isn't ready.
 
-**The note.** "Verdicts come from the ingredient list and our rules. Recipes change and lists can be wrong, so if you're unsure, check the package." It shows on the first-run screen, under the verdicts on the result and label screens, and on the ingredient screen. It doesn't mention allergies (decided 2026-11-22).
+**The note.** "Verdicts come from the ingredient list and our rules. Recipes change and lists can be wrong, so if you're unsure, check the package." It shows on the first-run screen, under the verdicts on the result and label screens, and on the ingredient screens, the lookup's included. It doesn't mention allergies (decided 2026-11-22).
 
 ### Reading a result at a glance (step 4.8c)
 
@@ -217,6 +217,8 @@ The full rules are in [diet-definitions.md](diet-definitions.md). In short:
 4. **Score each ingredient,** then the product, where the worst ingredient decides.
 5. **Unrecognized ingredient:** the product is **Incomplete** and the ingredient goes to the admin queue.
 6. **Explain** every verdict with structured reasons in the ingredient database's own words: the entry and its hint text, the category and why the diet excludes it (always, a setting, or the shopper's override), any rule with its scope and evidence, and any words that weren't recognized. The app turns these into sentences. Nothing is generated.
+
+**Looking up an ingredient** (step 4.8d) works the same way, without a product. The scan screen's "Look up an ingredient" (the owner's choice, 2026-11-22) finds entries for what the shopper types: first an exact spelling, compared with the matcher's own normalization, so "Mono- & Diglycerides", "E471" and "INS 471" all find mono- and diglycerides; otherwise the matcher reads the text as a label would; then entries with a word that starts with what was typed. Each entry's screen is the result's ingredient screen without the product card, and each checked diet's verdict comes from the engine judging a one-ingredient label of that entry, with the shopper's settings and overrides. A qualifier counts only when the text is that one ingredient and nothing else: "soy lecithin" is judged as typed, and the screen says what "soy" rules out, while "soy lecithin, gelatin" or "soy and/or sunflower lecithin" offers each entry on its own terms. There are no verified rules without a product, so an entry that could come from something a diet avoids stays Can't confirm.
 
 ## Brand and product rules
 

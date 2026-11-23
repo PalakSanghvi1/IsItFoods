@@ -9,6 +9,7 @@ import {
   type Diet,
   type DietVerdict,
   type KnowledgeBase,
+  type MatchedLabel,
   type Verdict,
 } from '@isitfoods/engine';
 
@@ -45,7 +46,21 @@ export interface LabelCheck {
  */
 export function checkLabel(text: string, prefs: Preferences, kb: KnowledgeBase): LabelCheck {
   const label = matchLabel(parseLabel(text), kb);
-  const judgements = dietChoices(prefs, kb).map((choice) => {
+  return { judgements: judgeMatched(label, prefs, kb), mayContain: label.mayContain };
+}
+
+/** Each checked diet's verdict for an ingredient list (see `checkLabel`). */
+export function judgeProduct(text: string, prefs: Preferences, kb: KnowledgeBase): DietJudgement[] {
+  return judgeMatched(matchLabel(parseLabel(text), kb), prefs, kb);
+}
+
+/** Each checked diet's verdict for a label the matcher has already read. */
+export function judgeMatched(
+  label: MatchedLabel,
+  prefs: Preferences,
+  kb: KnowledgeBase,
+): DietJudgement[] {
+  return dietChoices(prefs, kb).map((choice) => {
     const diet = kb.diets.find((d) => d.id === choice.diet)!;
     return {
       dietId: diet.id,
@@ -54,12 +69,6 @@ export function checkLabel(text: string, prefs: Preferences, kb: KnowledgeBase):
       verdict: judgeLabel(label, choice, undefined, kb),
     };
   });
-  return { judgements, mayContain: label.mayContain };
-}
-
-/** Each checked diet's verdict for an ingredient list (see `checkLabel`). */
-export function judgeProduct(text: string, prefs: Preferences, kb: KnowledgeBase): DietJudgement[] {
-  return checkLabel(text, prefs, kb).judgements;
 }
 
 /** Just each checked diet's verdict, for chips. */
