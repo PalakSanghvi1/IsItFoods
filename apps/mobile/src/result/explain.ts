@@ -576,7 +576,7 @@ export function entryInProduct(
 /** A verified rule as the ingredient screen says it, with the ingredient it's limited to. */
 export interface EntryCheck {
   rule: RuleRef;
-  /** The database name of the ingredient the rule is limited to, like "Cheese". */
+  /** The ingredient the rule is limited to (`within`), as printed on the list: "Cheese". */
   withinName?: string;
 }
 
@@ -590,18 +590,33 @@ export function entryChecks(
   rules: readonly SourceRule[],
   kb: KnowledgeBase,
 ): EntryCheck[] {
-  const used = new Set(
-    judgements
-      .flatMap((j) => allNodes(j.verdict.ingredients))
-      .flatMap((n) => n.matches)
-      .filter((m) => m.ingredientId === ingredientId)
-      .flatMap((m) => m.rules ?? []),
-  );
+  const byId = new Map(rules.map((r) => [r.id, r]));
+  const used = new Set<string>();
+  const spots = new Map<string, string>();
+  const walk = (nodes: IngredientVerdict[], around: IngredientVerdict[]) => {
+    for (const node of nodes) {
+      for (const m of node.matches) {
+        if (m.ingredientId !== ingredientId) continue;
+        for (const id of m.rules ?? []) {
+          used.add(id);
+          const within = byId.get(id)?.within;
+          // The nearest ingredient around it that the rule is limited to.
+          const spot =
+            within &&
+            [...around].reverse().find((a) => a.matches.some((x) => x.ingredientId === within));
+          if (spot && !spots.has(id)) spots.set(id, readable(spot.text));
+        }
+      }
+      walk(node.children, [...around, node]);
+    }
+  };
+  for (const j of judgements) walk(j.verdict.ingredients, []);
+
   const labels = new Map(kb.categories.map((c) => [c.id, c.label]));
   return rules
     .filter((r) => used.has(r.id))
     .map((r) => {
-      const withinName = r.within && kb.ingredients.find((i) => i.id === r.within)?.name;
+      const withinName = spots.get(r.id);
       return {
         rule: {
           id: r.id,
@@ -611,7 +626,7 @@ export function entryChecks(
           comesFrom: r.comesFrom.map((id) => ({ id, label: labels.get(id) ?? id })),
           evidence: r.evidence,
         },
-        ...(withinName && { withinName }),
+        ...(withinName !== undefined && { withinName }),
       };
     });
 }
