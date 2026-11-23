@@ -262,6 +262,20 @@ describe('validateRules', () => {
     ]);
   });
 
+  it('catches an evidence date that isn’t a date, and a label with no barcode or fingerprint', () => {
+    expect(
+      validateRules([
+        rule({ id: 'r1', evidence: { kind: 'certification', date: '2026-13-01' } }),
+        rule({ id: 'r2', evidence: { kind: 'certification', date: undefined as never } }),
+        rule({ id: 'r3', verifiedLabels: [{ product: '000111', fingerprint: '' }] }),
+      ]),
+    ).toEqual([
+      'rule r1: evidence date "2026-13-01" isn\'t a date',
+      'rule r2: evidence date "undefined" isn\'t a date',
+      'rule r3: a label it was checked against has no barcode or fingerprint',
+    ]);
+  });
+
   it('catches duplicate ids, empty facts, and rules that disagree', () => {
     expect(
       validateRules([

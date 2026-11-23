@@ -112,8 +112,14 @@ export function validateRules(
     if (!EVIDENCE_KINDS.includes(rule.evidence.kind)) {
       problems.push(`${where}: unknown evidence "${rule.evidence.kind}"`);
     }
+    if (!isDate(rule.evidence.date)) {
+      problems.push(`${where}: evidence date "${String(rule.evidence.date)}" isn't a date`);
+    }
     if (rule.verifiedLabels.length === 0)
       problems.push(`${where}: wasn't checked against any label`);
+    if (rule.verifiedLabels.some((l) => !isFilled(l?.product) || !isFilled(l?.fingerprint))) {
+      problems.push(`${where}: a label it was checked against has no barcode or fingerprint`);
+    }
     if (rule.scope === 'product' && !rule.verifiedLabels.some((l) => l.product === rule.scopeId)) {
       problems.push(`${where}: wasn't checked against its own product's label`);
     }
@@ -129,4 +135,13 @@ export function validateRules(
     facts.set(key, rule);
   }
   return problems;
+}
+
+/** A date as YYYY-MM-DD, as the database gives it. */
+function isDate(value: unknown): boolean {
+  return typeof value === 'string' && /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(value);
+}
+
+function isFilled(value: unknown): boolean {
+  return typeof value === 'string' && value !== '';
 }

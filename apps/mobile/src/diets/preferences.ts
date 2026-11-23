@@ -90,6 +90,40 @@ export function readPreferences(saved: unknown, kb: KnowledgeBase): Preferences 
   return prefs;
 }
 
+/**
+ * What to save after the shopper changes something: the new preferences, plus whatever the saved
+ * ones hold that the ingredient database in use doesn't have, such as an override for an
+ * ingredient this release lacks, or a diet it dropped. A release that drops something and a later
+ * one that brings it back then never lose the shopper's choice, and `readPreferences` ignores what
+ * it doesn't know in the meantime.
+ */
+export function preferencesToSave(
+  next: Preferences,
+  saved: unknown,
+  kb: KnowledgeBase,
+): Preferences {
+  if (!isObject(saved) || saved.version !== 1) return next;
+  const knownDiets = new Set(kb.diets.map((d) => d.id));
+  const knownIngredients = new Set(kb.ingredients.map((i) => i.id));
+  const otherDiets = Object.entries(isObject(saved.diets) ? saved.diets : {}).filter(
+    ([id]) => !knownDiets.has(id),
+  ) as [string, DietPreference][];
+  const otherOverrides: IngredientOverride[] = [];
+  for (const o of Array.isArray(saved.overrides) ? saved.overrides : []) {
+    if (!isObject(o) || typeof o.ingredient !== 'string' || knownIngredients.has(o.ingredient)) {
+      continue;
+    }
+    if (o.override !== 'allow' && o.override !== 'avoid') continue;
+    if (otherOverrides.some((p) => p.ingredient === o.ingredient)) continue;
+    otherOverrides.push({ ingredient: o.ingredient, override: o.override });
+  }
+  return {
+    ...next,
+    diets: { ...Object.fromEntries(otherDiets), ...next.diets },
+    overrides: [...next.overrides, ...otherOverrides],
+  };
+}
+
 // --- Changes. Each returns new preferences and leaves the old ones as they were. ---
 
 export function setDietEnabled(prefs: Preferences, dietId: string, enabled: boolean): Preferences {

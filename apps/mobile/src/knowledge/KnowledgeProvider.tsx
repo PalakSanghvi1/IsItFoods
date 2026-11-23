@@ -59,13 +59,18 @@ export function KnowledgeProvider({
             return;
           }
           if (update.kind !== 'new') return;
-          // Saved first, so it's there after a restart without a connection. If saving fails,
-          // it's still used until the app restarts.
-          await saveDownload(update.download).catch((error: unknown) =>
-            console.warn('Could not save the ingredient database', error),
-          );
-          have.current = update.download.release.version;
-          setDownload(update.download);
+          const { version } = update.download.release;
+          // Used at once, and saved so it's there after a restart without a connection. `have`
+          // is the saved version: if saving fails, the next check downloads it again and tries
+          // once more, so a restart never brings back an older saved release unnoticed.
+          setDownload((d) => (d?.release.version === version ? d : update.download));
+          try {
+            await saveDownload(update.download);
+            have.current = version;
+          } catch (error) {
+            console.warn('Could not save the ingredient database', error);
+            answeredAt.current = 0;
+          }
         })
         .catch(() => {
           // No connection or a server error: keep what's here, and ask again next time.

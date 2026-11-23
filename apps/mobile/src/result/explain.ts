@@ -60,14 +60,16 @@ export function whyItems(verdict: DietVerdict, stale: readonly SourceRule[] = []
 function collect(node: IngredientVerdict, partOf: string | undefined, out: WhyItem[]) {
   const name = readable(node.text);
   if (node.childrenAreAlternatives) {
-    // "Lard and/or soybean oil": the options decide together, so they're one item.
-    if (node.verdict !== 'yes') {
-      const options = [node, ...node.children];
+    // "Lard and/or soybean oil": the options decide together, so they're one item. A Yes is
+    // listed only when an override or a verified rule decided an option.
+    const options = [node, ...node.children];
+    const entries = options.flatMap((n) => decidingEntries(n.reasons));
+    if (node.verdict !== 'yes' || entries.length > 0) {
       out.push({
         name,
         ...(partOf !== undefined && { partOf }),
         verdict: node.verdict,
-        entries: options.flatMap((n) => decidingEntries(n.reasons)),
+        entries,
         unrecognized: options.flatMap((n) => unrecognizedWords(n.reasons)),
       });
     }
@@ -128,7 +130,7 @@ function severity(verdict: Verdict): number {
 
 /** One line on why an item got its verdict, from the database's category names and hints. */
 export function itemReason(item: WhyItem): string {
-  const sentences = item.entries.map(entrySentence).filter((s) => s !== '');
+  const sentences = item.entries.map((e) => entrySentence(e, item.partOf)).filter((s) => s !== '');
   if (item.unrecognized.length > 0) {
     sentences.push(`Not in our ingredient database yet: ${item.unrecognized.join(', ')}.`);
   }
@@ -136,11 +138,12 @@ export function itemReason(item: WhyItem): string {
   return [...new Set(sentences)].join(' ');
 }
 
-function entrySentence(entry: EntryReason): string {
+/** `partOf`: what the ingredient is part of, as printed, for a rule limited to that spot. */
+function entrySentence(entry: EntryReason, partOf?: string): string {
   // A verified rule says where it comes from in this product, which replaces what it could come
   // from in general. What it always contains, and the shopper's override, still decide first.
   if (entry.rules?.length && (entry.kind === 'may_come_from' || entry.kind === 'fits')) {
-    return entry.rules.map((r) => checkedSentence(r)).join(' ');
+    return entry.rules.map((r) => checkedSentence(r, r.within ? partOf : undefined)).join(' ');
   }
   switch (entry.kind) {
     case 'contains':

@@ -31,6 +31,8 @@ import {
 const BARCODE = '00012345678905';
 const LIST = 'Carbonated water, caramel color, natural flavors, citric acid.';
 const CHEESY = 'Wheat flour, cheese (milk, salt, enzymes), salt.';
+/** Another product in the brand, which a brand rule was checked against. */
+const SIBLING = { product: '00011111111116', fingerprint: 'sibling' };
 
 function rule(overrides: Partial<SourceRule> = {}): SourceRule {
   return {
@@ -117,7 +119,7 @@ describe('judging with verified rules', () => {
   });
 
   it('applies a brand rule through the brand id the lookup returned', () => {
-    const brandRule = rule({ scope: 'brand', scopeId: 'brand-1', verifiedLabels: [] });
+    const brandRule = rule({ scope: 'brand', scopeId: 'brand-1', verifiedLabels: [SIBLING] });
     expect(result(LIST, only('vegetarian'), facts([brandRule])).verdict).toBe('yes');
     const unknownBrand = { rules: [brandRule], product: ruleProduct(BARCODE, null) };
     expect(result(LIST, only('vegetarian'), unknownBrand).verdict).toBe('cant_confirm');
@@ -171,12 +173,41 @@ describe('what the result says about a checked fact', () => {
   });
 
   it('gives the checked fact as the reason for a No it causes', () => {
-    const meat = rule({ comesFrom: ['slaughter'], evidence: { kind: 'certification', date: '' } });
+    const meat = rule({
+      comesFrom: ['slaughter'],
+      evidence: { kind: 'certification', date: '2025-07-01' },
+    });
     const { verdict, items } = result(LIST, only('vegetarian'), facts([meat]));
     expect(verdict).toBe('no');
     expect(itemReason(items[0]!)).toBe(
-      'Checked by us for this product: comes from meat, fish & slaughter by-products. Evidence: a certification.',
+      'Checked by us for this product: comes from meat, fish & slaughter by-products. Evidence: a certification, Jul 2025.',
     );
+  });
+
+  it('says where a rule limited to one spot applies, as printed', () => {
+    const enzymes = rule({
+      ingredient: 'enzymes',
+      within: 'cheese',
+      comesFrom: ['fermentation_additive'],
+      verifiedLabels: [{ product: BARCODE, fingerprint: labelFingerprint(CHEESY) }],
+    });
+    const { items } = result(CHEESY, only('vegetarian'), facts([enzymes]));
+    const item = items.find((i) => i.name === 'Enzymes')!;
+    expect(item).toMatchObject({ partOf: 'cheese', verdict: 'yes' });
+    expect(itemReason(item)).toMatch(/^Checked by us for this product, in the cheese: /);
+  });
+
+  it('lists a checked fact that settled an option in an "and/or" group', () => {
+    const options = 'Water, sunflower oil and/or natural flavors.';
+    const checked = rule({
+      verifiedLabels: [{ product: BARCODE, fingerprint: labelFingerprint(options) }],
+    });
+    expect(result(options, only('vegetarian')).verdict).toBe('cant_confirm');
+    const { verdict, items } = result(options, only('vegetarian'), facts([checked]));
+    expect(verdict).toBe('yes');
+    expect(items).toHaveLength(1);
+    expect(items[0]!.verdict).toBe('yes');
+    expect(itemRules(items[0]!).map((r) => r.id)).toEqual(['r1']);
   });
 });
 
@@ -188,9 +219,9 @@ describe('checkedSentence', () => {
 
   it('names who the rule covers', () => {
     expect(checkedSentence(ref())).toMatch(/^Checked by us for this product: /);
-    const brand = ref({ scope: 'brand', scopeId: 'brand-1', verifiedLabels: [] });
+    const brand = ref({ scope: 'brand', scopeId: 'brand-1', verifiedLabels: [SIBLING] });
     expect(checkedSentence(brand)).toMatch(/^Checked by us for this brand: /);
-    const maker = ref({ scope: 'manufacturer', scopeId: 'maker-1', verifiedLabels: [] });
+    const maker = ref({ scope: 'manufacturer', scopeId: 'maker-1', verifiedLabels: [SIBLING] });
     expect(checkedSentence(maker)).toMatch(/^Checked by us for this maker: /);
   });
 

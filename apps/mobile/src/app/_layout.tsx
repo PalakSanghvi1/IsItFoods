@@ -5,11 +5,10 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 
 import { api } from '../api/client';
-import type { Preferences } from '../diets/preferences';
 import { PreferencesProvider, usePreferences } from '../diets/PreferencesProvider';
-import { loadPreferences } from '../diets/storage';
+import { loadSavedPreferences } from '../diets/storage';
 import { KnowledgeProvider } from '../knowledge/KnowledgeProvider';
-import { knowledgeInUse, type Download } from '../knowledge/release';
+import type { Download } from '../knowledge/release';
 import { loadDownload } from '../knowledge/storage';
 import type { RecentScan } from '../scan/recent';
 import { ScansProvider } from '../scan/ScansProvider';
@@ -23,18 +22,19 @@ void SplashScreen.preventAutoHideAsync();
 
 interface Saved {
   download: Download | null;
-  prefs: Preferences;
+  /** The diet choices as saved, which the provider reads against the database in use. */
+  prefs: unknown;
   recent: RecentScan[];
 }
 
-/**
- * What's saved on the phone: the newest ingredient database it downloaded, the diet choices read
- * against whichever database the engine will judge with, and the recent scans.
- */
+/** What's saved on the phone: the newest ingredient database it downloaded, the diet choices and the recent scans. */
 async function loadSaved(): Promise<Saved> {
-  const [download, recent] = await Promise.all([loadDownload(), loadRecentScans()]);
-  const { kb } = knowledgeInUse(download, { preferBundledData: __DEV__ });
-  return { download, prefs: await loadPreferences(kb), recent };
+  const [download, prefs, recent] = await Promise.all([
+    loadDownload(),
+    loadSavedPreferences(),
+    loadRecentScans(),
+  ]);
+  return { download, prefs, recent };
 }
 
 export default function RootLayout() {
