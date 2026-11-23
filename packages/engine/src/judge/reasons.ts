@@ -34,6 +34,8 @@ export interface RuleRef {
   id: string;
   scope: RuleScope;
   scopeId: string;
+  /** The ingredient id it's limited to, like the cheese whose enzymes it settles. */
+  within?: string;
   comesFrom: CategoryRef[];
   evidence: { kind: EvidenceKind; date: string };
 }
@@ -130,6 +132,7 @@ export function references(
         id: rule.id,
         scope: rule.scope,
         scopeId: rule.scopeId,
+        ...(rule.within && { within: rule.within }),
         comesFrom: rule.comesFrom.map(category),
         evidence: rule.evidence,
       };

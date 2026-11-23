@@ -241,11 +241,12 @@ The core of the app. It's pure TypeScript with no network or storage access, so 
 
 Steps 4.8b to 4.8e come from comparing the app with two similar apps on 2026-11-21. Both read a label photo and flag what it says; neither has a product database or our own checked facts.
 
-- [ ] **4.8b Verified facts in the app** (Claude)
+- [x] **4.8b Verified facts in the app** (Claude)
   - The app downloads the published ingredient database and the active rules (step 3.7), keeps them on the phone, and judges with them, so checked facts settle doubts and verdicts work offline.
   - An ingredient settled by a rule says so on the result and the ingredient screen: checked by us, with the kind of evidence and its date.
   - This is the app's side of our database of checked facts: step 5.1 fills it, and steps 5.2 to 5.5 grow it. Similar apps can only say what might be animal-based; this is where ours goes further.
   - *Done when:* a rule entered on the hosted project turns a "Can't confirm" into a settled verdict on the phone.
+  - *Status:* built. The app asks for a newer release at launch, when it comes back to the front, and every half hour, saves it, and judges with it; the copy it ships with is the fallback. A product's rules count on its result, ingredient screen, recent-scan chips and a label photo or typed list for its barcode, matched by the fingerprint of the text judged. A settled ingredient shows in the Why list with "Checked by us", the scope, the kind of evidence and its month. The owner saw it work on the iPhone on 2026-11-23: a test rule for one product's natural flavors (published as release 3fbb95e5b99ecc6f) turned its Can't confirm into Yes on all three diets, while the same drink in another size stayed Can't confirm. The test rule was then retired.
 - [x] **4.8c Clearer results** (Claude)
   - Each diet's tab shows its verdict, so every diet reads at a glance.
   - The headline counts what needs attention, such as "3 things to check".

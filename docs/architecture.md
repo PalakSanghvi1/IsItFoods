@@ -130,6 +130,18 @@ The result and label screens share their verdicts part (`src/components/result/V
 
 The verdict card counts the same rows the Why list shows, and the note uses the same parse as the verdicts (`checkLabel` in `src/scan/product.ts`).
 
+### Checked facts on the result (step 4.8b)
+
+A product's verified rules (see "Brand and product rules") reach its verdicts on the phone, from the downloaded release.
+
+- **Where they count:** a looked-up product's result, its ingredient screen, its chips in the recent scans, and a label photo or typed list for its barcode. Not the sample, a list without a barcode, or the ingredient lookup: with no product, no rule applies.
+- **Which product:** the barcode, and the brand, product line and maker ids `lookup_product` returns (`ruleProduct` in `src/scan/product.ts`). In November 2026 the imported products have none of those ids yet, so only product rules reach them.
+- **Which list:** the fingerprint is worked out on the phone from the very text being judged (`productRules`), never taken from the lookup, so a rule checked against a product's label counts only for that label's text. A label photo or typed list for the product counts its own text. For stored lists the two agree: on 2026-11-22 the stored fingerprint of 58 USDA products all equaled the one the phone works out.
+- **The Why list** shows an ingredient a rule settled, last, with a "Checked by us" chip, and never counts it in "3 things to check". Its line is a fixed template filled from the rule and the database's category names: "Checked by us for this product: comes from other plants. Evidence: a statement from the maker, Mar 2026." A rule naming several sources says "could come from", and a rule that leaves an ingredient Can't confirm, or makes it No, gives the same line under that verdict. Who it covers is "this product", "this product line", "this brand" or "this maker". The evidence is "a statement from the maker", "a certification", "wording printed on the label" or "reports from shoppers".
+- **A rule checked against a different list** of this product doesn't count (rule 6), and the ingredient's line says so: "We checked it for this product against a different version of the ingredient list, so that check doesn't count here." It doesn't say which list is newer, since a different fingerprint can't tell.
+- **The ingredient list** marks an ingredient a rule settled as "Checked by us".
+- **The ingredient screen**'s "For this product" card gives the same lines, with the ingredient a rule is limited to as printed ("..., in the cheese: ..."), or "We haven't checked it for [product] yet."
+
 ## Reading label photos
 
 | Step | Tool | Job |
@@ -244,14 +256,20 @@ The engine runs on the phone, so the app needs the ingredient database and the v
 
 The whole thing is about 120 KB.
 
-**How the app uses it:**
+**How the app uses it** (step 4.8b, `apps/mobile/src/knowledge/`):
 
 1. The app ships with a copy built from the same JSON, with no rules, so it works from the first launch.
-2. At launch, and from time to time, it calls `knowledge_base_update(have, supported_format)` with the version it has and the release format it reads.
+2. It calls `knowledge_base_update(have, supported_format)` with the version it has and the release format it reads: at launch, when it comes back to the front if the last answer is more than 5 minutes old, and every 30 minutes while it stays open. A failed call is tried again at the next of those.
 3. The answer says whether the newest release in that format has changed, and includes the release only when it has.
-4. The engine's `readRelease` checks a downloaded release before the app swaps it in: the format, the validators, and that the content matches its version.
-5. Without a signal, the app keeps using what it has.
-6. `RELEASE_FORMAT` goes up only when the shape changes in a way older apps can't read. Older apps then keep getting the newest release in their own format.
+4. The engine's `readRelease` checks a downloaded release before the app swaps it in: the format, the validators (which also check each rule's evidence date and labels), and that the content matches its version. The app also checks that it's the version the answer names. A release it refuses is logged, and it keeps what it has.
+5. A new release is used at once and saved on the phone (AsyncStorage). If saving fails, the next check downloads it again. At launch the saved copy is checked again with `readRelease`, before the splash screen hides; a damaged copy, or one in a format an updated app no longer reads, is dropped for the shipped copy until the next download.
+6. The shopper's diet choices are always read against the database in use, so when a release arrives no screen sees settings or overrides it doesn't have (the engine refuses them). The saved choices stay the source of truth: what a release lacks, such as an override for an ingredient it dropped, stays saved and counts again with a release that has it.
+7. Without a signal, the app keeps using what it has, including a rule retired since, until it next reaches the backend.
+8. `RELEASE_FORMAT` goes up only when the shape changes in a way older apps can't read. Older apps then keep getting the newest release in their own format.
+
+**Which copy wins.** The download, whenever the phone has one, since it's the newest release published: the version is a fingerprint of the content, so it can't say which of two copies is newer. Publish after merging changes to the ingredient data: until then, a phone that has downloaded keeps the published data, even after an app update that ships newer data. Development builds are the exception, so unpublished data can be tried in Expo Go: when the data the app was built with differs from the download, they judge with the built-in data and no rules, and say so in the log. The rules don't come along, because they were checked against the published data, and an id can mean something else in the changed one.
+
+**Without a download** (a new install that hasn't reached the backend yet, or a damaged saved copy) the app judges with no rules. That's the engine's verdict without checked facts, as before step 4.8b: a rule that made something stricter doesn't count until the next download.
 
 **Publishing:** `npm run kb:publish` does it all in one transaction:
 
