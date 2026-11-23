@@ -6,7 +6,11 @@
  * - "and" never splits ingredients, so "mono- and diglycerides" stays whole. A joined phrase such
  *   as "citric acid and ascorbic acid" is left for the matcher to split.
  * - A period followed by a space ends a sentence, so an abbreviation like "vit. b12" splits.
+ * - A country that's also a food ("Turkey") is read as a place only straight after "product of"
+ *   and the like, so "Product of USA, Turkey" keeps a turkey ingredient: a wrong No, never a
+ *   hidden one.
  */
+import { isPlace } from './places';
 
 export interface ParsedIngredient {
   /** The ingredient as printed, with spacing tidied and footnote marks removed. */
@@ -87,6 +91,16 @@ const MAY_CONTAIN = /^may\s+contains?\b(?!\s+one\s+or\s+more\b)/i;
  */
 const ORIGIN_STATEMENT =
   /^(?:[^,:]{1,40}:\s*)?(?:(?:country\s+of\s+)?origins?\b|(?:non-)?EU(?:\s*\/\s*non-EU)?\s+agriculture\b)/i;
+/**
+ * Where a product or ingredient comes from, printed as a list item: "Product of Vietnam", "Made in
+ * U.S.A.", "Imported from Italy", "Country of origin: India". It's a note only when countries
+ * follow, so "packed in pork casing", "product of animal origin" and "made in a facility that ..."
+ * stay what they are.
+ */
+const ORIGIN_LEAD =
+  /^(?:(?:products?|produce)\s+of|(?:made|grown|packed|processed|produced|harvested)\s+in|imported\s+from|(?:country\s+of\s+)?origin\s*:?)\s+/i;
+/** Between countries: "Brazil and Vietnam", "USA or Mexico", "U.S./Canada". */
+const PLACE_SEPARATOR = /\s*(?:\band\s*\/\s*or\b|\band\b|\bor\b|&|\/)\s*/i;
 /** "Refined sunflower oil is used as a processing aid" names an ingredient and what it's for. */
 const USED_AS_STATEMENT = /^(.+?)\s+(?:is|are)\s+(?:used|added)\s+((?:as|to|for)\s+.+)$/i;
 /** INS and E-number variants: "501(i)" is a kind of 501. */
@@ -190,6 +204,7 @@ export function parseLabel(raw: string): ParsedLabel {
 
   const list = parseList(ingredientSentences.join(', '));
   label.ingredients = list.items;
+  label.notes.push(...list.notes);
   if (list.alternatives) {
     label.warnings.push('an "or" list at the top level was treated as all present');
   }
@@ -230,15 +245,31 @@ interface ParsedList {
   items: ParsedIngredient[];
   /** The list is a set of options rather than everything present. */
   alternatives: boolean;
+  /** Where the product or its ingredients come from: "Product of Brazil, India". */
+  notes: string[];
 }
 
 function parseList(text: string): ParsedList {
   const items: ParsedIngredient[] = [];
+  const notes: string[] = [];
   let alternatives = false;
   // The items after a section header are its sub-ingredients, up to the next header.
   let section: ParsedIngredient | undefined;
+  // An origin note takes the countries listed after it: "Product of Brazil, India, Vietnam".
+  let originOpen = false;
   const separated = text.replace(AND_PERCENT_HEADER, ', ');
   for (const part of splitTopLevel(separated, separatorAt)) {
+    const origin = originNote(part);
+    if (origin !== undefined) {
+      notes.push(origin);
+      originOpen = true;
+      continue;
+    }
+    if (originOpen && onlyPlaces(part)) {
+      notes[notes.length - 1] += `, ${clean(part)}`;
+      continue;
+    }
+    originOpen = false;
     const list = section?.children ?? items;
     const previous = list.at(-1);
     if (previous && NOTE_ITEM.test(part.trim())) {
@@ -246,6 +277,7 @@ function parseList(text: string): ParsedList {
       continue;
     }
     const parsed = parseItem(part);
+    notes.push(...parsed.notes);
     for (const item of parsed.items) {
       if (item.section) {
         section = item;
@@ -255,7 +287,37 @@ function parseList(text: string): ParsedList {
     if (section) section.childrenAreAlternatives ||= parsed.alternativesMarker;
     else alternatives ||= parsed.alternativesMarker;
   }
-  return { items, alternatives };
+  return { items, alternatives, notes };
+}
+
+/**
+ * The note an origin item makes, or undefined: "Product of Brazil", "Made in U.S.A. and Canada".
+ * A country that's also a food ("Turkey", "Chile") counts only straight after the lead.
+ */
+function originNote(part: string): string | undefined {
+  const text = clean(part);
+  const lead = ORIGIN_LEAD.exec(text);
+  if (!lead) return undefined;
+  const [first, ...rest] = placeNames(text.slice(lead[0].length));
+  return first !== undefined && isPlace(first, true) && rest.every((p) => isPlace(p, false))
+    ? text
+    : undefined;
+}
+
+/** Whether an item only names countries, none of them also a food: "India", "Peru and Ecuador". */
+function onlyPlaces(part: string): boolean {
+  const names = placeNames(clean(part));
+  return names.length > 0 && names.every((p) => isPlace(p, false));
+}
+
+/** "Brazil and Vietnam" → ["Brazil", "Vietnam"]; "Trinidad and Tobago" stays one name. */
+function placeNames(text: string): string[] {
+  const whole = text.trim();
+  if (isPlace(whole, true)) return [whole];
+  return whole
+    .split(PLACE_SEPARATOR)
+    .map((p) => p.trim())
+    .filter((p) => p !== '');
 }
 
 /** Commas and semicolons separate items, and so does a section header after a closing bracket. */
@@ -270,6 +332,8 @@ interface ParsedItem {
   items: ParsedIngredient[];
   /** The item started with "or"/"and/or" or an "one or more of" header. */
   alternativesMarker: boolean;
+  /** Origin notes from its brackets: "Green peas (Product of Malaysia)". */
+  notes: string[];
 }
 
 function parseItem(raw: string): ParsedItem {
@@ -303,6 +367,7 @@ function parseItem(raw: string): ParsedItem {
     node.purpose = clean(trailing[1]!).toLowerCase();
   }
 
+  const notes: string[] = [];
   for (const group of groups) {
     const inner = group.trim();
     if (inner === '' || PERCENT_ONLY.test(inner)) continue;
@@ -311,6 +376,7 @@ function parseItem(raw: string): ParsedItem {
       continue;
     }
     const sub = parseList(inner.replace(SOURCE_PREFIX, ''));
+    notes.push(...sub.notes);
     const only = sub.items[0];
     // "(Canola and/or Sunflower Oil)": the options become this ingredient's children.
     if (sub.items.length === 1 && only && only.childrenAreAlternatives && isOptionSplit(only)) {
@@ -342,7 +408,7 @@ function parseItem(raw: string): ParsedItem {
       section: true,
     });
   }
-  return { items, alternativesMarker };
+  return { items, alternativesMarker, notes };
 }
 
 function isOptionSplit(node: ParsedIngredient): boolean {

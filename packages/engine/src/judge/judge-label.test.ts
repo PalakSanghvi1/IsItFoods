@@ -789,3 +789,19 @@ describe('judgeLabel: typical Indian snacks', () => {
     expect(verdict('Wheat Flour, Desi Ghee, Salt', VEGAN)).toBe('no');
   });
 });
+
+describe('judgeLabel: where it comes from, and trade shorthand', () => {
+  it('fits every diet for roasted, salted cashews that say where they were grown', () => {
+    // A real USDA label, which was Incomplete for every diet over "R/S" and the countries.
+    const label =
+      'CASHEWS R/S (CASHEWS[PRODUCT OF BRAZIL, INDIA, TANZANIA, VIETNAM], PEANUT AND/OR COTTONSEED OIL, SALT) MANUFACTURED IN A PLANT THAT USES MILK, PEANUTS, TREENUTS, EGGS, SOY, WHEAT AND SULFUR DIOXIDE.';
+    for (const choice of [VEGETARIAN, VEGAN, JAIN_STANDARD, JAIN_STRICT]) {
+      expect(verdict(label, choice)).toBe('yes');
+    }
+  });
+
+  it('still judges an ingredient a country note runs into', () => {
+    expect(verdict('Cocoa, Sugar. Product of USA, Turkey.', VEGETARIAN)).toBe('no');
+    expect(verdict('Pork, Salt. Packed in natural pork casing.', VEGETARIAN)).toBe('no');
+  });
+});

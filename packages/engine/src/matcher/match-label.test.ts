@@ -49,6 +49,17 @@ describe('matchLabel: the longest spelling wins', () => {
     expect(ids(first('Honeydew'))).toEqual(['fruits']);
   });
 
+  it('reads "R/S" as roasted and salted', () => {
+    for (const [text, id] of [
+      ['R/S Peanuts', 'legumes'],
+      ['Cashews R/S', 'nuts'],
+      ['r/s almonds', 'nuts'],
+    ]) {
+      expect(first(text!).status, text).toBe('matched');
+      expect(ids(first(text!)), text).toEqual([id]);
+    }
+  });
+
   it('lets a longer descriptor win over a spelling inside it', () => {
     expect(ids(first('Lactose Free Milk'))).toEqual(['milk_derivatives']);
     expect(first('Flavor Enhancer').matches).toEqual([]);
