@@ -105,6 +105,7 @@ describe('judgeLabel with rules', () => {
             id: 'enzymes in cheese',
             scope: 'brand',
             scopeId: 'brand',
+            within: 'cheese',
             comesFrom: [{ id: 'fermentation_additive' }],
             evidence: { kind: 'manufacturer_statement', date: '2026-03-12' },
           },

@@ -111,4 +111,12 @@ describe('readRelease', () => {
     ]);
     expect(readRelease({ ...good(), rules: 'none' }).problems).toEqual(['no rules list']);
   });
+
+  it('refuses a damaged release instead of throwing', () => {
+    const damaged = { ...good(), rules: [{ id: 'r1' }] };
+    const { release, problems } = readRelease(damaged);
+    expect(release).toBeNull();
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatch(/^the release is malformed: /);
+  });
 });
