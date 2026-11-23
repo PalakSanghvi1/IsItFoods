@@ -30,7 +30,9 @@ Each diet lists the categories it excludes. Some exclusions are fixed and some a
 
 **The US allergen statement** (rule 6): when the label has a "Contains:" statement, every allergen in it is recognized and its brackets match up, a missing milk or egg rules out those possible sources everywhere on the label. It never rules out every possible source of an ingredient, and never rules out meat.
 
-**"May contain" and shared-equipment warnings never count** (decided 2026-10-30). They're about cross-contact for people with allergies, not what's in the recipe. The parser still pulls them out, so "may contain milk" isn't read as an ingredient.
+**"May contain" and shared-equipment warnings never count** (decided 2026-10-30). They're about cross-contact for people with allergies, not what's in the recipe. The parser still pulls them out, so "may contain milk" isn't read as an ingredient. The app shows them in a note under the verdict, which says they don't change it (step 4.8c).
+
+Labels also use a "May contain" sentence for optional recipe ingredients, and the parser can't tell the two apart, so those don't count either. This is a known limit: "Oats, salt. May contain honey." is Yes for vegan, though the honey may be in the recipe. In the USDA sample, 9 of 4,837 lists have a "May contain" sentence, and most list optional ingredients ("Cured with: water, salt, sodium nitrite. May contain sugar or honey."). Inside brackets, "may contain" is read as part of the list ("cheese (milk, salt, may contain whey)"), so those count. The note says such warnings are "usually" about shared equipment, and lists every item, so the honey still shows.
 
 The parser reads a warning up to the end of its sentence, or to the start of another statement such as "Contains:" or "Made in a facility", and a missing period moves that end. This is a known limit: in "May contain milk gelatin, carmine." the gelatin and carmine are read as part of the warning, and don't count. The same goes for a "Contains no" statement ("Contains no preservatives gelatin."). The parser catches it only when a bracket shows where the statement should have ended (see the brackets rule below).
 
