@@ -19,19 +19,22 @@
 //    list is a product's newest doesn't change. A row whose text or fingerprint changed while this
 //    ran is left for the next run.
 // 3. rule_labels: they store no text, so each one on an older version is matched to the list it
-//    was checked against: a stored list for that barcode whose version 1 fingerprint is the one
-//    stored, and which hasn't changed since the check (its created_at or imported_at is no later).
-//    If those lists give one new fingerprint, the label gets it. Otherwise the label is left as it
-//    is, which never matches, so the rule doesn't count for that product until someone checks it
-//    again, and it's listed here. Claims record the fingerprint of the list they were about
-//    (submissions.label_fingerprint, from step 5.2), and get the same treatment, keeping their
-//    updated_at.
+//    was checked against, which is known only when none of the product's stored lists has changed
+//    since the check (no created_at or imported_at later than checked_at) and those whose version 1
+//    fingerprint is the one stored all read the same. Then the label gets their new fingerprint.
+//    Otherwise it's left as it is, which never matches, so the rule doesn't count for that product
+//    until someone checks it again, and it's listed here. Claims record the fingerprint of the list
+//    they were about (submissions.label_fingerprint, from step 5.2), and get the same treatment,
+//    keeping their updated_at.
 // A dry run reads in a read-only session.
 //
 // Every changed row is a new row version, and the database has little room to spare, so it
 // writes in small batches, vacuums the table every 10,000 changed rows so the space is reused, and
-// stops before a batch when the database is bigger than --max-size-mb (480 by default). It then
-// says what's left, and running it again carries on.
+// checks the database's size before each batch and after each vacuum: above --max-size-mb (480 by
+// default) it stops, says what's left, and running it again carries on. One batch can still take
+// it a little past the limit.
+//
+// --page-size sets how many rows it reads at a time (5,000); CI uses a small one, to read several.
 import { createHash } from 'node:crypto';
 import process from 'node:process';
 import { parseArgs } from 'node:util';
@@ -40,8 +43,6 @@ import type pg from 'pg';
 import { databaseClient } from './database';
 import { labelFingerprintV1 } from './fingerprint-v1';
 
-/** Rows read at a time. */
-const PAGE = 5_000;
 /** Rows written in one statement. */
 const WRITE = 1_000;
 /** Changed rows between vacuums. */
@@ -53,11 +54,15 @@ const { values } = parseArgs({
   options: {
     'dry-run': { type: 'boolean' },
     'max-size-mb': { type: 'string', default: '480' },
+    'page-size': { type: 'string', default: '5000' },
   },
 });
 const dryRun = values['dry-run'] ?? false;
 const maxBytes = Number(values['max-size-mb']) * 1024 * 1024;
 if (!(maxBytes > 0)) throw new Error('Give --max-size-mb as a number of megabytes.');
+/** Rows read at a time. */
+const PAGE = Number(values['page-size']);
+if (!Number.isInteger(PAGE) || PAGE < 1) throw new Error('Give --page-size as a whole number.');
 
 /** A table of ingredient lists, each with its text and fingerprint. */
 interface ListTable {
@@ -125,7 +130,14 @@ try {
     report(table.table, counts);
     if (stopped) break;
   }
-  if (!stopped) await checkedLabels(hasClaims);
+  if (!stopped) {
+    try {
+      await checkedLabels(hasClaims);
+    } catch (e) {
+      if (!(e instanceof SizeStop)) throw e;
+      stopped = e;
+    }
+  }
   await leftOver(hasClaims);
   if (stopped) {
     console.error(stopped.message);
@@ -201,7 +213,10 @@ async function refingerprint(t: ListTable, counts: Counts): Promise<void> {
       }
     }
   }
-  if (sinceVacuum > 0) await client.query(`vacuum public.${t.table}`);
+  if (sinceVacuum > 0) {
+    await client.query(`vacuum public.${t.table}`);
+    await checkSize(`after vacuuming ${t.table}`);
+  }
 }
 
 function report(table: string, c: Counts): void {
@@ -225,8 +240,8 @@ interface Recorded {
   status: string;
   barcode: string;
   fingerprint: string;
-  /** When the list was looked at: the list can't have changed since. */
-  at: Date;
+  /** When the list was looked at, as text, so it keeps its microseconds. */
+  at: string;
 }
 
 /**
@@ -236,7 +251,7 @@ interface Recorded {
  */
 async function checkedLabels(hasClaims: boolean): Promise<void> {
   const rules = await client.query<Recorded>(
-    `select rl.rule_id as id, r.status, rl.barcode, rl.fingerprint, rl.checked_at as at
+    `select rl.rule_id as id, r.status, rl.barcode, rl.fingerprint, rl.checked_at::text as at
      from public.rule_labels rl join public.rules r on r.id = rl.rule_id
      order by r.status, rl.rule_id, rl.barcode`,
   );
@@ -250,7 +265,7 @@ async function checkedLabels(hasClaims: boolean): Promise<void> {
 
   if (!hasClaims) return;
   const claims = await client.query<Recorded>(
-    `select id, status, barcode, label_fingerprint as fingerprint, created_at as at
+    `select id, status, barcode, label_fingerprint as fingerprint, created_at::text as at
      from public.submissions
      where label_fingerprint is not null and barcode is not null
      order by created_at`,
@@ -279,9 +294,10 @@ async function checkedLabels(hasClaims: boolean): Promise<void> {
 
 /**
  * Gives each recorded fingerprint still on version 1 the current one, when the list it was
- * recorded for is known: a stored list for that barcode with that version 1 fingerprint, unchanged
- * since. Lists that changed since, or several that read differently, mean it can't be known, so
- * it's left, and listed.
+ * recorded for is known: none of the product's stored lists has changed since, and those with that
+ * version 1 fingerprint all read the same. A list that changed since may have been the one looked
+ * at, and another with the same version 1 fingerprint may read differently, so then it can't be
+ * known: it's left, and listed.
  */
 async function moveRecorded(
   table: string,
@@ -297,27 +313,33 @@ async function moveRecorded(
       current++;
       continue;
     }
-    const lists = await client.query<{ text: string; since: Date }>(
-      `select s.raw_text as text, s.created_at as since
+    // A list is dated when it's stored or rewritten (created_at, imported_at), compared in the
+    // database so microseconds count.
+    const lists = await client.query<{ text: string; unchanged: boolean }>(
+      `select s.raw_text as text, s.created_at <= $2::timestamptz as unchanged
        from public.ingredient_snapshots s join public.products p on p.id = s.product_id
        where p.barcode = $1
        union all
-       select o.ingredients_text, o.imported_at from public.off_products o where o.barcode = $1`,
-      [r.barcode],
+       select o.ingredients_text, o.imported_at <= $2::timestamptz
+       from public.off_products o where o.barcode = $1`,
+      [r.barcode, r.at],
     );
     const matching = lists.rows.filter((l) => labelFingerprintV1(l.text) === r.fingerprint);
-    const unchanged = matching.filter((l) => l.since <= r.at);
-    const fingerprints = [...new Set(unchanged.map((l) => labelFingerprint(l.text)))];
-    if (fingerprints.length === 1) {
-      if (!dryRun) await update(r, fingerprints[0]!);
+    const changedSince = lists.rows.some((l) => !l.unchanged);
+    const fingerprints = [...new Set(matching.map((l) => labelFingerprint(l.text)))];
+    if (!changedSince && fingerprints.length === 1) {
+      if (!dryRun) {
+        await checkSize(`before writing ${table}`);
+        await update(r, fingerprints[0]!);
+      }
       moved++;
       continue;
     }
     const why =
       matching.length === 0
         ? 'no stored list for the product has its fingerprint'
-        : unchanged.length === 0
-          ? 'the list has changed since'
+        : changedSince
+          ? "the product's lists have changed since"
           : 'more than one list fits, and they read differently';
     unknown.push(`  ${r.status} ${what} ${r.id}, product ${r.barcode}: ${why}`);
   }

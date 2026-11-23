@@ -99,9 +99,9 @@ const offNow = async () =>
 
 let snapshots = await snapshotsNow();
 let offRows = await offNow();
-// Three products with only a USDA list, so the USDA import is all that writes them.
+// Products with only a USDA list, so the USDA import is all that writes them.
 const usdaOnly = snapshots.filter((s) => s.source === 'usda' && s.lists === 1);
-if (usdaOnly.length < 3 || offRows.length < 1) {
+if (usdaOnly.length < 4 || offRows.length < 1) {
   console.error('Import the USDA and Open Food Facts samples first.');
   process.exit(1);
 }
@@ -115,11 +115,22 @@ await db.query(
    from unnest($1::text[], $2::text[]) as v (barcode, fingerprint) where o.barcode = v.barcode`,
   [offRows.map((o) => o.barcode), offRows.map((o) => labelFingerprintV1(o.ingredients_text))],
 );
-const [a, b, c] = usdaOnly as [Snapshot, Snapshot, Snapshot];
+const [a, b, c, d] = usdaOnly as [Snapshot, Snapshot, Snapshot, Snapshot];
 // A parsed list, to show it's kept.
 await db.query(`update public.ingredient_snapshots set parsed = '{"kept": true}' where id = $1`, [
   a.id,
 ]);
+// An older photo of product D's list with a period added: the same version 1 fingerprint, but it
+// reads differently.
+const photoText = `${d.raw_text}.`;
+await db.query(
+  `insert into public.ingredient_snapshots
+     (id, product_id, source, source_date, raw_text, fingerprint, photo_path, created_at)
+   select '40000000-0000-0000-0000-000000000201', product_id, 'label_photo', source_date, $2, $3,
+     'x/d.jpg', now() - interval '2 days'
+   from public.ingredient_snapshots where id = $1`,
+  [d.id, photoText, labelFingerprintV1(photoText)],
+);
 
 const candidateText = 'Wheat flour, salt. *Gelatin';
 await db.query(
@@ -132,22 +143,24 @@ await db.query(
 );
 
 // Rule 1 was checked against product A's list as it is; rule 2's list isn't stored; product C's
-// list changed after rule 3 was checked.
-const RULES = ['1', '2', '3'].map((n) => `40000000-0000-0000-0000-00000000010${n}`);
-const [rule1, rule2, rule3] = RULES as [string, string, string];
+// list changed after rule 3 was checked; rule 4 was checked a day ago, between D's photo and its
+// USDA list, so either could be the list it was checked against.
+const RULES = ['1', '2', '3', '4'].map((n) => `40000000-0000-0000-0000-00000000010${n}`);
+const [rule1, rule2, rule3, rule4] = RULES as [string, string, string, string];
 await db.query(
   `insert into public.rules
      (id, scope, scope_id, ingredient_id, comes_from, evidence_kind, evidence_date, status, verified_at)
    select id, 'product', barcode, 'enzymes', '{plant}', 'manufacturer_statement', '2026-10-01',
      'active', now()
    from unnest($1::uuid[], $2::text[]) as r (id, barcode)`,
-  [RULES, [a.barcode, b.barcode, c.barcode]],
+  [RULES, [a.barcode, b.barcode, c.barcode, d.barcode]],
 );
 await db.query(
   `insert into public.rule_labels (rule_id, barcode, fingerprint, checked_at) values
      ($1, $2, $3, now()),
      ($4, $5, 'deadbeefdeadbeef', now()),
-     ($6, $7, $8, $9::timestamptz - interval '1 day')`,
+     ($6, $7, $8, $9::timestamptz - interval '1 day'),
+     ($10, $11, $12, now() - interval '1 day')`,
   [
     rule1,
     a.barcode,
@@ -158,8 +171,17 @@ await db.query(
     c.barcode,
     labelFingerprintV1(c.raw_text),
     c.created_at,
+    rule4,
+    d.barcode,
+    labelFingerprintV1(d.raw_text),
   ],
 );
+const readsNow = async () =>
+  (
+    await db.query<{ id: string; fingerprint: string | null }>(
+      'select id, fingerprint from public.label_reads order by id',
+    )
+  ).rows;
 const labelsNow = async () =>
   (
     await db.query<{ rule_id: string; fingerprint: string; checked_at: string }>(
@@ -169,6 +191,7 @@ const labelsNow = async () =>
     )
   ).rows;
 const labelsBefore = await labelsNow();
+const readsBefore = await readsNow();
 snapshots = await snapshotsNow();
 offRows = await offNow();
 
@@ -188,14 +211,15 @@ check(
 check(
   JSON.stringify(await snapshotsNow()) === JSON.stringify(snapshots) &&
     JSON.stringify(await offNow()) === JSON.stringify(offRows) &&
-    JSON.stringify(await labelsNow()) === JSON.stringify(labelsBefore),
+    JSON.stringify(await labelsNow()) === JSON.stringify(labelsBefore) &&
+    JSON.stringify(await readsNow()) === JSON.stringify(readsBefore),
   'and writes nothing',
   dry,
 );
 
-// --- The real run ---
+// --- The real run, reading 1,000 rows at a time so it takes several pages ---
 
-const real = run('scripts/refingerprint.ts');
+const real = run('scripts/refingerprint.ts', '--page-size', '1000');
 const after = await snapshotsNow();
 check(
   after.every((s) => s.fingerprint === labelFingerprint(s.raw_text)) &&
@@ -240,8 +264,18 @@ check(
   labels[1]?.fingerprint === 'deadbeefdeadbeef' &&
     labels[2]?.fingerprint === labelFingerprintV1(c.raw_text) &&
     real.includes(`active rule ${rule2}, product ${b.barcode}: no stored list`) &&
-    real.includes(`active rule ${rule3}, product ${c.barcode}: the list has changed since`),
+    real.includes(
+      `active rule ${rule3}, product ${c.barcode}: the product's lists have changed since`,
+    ),
   "one whose list isn't stored, or changed since, is left and listed to check again",
+  { labels, real },
+);
+check(
+  labels[3]?.fingerprint === labelFingerprintV1(d.raw_text) &&
+    real.includes(
+      `active rule ${rule4}, product ${d.barcode}: the product's lists have changed since`,
+    ),
+  'and so is one whose list may have been rewritten since, though an older photo still fits',
   { labels, real },
 );
 
@@ -312,6 +346,9 @@ check(
 
 await db.query('delete from public.rules where id = any($1::uuid[])', [RULES]);
 await db.query(`delete from public.label_reads where id::text like '40000000-%'`);
+await db.query(
+  `delete from public.ingredient_snapshots where id = '40000000-0000-0000-0000-000000000201'`,
+);
 await db.query(
   'update public.ingredient_snapshots set raw_text = $2, fingerprint = $3 where id = $1',
   [b.id, b.raw_text, labelFingerprint(b.raw_text)],

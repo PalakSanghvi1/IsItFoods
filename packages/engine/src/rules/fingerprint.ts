@@ -7,10 +7,10 @@ export const LABEL_FINGERPRINT_VERSION = 'v2';
 /**
  * A short fingerprint of a label's ingredient text, so a rule can tell when the label it was
  * checked against has changed. Only spacing doesn't count: the text is tidied as the parser tidies
- * it, so two texts with the same fingerprint parse the same. Case, punctuation, footnote marks,
- * accents and the "Ingredients:" heading all count, because the parser reads some of them: "Salt.
- * *Gelatin" makes the gelatin a footnote, and "CONTAINS MILK" in capitals starts an allergen
- * statement.
+ * it, so it changes whenever what the parser reads could (barring a hash collision: two 32-bit
+ * FNV-1a, compact, not cryptographic). Case, punctuation, footnote marks, accents and the
+ * "Ingredients:" heading all count, because the parser reads some of them: "Salt. *Gelatin" makes
+ * the gelatin a footnote, and "CONTAINS MILK" in capitals starts an allergen statement.
  *
  * Version 1 (16 hex digits, no prefix) ignored case and most punctuation. It's kept only in
  * `scripts/fingerprint-v1.ts`, to find the list a rule was checked against.
