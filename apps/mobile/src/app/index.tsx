@@ -216,6 +216,14 @@ export default function ScanScreen() {
             </Pressable>
           </Link>
         )}
+        {/* Where the lookup lives was the owner's call (2026-11-22): here, in both modes. */}
+        <Link href="/ingredient" asChild>
+          <Pressable accessibilityRole="link" style={styles.lookupLink}>
+            <AppText variant="listItem" color={colors.accent}>
+              Look up an ingredient
+            </AppText>
+          </Pressable>
+        </Link>
         <View style={styles.recent}>
           <RecentScans />
         </View>
@@ -299,6 +307,12 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     justifyContent: 'center',
     marginTop: spacing.md,
+    paddingHorizontal: spacing.lg,
+  },
+  lookupLink: {
+    minHeight: minTouchTarget,
+    alignSelf: 'center',
+    justifyContent: 'center',
     paddingHorizontal: spacing.lg,
   },
   recent: {
