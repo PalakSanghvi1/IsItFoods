@@ -181,12 +181,14 @@ try {
     const all = [...products.values()];
     await client.query('create temporary table seen (barcode text primary key)');
     let written = 0;
+    let refingerprinted = 0;
     let sinceVacuum = 0;
     for (let i = 0; i < all.length; i += BATCH) {
       const batch = all.slice(i, i + BATCH);
       const changed = await write(batch);
-      written += changed;
-      sinceVacuum += changed;
+      written += changed.written;
+      refingerprinted += changed.refingerprinted;
+      sinceVacuum += changed.written + changed.refingerprinted;
       await client.query('insert into seen select unnest($1::text[])', [
         batch.map((p) => p.barcode),
       ]);
@@ -205,7 +207,8 @@ try {
     console.log(
       `Written: ${written.toLocaleString()} added or changed, ` +
         `${(removed.rowCount ?? 0).toLocaleString()} removed, ` +
-        `${(all.length - written).toLocaleString()} unchanged.`,
+        `${refingerprinted.toLocaleString()} given only a new fingerprint, ` +
+        `${(all.length - written - refingerprinted).toLocaleString()} unchanged.`,
     );
 
     for (const [label, table, facts] of [
@@ -332,22 +335,33 @@ async function sync(
   return { written, removed: removed.rowCount ?? 0 };
 }
 
-/** Adds new products, and updates ones Open Food Facts changed. Returns how many it wrote. */
-async function write(batch: OffProduct[]): Promise<number> {
-  const result = await client.query(
-    `insert into public.off_products
-       (barcode, code, name, brands, size, ingredients_text, fingerprint, last_modified)
-     select * from unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::text[],
-       $7::text[], $8::timestamptz[])
-     on conflict (barcode) do update
-       set code = excluded.code, name = excluded.name, brands = excluded.brands,
-           size = excluded.size, ingredients_text = excluded.ingredients_text,
-           fingerprint = excluded.fingerprint, last_modified = excluded.last_modified,
-           imported_at = now()
-       where (off_products.code, off_products.name, off_products.brands, off_products.size,
-              off_products.ingredients_text, off_products.last_modified)
-         is distinct from (excluded.code, excluded.name, excluded.brands, excluded.size,
-              excluded.ingredients_text, excluded.last_modified)`,
+/**
+ * Adds new products, and updates ones Open Food Facts changed. A product whose only difference is
+ * its list's fingerprint, after the fingerprint's version changes, gets the new one and keeps its
+ * imported_at. Returns how many it added or changed, and how many only got a new fingerprint.
+ */
+async function write(batch: OffProduct[]): Promise<{ written: number; refingerprinted: number }> {
+  const changed = `(off_products.code, off_products.name, off_products.brands, off_products.size,
+       off_products.ingredients_text, off_products.last_modified)
+     is distinct from (excluded.code, excluded.name, excluded.brands, excluded.size,
+       excluded.ingredients_text, excluded.last_modified)`;
+  const result = await client.query<{ written: string; refingerprinted: string }>(
+    `with written as (
+       insert into public.off_products
+         (barcode, code, name, brands, size, ingredients_text, fingerprint, last_modified)
+       select * from unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::text[],
+         $7::text[], $8::timestamptz[])
+       on conflict (barcode) do update
+         set code = excluded.code, name = excluded.name, brands = excluded.brands,
+             size = excluded.size, ingredients_text = excluded.ingredients_text,
+             fingerprint = excluded.fingerprint, last_modified = excluded.last_modified,
+             imported_at = case when ${changed} then now() else off_products.imported_at end
+         where ${changed} or off_products.fingerprint <> excluded.fingerprint
+       returning imported_at = now() as changed
+     )
+     select count(*) filter (where changed)::text as written,
+       count(*) filter (where not changed)::text as refingerprinted
+     from written`,
     [
       batch.map((p) => p.barcode),
       batch.map((p) => p.code),
@@ -359,5 +373,6 @@ async function write(batch: OffProduct[]): Promise<number> {
       batch.map((p) => p.lastModified),
     ],
   );
-  return result.rowCount ?? 0;
+  const counts = result.rows[0]!;
+  return { written: Number(counts.written), refingerprinted: Number(counts.refingerprinted) };
 }
