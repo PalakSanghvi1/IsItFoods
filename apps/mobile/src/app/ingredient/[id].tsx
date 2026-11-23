@@ -3,6 +3,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AppText } from '../../components/AppText';
 import { IngredientDetails } from '../../components/ingredient/IngredientDetails';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { usePreferences } from '../../diets/PreferencesProvider';
@@ -23,6 +24,9 @@ export default function LookupEntryScreen() {
     return (
       <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
         <ScreenHeader title="Ingredient" backLabel="Back to ingredient lookup" />
+        <AppText variant="bodySmall" color={colors.textMuted} style={styles.missing}>
+          This ingredient isn’t in our ingredient database.
+        </AppText>
       </SafeAreaView>
     );
   }
@@ -49,8 +53,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   content: {
-    gap: 14,
+    gap: spacing.card,
     paddingHorizontal: spacing.gutter,
-    paddingBottom: 24,
+    paddingBottom: spacing.gutter,
+  },
+  missing: {
+    paddingHorizontal: spacing.gutter,
   },
 });

@@ -40,15 +40,22 @@ export interface Lookup {
   rows: LookupRow[];
   /** Words the matcher didn't recognize, when what was typed isn't one spelling. */
   unrecognized: string[];
+  /**
+   * What was typed reads as a list: several ingredients, options, or statements and brackets that
+   * matter to a whole label ("salt, sugar", "salt ("). Each entry is still judged on its own, so
+   * the screen says so, and offers checking the text as a list.
+   */
+  asList: boolean;
 }
 
 export function lookUpIngredients(query: string, kb: KnowledgeBase, limit = 8): Lookup {
-  if (phraseKey(query) === '') return { rows: [], unrecognized: [] };
+  if (phraseKey(query) === '') return { rows: [], unrecognized: [], asList: false };
   const rows: LookupRow[] = [];
   const add = (row: LookupRow) => {
     if (!rows.some((r) => r.ingredient.id === row.ingredient.id)) rows.push(row);
   };
   let unknownWords: string[] = [];
+  let asList = false;
 
   const exact = findIngredient(query, kb);
   if (exact) {
@@ -72,6 +79,12 @@ export function lookUpIngredients(query: string, kb: KnowledgeBase, limit = 8): 
       // each on its own terms.
       const label = matchLabel(parseLabel(query), kb);
       const nodes = label.ingredients.flatMap(flatten);
+      asList =
+        nodes.length > 1 ||
+        label.structureProblems.length > 0 ||
+        label.contains.length > 0 ||
+        label.mayContain.length > 0 ||
+        label.notes.length > 0;
       for (const node of nodes) {
         for (const m of node.matches) {
           const ingredient = kb.ingredients.find((i) => i.id === m.ingredientId);
@@ -115,6 +128,7 @@ export function lookUpIngredients(query: string, kb: KnowledgeBase, limit = 8): 
     // Only once the matcher found something and nothing is left to suggest: "mystery" in "whey
     // mystery", but not a word still being typed, or text that's simply not an ingredient.
     unrecognized: found > 0 && suggestions.length === 0 ? unknownWords : [],
+    asList: asList && found > 0,
   };
 }
 

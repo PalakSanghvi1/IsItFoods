@@ -1,7 +1,14 @@
 import { knowledgeBase as kb } from '@isitfoods/engine';
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  AccessibilityInfo,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '../../components/AppText';
@@ -11,7 +18,10 @@ import { VerdictChip } from '../../components/VerdictChip';
 import { usePreferences } from '../../diets/PreferencesProvider';
 import { entryAcrossDiets } from '../../ingredient/entry';
 import { lookUpIngredients, type LookupRow } from '../../ingredient/lookup';
-import { colors, radii, spacing, textStyles } from '../../theme/tokens';
+import { colors, minTouchTarget, radii, spacing, textStyles } from '../../theme/tokens';
+
+/** How an override shows on a result, as in My overrides. */
+const OVERRIDE_LABELS = { allow: 'Always OK', avoid: 'Always avoid' } as const;
 
 /**
  * The ingredient lookup (build plan step 4.8d): type an ingredient as a label prints it, and see
@@ -22,6 +32,18 @@ export default function IngredientLookupScreen() {
   const [text, setText] = useState('');
   const lookup = useMemo(() => lookUpIngredients(text, kb), [text]);
   const typed = text.trim();
+  const found = lookup.rows.length;
+
+  // VoiceOver doesn't read a changed list by itself: say how many were found once typing pauses.
+  useEffect(() => {
+    if (typed === '') return;
+    const timer = setTimeout(() => {
+      AccessibilityInfo.announceForAccessibility(
+        found === 0 ? 'No matches' : `${found} ${found === 1 ? 'ingredient' : 'ingredients'} found`,
+      );
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [typed, found]);
 
   function open(row: LookupRow) {
     router.push({
@@ -69,7 +91,25 @@ export default function IngredientLookupScreen() {
             “{typed}” isn’t in our ingredient database yet. Check the spelling against the package.
           </AppText>
         ) : (
-          <View style={styles.results} accessibilityLiveRegion="polite">
+          <View style={styles.results}>
+            {lookup.asList && (
+              <View style={styles.asList}>
+                <AppText variant="caption" color={colors.textMuted}>
+                  This reads as a list, so each ingredient below is judged on its own.
+                </AppText>
+                <Pressable
+                  onPress={() =>
+                    router.push({ pathname: '/label', params: { mode: 'type', text: typed } })
+                  }
+                  accessibilityRole="link"
+                  style={styles.link}
+                >
+                  <AppText variant="buttonSmall" color={colors.accent}>
+                    Check it as a list
+                  </AppText>
+                </Pressable>
+              </View>
+            )}
             {lookup.rows.map((row) => (
               <ResultRow key={row.ingredient.id} row={row} onPress={() => open(row)} />
             ))}
@@ -93,6 +133,7 @@ function ResultRow({ row, onPress }: { row: LookupRow; onPress: () => void }) {
     : row.spelling !== undefined
       ? `Includes ${row.spelling}`
       : undefined;
+  const override = diets.find((d) => d.override)?.override;
 
   return (
     <Pressable
@@ -105,6 +146,11 @@ function ResultRow({ row, onPress }: { row: LookupRow; onPress: () => void }) {
         {detail !== undefined && (
           <AppText variant="caption" color={colors.textMuted}>
             {detail}
+          </AppText>
+        )}
+        {override !== undefined && (
+          <AppText variant="captionStrong" color={colors.textMuted}>
+            Your override: {OVERRIDE_LABELS[override]}
           </AppText>
         )}
         {row.warnings.map((w) => (
@@ -132,14 +178,14 @@ const styles = StyleSheet.create({
     gap: spacing.section,
     paddingTop: spacing.md,
     paddingHorizontal: spacing.gutter,
-    paddingBottom: 28,
+    paddingBottom: spacing.gutter,
   },
   field: {
     gap: spacing.sm,
   },
   input: {
     ...textStyles.input,
-    height: 48,
+    minHeight: minTouchTarget + spacing.xs,
     paddingHorizontal: spacing.card,
     color: colors.text,
     backgroundColor: colors.surface,
@@ -149,6 +195,14 @@ const styles = StyleSheet.create({
   },
   results: {
     gap: spacing.md,
+  },
+  asList: {
+    gap: spacing.xs,
+  },
+  link: {
+    minHeight: minTouchTarget,
+    alignSelf: 'flex-start',
+    justifyContent: 'center',
   },
   row: {
     flexDirection: 'row',
@@ -172,6 +226,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: spacing.sm,
-    marginTop: 2,
+    marginTop: spacing.xs,
   },
 });

@@ -57,7 +57,13 @@ type SaveState =
  * package and checked it, since a missing ingredient could turn a No into a wrong Yes.
  */
 export default function LabelScreen() {
-  const params = useLocalSearchParams<{ photo?: string; barcode?: string; mode?: string }>();
+  const params = useLocalSearchParams<{
+    photo?: string;
+    barcode?: string;
+    mode?: string;
+    // A list to start typing from, as the ingredient lookup's "Check it as a list" sends it.
+    text?: string;
+  }>();
   const { lookUp, lookups } = useScans();
   const photo = keptPhoto(params.photo);
   const barcode = params.barcode;
@@ -65,7 +71,7 @@ export default function LabelScreen() {
     photo && params.mode !== 'type' ? { kind: 'reading' } : { kind: 'typing' },
   );
   // The list being edited, and the list that was last checked.
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useState(params.mode === 'type' ? (params.text ?? '') : '');
   const [checked, setChecked] = useState<string | null>(null);
   const [editing, setEditing] = useState(state.kind === 'typing');
   const [save, setSave] = useState<SaveState>({ kind: 'idle' });

@@ -79,6 +79,20 @@ describe('lookUpIngredients', () => {
     );
   });
 
+  it('says when the text reads as a list, whose entries are judged one by one', () => {
+    for (const typed of [
+      'soy lecithin, gelatin',
+      'soy and/or sunflower lecithin',
+      'salt (sugar',
+      'whey. Contains: milk',
+    ]) {
+      expect(lookUpIngredients(typed, kb).asList, typed).toBe(true);
+    }
+    // A spelling with a bracket still being typed is that spelling.
+    expect(first('salt (')?.ingredient.id).toBe('salt');
+    expect(lookUpIngredients('salt (', kb).asList).toBe(false);
+  });
+
   it('passes on what the matcher noted', () => {
     expect(first('vegan butter')).toMatchObject({
       ingredient: { id: 'butter' },
@@ -112,8 +126,12 @@ describe('lookUpIngredients', () => {
   });
 
   it('finds nothing for empty or unknown text', () => {
-    expect(lookUpIngredients('', kb)).toEqual({ rows: [], unrecognized: [] });
-    expect(lookUpIngredients('  , ', kb)).toEqual({ rows: [], unrecognized: [] });
-    expect(lookUpIngredients('unicorn dust', kb)).toEqual({ rows: [], unrecognized: [] });
+    expect(lookUpIngredients('', kb)).toEqual({ rows: [], unrecognized: [], asList: false });
+    expect(lookUpIngredients('  , ', kb)).toEqual({ rows: [], unrecognized: [], asList: false });
+    expect(lookUpIngredients('unicorn dust', kb)).toEqual({
+      rows: [],
+      unrecognized: [],
+      asList: false,
+    });
   });
 });
