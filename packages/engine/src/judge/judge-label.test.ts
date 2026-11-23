@@ -800,8 +800,38 @@ describe('judgeLabel: where it comes from, and trade shorthand', () => {
     }
   });
 
-  it('still judges an ingredient a country note runs into', () => {
-    expect(verdict('Cocoa, Sugar. Product of USA, Turkey.', VEGETARIAN)).toBe('no');
-    expect(verdict('Pork, Salt. Packed in natural pork casing.', VEGETARIAN)).toBe('no');
+  it('reads "Product of Turkey" as a place, not as meat', () => {
+    // A real label: "Turkey" used to make dried apricots No for every diet.
+    const label =
+      'DRIED APRICOTS (PRODUCT OF TURKEY), SULFITES [SULFUR DIOXIDE AND/OR SODIUM METABISULFITE AS PRESERVATIVES].';
+    for (const choice of [VEGETARIAN, VEGAN, JAIN_STANDARD, JAIN_STRICT]) {
+      expect(verdict(label, choice)).toBe('yes');
+    }
+  });
+
+  it('still judges an ingredient that runs into or follows a country note', () => {
+    // Each is a label a note could have hidden something in: the verdict mustn't become a Yes.
+    for (const [label, expected] of [
+      // A country that's also a food, after the first.
+      ['Cocoa, Sugar. Product of USA, Turkey.', 'no'],
+      // A missing country before one that's also a food.
+      ['Salt, Country of origin: / Turkey, Salt', 'no'],
+      ['Salt (Product of / Turkey)', 'no'],
+      // A new sentence, a removed statement or a semicolon ends the list of countries.
+      ['Salt, Product of Canada. Contains: Soy. Malta.', 'incomplete'],
+      ['Salt, Product of Canada; Malta.', 'incomplete'],
+      ['Salt. Country of origin: India; Pork.', 'no'],
+      // A country that's also something else, or a header, isn't taken.
+      ['Salt, Sauce (salt, Product of India, Malta)', 'incomplete'],
+      ['Salt, Product of Canada, t.o.g.o.', 'incomplete'],
+      // A note ends a section, so what follows isn't one of its options.
+      ['Salt, Filling: salt, or sugar, Country of origin: India, Pork', 'no'],
+      ['Salt, Filling: salt, or sugar, Product of Canada, ToGo:, Pork', 'no'],
+      // Look-alikes of a note.
+      ['Salt. Packed in natural pork casing.', 'no'],
+      ['Sugar, Gelatin (product of animal origin).', 'no'],
+    ] as const) {
+      expect(verdict(label, VEGETARIAN), label).toBe(expected);
+    }
   });
 });

@@ -244,11 +244,14 @@ const COUNTRIES = [
 ];
 
 /**
- * Places that are also foods or ingredients: "turkey", "chile", "brazils" (Brazil nuts), "jordan
- * almonds", "jamaica" (hibiscus), "ceylon" (cinnamon or tea), "guinea" (guinea pepper). They're
- * read as places only straight after "product of" and the like, never as a list item on their own.
+ * Places whose names are also other words: foods and ingredients ("turkey", "chile", "brazils" for
+ * Brazil nuts, "jordan almonds", "jamaica" for hibiscus, "ceylon" cinnamon or tea, "guinea" pepper,
+ * "niger" seed, "malta" the malt drink) and ordinary words on a label ("us", "america", "to go").
+ * They're read as places only straight after "product of" and the like, never as a list item on
+ * their own.
  */
-const FOOD_PLACES = new Set([
+const AMBIGUOUS_PLACES = new Set([
+  'america',
   'brazil',
   'ceylon',
   'chile',
@@ -256,18 +259,32 @@ const FOOD_PLACES = new Set([
   'guinea',
   'jamaica',
   'jordan',
+  'malta',
+  'niger',
+  'togo',
   'turkey',
+  'u s',
+  'us',
 ]);
 
 const PLACES = new Set(COUNTRIES);
 
-/** "U.S.A." → "usa", "The Netherlands" → "netherlands". */
+/** "U.S.A." → "usa", "The Netherlands" → "netherlands", "Trinidad & Tobago" → "... and ...". */
 export function placeKey(text: string): string {
-  return text.toLowerCase().replace(/\./g, '').replace(/\s+/g, ' ').trim().replace(/^the /, '');
+  return text
+    .toLowerCase()
+    .replace(/\./g, '')
+    .replace(/\s*&\s*/g, ' and ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^the /, '');
 }
 
-/** Whether the text names a place. A food place counts only when `foodPlaces` is true. */
-export function isPlace(text: string, foodPlaces: boolean): boolean {
+/**
+ * Whether the text names a place. One whose name is also another word counts only when
+ * `ambiguous` is true, straight after "product of" and the like.
+ */
+export function isPlace(text: string, ambiguous: boolean): boolean {
   const key = placeKey(text);
-  return PLACES.has(key) && (foodPlaces || !FOOD_PLACES.has(key));
+  return PLACES.has(key) && (ambiguous || !AMBIGUOUS_PLACES.has(key));
 }
