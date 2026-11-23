@@ -29,7 +29,10 @@ export interface SourceRule {
   ingredient: string;
   /** Only where it appears inside this ingredient, like the enzymes in the cheese. */
   within?: string;
-  /** Where the ingredient comes from in this scope. It replaces the ingredient's "may come from" list. */
+  /**
+   * Where the ingredient comes from in this scope. It replaces the ingredient's "may come from"
+   * list, but a qualifier printed on the label still counts (see `judgeLabel`).
+   */
   comesFrom: string[];
   /** The labels it was checked against, by barcode. */
   verifiedLabels: { product: string; fingerprint: string }[];
@@ -51,13 +54,23 @@ export interface Product {
 export interface ProductRules {
   /** Rules that apply, most specific first. */
   rules: SourceRule[];
-  /** Rules that would apply, but were checked against an older version of this product's label. */
+  /**
+   * Rules that would apply, but were checked against a different version of this product's label,
+   * most specific first. They still hold their place, so a broader rule doesn't take over where
+   * they went stale (see `judgeLabel`).
+   */
   stale: SourceRule[];
+  /**
+   * The ids of the rules in `rules` that were checked against this very label. Only these can
+   * settle an ingredient where a more specific rule went stale. Missing means none.
+   */
+  checked?: string[];
 }
 
 /**
  * The rules that cover a product: those in its scopes and market, most specific first. A rule
- * that was checked against this product's label stops applying once the label text changes.
+ * that was checked against this product's label stops applying once the label text changes,
+ * unless it was also checked against the new text.
  */
 export function rulesForProduct(
   rules: readonly SourceRule[],
@@ -74,9 +87,15 @@ export function rulesForProduct(
   const covering = rules
     .filter((r) => r.market === market && scopeIds[r.scope] === r.scopeId)
     .sort((a, b) => ruleRank(a) - ruleRank(b));
-  const isStale = (r: SourceRule) =>
-    r.verifiedLabels.some((l) => l.product === product.barcode && l.fingerprint !== fingerprint);
-  return { rules: covering.filter((r) => !isStale(r)), stale: covering.filter(isStale) };
+  const own = (r: SourceRule) => r.verifiedLabels.filter((l) => l.product === product.barcode);
+  const isChecked = (r: SourceRule) => own(r).some((l) => l.fingerprint === fingerprint);
+  const isStale = (r: SourceRule) => own(r).length > 0 && !isChecked(r);
+  const applying = covering.filter((r) => !isStale(r));
+  return {
+    rules: applying,
+    stale: covering.filter(isStale),
+    checked: applying.filter(isChecked).map((r) => r.id),
+  };
 }
 
 /** Lower is more specific: by scope, then a rule for one spot ("within") before a general one. */

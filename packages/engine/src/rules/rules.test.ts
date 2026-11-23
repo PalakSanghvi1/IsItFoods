@@ -7,6 +7,7 @@ import { labelFingerprint } from './fingerprint';
 import { rulesForProduct, validateRules, type Product, type SourceRule } from './rules';
 
 const VEGETARIAN: DietChoice = { diet: 'vegetarian' };
+const VEGAN: DietChoice = { diet: 'vegan' };
 const JAIN_STANDARD: DietChoice = { diet: 'jain', preset: 'standard' };
 
 const CRACKERS =
@@ -82,8 +83,34 @@ describe('rulesForProduct', () => {
 
   it("still applies a broader rule to a product it wasn't checked against", () => {
     const sibling: Product = { ...crackers, barcode: '000222' };
-    const { rules } = rulesForProduct([rule({ id: 'r1' })], sibling, labelFingerprint('Salt'));
+    const { rules, checked } = rulesForProduct(
+      [rule({ id: 'r1' })],
+      sibling,
+      labelFingerprint('Salt'),
+    );
     expect(rules.map((r) => r.id)).toEqual(['r1']);
+    expect(checked).toEqual([]);
+  });
+
+  it('says which rules were checked against this very label', () => {
+    const changed = CRACKERS.replace('enzymes', 'enzymes, lard');
+    const both = [
+      { product: crackers.barcode, fingerprint: labelFingerprint(CRACKERS) },
+      { product: crackers.barcode, fingerprint: labelFingerprint(changed) },
+    ];
+    const rules = [
+      rule({ id: 'today' }),
+      rule({ id: 'sibling only', verifiedLabels: [{ product: '000222', fingerprint: 'x' }] }),
+      rule({ id: 'both versions', verifiedLabels: both }),
+    ];
+    expect(rulesForProduct(rules, crackers, labelFingerprint(CRACKERS))).toMatchObject({
+      stale: [],
+      checked: ['today', 'both versions'],
+    });
+    // A rule checked against both versions of the label applies to either.
+    const later = rulesForProduct(rules, crackers, labelFingerprint(changed));
+    expect(later.stale.map((r) => r.id)).toEqual(['today']);
+    expect(later.checked).toEqual(['both versions']);
   });
 });
 
@@ -213,6 +240,173 @@ describe('judgeLabel with rules', () => {
       verifiedLabels: [{ product: crackers.barcode, fingerprint: labelFingerprint(gelatin) }],
     });
     expect(judge(gelatin, VEGETARIAN, [gelatinRule]).verdict).toBe('no');
+  });
+
+  describe('a rule checked against a different version of the label', () => {
+    const before = 'Natural Flavors, Salt';
+    const after = 'Natural Flavors, Sea Salt';
+    const checkedOn = (...texts: string[]) =>
+      texts.map((t) => ({ product: crackers.barcode, fingerprint: labelFingerprint(t) }));
+    const flavors = (overrides: Partial<SourceRule> & Pick<SourceRule, 'id'>) =>
+      rule({ ingredient: 'natural_flavors', comesFrom: ['plant'], ...overrides });
+    const product = flavors({
+      id: 'product',
+      scope: 'product',
+      scopeId: crackers.barcode,
+      verifiedLabels: checkedOn(before),
+    });
+    const sibling = [{ product: '000222', fingerprint: 'x' }];
+    const brand = flavors({ id: 'brand', verifiedLabels: sibling });
+    const flavorsIn = (result: ReturnType<typeof judge>) => result.ingredients[0]!.matches[0]!;
+
+    it("doesn't let a broader rule take over, so it goes back to Can't confirm", () => {
+      expect(judge(before, VEGAN, [product, brand]).verdict).toBe('yes');
+      const result = judge(after, VEGAN, [product, brand]);
+      expect(result.verdict).toBe('cant_confirm');
+      expect(flavorsIn(result).rules).toBeUndefined();
+      expect(flavorsIn(result).staleRules).toEqual(['product']);
+      expect(result.ingredients[0]!.reasons).toMatchObject([
+        { kind: 'may_come_from', staleRules: [{ id: 'product', scope: 'product' }] },
+      ]);
+      expect(result.staleRules).toEqual(['product']);
+      // With no rule for this product, the brand rule still covers it.
+      expect(judge(after, VEGAN, [brand]).verdict).toBe('yes');
+    });
+
+    it('lets a broader rule checked against this very label take over', () => {
+      const checked = flavors({ id: 'brand', verifiedLabels: checkedOn(after) });
+      const result = judge(after, VEGAN, [product, checked]);
+      expect(result.verdict).toBe('yes');
+      expect(flavorsIn(result)).toMatchObject({ rules: ['brand'], staleRules: ['product'] });
+    });
+
+    it('holds only its own spot', () => {
+      const text = 'Enzymes, Cheese (Milk, Salt, Enzymes)';
+      const cheese = rule({
+        id: 'cheese',
+        scope: 'product',
+        scopeId: crackers.barcode,
+        within: 'cheese',
+        verifiedLabels: checkedOn('Enzymes, Cheese (Milk, Enzymes)'),
+      });
+      const everywhere = rule({ id: 'brand', verifiedLabels: sibling });
+      const result = judge(text, VEGETARIAN, [cheese, everywhere]);
+      const [enzymes, inCheese] = [result.ingredients[0]!, result.ingredients[1]!.children[2]!];
+      expect(enzymes).toMatchObject({ verdict: 'yes', matches: [{ rules: ['brand'] }] });
+      expect(inCheese).toMatchObject({
+        verdict: 'cant_confirm',
+        matches: [{ staleRules: ['cheese'] }],
+      });
+      expect(inCheese.matches[0]!.rules).toBeUndefined();
+    });
+
+    it('never holds back a more specific rule', () => {
+      const staleBrand = flavors({
+        id: 'brand',
+        comesFrom: ['slaughter'],
+        verifiedLabels: checkedOn(before),
+      });
+      const line = flavors({
+        id: 'line',
+        scope: 'product_line',
+        scopeId: 'brand-crackers',
+        verifiedLabels: sibling,
+      });
+      const result = judge(after, VEGAN, [staleBrand, line]);
+      expect(result.verdict).toBe('yes');
+      expect(flavorsIn(result)).toEqual(expect.objectContaining({ rules: ['line'] }));
+      expect(flavorsIn(result).staleRules).toBeUndefined();
+    });
+
+    it('holds back an equally specific rule unless it was checked against this label', () => {
+      const staleBrand = flavors({ id: 'stale', verifiedLabels: checkedOn(before) });
+      const unchecked = flavors({ id: 'unchecked', verifiedLabels: sibling });
+      expect(judge(after, VEGAN, [staleBrand, unchecked]).verdict).toBe('cant_confirm');
+      const checked = flavors({ id: 'checked', verifiedLabels: checkedOn(after) });
+      const result = judge(after, VEGAN, [staleBrand, unchecked, checked]);
+      expect(result.verdict).toBe('yes');
+      expect(flavorsIn(result).rules).toEqual(['checked']);
+    });
+
+    it("leaves a composite food's full list to settle it, as with no rule", () => {
+      const meat = rule({
+        id: 'meat',
+        scope: 'product',
+        scopeId: crackers.barcode,
+        ingredient: 'seasoning',
+        comesFrom: ['slaughter'],
+        verifiedLabels: checkedOn('Seasoning (Salt, Paprika)'),
+      });
+      expect(judge('Seasoning (Salt, Paprika)', VEGETARIAN, [meat]).verdict).toBe('no');
+      const result = judge('Seasoning (Salt, Paprika, Garlic)', VEGETARIAN, [meat]);
+      expect(result.verdict).toBe('yes');
+      expect(result.ingredients[0]!.matches[0]!.staleRules).toEqual(['meat']);
+    });
+  });
+
+  describe('a qualifier printed on the label', () => {
+    const any = [{ product: 'x', fingerprint: 'x' }];
+    const forIngredient = (ingredient: string, id: string, comesFrom: string[]) =>
+      rule({ id, ingredient, comesFrom, verifiedLabels: any });
+
+    it('still counts: a rule keeps only the sources the label allows', () => {
+      // "Vegetable" leaves plant or synthetic; the rule says synthetic or slaughter.
+      const glycerin = forIngredient('glycerin', 'r1', ['synthetic', 'slaughter']);
+      const result = judge('Vegetable Glycerin', VEGAN, [glycerin]);
+      expect(result.verdict).toBe('yes');
+      expect(result.ingredients[0]!.matches[0]).toMatchObject({
+        mayComeFrom: ['synthetic'],
+        rules: ['r1'],
+        labelQualifiers: ['Vegetable'],
+      });
+      expect(result.ingredients[0]!.matches[0]!.ruleDisagrees).toBeUndefined();
+      expect(judge('Glycerin', VEGAN, [glycerin]).verdict).toBe('cant_confirm');
+    });
+
+    it('changes nothing when the rule is within what the label allows', () => {
+      const lecithin = forIngredient('lecithin', 'r1', ['plant']);
+      const result = judge('Soy Lecithin', VEGAN, [lecithin]);
+      expect(result.verdict).toBe('yes');
+      expect(result.ingredients[0]!.matches[0]!.labelQualifiers).toBeUndefined();
+    });
+
+    it("keeps both when they disagree, so it's never a Yes it wouldn't be for both", () => {
+      // "Animal lecithin" is egg lecithin; a rule says plant.
+      const lecithin = forIngredient('lecithin', 'plant', ['plant']);
+      const result = judge('Animal Lecithin', VEGAN, [lecithin]);
+      expect(result.verdict).toBe('cant_confirm');
+      expect(result.ingredients[0]!.matches[0]).toMatchObject({
+        mayComeFrom: ['plant', 'egg'],
+        labelQualifiers: ['Animal'],
+        ruleDisagrees: true,
+      });
+      expect(result.ingredients[0]!.reasons).toMatchObject([
+        {
+          kind: 'may_come_from',
+          rules: [{ id: 'plant' }],
+          labelQualifiers: ['Animal'],
+          ruleDisagrees: true,
+        },
+      ]);
+      // The allergen statement doesn't settle it either.
+      const contains = judge('Animal Lecithin. Contains: Soy.', VEGAN, [lecithin]);
+      expect(contains.verdict).toBe('cant_confirm');
+      expect(contains.ingredients[0]!.matches[0]!.ruledOut).toEqual([]);
+    });
+
+    it('is No when the diet excludes both', () => {
+      const enzymes = forIngredient('enzymes', 'dairy', ['dairy']);
+      expect(judge('Enzymes (animal)', VEGAN, [enzymes]).verdict).toBe('no');
+      expect(judge('Enzymes (animal)', VEGETARIAN, [enzymes]).verdict).toBe('cant_confirm');
+    });
+
+    it('disagrees with equally specific rules if it disagrees with any of them', () => {
+      const plant = forIngredient('glycerin', 'plant', ['plant']);
+      const slaughter = forIngredient('glycerin', 'slaughter', ['slaughter']);
+      const result = judge('Vegetable Glycerin', VEGAN, [plant, slaughter]);
+      expect(result.verdict).toBe('cant_confirm');
+      expect(result.ingredients[0]!.matches[0]).toMatchObject({ ruleDisagrees: true });
+    });
   });
 
   it("lets the shopper's own override win over a rule", () => {
