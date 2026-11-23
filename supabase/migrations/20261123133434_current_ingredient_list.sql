@@ -24,8 +24,9 @@
 --   list was. A newer page doesn't mean a newer list.
 -- - A published label photo was confirmed by a shopper holding the package, and checked against
 --   the list shoppers saw then: a different list needed another shopper's photo or the owner.
--- - off_products holds the products we lack. Its import drops a barcode once products has it, so
---   comparing dates would show one list until the next import and the other one after it.
+-- - off_products keeps Open Food Facts' row for every product without a USDA list, label-photo
+--   products included, so comparing dates would let any edit to an Open Food Facts page replace a
+--   list a shopper confirmed.
 --
 -- current_ingredient_list(barcode) is the rule. lookup_product, search_products,
 -- label_snapshot_is_current, confirm_label_read, store_label_snapshot and rules_to_recheck all use
