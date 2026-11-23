@@ -174,7 +174,7 @@ Overrides sit on top of the shared definitions and only change that user's own v
 Rules 3 and 4 are handled by the parser in `packages/engine/src/parser`. It also pulls out:
 
 - allergen statements: "Contains:", and "Allergen Note:" on Indian labels
-- cross-contact warnings: "May contain", including the misprint "May contains"
+- cross-contact warnings: "May contain", including the misprint "May contains", and facility statements that name what they share ("Made in a facility that also processes peanuts"). A facility statement that names nothing it shares, or says what it doesn't ("Made in a peanut-free facility", "... that never processes peanuts"), is a note, so the result's "May contain" note never lists it
 - where the ingredients come from ("Flour and malt: origin France"), which goes into the notes
 - a sentence like "Refined sunflower oil is used as a processing aid", which becomes an ingredient
 

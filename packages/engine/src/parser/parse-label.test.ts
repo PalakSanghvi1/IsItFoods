@@ -363,6 +363,29 @@ describe('parseLabel: statements', () => {
     const equipment = parseLabel('Oats. Made on shared equipment with milk and eggs.');
     expect(equipment.mayContain).toEqual(['milk', 'eggs']);
     expect(outline(equipment.ingredients)).toEqual(['Oats']);
+    expect(parseLabel('Oats. Made in a facility that makes peanut butter.').mayContain).toEqual([
+      'peanut butter',
+    ]);
+  });
+
+  it('keeps a facility statement that warns about nothing as a note, not a warning', () => {
+    for (const statement of [
+      'Made in a peanut-free facility.',
+      'Made in a facility free of peanuts and tree nuts.',
+      'Made in a facility that does not process peanuts.',
+      'Made in a facility that never processes peanuts.',
+      'Made on equipment not shared with milk.',
+      'Made in a facility with no peanuts.',
+      'Packaged in a facility.',
+    ]) {
+      const label = parseLabel(`Oats, salt. ${statement}`);
+      expect(label.mayContain, statement).toEqual([]);
+      expect(label.notes, statement).toHaveLength(1);
+      expect(outline(label.ingredients), statement).toEqual(['Oats', 'salt']);
+    }
+    expect(
+      parseLabel('Oats. Made in a gluten-free facility that also processes milk.').mayContain,
+    ).toEqual(['milk']);
   });
 
   it('doesn\'t end a sentence at "No." before a number', () => {
