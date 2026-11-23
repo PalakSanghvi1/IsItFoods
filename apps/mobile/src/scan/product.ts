@@ -32,10 +32,24 @@ export interface DietJudgement {
   verdict: DietVerdict;
 }
 
+/** What a result shows for one ingredient list, from a single parse. */
+export interface LabelCheck {
+  judgements: DietJudgement[];
+  /** The label's "May contain" and shared-equipment warnings, as the parser split them. They never count. */
+  mayContain: string[];
+}
+
 /**
- * Each checked diet's verdict for an ingredient list, with the shopper's settings and overrides.
- * Verified rules arrive with the downloaded ingredient database, which the app doesn't fetch yet.
+ * Each checked diet's verdict for an ingredient list, with the shopper's settings and overrides,
+ * and the label's "May contain" warnings. Verified rules arrive with the downloaded ingredient
+ * database, which the app doesn't fetch yet.
  */
+export function checkLabel(text: string, prefs: Preferences, kb: KnowledgeBase): LabelCheck {
+  const label = matchLabel(parseLabel(text), kb);
+  return { judgements: judgeMatched(label, prefs, kb), mayContain: label.mayContain };
+}
+
+/** Each checked diet's verdict for an ingredient list (see `checkLabel`). */
 export function judgeProduct(text: string, prefs: Preferences, kb: KnowledgeBase): DietJudgement[] {
   return judgeMatched(matchLabel(parseLabel(text), kb), prefs, kb);
 }

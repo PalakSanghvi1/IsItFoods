@@ -120,6 +120,16 @@ No connection and no answer in time both lead to the no-signal states, which poi
 
 **The note.** "Verdicts come from the ingredient list and our rules. Recipes change and lists can be wrong, so if you're unsure, check the package." It shows on the first-run screen, under the verdicts on the result and label screens, and on the ingredient screens, the lookup's included. It doesn't mention allergies (decided 2026-11-22).
 
+### Reading a result at a glance (step 4.8c)
+
+The result and label screens share their verdicts part (`src/components/result/Verdicts.tsx`). Its wording comes from fixed templates in `src/result/explain.ts`, like the rest of the result.
+
+- **A tab per diet, each with its verdict.** With more than one diet checked, each tab shows the diet's name and, under it, its verdict's icon and word in the verdict's color, so every diet reads without tapping. VoiceOver reads each tab as one stop: "Vegan: Can't confirm". The tab shows the engine's verdict even when the shopper treats Can't confirm as No; the verdict card says so.
+- **A count of what needs attention.** A Can't confirm or an Incomplete counts the Why list's open items under its title: "3 things to check". An "and/or" group counts once, as it's one row, and an ingredient the shopper's override allowed doesn't count. A No shows no count, since its summary already names what rules it out, and a Yes has nothing to check (decided 2026-11-22). A list whose only problem is its brackets has no rows to count, so its summary says to check it against the package.
+- **"May contain" warnings, shown but never counted.** The label's "May contain" and shared-equipment items show in a note under the verdict, the same on every tab: "May contain: milk, eggs, peanuts", then "Warnings like this are usually about shared equipment, not the recipe, so they don't change the verdict." Every item is listed as printed (in lower case if the label is in capitals), so nothing in the warning is judged or hidden. The wording is the owner's (2026-11-22). It says "usually" because labels also use "May contain" for optional recipe ingredients (see "May contain" in [diet-definitions.md](diet-definitions.md)).
+
+The verdict card counts the same rows the Why list shows, and the note uses the same parse as the verdicts (`checkLabel` in `src/scan/product.ts`).
+
 ## Reading label photos
 
 | Step | Tool | Job |

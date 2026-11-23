@@ -30,7 +30,9 @@ Each diet lists the categories it excludes. Some exclusions are fixed and some a
 
 **The US allergen statement** (rule 6): when the label has a "Contains:" statement, every allergen in it is recognized and its brackets match up, a missing milk or egg rules out those possible sources everywhere on the label. It never rules out every possible source of an ingredient, and never rules out meat.
 
-**"May contain" and shared-equipment warnings never count** (decided 2026-10-30). They're about cross-contact for people with allergies, not what's in the recipe. The parser still pulls them out, so "may contain milk" isn't read as an ingredient.
+**"May contain" and shared-equipment warnings never count** (decided 2026-10-30). They're about cross-contact for people with allergies, not what's in the recipe. The parser still pulls them out, so "may contain milk" isn't read as an ingredient. The app shows them in a note under the verdict, which says they don't change it (step 4.8c).
+
+Labels also use "May contain" for optional recipe ingredients, and the parser can't tell the two apart, so those don't count either. This is a known limit: "Oats, salt. May contain honey." is Yes for vegan, though the honey may be in the recipe. It goes for a "may contain" in the middle of the list too, outside brackets: a plain breadcrumbs label in the USDA sample, "Enriched bread (...), may contain salt, yeast, sugar, honey, ..., whey, ..., butter, skim milk, buttermilk, ...", is Yes for vegetarian, vegan and Jain, because everything after "may contain" is read as the warning. In the USDA sample, 9 of 4,837 lists have a "May contain" the parser reads as a warning, and most list optional ingredients ("Cured with: water, salt, sodium nitrite. May contain sugar or honey."). Inside brackets, "may contain" is read as part of the list ("cheese (milk, salt, may contain whey)"), so those count. The result's note says such warnings are "usually" about shared equipment, and lists every item, so the honey, whey and butter still show.
 
 The parser reads a warning up to the end of its sentence, or to the start of another statement such as "Contains:" or "Made in a facility", and a missing period moves that end. This is a known limit: in "May contain milk gelatin, carmine." the gelatin and carmine are read as part of the warning, and don't count. The same goes for a "Contains no" statement ("Contains no preservatives gelatin."). The parser catches it only when a bracket shows where the statement should have ended (see the brackets rule below).
 
@@ -172,7 +174,7 @@ Overrides sit on top of the shared definitions and only change that user's own v
 Rules 3 and 4 are handled by the parser in `packages/engine/src/parser`. It also pulls out:
 
 - allergen statements: "Contains:", and "Allergen Note:" on Indian labels
-- cross-contact warnings: "May contain", including the misprint "May contains"
+- cross-contact warnings: "May contain", including the misprint "May contains", and facility statements that name what they share ("Made in a facility that also processes peanuts"). A facility statement that names nothing it shares, or says what it doesn't ("Made in a peanut-free facility", "... that never processes peanuts"), is a note, so the result's "May contain" note never lists it
 - where the ingredients come from ("Flour and malt: origin France"), which goes into the notes
 - a sentence like "Refined sunflower oil is used as a processing aid", which becomes an ingredient
 

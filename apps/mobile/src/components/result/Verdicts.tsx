@@ -3,17 +3,26 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { usePreferences } from '../../diets/PreferencesProvider';
-import { emailDraft, headline, highlightLabel, settleSteps, whyItems } from '../../result/explain';
-import { judgeProduct } from '../../scan/product';
+import {
+  attentionCount,
+  emailDraft,
+  headline,
+  highlightLabel,
+  mayContainItems,
+  settleSteps,
+  whyItems,
+} from '../../result/explain';
+import { checkLabel } from '../../scan/product';
 import { colors, radii, spacing } from '../../theme/tokens';
 import { AppText } from '../AppText';
-import { SegmentedControl } from '../controls';
-import { IngredientList, SettleCard, VerdictCard, WhyList } from './sections';
+import { DietTabs } from './DietTabs';
+import { IngredientList, MayContainNote, SettleCard, VerdictCard, WhyList } from './sections';
 
 /**
- * Everything on a result that depends on the chosen diet: the tabs, the verdict, how to settle a
- * doubt, why, and the highlighted list. Used for a looked-up product and for a label photo or a
- * typed list.
+ * Everything on a result that depends on the chosen diet: the tabs, each with its verdict, the
+ * verdict with what needs attention, the label's "May contain" warnings, how to settle a doubt,
+ * why, and the highlighted list. Used for a looked-up product and for a label photo or a typed
+ * list.
  */
 export function Verdicts({
   text,
@@ -30,7 +39,7 @@ export function Verdicts({
   barcode?: string;
 }) {
   const { prefs } = usePreferences();
-  const judgements = judgeProduct(text, prefs, kb);
+  const { judgements, mayContain } = checkLabel(text, prefs, kb);
   const [chosen, setChosen] = useState(judgements[0]?.dietId ?? '');
   // The chosen diet can disappear if the shopper unticks it in My diets.
   const judgement = judgements.find((j) => j.dietId === chosen) ?? judgements[0];
@@ -39,13 +48,19 @@ export function Verdicts({
   const items = whyItems(judgement.verdict);
   const verdict = judgement.verdict.verdict;
   const head = headline(verdict, items, judgement.diet, judgement.verdict.reasons);
+  const count = attentionCount(verdict, items);
+  const warnings = mayContainItems(mayContain);
   const draft = emailDraft(productName, judgement.diet, items);
 
   return (
     <>
       {judgements.length > 1 && (
-        <SegmentedControl
-          options={judgements.map((j) => ({ value: j.dietId, label: j.name }))}
+        <DietTabs
+          tabs={judgements.map((j) => ({
+            dietId: j.dietId,
+            name: j.name,
+            verdict: j.verdict.verdict,
+          }))}
           value={judgement.dietId}
           onChange={setChosen}
         />
@@ -55,7 +70,10 @@ export function Verdicts({
         title={judgements.length > 1 ? head.title : `${judgement.name}: ${head.title}`}
         summary={head.summary}
         treatAsNo={prefs.treatCantConfirmAsNo}
+        {...(count !== null && { count })}
+        {...(judgements.length > 1 && { spokenDiet: judgement.name })}
       />
+      {warnings.length > 0 && <MayContainNote items={warnings} />}
       {verdict === 'cant_confirm' && (
         <SettleCard steps={settleSteps(items)} draft={draft} brand={brand} />
       )}

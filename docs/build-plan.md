@@ -246,12 +246,13 @@ Steps 4.8b to 4.8e come from comparing the app with two similar apps on 2026-11-
   - An ingredient settled by a rule says so on the result and the ingredient screen: checked by us, with the kind of evidence and its date.
   - This is the app's side of our database of checked facts: step 5.1 fills it, and steps 5.2 to 5.5 grow it. Similar apps can only say what might be animal-based; this is where ours goes further.
   - *Done when:* a rule entered on the hosted project turns a "Can't confirm" into a settled verdict on the phone.
-- [ ] **4.8c Clearer results** (Claude)
+- [x] **4.8c Clearer results** (Claude)
   - Each diet's tab shows its verdict, so every diet reads at a glance.
   - The headline counts what needs attention, such as "3 things to check".
-  - "May contain" warnings show as a note that they're about shared equipment and don't change the verdict. They never count (decided 2026-10-30), but the app doesn't show them yet, and strict eaters may still want to know.
+  - "May contain" warnings show as a note that they're about shared equipment and don't change the verdict. They never count (decided 2026-10-30), but the app didn't show them, and strict eaters may still want to know.
   - Fixed templates filled from the ingredient database's text, as for the rest of the result.
   - *Done when:* a real result shows every diet's verdict, the count and its "may contain" note.
+  - *Status:* built. Each diet's tab shows its verdict's icon and word in its color. A Can't confirm or Incomplete counts the Why list's open items under its title ("3 things to check"); a No names what rules it out instead (the owner's choice, 2026-11-22). The label's "May contain" items show in a note under the verdict, every item on every tab, with the owner's wording: "Warnings like this are usually about shared equipment, not the recipe, so they don't change the verdict." It says "usually" because, in the USDA sample, most "May contain" sentences list optional recipe ingredients ("May contain sugar or honey"), which the engine doesn't count either (see "May contain" in the diet definitions). A facility statement that warns about nothing ("Made in a peanut-free facility") is now a note, so the note never lists it. The owner checked it in Expo Go on their iPhone and said it looked right (2026-11-22).
 - [x] **4.8d Ingredient lookup** (Claude)
   - Search any ingredient or spelling and see the ingredient database's text: what it is, what it can come from, what it usually is, how to settle it, and what each of the shopper's diets makes of it.
   - Reuses the ingredient detail screen, and the ingredient search in My diets' "My overrides".

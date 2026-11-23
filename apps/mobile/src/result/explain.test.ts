@@ -7,13 +7,15 @@ import {
   setOverride,
   type Preferences,
 } from '../diets/preferences';
-import { judgeProduct } from '../scan/product';
+import { checkLabel, judgeProduct } from '../scan/product';
 import {
+  attentionCount,
   emailDraft,
   entryInProduct,
   headline,
   highlightLabel,
   itemReason,
+  mayContainItems,
   readable,
   settleSteps,
   whyItems,
@@ -148,6 +150,108 @@ describe('the headline', () => {
       title: 'Can’t check every ingredient',
       summary: '1 ingredient isn’t in our ingredient database yet, so we can’t say.',
     });
+  });
+});
+
+describe('what needs attention', () => {
+  const countFor = (text: string, diet: 'vegetarian' | 'jain', prefs = vegetarianAndJain()) => {
+    const judgement = judge(text, prefs)[diet];
+    return attentionCount(judgement.verdict.verdict, whyItems(judgement.verdict));
+  };
+
+  it('counts what can’t be confirmed', () => {
+    expect(countFor(CRACKERS, 'vegetarian')).toBe('3 things to check');
+    expect(countFor('Water, whey.', 'vegetarian')).toBe('1 thing to check');
+  });
+
+  it('counts what isn’t recognized, and what can’t be confirmed next to it', () => {
+    expect(countFor('Water, zorbleberry paste.', 'vegetarian')).toBe('1 thing to check');
+    expect(countFor('Whey, zorbleberry paste.', 'vegetarian')).toBe('2 things to check');
+  });
+
+  it('counts the options of "and/or" once, as the Why list shows them', () => {
+    const text = 'Flour, lard and/or soybean oil, salt.';
+    const { vegetarian } = judge(text);
+    expect(whyItems(vegetarian.verdict)).toHaveLength(1);
+    expect(countFor(text, 'vegetarian')).toBe('1 thing to check');
+  });
+
+  it('leaves out what the shopper’s override allowed', () => {
+    const prefs = setOverride(vegetarianAndJain(), 'whey', 'allow');
+    expect(countFor('Whey, natural flavors.', 'vegetarian', prefs)).toBe('1 thing to check');
+  });
+
+  it('has nothing to count for a No, a Yes, or a list whose only problem is its brackets', () => {
+    expect(countFor(CRACKERS, 'jain')).toBeNull();
+    expect(countFor('Water, salt.', 'vegetarian')).toBeNull();
+    expect(countFor('Water, salt (', 'vegetarian')).toBeNull();
+  });
+});
+
+describe('"May contain" warnings', () => {
+  const warningsIn = (text: string) =>
+    mayContainItems(checkLabel(text, vegetarianAndJain(), kb).mayContain);
+
+  it('lists them as printed, and keeps them out of every verdict', () => {
+    const text = 'Oats, salt. May contain milk, eggs and peanuts.';
+    const { judgements, mayContain } = checkLabel(text, vegetarianAndJain(), kb);
+    expect(mayContainItems(mayContain)).toEqual(['milk', 'eggs', 'peanuts']);
+    expect(judgements.map((j) => j.verdict.verdict)).toEqual(['yes', 'yes']);
+  });
+
+  it('reads shared-equipment statements too, each item once', () => {
+    expect(
+      warningsIn('Oats. May contain milk. Made on shared equipment with milk, fish and Tree Nuts.'),
+    ).toEqual(['milk', 'fish', 'Tree Nuts']);
+  });
+
+  it('puts labels in capitals in lower case, as the Why list does', () => {
+    expect(warningsIn('OATS, SALT. MAY CONTAIN PEANUTS, TREE NUTS, SESAME.')).toEqual([
+      'peanuts',
+      'tree nuts',
+      'sesame',
+    ]);
+  });
+
+  it('opens a bracketed group that is the whole item, and nothing else', () => {
+    expect(mayContainItems(['(SUGAR, SODIUM PHOSPHATE)', 'cheese (milk, salt)'])).toEqual([
+      'sugar',
+      'sodium phosphate',
+      'cheese (milk, salt)',
+    ]);
+    expect(mayContainItems(['(milk', 'tree nuts (almonds, cashews)'])).toEqual([
+      '(milk',
+      'tree nuts (almonds, cashews)',
+    ]);
+  });
+
+  it('opens a bracketed warning with an Oxford comma, leaving no "and" behind', () => {
+    expect(warningsIn('Oats, salt. May contain (MILK, EGGS, and SOY).')).toEqual([
+      'milk',
+      'eggs',
+      'soy',
+    ]);
+  });
+
+  it('never lists a facility statement that warns about nothing', () => {
+    expect(warningsIn('Oats, salt. Made in a peanut-free facility.')).toEqual([]);
+    expect(
+      warningsIn('Oats. May contain milk. Made in a facility free of peanuts and tree nuts.'),
+    ).toEqual(['milk']);
+  });
+
+  it('drops what "and/or" leaves behind', () => {
+    expect(warningsIn('Bread. May contain sesame and/or poppy seeds.')).toEqual([
+      'sesame',
+      'poppy seeds',
+    ]);
+  });
+
+  it('has nothing to show for a label without them', () => {
+    expect(warningsIn('Oats, salt.')).toEqual([]);
+    expect(
+      warningsIn('Vegetable oil (may contain one or more of: canola oil, soybean oil).'),
+    ).toEqual([]);
   });
 });
 

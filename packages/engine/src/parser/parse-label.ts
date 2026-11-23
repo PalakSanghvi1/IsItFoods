@@ -176,7 +176,11 @@ export function parseLabel(raw: string): ParsedLabel {
           sentence.replace(ALLERGEN_LEAD, '').replace(TRAILING_INGREDIENTS_WORD, ''),
         ),
       );
-    } else label.mayContain.push(...splitAllergens(stripCrossContactLead(sentence)));
+    } else {
+      const warned = crossContactItems(sentence);
+      if (warned === null) label.notes.push(clean(sentence));
+      else label.mayContain.push(...splitAllergens(warned));
+    }
     const runOn = swallowedIngredients(sentence, start);
     if (runOn) {
       label.structureProblems.push(runOn);
@@ -486,16 +490,26 @@ function describeProblem(problem: StructureProblem): string {
 }
 
 /** "May contain traces of peanuts" and "Made in a facility that also processes peanuts" → "peanuts". */
-function stripCrossContactLead(sentence: string): string {
+/**
+ * What a cross-contact statement warns about: "May contain peanuts" and "Made in a facility that
+ * also processes peanuts" both give "peanuts". A facility statement that names nothing it shares
+ * ("Made in a peanut-free facility", "Packaged in a facility"), or says what it doesn't share ("...
+ * that never processes peanuts", "... with no peanuts"), warns about nothing: null, so it's a note,
+ * and the app never lists "peanut-free facility" as something the product may contain.
+ */
+function crossContactItems(sentence: string): string | null {
   if (MAY_CONTAIN.test(sentence)) {
     return sentence.replace(/^may\s+contains?\s*(?:traces?\s+of\s*)?:?\s*/i, '');
   }
-  const lead =
-    /\b(?:also\s+)?(?:processes|handles|uses|manufactures|packages|produces)\b\s*:?\s*|\bwith\s*:?\s*/i.exec(
-      sentence,
-    );
-  return lead ? sentence.slice(lead.index + lead[0].length) : sentence;
+  const lead = CROSS_CONTACT_LEAD.exec(sentence);
+  if (!lead || NEGATION.test(sentence.slice(0, lead.index))) return null;
+  const items = sentence.slice(lead.index + lead[0].length);
+  return /^(?:no|none)\b/i.test(items) ? null : items;
 }
+
+const CROSS_CONTACT_LEAD =
+  /\b(?:also\s+)?(?:processes|handles|uses|manufactures|makes|packages|produces)\b\s*:?\s*|\bwith\s*:?\s*/i;
+const NEGATION = /\b(?:not|never|no|without)\b|n['’]t\b/i;
 
 /**
  * "Milk, Wheat and Soy" → ["Milk", "Wheat", "Soy"], keeping "Tree Nuts (Almonds, Cashews)" whole.
