@@ -6,6 +6,7 @@
 import {
   matchLabel,
   parseLabel,
+  type Ingredient,
   type IngredientMatch,
   type KnowledgeBase,
   type MatchedLabel,
@@ -53,16 +54,7 @@ export function entryAcrossDiets(
   if (!entry) return { diets: [] };
 
   const reading = phrase === undefined ? undefined : readNarrowed(phrase, entryId, kb);
-  const label =
-    reading?.label ??
-    oneIngredient({
-      ingredientId: entry.id,
-      alias: entry.name,
-      text: entry.name,
-      alwaysContains: entry.alwaysContains ?? [],
-      mayComeFrom: entry.mayComeFrom ?? [],
-      qualifiers: [],
-    });
+  const label = reading?.label ?? entryLabel(entry);
   const diets = entryInProduct(entry.id, judgeMatched(label, prefs, kb), kb);
   return reading ? { diets, narrowing: reading.narrowing } : { diets };
 }
@@ -135,6 +127,18 @@ export function readNarrowed(
       ruledOut: before.filter((c) => !after.has(c)).map(label),
     },
   };
+}
+
+/** A label holding just this entry, as the database describes it, with nothing around it. */
+export function entryLabel(entry: Ingredient): MatchedLabel {
+  return oneIngredient({
+    ingredientId: entry.id,
+    alias: entry.name,
+    text: entry.name,
+    alwaysContains: entry.alwaysContains ?? [],
+    mayComeFrom: entry.mayComeFrom ?? [],
+    qualifiers: [],
+  });
 }
 
 /** A label holding just this match, as the matcher would read a spelling with nothing around it. */

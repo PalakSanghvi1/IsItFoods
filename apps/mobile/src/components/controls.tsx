@@ -103,6 +103,40 @@ export function CheckboxCard({
   );
 }
 
+/** One of a set of cards where one is chosen, like each answer in "What did you find out?". */
+export function RadioCard({
+  title,
+  subtitle,
+  selected,
+  onPress,
+}: {
+  title: string;
+  subtitle?: string;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="radio"
+      accessibilityState={{ checked: selected }}
+      style={[styles.checkboxCard, selected && styles.checkboxCardChecked]}
+    >
+      <View style={[styles.radio, selected && styles.radioSelected]}>
+        {selected && <View style={styles.radioDot} />}
+      </View>
+      <View style={styles.checkboxText}>
+        <AppText variant="itemTitle">{title}</AppText>
+        {subtitle !== undefined && (
+          <AppText variant="caption" color={colors.textMuted}>
+            {subtitle}
+          </AppText>
+        )}
+      </View>
+    </Pressable>
+  );
+}
+
 /** The screen's main action, like "Start scanning". */
 export function PrimaryButton({
   label,
@@ -224,6 +258,24 @@ const styles = StyleSheet.create({
   checkboxChecked: {
     backgroundColor: colors.accent,
     borderColor: colors.accent,
+  },
+  radio: {
+    width: 20,
+    height: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: colors.textMuted,
+    borderRadius: 10,
+  },
+  radioSelected: {
+    borderColor: colors.accent,
+  },
+  radioDot: {
+    width: 10,
+    height: 10,
+    backgroundColor: colors.accent,
+    borderRadius: 5,
   },
   checkboxText: {
     flex: 1,

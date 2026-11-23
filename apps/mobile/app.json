@@ -21,7 +21,15 @@
           "recordAudioAndroid": false
         }
       ],
-      "expo-image"
+      "expo-image",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "[App name] lets you add a screenshot or photo as evidence when you suggest a correction.",
+          "cameraPermission": "[App name] uses the camera to scan barcodes and ingredient labels.",
+          "microphonePermission": false
+        }
+      ]
     ],
     "experiments": {
       "reactCompiler": true
