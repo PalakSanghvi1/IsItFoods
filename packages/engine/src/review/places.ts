@@ -17,6 +17,9 @@ export interface LabelPlace {
   path: string[];
   /** The ingredient ids of everything it's printed inside, outermost first. */
   inside: string[];
+  /** Which printed item it is, and which ones it's inside: two can have the same name. */
+  item: number;
+  itemsAround: number[];
   /** Where the database says it may come from. */
   mayComeFrom: string[];
   /** What the label's own words leave of that: just plants for "soy lecithin". */
@@ -32,10 +35,17 @@ export interface LabelPlace {
 export function labelPlaces(label: MatchedLabel, kb: KnowledgeBase): LabelPlace[] {
   const entries = new Map(kb.ingredients.map((i) => [i.id, i]));
   const places: LabelPlace[] = [];
+  let items = 0;
 
   /** The same ingredients as each diet preset's judgement has them. */
-  const walk = (judged: IngredientVerdict[][], inside: string[], around: string[]) => {
+  const walk = (
+    judged: IngredientVerdict[][],
+    inside: string[],
+    around: string[],
+    itemsAround: number[],
+  ) => {
     judged[0]?.forEach((node, i) => {
+      const item = ++items;
       const same = judged.map((ingredients) => ingredients[i]!);
       const path = [...around, node.text];
       const settledByList = same.every((n) => n.basis === 'sub_ingredients');
@@ -49,6 +59,8 @@ export function labelPlaces(label: MatchedLabel, kb: KnowledgeBase): LabelPlace[
           ingredient: match.ingredientId,
           path,
           inside,
+          item,
+          itemsAround,
           mayComeFrom: [...mayComeFrom],
           labelSources: [...match.mayComeFrom, ...match.ruledOut],
           settledByList: settledByList && entry?.composite === true,
@@ -58,12 +70,14 @@ export function labelPlaces(label: MatchedLabel, kb: KnowledgeBase): LabelPlace[
         same.map((n) => n.children),
         [...inside, ...node.matches.map((m) => m.ingredientId)],
         path,
+        [...itemsAround, item],
       );
     });
   };
   const choices = kb.diets.flatMap((d) => d.presets.map((preset) => ({ diet: d.id, preset })));
   walk(
     choices.map((choice) => judgeLabel(label, choice, undefined, kb).ingredients),
+    [],
     [],
     [],
   );

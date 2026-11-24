@@ -111,6 +111,7 @@ export function preCheckRest(
         error,
       });
       if (!answer.ok) throw new Error(`store_submission_check: ${answer.code ?? answer.message}`);
+      return answer.result === true;
     },
   };
 }

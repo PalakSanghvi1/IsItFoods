@@ -80,6 +80,7 @@ const deps = {
                 place: p.number,
                 sources: ['fermentation_additive'],
                 otherSource: '',
+                foundIn: photo ? 'photo' : 'note',
                 quote: 'microbial rennet',
               })),
             instructions: '',

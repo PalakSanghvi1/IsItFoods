@@ -61,6 +61,7 @@ const READING: EvidenceReading = {
       place: placeOf('enzymes'),
       sources: ['fermentation_additive'],
       otherSource: '',
+      foundIn: 'photo',
       quote: 'the cheese is made with microbial enzymes',
     },
   ],
@@ -96,6 +97,7 @@ function fakeDeps(overrides: Partial<PreCheckDeps> = {}) {
     read: vi.fn(async () => attempt()),
     store: async (_id, n, result, error) => {
       stored.push({ attempt: n, result, error });
+      return true;
     },
     now: () => new Date('2026-11-24T12:00:00Z'),
     ...overrides,
@@ -180,7 +182,7 @@ describe('runPreCheck', () => {
         result: null,
         error:
           'The evidence couldn’t be read. claude-haiku-5-5: API error 529 InternalServerError. ' +
-          'claude-sonnet-5-5: fact 1 is about place "99".',
+          "claude-sonnet-5-5: fact 1 isn't about a place it was offered.",
       },
     ]);
   });
@@ -255,9 +257,16 @@ describe('runPreCheck', () => {
   describe('without a photo', () => {
     const note = 'They wrote: “The cheese is made with Microbial Enzymes.”';
     const noted = { ...SUBMISSION, evidence: { file_path: null, link: null, note } };
+    const found = (foundIn: 'photo' | 'page' | 'note', quote = READING.facts[0]!.quote) => ({
+      ...READING,
+      facts: [{ ...READING.facts[0]!, foundIn, quote }],
+    });
 
     it('a quote must be in the note', async () => {
-      const held = fakeDeps({ claim: async () => noted });
+      const held = fakeDeps({
+        claim: async () => noted,
+        read: byModel({ [HAIKU]: { answer: found('note') } }),
+      });
       expect(await runPreCheck('sub-1', held.deps)).toBe('checked');
       expect(held.requests.map((r) => r.model)).toEqual([HAIKU]);
       // The shopper's word alone is never a rule, whatever Claude took it for.
@@ -266,19 +275,26 @@ describe('runPreCheck', () => {
         action: 'ask_for_evidence',
       });
 
-      const made = fakeDeps({
-        claim: async () => noted,
-        read: byModel({
-          [HAIKU]: {
-            answer: { ...READING, facts: [{ ...READING.facts[0], quote: 'uses plant rennet' }] },
-          },
-        }),
-      });
-      await runPreCheck('sub-1', made.deps);
-      expect(made.requests.map((r) => r.model)).toEqual([HAIKU, SONNET]);
-      expect(made.stored[0]!.result!.attempts[0]!.error).toBe(
-        'it quotes words that aren’t in the evidence',
-      );
+      // Made up, put together from pieces, empty, or from a photo or page that isn't there.
+      const wrong = [
+        found('note', 'uses plant rennet'),
+        found('note', 'the cheese … microbial enzymes'),
+        found('note', 'enzymes microbial'),
+        found('note', '“…”'),
+        found('photo'),
+        found('page'),
+      ];
+      for (const answer of wrong) {
+        const made = fakeDeps({
+          claim: async () => noted,
+          read: byModel({ [HAIKU]: { answer }, [SONNET]: { answer: found('note') } }),
+        });
+        expect(await runPreCheck('sub-1', made.deps)).toBe('checked');
+        expect(made.requests.map((r) => r.model)).toEqual([HAIKU, SONNET]);
+        expect(made.stored[0]!.result!.attempts[0]!.error).toBe(
+          'it quotes words that aren’t where it says they are',
+        );
+      }
     });
 
     it('or on the page the link opened', async () => {
@@ -289,7 +305,11 @@ describe('runPreCheck', () => {
       const opened = fakeDeps({
         claim: async () => linked,
         read: byModel({
-          [HAIKU]: { linkRead: true, pageText: 'FAQ. The cheese is made with microbial enzymes!' },
+          [HAIKU]: {
+            answer: found('page'),
+            linkRead: true,
+            pageText: 'FAQ. The cheese is made with microbial enzymes!',
+          },
         }),
       });
       expect(await runPreCheck('sub-1', opened.deps)).toBe('checked');
@@ -299,10 +319,20 @@ describe('runPreCheck', () => {
 
       const pdf = fakeDeps({
         claim: async () => linked,
-        read: byModel({ [HAIKU]: { linkRead: true, pageText: null } }),
+        read: byModel({ [HAIKU]: { answer: found('page'), linkRead: true, pageText: null } }),
       });
       await runPreCheck('sub-1', pdf.deps);
       expect(pdf.stored[0]!.result!.review.rules).toHaveLength(1);
+
+      // The shopper's note can't lend a page its words.
+      const lent = fakeDeps({
+        claim: async () => ({ ...linked, evidence: { ...linked.evidence, note } }),
+        read: byModel({
+          [HAIKU]: { answer: found('note'), linkRead: true, pageText: 'FAQ. Nothing here.' },
+        }),
+      });
+      await runPreCheck('sub-1', lent.deps);
+      expect(lent.stored[0]!.result!.review.rules).toEqual([]);
     });
 
     it('a link that can’t be opened is left to the reviewer', async () => {
@@ -311,12 +341,37 @@ describe('runPreCheck', () => {
           ...SUBMISSION,
           evidence: { file_path: null, link: 'http://10.0.0.1/reply', note },
         }),
+        read: byModel({ [HAIKU]: { answer: found('note') } }),
       });
       await runPreCheck('sub-1', deps);
       expect(requests[0]!.request.link).toBeNull();
       expect(stored[0]!.result!.checkedWith.linkRead).toBe(false);
       expect(stored[0]!.result!.review.checks.some((c) => c.id === 'link')).toBe(true);
     });
+  });
+
+  it('is skipped when another run has stored it, or it has been decided', async () => {
+    const { deps } = fakeDeps({ store: async () => false });
+    expect(await runPreCheck('sub-1', deps)).toBe('skipped');
+  });
+
+  it('never repeats what Claude answered in what it stores or logs', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const secret = 'my private email address';
+    const { deps, stored } = fakeDeps({
+      read: async () =>
+        attempt({
+          answer: {
+            ...READING,
+            answer: secret,
+            source: { kind: secret, from: '', date: secret.slice(0, 10) },
+            facts: [{ ...READING.facts[0], sources: [secret], place: secret, foundIn: secret }],
+          },
+        }),
+    });
+    expect(await runPreCheck('sub-1', deps)).toBe('failed');
+    expect(JSON.stringify([stored, log.mock.calls])).not.toContain(secret.slice(0, 10));
+    log.mockRestore();
   });
 
   it('does nothing without a key, a suggestion to take, or the database', async () => {

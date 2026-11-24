@@ -5,7 +5,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(35);
+select plan(37);
 
 -- A shopper, whey in the ingredient database, a product with a USDA list, and suggestions, set up
 -- as the database owner.
@@ -170,8 +170,16 @@ select is(public.claim_submission_check('50000000-0000-0000-0000-000000000002'),
 select is(public.claim_submission_check('50000000-0000-0000-0000-000000000003'), null,
   'a decided suggestion isn''t checked');
 select is(
+  public.store_submission_check('50000000-0000-0000-0000-000000000004', 0, '{"version": 1}', null),
+  false, 'nothing is stored for a suggestion no run has taken');
+select is(
   public.claim_submission_check('50000000-0000-0000-0000-000000000004') -> 'lookup',
   'null'::jsonb, 'a suggestion without a barcode has no product to look up');
+update public.submissions set status = 'rejected'
+  where id = '50000000-0000-0000-0000-000000000004';
+select is(
+  public.store_submission_check('50000000-0000-0000-0000-000000000004', 1, '{"version": 1}', null),
+  false, 'or for one decided while the run was checking it');
 select is(public.claim_submission_check('50000000-0000-0000-0000-000000000009'), null,
   'nor is one that isn''t there');
 

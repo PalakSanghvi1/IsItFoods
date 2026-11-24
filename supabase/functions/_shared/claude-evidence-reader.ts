@@ -2,7 +2,8 @@
  * One call to Claude to read the evidence behind a suggestion, made the same way by the pre-check
  * (pre-check.ts) and its test (scripts/pre-check-test.ts): the prompt and output format, the photo,
  * and the shopper's link, which Anthropic's web fetch tool opens. Our function never opens a
- * shopper's link itself, and the tool may open only that link's site, once.
+ * shopper's link itself. The tool may open one page of that link's site, and only the link itself
+ * counts as opened.
  *
  * Deno finds `@anthropic-ai/sdk` through the function's deno.json; Node through node_modules.
  */
@@ -34,9 +35,12 @@ export interface EvidenceAttempt {
 
 /** A long page is cut, so one link can't cost much. */
 const MAX_PAGE_TOKENS = 20_000;
-/** Haiku and one retry, then Sonnet, fit in an Edge Function's 150 seconds. */
-const HAIKU_LIMITS = { timeout: 40_000, maxRetries: 1 };
-const SONNET_LIMITS = { timeout: 60_000, maxRetries: 0 };
+/**
+ * Haiku and one retry, then Sonnet, fit in an Edge Function's 150 seconds, with time left to store
+ * the result (LATEST_SONNET_MS in pre-check.ts).
+ */
+const HAIKU_LIMITS = { timeout: 35_000, maxRetries: 1 };
+const SONNET_LIMITS = { timeout: 45_000, maxRetries: 0 };
 
 export async function readEvidence(
   client: Anthropic,
@@ -108,8 +112,15 @@ export async function readEvidence(
       cacheRead: response.usage.cache_read_input_tokens ?? 0,
     };
     result.costUsd = cost(model, result.usage);
+    // Another page of the same site isn't what the shopper sent.
+    const asked = new Set(
+      response.content
+        .filter((b) => b.type === 'server_tool_use')
+        .filter((b) => hrefOf((b.input as { url?: unknown } | null)?.url) === request.link)
+        .map((b) => b.id),
+    );
     for (const block of response.content) {
-      if (block.type !== 'web_fetch_tool_result') continue;
+      if (block.type !== 'web_fetch_tool_result' || !asked.has(block.tool_use_id)) continue;
       if (block.content.type !== 'web_fetch_result') continue;
       result.linkRead = true;
       const { source } = block.content.content;
@@ -140,6 +151,14 @@ export async function readEvidence(
   }
   result.seconds = (performance.now() - started) / 1000;
   return result;
+}
+
+function hrefOf(url: unknown): string | null {
+  try {
+    return typeof url === 'string' ? new URL(url).href : null;
+  } catch {
+    return null;
+  }
 }
 
 /**

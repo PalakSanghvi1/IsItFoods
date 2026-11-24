@@ -98,13 +98,15 @@ export function ruleImpact(
           if (!then.includes(id)) relate(id, saysTheSame(id) ? 'agrees' : 'overrides');
         }
         for (const id of [...(matchesBefore[i]?.staleRules ?? []), ...(match.staleRules ?? [])]) {
-          const other = others.find((r) => r.id === id);
-          // Publishing refuses two rules for one spot that disagree, stale or not.
-          relate(id, other && sameSpot(other, rule) && !saysTheSame(id) ? 'disagrees' : 'stale');
+          relate(id, 'stale');
         }
         if (counts && match.ruleDisagrees) labelDisagrees = true;
       });
     }
+  }
+  // Publishing refuses two rules for one spot that disagree, whether or not either counts now.
+  for (const other of others) {
+    if (sameSpot(other, rule) && !saysTheSame(other.id)) relate(other.id, 'disagrees');
   }
   return {
     effects,

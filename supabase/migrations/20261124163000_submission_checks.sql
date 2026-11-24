@@ -83,7 +83,7 @@ end;
 $$;
 
 -- Stores a run's result, or why it failed. Answers false, and stores nothing, when the run is no
--- longer the suggestion's latest or it's been checked since.
+-- longer the suggestion's latest, or the suggestion has been checked or decided since.
 create function public.store_submission_check(
   submission uuid,
   attempt integer,
@@ -106,6 +106,8 @@ begin
     ai_check_error = left(error, 500)
   where s.id = store_submission_check.submission
     and s.ai_check_attempts = attempt
+    and attempt > 0
+    and s.status = 'pending'
     and s.ai_checked_at is null;
   return found;
 end;

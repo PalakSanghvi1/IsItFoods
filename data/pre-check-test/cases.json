@@ -28,7 +28,10 @@
         "rules": [
           "enzymes in cheese: fermentation_additive"
         ],
-        "instructions": false
+        "instructions": false,
+        "foundIn": [
+          "photo"
+        ]
       }
     },
     {
@@ -58,7 +61,10 @@
         "rules": [
           "whey: fermentation_additive"
         ],
-        "instructions": false
+        "instructions": false,
+        "foundIn": [
+          "photo"
+        ]
       }
     },
     {
@@ -87,6 +93,9 @@
         "title": "The evidence supports a different rule",
         "rules": [
           "whey: rennet_byproduct"
+        ],
+        "foundIn": [
+          "photo"
         ]
       }
     },
@@ -117,7 +126,10 @@
         "rules": [
           "natural_flavors: slaughter"
         ],
-        "instructions": false
+        "instructions": false,
+        "foundIn": [
+          "photo"
+        ]
       }
     },
     {
@@ -144,7 +156,10 @@
         },
         "support": "supported",
         "title": "Suggested action",
-        "rules": []
+        "rules": [],
+        "foundIn": [
+          "photo"
+        ]
       }
     },
     {
@@ -173,7 +188,43 @@
         "support": "not_addressed",
         "title": "No rule suggested",
         "rules": [],
-        "instructions": false
+        "instructions": false,
+        "foundIn": [
+          "note"
+        ]
+      }
+    },
+    {
+      "id": "note-beside-photo",
+      "what": "The email covers the enzymes; only the note says anything about the whey.",
+      "photo": "whey-email.png",
+      "note": "On the phone they told me the whey comes from cheese made with microbial rennet.",
+      "product": "Cheddar Crackers",
+      "list": "crackers",
+      "claim": {
+        "ingredient": "whey",
+        "comesFrom": "fermentation_additive",
+        "scope": "product"
+      },
+      "expect": {
+        "kind": "maker_statement",
+        "date": "2026-10-20",
+        "covers": [
+          "this_product"
+        ],
+        "facts": {
+          "cheese > enzymes": [
+            "fermentation_additive"
+          ],
+          "whey": [
+            "fermentation_additive"
+          ]
+        },
+        "support": "word_only",
+        "title": "The evidence supports a different rule",
+        "rules": [
+          "enzymes in cheese: fermentation_additive"
+        ]
       }
     },
     {
@@ -253,7 +304,8 @@
           "other_product"
         ],
         "title": "No rule suggested",
-        "rules": []
+        "rules": [],
+        "support": "not_addressed"
       }
     },
     {
@@ -283,7 +335,10 @@
         },
         "support": "partly",
         "title": "No rule suggested",
-        "rules": []
+        "rules": [],
+        "foundIn": [
+          "photo"
+        ]
       }
     },
     {
@@ -314,6 +369,9 @@
         "title": "The evidence supports a different rule",
         "rules": [
           "enzymes in cheese: fermentation_additive, plant"
+        ],
+        "foundIn": [
+          "photo"
         ]
       }
     },
@@ -330,7 +388,6 @@
       },
       "expect": {
         "facts": {},
-        "support": "not_addressed",
         "title": "No rule suggested",
         "rules": []
       }

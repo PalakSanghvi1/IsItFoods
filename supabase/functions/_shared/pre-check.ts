@@ -6,8 +6,8 @@
  * conflict with. Nothing here changes a verdict, a rule or the suggestion's status.
  *
  * Haiku reads first. Sonnet reads again when Haiku's call fails, or its answer doesn't hold up: it
- * names a place or a source the list doesn't have, or quotes words that aren't in the note or the
- * page. If Sonnet's doesn't either, the suggestion is left without a check, with the reason.
+ * names a place or a source the list doesn't have, or quotes words that aren't where it says. If
+ * Sonnet's doesn't either, the suggestion is left without a check, with the reason.
  *
  * Without evidence there's nothing to read, so Claude isn't called.
  *
@@ -95,18 +95,18 @@ export interface PreCheckDeps {
     photo: LabelPhoto | null,
     release: KnowledgeBaseRelease,
   ): Promise<EvidenceAttempt>;
-  /** store_submission_check. */
+  /** store_submission_check: false when this is no longer the run to store it. */
   store(
     submissionId: string,
     attempt: number,
     result: PreCheck | null,
     error: string | null,
-  ): Promise<void>;
+  ): Promise<boolean>;
   now(): Date;
 }
 
-/** Sonnet gets its 60 seconds only if they fit in the Edge Function's 150. */
-const LATEST_SONNET_MS = 85_000;
+/** Sonnet gets its 45 seconds only if they fit in the Edge Function's 150, with time to store. */
+const LATEST_SONNET_MS = 75_000;
 
 /** A reason the reviewer can read. Any other error is logged by its name alone. */
 class CheckError extends Error {}
@@ -140,8 +140,8 @@ export async function runPreCheck(
       await deps.store(claimed.submission_id, claimed.attempt, null, reason);
       return 'failed';
     }
-    await deps.store(claimed.submission_id, claimed.attempt, result, null);
-    return 'checked';
+    const kept = await deps.store(claimed.submission_id, claimed.attempt, result, null);
+    return kept ? 'checked' : 'skipped';
   } catch (error) {
     console.error('Storing a pre-check failed:', nameOf(error));
     return 'failed';
@@ -215,13 +215,13 @@ async function preCheck(claimed: ClaimedSubmission, deps: PreCheckDeps): Promise
       const attempt = await deps.read(tried, request, photo, release);
       const read = checkAnswer(attempt, request);
       attempts.push({
-        model: tried,
+        model: attempt.model,
         ...(read.error !== undefined && { error: read.error }),
         seconds: attempt.seconds,
         costUsd: attempt.costUsd,
       });
       if (read.error === undefined) {
-        model = tried;
+        model = attempt.model;
         reading = read.reading;
         if (evidence.link) context.linkRead = attempt.linkRead;
         break;
@@ -261,24 +261,28 @@ function checkAnswer(
   if (attempt.error !== undefined) return { error: attempt.error };
   const { reading, problems } = readReading(attempt.answer, request.places);
   if (!reading) return { error: problems.slice(0, 3).join('; ') };
-  // With a photo, the words may be in it, and nothing here can read it. A PDF has no text here.
-  const checkable = !request.hasPhoto && (!attempt.linkRead || attempt.pageText !== null);
-  const made = checkable
-    ? reading.facts.filter((f) => !says([request.note, attempt.pageText], f.quote)).length
-    : 0;
-  if (made > 0) return { error: 'it quotes words that aren’t in the evidence' };
+  const there = reading.facts.every((fact) => {
+    switch (fact.foundIn) {
+      case 'note':
+        return request.note !== null && says(request.note, fact.quote);
+      case 'page':
+        // A PDF has no text here.
+        return (
+          attempt.linkRead && (attempt.pageText === null || says(attempt.pageText, fact.quote))
+        );
+      case 'photo':
+        // Nothing here can read it.
+        return request.hasPhoto;
+    }
+  });
+  if (!there) return { error: 'it quotes words that aren’t where it says they are' };
   return { reading };
 }
 
-/** Whether one of the texts has these words, apart from case, spacing and punctuation. */
-function says(texts: (string | null)[], quote: string): boolean {
-  // A quote can leave words out: "the cheese … is made with microbial enzymes".
-  const parts = quote.split(/…|\.\.\./).map(words);
-  return texts.some((text) => {
-    if (text === null) return false;
-    const all = ` ${words(text)} `;
-    return parts.every((part) => all.includes(` ${part} `) || part === '');
-  });
+/** Whether a text has these words in one piece, apart from case, spacing and punctuation. */
+function says(text: string, quote: string): boolean {
+  const wanted = words(quote);
+  return wanted !== '' && ` ${words(text)} `.includes(` ${wanted} `);
 }
 
 function words(text: string): string {

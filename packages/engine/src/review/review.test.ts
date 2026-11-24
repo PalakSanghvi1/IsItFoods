@@ -70,6 +70,7 @@ const fact = (number: number, sources: string[], quote = 'as it says') => ({
   place: number,
   sources,
   otherSource: '',
+  foundIn: 'photo' as const,
   quote,
 });
 
@@ -228,6 +229,65 @@ describe('the whey example in the mockup', () => {
   });
 });
 
+describe('words about another ingredient', () => {
+  const read = (path: string, sources: string[], quote: string, ctx = context()) =>
+    reviewSuggestion(reading({ facts: [fact(place(ctx, path), sources, quote)] }), ctx);
+
+  it('say nothing about this one, as when Claude carries the cheese’s enzymes over to the whey', () => {
+    const ctx = context();
+    const quote = 'The cheese in our Cheddar Crackers is made with microbial enzymes.';
+    const review = reviewSuggestion(
+      reading({
+        facts: [
+          fact(place(ctx, 'cheese > enzymes'), ['fermentation_additive'], quote),
+          fact(place(ctx, 'whey'), ['fermentation_additive'], quote),
+        ],
+      }),
+      ctx,
+    );
+    expect(review.support).toBe('not_addressed');
+    expect(review.title).toBe('The evidence supports a different rule');
+    expect(review.rules.map((r) => [r.rule.ingredient, r.rule.within])).toEqual([
+      ['enzymes', 'cheese'],
+    ]);
+    expect(checkOf(review, 'carried_over')).toEqual([
+      `warn: Left out: “${quote}” was read as about the whey, but it names other ingredients.`,
+    ]);
+  });
+
+  it('nor the other way around, through the cheese the whey came from', () => {
+    const review = read(
+      'cheese > enzymes',
+      ['fermentation_additive'],
+      'The whey comes from cheese made with microbial rennet.',
+    );
+    expect(review.rules).toEqual([]);
+    expect(checkOf(review, 'carried_over')).toHaveLength(1);
+  });
+
+  it('but words that name it, the food it’s in, or nothing on the list are about it', () => {
+    const ok: [string, string[], string][] = [
+      [
+        'whey',
+        ['fermentation_additive'],
+        'The WHEY POWDER and the cheese are from microbial rennet.',
+      ],
+      ['cheese > enzymes', ['fermentation_additive'], 'Our cheese is made with microbial rennet.'],
+      ['natural flavors', ['plant'], 'All natural flavoring we use is from plants.'],
+      [
+        'whey',
+        ['fermentation_additive'],
+        'Nothing in [Brand] Cheddar Crackers is from animal rennet.',
+      ],
+    ];
+    for (const [path, sources, quote] of ok) {
+      const review = read(path, sources, quote);
+      expect(checkOf(review, 'carried_over')).toEqual([]);
+      expect(review.rules).toHaveLength(1);
+    }
+  });
+});
+
 describe('whether the evidence supports the claim', () => {
   const support = (facts: EvidenceReading['facts'], ctx = context()) =>
     reviewSuggestion(reading({ facts }), ctx);
@@ -294,7 +354,7 @@ describe('whether the evidence supports the claim', () => {
   it('a source our database doesn’t list settles nothing', () => {
     const ctx = context();
     const review = support(
-      [{ place: place(ctx, 'whey'), sources: [], otherSource: 'goat milk', quote: 'goat whey' }],
+      [{ ...fact(place(ctx, 'whey'), [], 'goat whey'), otherSource: 'goat milk' }],
       ctx,
     );
     expect(review.support).toBe('unclear');
@@ -372,7 +432,58 @@ describe('when no rule is drafted', () => {
       );
       expect(review.rules).toEqual([]);
       expect(review.checks.find((c) => c.id === 'products')!.status).toBe('warn');
+      // Nor does it support a claim it says the same as.
+      const claimed = reviewSuggestion(
+        reading({
+          facts: [fact(place(ctx, 'whey'), ['fermentation_additive'])],
+          products: { covers, named: 'Cheese Puffs' },
+        }),
+        ctx,
+      );
+      expect(claimed.support).toBe(covers === 'other_product' ? 'not_addressed' : 'unclear');
+      expect(checkOf(claimed, 'claim')[0]).toMatch(
+        /^warn: It (isn’t|doesn’t say it’s) about this product/,
+      );
     }
+  });
+
+  it('a fact only the shopper’s note gives, beside a page or photo that doesn’t', () => {
+    const ctx = context();
+    const noted = {
+      ...fact(place(ctx, 'whey'), ['fermentation_additive']),
+      foundIn: 'note' as const,
+    };
+    const review = reviewSuggestion(reading({ facts: [noted] }), ctx);
+    expect(review.rules).toEqual([]);
+    expect(review.support).toBe('word_only');
+    expect(review.action).toBe('ask_for_evidence');
+    expect(checkOf(review, 'claim')).toEqual([
+      'warn: Only the shopper’s own note says where the whey comes from.',
+    ]);
+  });
+
+  it('a note about another ingredient, which isn’t even the shopper’s word for this one', () => {
+    const ctx = context({ hasPhoto: false });
+    const noted = fact(
+      place(ctx, 'whey'),
+      ['fermentation_additive'],
+      'the cheese uses microbial enzymes',
+    );
+    const review = reviewSuggestion(reading({ facts: [{ ...noted, foundIn: 'note' }] }), ctx);
+    expect(review.support).toBe('not_addressed');
+  });
+
+  it('a source that isn’t the maker’s, even when it says what the claim says', () => {
+    const ctx = context();
+    const review = reviewSuggestion(
+      reading({
+        facts: [fact(place(ctx, 'whey'), ['fermentation_additive'])],
+        source: { kind: 'other', from: 'a blog', date: '2026-10-20' },
+      }),
+      ctx,
+    );
+    expect(review.rules).toEqual([]);
+    expect(checkOf(review, 'claim')[0]).toMatch(/^warn: It says what the claim says/);
   });
 
   it('evidence that tells the reviewer or the AI what to do', () => {
@@ -446,7 +557,7 @@ describe('the narrowest rule', () => {
       ctx,
     );
     expect(both.rules.map((r) => [r.rule.within, r.quote])).toEqual([
-      ['cheese', 'the cheddar … the romano'],
+      ['cheese', 'the cheddar / the romano'],
     ]);
 
     const differing = reviewSuggestion(
@@ -480,6 +591,23 @@ describe('the narrowest rule', () => {
       ctx,
     );
     expect(differing.rules.map((r) => r.rule.ingredient)).toEqual(['cheese', 'enzymes']);
+  });
+
+  it('keeps the food’s when the ingredient’s can’t be drafted', () => {
+    // "In the cheese" would reach the romano's enzymes, which the evidence doesn't cover.
+    const ctx = context({ text: two });
+    const review = reviewSuggestion(
+      reading({
+        facts: [
+          fact(place(ctx, 'cheddar cheese'), ['fermentation_additive']),
+          fact(place(ctx, 'romano cheese'), ['fermentation_additive']),
+          fact(place(ctx, 'cheddar cheese > enzymes'), ['fermentation_additive']),
+        ],
+      }),
+      { ...ctx, claim: { ...ctx.claim, ingredient: 'cheese', fingerprint: ctx.list.fingerprint } },
+    );
+    expect(review.rules.map((r) => [r.rule.ingredient, r.rule.within])).toEqual([['cheese', null]]);
+    expect(checkOf(review, 'reach')).toHaveLength(1);
   });
 
   it('reaches a food its own list settles too, which the evidence must then cover', () => {
@@ -583,6 +711,24 @@ describe('wording printed on the package', () => {
     const ctx = current({ text });
     const review = label('Soy Lecithin', ctx, 'soy lecithin');
     expect(review.rules).toEqual([]);
+    expect(review.action).toBeNull();
+    expect(checkOf(review, 'label')).toEqual([
+      'ok: The label’s wording settles it on its own. No rule is needed.',
+    ]);
+  });
+
+  it('is compared place by place', () => {
+    const ctx = current({ text: 'Soy lecithin, salt, sunflower lecithin.' });
+    const review = reviewSuggestion(
+      reading({
+        source: { kind: 'label', from: 'the package', date: '' },
+        facts: [
+          fact(place(ctx, 'soy lecithin'), ['plant'], 'soy lecithin'),
+          fact(place(ctx, 'sunflower lecithin'), ['plant'], 'sunflower lecithin'),
+        ],
+      }),
+      ctx,
+    );
     expect(review.action).toBeNull();
     expect(checkOf(review, 'label')).toEqual([
       'ok: The label’s wording settles it on its own. No rule is needed.',
@@ -701,6 +847,30 @@ describe('conflicts with active rules, from the judge', () => {
     expect(review([same]).rules[0]!.related).toEqual([{ kind: 'disagrees', ruleId: 'p' }]);
   });
 
+  it('a stale rule at the same spot conflicts even where a narrower rule hides it', () => {
+    const ctx = context({ text: 'Cheese (milk, enzymes), salt.' });
+    const listed = { ...ctx, claim: { ...ctx.claim, fingerprint: ctx.list.fingerprint } };
+    const current = { product: BARCODE, fingerprint: ctx.list.fingerprint };
+    const spot = { scope: 'product' as const, scopeId: BARCODE, comesFrom: ['slaughter'] };
+    const r = reviewSuggestion(null, {
+      ...listed,
+      claim: { ...listed.claim, ingredient: 'enzymes' },
+      rules: [
+        rule({ id: 'narrow', ...spot, within: 'cheese', verifiedLabels: [current] }),
+        rule({
+          id: 'hidden',
+          ...spot,
+          verifiedLabels: [{ product: BARCODE, fingerprint: 'older' }],
+        }),
+      ],
+    });
+    expect(checkOf(r, 'conflict')).toContainEqual(
+      expect.stringMatching(
+        /^warn: Conflicts with a rule for this product that says the enzymes come/,
+      ),
+    );
+  });
+
   it('rules for other places, products and markets don’t come into it', () => {
     const r = review([
       rule({ id: 'other', scopeId: 'brand-2' }),
@@ -730,7 +900,7 @@ describe('conflicts with active rules, from the judge', () => {
       { ...ctx, claim: { ...ctx.claim, fingerprint: ctx.list.fingerprint } },
     );
     expect(checkOf(r, 'label')).toEqual([
-      'warn: The label’s own words for the enzymes say otherwise, so it would stay Can’t confirm.',
+      'warn: The label’s own words for the enzymes say otherwise, so both would count.',
     ]);
   });
 });
@@ -751,8 +921,8 @@ describe('readReading', () => {
     );
     expect(read.reading).toBeNull();
     expect(read.problems).toEqual([
-      'fact 1 is about place "999"',
-      `fact 2 says place ${whey} comes from "slaughter"`,
+      "fact 1 isn't about a place it was offered",
+      "fact 2 names a source its place doesn't have",
       'fact 3 names no source',
       'fact 3 has no quote',
     ]);
@@ -773,11 +943,11 @@ describe('readReading', () => {
       places,
     );
     expect(read.problems).toEqual([
-      'source.date "2026-02-30" isn\'t a date',
-      'source.kind "oracle" isn\'t one of its options',
+      "source.date isn't a date",
+      "source.kind isn't one of its options",
       "source.from isn't text",
-      'products.covers "everything" isn\'t one of its options',
-      'answer "approve" isn\'t one of its options',
+      "products.covers isn't one of its options",
+      "answer isn't one of its options",
       'no summary',
     ]);
   });

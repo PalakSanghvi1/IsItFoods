@@ -9,8 +9,8 @@
 //   npm run precheck:test -- --model claude-sonnet-5-5   one model alone
 //   npm run precheck:test -- --case whey-email --runs 3
 //
-// It needs ANTHROPIC_API_KEY in .env. A run of every case costs about 3 cents with Haiku, and about
-// 30 with Sonnet alone. The report goes to data/pre-check-test/results/<model>.md.
+// It needs ANTHROPIC_API_KEY in .env. A run of every case costs about 1 cent with Haiku, and about
+// 18 with Sonnet alone. The report goes to data/pre-check-test/results/<model>.md.
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
@@ -50,6 +50,7 @@ interface Case {
     date?: string;
     covers?: string[];
     facts?: Record<string, string[]>;
+    foundIn?: string[];
     support?: string;
     title?: string;
     rules?: string[];
@@ -166,10 +167,27 @@ async function check(c: Case): Promise<Result> {
       data: readFileSync(`${DIR}/photos/${path}`).toString('base64'),
       mediaType: 'image/png',
     }),
-    read: (model, request, photo) =>
-      readEvidence(client, only ?? model, request, photo, knowledgeBase),
+    read: async (model, request, photo) => {
+      const picked = only ?? model;
+      // One model alone: no second try when its answer doesn't hold up.
+      if (only && model === SONNET) {
+        return {
+          model: picked,
+          effort: 'medium',
+          error: 'not tried again',
+          linkRead: false,
+          pageText: null,
+          servedBy: null,
+          usage: { input: 0, output: 0, thinking: 0, cacheWrite: 0, cacheRead: 0 },
+          costUsd: 0,
+          seconds: 0,
+        };
+      }
+      return readEvidence(client, picked, request, photo, knowledgeBase);
+    },
     store: async (_id, _attempt, check, error) => {
       result = { check, error };
+      return true;
     },
     now: () => new Date(),
   });
@@ -188,13 +206,15 @@ function compare(c: Case, { check, error }: Result): string[] {
   };
   const label = matchLabel(parseLabel(lists[c.list]!), knowledgeBase);
   const places = labelPlaces(label, knowledgeBase);
-  const factsRead = reading.facts.map((f): [string, string[]] => [
-    places
+  // Two quotes for one place are one fact.
+  const factsRead = new Map<string, string[]>();
+  for (const f of reading.facts) {
+    const path = places
       .find((p) => p.number === f.place)!
       .path.join(' > ')
-      .toLowerCase(),
-    [...f.sources].sort(),
-  ]);
+      .toLowerCase();
+    factsRead.set(path, [...new Set([...(factsRead.get(path) ?? []), ...f.sources])]);
+  }
   const sorted = (entries: [string, string[]][]) =>
     entries.sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => [k, [...v].sort()]);
 
@@ -203,7 +223,10 @@ function compare(c: Case, { check, error }: Result): string[] {
   if (c.expect.covers && !c.expect.covers.includes(reading.products.covers)) {
     problems.push(`covers: ${reading.products.covers}, not ${c.expect.covers.join(' or ')}`);
   }
-  if (c.expect.facts) same('facts', sorted(factsRead), sorted(Object.entries(c.expect.facts)));
+  if (c.expect.facts) same('facts', sorted([...factsRead]), sorted(Object.entries(c.expect.facts)));
+  if (c.expect.foundIn) {
+    same('found in', [...new Set(reading.facts.map((f) => f.foundIn))], c.expect.foundIn);
+  }
   same('support', review.support, c.expect.support);
   same('title', review.title, c.expect.title);
   same('link read', checkedWith.linkRead, c.expect.linkRead);

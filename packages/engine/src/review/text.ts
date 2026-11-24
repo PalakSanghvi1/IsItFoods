@@ -7,7 +7,14 @@ import type { KnowledgeBase } from '../knowledge-base/types.ts';
 import type { SourceRule } from '../rules/rules.ts';
 import type { RelationKind } from './effects.ts';
 import type { LabelPlace } from './places.ts';
-import type { PlacedFact, RequestedScope, ReviewContext, SourceKind, Support } from './review.ts';
+import type {
+  Covers,
+  PlacedFact,
+  RequestedScope,
+  ReviewContext,
+  SourceKind,
+  Support,
+} from './review.ts';
 
 /** The ingredient database's names, as sentences use them. */
 export interface Names {
@@ -79,11 +86,18 @@ export function unreadable(parts: readonly string[]): string {
 export function claimLine(
   support: Support,
   claim: ReviewContext['claim'],
+  covers: Covers,
   facts: readonly PlacedFact[],
   context: ReviewContext,
   names: Names,
 ): string {
   const { ingredient, comesFrom } = claim;
+  if (covers === 'other_product') {
+    return 'It isn’t about this product, so it doesn’t support the claim.';
+  }
+  if (covers === 'not_stated' && support === 'unclear') {
+    return 'It doesn’t say it’s about this product, so whether it supports the claim can’t be told.';
+  }
   if (ingredient === null || comesFrom === null) {
     switch (support) {
       case 'supported':
@@ -104,6 +118,8 @@ export function claimLine(
       return `It says what the claim says: the ${name} ${come(name)} from ${said}.`;
     case 'contradicted':
       return `It says the ${name} ${come(name)} from ${said}, not ${names.sources([comesFrom])} as the claim says.`;
+    case 'word_only':
+      return `Only the shopper’s own note says where the ${name} ${come(name)} from.`;
     case 'unclear':
       return `It gives a source for the ${name} that our database doesn’t list, so whether it supports the claim can’t be told.`;
     case 'partly': {
@@ -124,6 +140,10 @@ export function claimLine(
 
 export function otherSource(place: LabelPlace, words: string, names: Names): string {
   return `It gives a source for ${whereIn(place, names)} that our database doesn’t list: “${words}”.`;
+}
+
+export function carriedOver(place: LabelPlace, quote: string, names: Names): string {
+  return `Left out: “${quote}” was read as about ${whereIn(place, names)}, but it names other ingredients.`;
 }
 
 /** Which products the evidence is about, next to those the shopper asked for. */
@@ -174,7 +194,7 @@ export function labelDiffers(quote: string): string {
 }
 
 export function labelDisagrees(rule: SourceRule, names: Names): string {
-  return `The label’s own words for the ${names.inSentence(rule.ingredient)} say otherwise, so it would stay Can’t confirm.`;
+  return `The label’s own words for the ${names.inSentence(rule.ingredient)} say otherwise, so both would count.`;
 }
 
 /** An active rule the suggested one would meet. */
