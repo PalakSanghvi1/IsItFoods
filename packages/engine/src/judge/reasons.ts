@@ -1,7 +1,7 @@
-import type { Diet, KnowledgeBase } from '../knowledge-base/types';
-import type { StructureProblem } from '../parser/parse-label';
-import type { EvidenceKind, RuleScope, SourceRule } from '../rules/rules';
-import type { Verdict } from '../verdict';
+import type { Diet, KnowledgeBase } from '../knowledge-base/types.ts';
+import type { StructureProblem } from '../parser/parse-label.ts';
+import type { EvidenceKind, RuleScope, SourceRule } from '../rules/rules.ts';
+import type { Verdict } from '../verdict.ts';
 
 // Reasons carry the ingredient database's own text, so the app can explain a verdict without
 // generating prose (CLAUDE.md, rule 4).

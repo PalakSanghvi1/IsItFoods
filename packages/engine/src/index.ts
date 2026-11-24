@@ -56,5 +56,19 @@ export {
   validateRules,
 } from './rules/rules';
 export type { EvidenceKind, Product, ProductRules, RuleScope, SourceRule } from './rules/rules';
+export { labelPlaces } from './review/places';
+export type { LabelPlace } from './review/places';
+export { readReading, reviewSuggestion } from './review/review';
+export type {
+  Check,
+  EvidenceFact,
+  EvidenceReading,
+  RequestedScope,
+  Review,
+  ReviewContext,
+  SuggestedRule,
+  Support,
+} from './review/review';
+export type { RelatedRule, RelationKind, RuleEffect, RuleImpact } from './review/effects';
 export { buildRelease, readRelease, RELEASE_FORMAT } from './release/release';
 export type { KnowledgeBaseRelease, ReadResult } from './release/release';

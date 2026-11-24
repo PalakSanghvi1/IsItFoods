@@ -10,7 +10,7 @@
  *   after "product of" and the like, so "Product of USA, Turkey" keeps a turkey ingredient: when
  *   in doubt, an item stays an ingredient.
  */
-import { isPlace } from './places';
+import { isPlace } from './places.ts';
 
 export interface ParsedIngredient {
   /** The ingredient as printed, with spacing tidied and footnote marks removed. */
