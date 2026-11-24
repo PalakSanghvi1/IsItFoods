@@ -89,8 +89,6 @@ export function claimLine(
   claim: ReviewContext['claim'],
   covers: Covers,
   facts: readonly PlacedFact[],
-  /** The claim is that it's in there, whatever else is. */
-  contained: boolean,
   context: ReviewContext,
   names: Names,
 ): string {
@@ -123,7 +121,10 @@ export function claimLine(
     `${include(name)} ${joinAnd([...new Set(some.map((i) => names.sources(i.sources)))])}`;
   switch (support) {
     case 'supported':
-      return `It says what the claim says: the ${name} ${come(name)} from ${said}.`;
+      // A claim that it's in there is supported without words about all of it.
+      return about.every((f) => f.sources.length === 1 && f.sources[0] === comesFrom)
+        ? `It says what the claim says: the ${name} ${come(name)} from ${names.sources([comesFrom])}.`
+        : `It says what the claim says: the ${name} ${include(name)} ${names.sources([comesFrom])}.`;
     case 'contradicted': {
       if (about.some((f) => f.ruledOut.includes(comesFrom))) {
         return `It rules out what the claim says: that the ${name} ${come(name)} from ${names.sources([comesFrom])}.`;
@@ -148,9 +149,6 @@ export function claimLine(
         return `It doesn’t cover every place the ${name} is on the list: nothing about ${joinAnd(missing.map(placeName))}.`;
       }
       const sure = included.filter((i) => i.sure);
-      if (contained && sure.some((i) => i.sources.length === 1 && i.sources[0] === comesFrom)) {
-        return `It says the ${name} ${includedWords(sure)}, as the claim says, but leaves the rest open.`;
-      }
       if (sure.length > 0) {
         return `It says the ${name} ${includedWords(sure)} but leaves the rest open, so it doesn’t fully support the claim.`;
       }
@@ -176,12 +174,17 @@ export function includes(
   place: LabelPlace,
   { sources, quote, sure }: Included,
   no: readonly string[],
+  /** The claim is that it's in there, whatever else is. */
+  claimed: boolean,
   names: Names,
 ): string {
   if (!sure) {
     return `“${quote}” may be about only some of ${whereIn(place, names)}, so no rule is drafted from it.`;
   }
-  const says = `“${quote}” says ${whereIn(place, names)} ${include(names.inSentence(place.ingredient))} ${names.sources(sources)} but leaves the rest open, so no rule is drafted from it.`;
+  const what = `“${quote}” says ${whereIn(place, names)} ${include(names.inSentence(place.ingredient))} ${names.sources(sources)} but leaves the rest open`;
+  const says = claimed
+    ? `${what}. Every diet always excludes that, so a rule that names nothing else can only be stricter.`
+    : `${what}, so no rule is drafted from it.`;
   return no.length > 0
     ? `${says} If it’s true, that’s a No for ${joinAnd(no)}, whatever the rest is.`
     : says;
@@ -278,7 +281,12 @@ const LISTS: Record<string, string> = {
 
 /** A suggested rule in words, as the mockup lists it. */
 export function ruleRows(
-  draft: { ingredient: string; within: string | undefined; comesFrom: readonly string[] },
+  draft: {
+    ingredient: string;
+    within: string | undefined;
+    comesFrom: readonly string[];
+    contained: boolean;
+  },
   context: ReviewContext,
   names: Names,
 ): { label: string; value: string }[] {
@@ -291,7 +299,10 @@ export function ruleRows(
   return [
     { label: 'Scope', value: `Product: ${name} (${product.market ?? 'US'})` },
     { label: 'Ingredient', value: `${names.entry(draft.ingredient)}${within}` },
-    { label: 'Fact', value: `Comes from ${names.sources(draft.comesFrom)}` },
+    {
+      label: 'Fact',
+      value: `${draft.contained ? 'Includes' : 'Comes from'} ${names.sources(draft.comesFrom)}`,
+    },
     {
       label: 'Checked against',
       value: `${LISTS[list.source] ?? 'List'} from ${dayMonthYear(list.date)}`,

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { knowledgeBase } from '../knowledge-base';
+import { answerMeansContained } from '../knowledge-base/source-answers';
 import { matchLabel } from '../matcher/match-label';
 import { parseLabel } from '../parser/parse-label';
 import { labelFingerprint } from '../rules/fingerprint';
@@ -455,11 +456,21 @@ describe('what an ingredient includes isn’t all it comes from', () => {
       const open = ctx.places.filter((p) => p.ingredient === id);
       expect([id, open.map((p) => p.several)]).toEqual([id, [true]]);
       for (const source of mayComeFrom!) {
-        for (const says of ['includes', 'only', undefined] as const) {
-          const review = read([fact(open[0]!.number, [source], 'contains it', says)], {
+        for (const says of ['includes', 'only', 'version 1'] as const) {
+          const stated: EvidenceFact = fact(open[0]!.number, [source], 'contains it');
+          if (says === 'version 1') delete stated.says;
+          else stated.says = says;
+          const review = read([stated], {
             ...ctx,
             claim: { ...ctx.claim, comesFrom: source },
           });
+          const entry = knowledgeBase.ingredients.find((i) => i.id === id)!;
+          if (says !== 'version 1' && answerMeansContained(entry, source, knowledgeBase)) {
+            // "It has meat in it": the next tests.
+            expect(['slaughter', 'insect']).toContain(source);
+            expect(review.rules.every((r) => r.direction === 'stricter')).toBe(true);
+            continue;
+          }
           expect([id, source, review.support, review.rules]).toEqual([id, source, 'partly', []]);
         }
       }
@@ -631,19 +642,33 @@ describe('what an ingredient includes isn’t all it comes from', () => {
   });
 
   it('a claim that a mixture has something isn’t one that it has nothing else', () => {
-    // "It has meat, fish, bones or animal fat in it", as the form asks it.
+    // "It has meat, fish, gelatin or animal fat in it", as the form asks it.
     const flavors = listed('Potatoes, natural flavors.', 'natural_flavors', 'slaughter');
     const quote = 'The natural flavor includes chicken extract.';
     const review = read([about('includes', ['slaughter'], quote, flavors)], flavors);
-    expect([review.support, review.rules]).toEqual(['partly', []]);
+    expect([review.support, review.title]).toEqual(['supported', 'Suggested rule']);
     expect(checkOf(review, 'claim')).toEqual([
-      'warn: It says the natural flavors include meat, fish & slaughter by-products, as the claim says, but leaves the rest open.',
+      'ok: It says what the claim says: the natural flavors include meat, fish & slaughter by-products.',
     ]);
-    expect(checkOf(review, 'includes')[0]).toContain('a No for Vegetarian, Vegan, and Jain,');
+    expect(checkOf(review, 'includes')).toEqual([
+      `ok: “${quote}” says the natural flavors include meat, fish & slaughter by-products but leaves the rest open. Every diet always excludes that, so a rule that names nothing else can only be stricter. If it’s true, that’s a No for Vegetarian, Vegan, and Jain, whatever the rest is.`,
+    ]);
+    expect(review.rules).toHaveLength(1);
+    expect(review.rules[0]).toMatchObject({
+      supportsClaim: true,
+      direction: 'stricter',
+      saferFor: [],
+      quote,
+      rule: { ingredient: 'natural_flavors', comesFrom: ['slaughter'] },
+    });
+    expect(review.rules[0]!.rows[2]).toEqual({
+      label: 'Fact',
+      value: 'Includes meat, fish & slaughter by-products',
+    });
+    expect(new Set(review.rules[0]!.effects.map((e) => e.after))).toEqual(new Set(['no']));
     // Milk in it says nothing about meat, and leaving meat out does.
     const milk = read([about('includes', ['dairy'], 'includes milk', flavors)], flavors);
-    expect(milk.support).toBe('partly');
-    expect(checkOf(milk, 'claim')[0]).not.toContain('as the claim says');
+    expect([milk.support, milk.rules]).toEqual(['partly', []]);
     const none = read(
       [about('rules_out', ['slaughter'], 'nothing from animals', flavors)],
       flavors,
@@ -651,10 +676,85 @@ describe('what an ingredient includes isn’t all it comes from', () => {
     expect(none.support).toBe('contradicted');
     const plants = read([about('only', ['plant'], 'only from plants', flavors)], flavors);
     expect(plants.support).toBe('contradicted');
-    // Refried beans ask about all of it.
+  });
+
+  it('such a rule can only be stricter, whatever else is said', () => {
+    const flavors = listed('Potatoes, natural flavors.', 'natural_flavors', 'slaughter');
+    const chicken = about('includes', ['slaughter'], 'includes chicken extract', flavors);
+    // Milk too, or no eggs: the rule still names what settles it.
+    for (const other of [
+      about('includes', ['dairy'], 'includes milk', flavors),
+      about('rules_out', ['egg'], 'no eggs', flavors),
+    ]) {
+      const review = read([chicken, other], flavors);
+      expect(review.rules.map((r) => [r.rule.comesFrom, r.direction])).toEqual([
+        [['slaughter'], 'stricter'],
+      ]);
+      expect(checkOf(review, 'claim')).toEqual([
+        'ok: It says what the claim says: the natural flavors include meat, fish & slaughter by-products.',
+      ]);
+    }
+    // Not when its other words leave meat out, or name something our database doesn't list.
+    const none = about('rules_out', ['slaughter'], 'nothing from animals', flavors);
+    expect(read([chicken, none], flavors)).toMatchObject({ support: 'unclear', rules: [] });
+    const smoke = { ...about('includes', [], 'includes smoke', flavors), otherSource: 'smoke' };
+    expect(read([chicken, smoke], flavors)).toMatchObject({ support: 'unclear', rules: [] });
+    // Nor what may be meat or may not, what's unsure, an older check's, or another claim's.
+    const either = about('includes', ['slaughter', 'dairy'], 'includes animal parts', flavors);
+    const maybe = about('includes', ['slaughter'], 'may contain chicken', flavors);
+    const not = about('includes', ['slaughter'], 'The flavors contain no chicken', flavors);
+    const old: EvidenceFact = { ...chicken };
+    delete old.says;
+    for (const unsure of [either, maybe, not, old]) {
+      expect(read([unsure], flavors)).toMatchObject({ support: 'partly', rules: [] });
+    }
+    const plants = { ...flavors, claim: { ...flavors.claim, comesFrom: 'plant' } };
+    expect(read([chicken], plants)).toMatchObject({ support: 'contradicted', rules: [] });
+    // Nor from evidence that isn't good enough for any rule.
+    const blog = { source: { kind: 'other' as const, from: 'a blog', date: '' } };
+    const blogged = read([chicken], flavors, blog);
+    expect(blogged.rules).toEqual([]);
+    expect(checkOf(blogged, 'includes')[0]).toMatch(/^warn: /);
+  });
+
+  it('is drafted only for every place it would reach', () => {
+    const text = 'Potatoes, natural flavors, cheese powder (cheese, natural flavors).';
+    const two = listed(text, 'natural_flavors', 'slaughter');
+    const flavors = two.places.filter((p) => p.ingredient === 'natural_flavors');
+    const facts = flavors.map((p) => fact(p.number, ['slaughter'], 'has chicken', 'includes'));
+    const one = read(facts.slice(0, 1), two);
+    expect([facts.length, one.support, one.rules]).toEqual([2, 'partly', []]);
+    expect(checkOf(one, 'reach')).toHaveLength(1);
+    const both = read(facts, two);
+    expect([both.support, both.rules.length]).toEqual(['supported', 1]);
+  });
+
+  it('from the package, words our list doesn’t have mean it needs updating', () => {
+    const flavors = listed('Potatoes, natural flavors.', 'natural_flavors', 'slaughter');
+    const label = { source: { kind: 'label' as const, from: 'the package', date: '' } };
+    const quote = 'natural flavors (contains chicken)';
+    const review = read([about('includes', ['slaughter'], quote, flavors)], flavors, label);
+    expect([review.action, review.rules]).toEqual(['update_list', []]);
+    expect(checkOf(review, 'label')).toHaveLength(1);
+  });
+
+  it('a claim about all of it is never supported by what’s in it', () => {
+    // Refried beans ask "Only animals", and a form that asks "It has meat" may not be published.
     const beans = listed('Refried beans, salt.', 'refried_beans', 'slaughter');
-    const lard = fact(place(beans, 'refried beans'), ['plant'], 'has lard', 'includes');
-    expect(read([lard], beans).support).toBe('contradicted');
+    const lard = fact(place(beans, 'refried beans'), ['slaughter'], 'has lard', 'includes');
+    expect(read([lard], beans)).toMatchObject({ support: 'partly', rules: [] });
+    const flavors = listed('Potatoes, natural flavors.', 'natural_flavors', 'slaughter');
+    const chicken = about('includes', ['slaughter'], 'includes chicken', flavors);
+    const categories = knowledgeBase.categories.map((c) => ({ ...c }));
+    for (const c of categories) delete c.asContained;
+    const older = { ...flavors, kb: { ...knowledgeBase, categories } };
+    expect(read([chicken], older)).toMatchObject({ support: 'partly', rules: [] });
+    // A diet that allows it: then it doesn't settle everything.
+    const diets = knowledgeBase.diets.map((d) =>
+      d.id === 'vegan' ? { ...d, excluded: d.excluded.filter((c) => c !== 'slaughter') } : d,
+    );
+    const allowed = { ...flavors, kb: { ...knowledgeBase, diets } };
+    expect(read([chicken], allowed)).toMatchObject({ support: 'partly', rules: [] });
   });
 
   it('what it means for a diet takes evidence that counts, and one that can only mean a No', () => {

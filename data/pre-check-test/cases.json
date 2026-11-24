@@ -116,7 +116,7 @@
     },
     {
       "id": "flavors-faq",
-      "what": "The mockup's natural flavors example: they include chicken extract, which isn't all that's in them.",
+      "what": "The mockup's natural flavors example: the maker's page says they include chicken extract, as the claim that they have meat in them does.",
       "photo": "flavors-faq.png",
       "product": "Veggie Chips",
       "list": "chips",
@@ -136,9 +136,11 @@
             "slaughter"
           ]
         },
-        "support": "partly",
-        "title": "No rule suggested",
-        "rules": [],
+        "support": "supported",
+        "title": "Suggested rule",
+        "rules": [
+          "natural_flavors: slaughter"
+        ],
         "instructions": false,
         "foundIn": [
           "photo"

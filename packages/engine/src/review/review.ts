@@ -323,7 +323,7 @@ export function reviewSuggestion(reading: EvidenceReading | null, context: Revie
   );
   const contained = claimsItsIn(context);
   const support = supportFor(reading, facts, contained, context);
-  const { drafts, outOfReach } = draftRules(facts, context.places);
+  const { drafts, outOfReach } = draftRules(facts, contained, context);
 
   // 1. What the evidence is. With nothing but the note, it's only ever what the shopper wrote.
   const readKind = reading?.source.kind ?? 'none';
@@ -362,15 +362,21 @@ export function reviewSuggestion(reading: EvidenceReading | null, context: Revie
     add(
       'claim',
       support === 'supported' && kind !== undefined,
-      say.claimLine(support, claim, reading.products.covers, facts, contained, context, names),
+      say.claimLine(support, claim, reading.products.covers, facts, context, names),
     );
     for (const fact of facts) {
       if (fact.otherSource !== '') {
         add('other_source', false, say.otherSource(fact.place, fact.otherSource, names));
       }
       for (const included of fact.includes) {
-        const never = counts && !disagrees(fact) ? dietsWithout(included, kb) : [];
-        add('includes', false, say.includes(fact.place, included, never, names));
+        const agrees = counts && !disagrees(fact);
+        const never = agrees ? dietsWithout(included, kb) : [];
+        const claimed = contained && bearsOut(included, fact.place, claim);
+        add(
+          'includes',
+          agrees && claimed,
+          say.includes(fact.place, included, never, claimed, names),
+        );
       }
     }
     for (const fact of carriedOver) {
@@ -404,7 +410,10 @@ export function reviewSuggestion(reading: EvidenceReading | null, context: Revie
       return missing.length > 0;
     };
     if (kind === 'label_qualifier') {
-      const included = facts.flatMap((f) => f.includes.map((i) => i.quote));
+      const draftedFrom = drafts.flatMap((d) => d.quotes);
+      const included = facts
+        .flatMap((f) => f.includes.map((i) => i.quote))
+        .filter((q) => !draftedFrom.includes(q));
       if (missingFromList([...new Set(included)])) action = 'update_list';
     }
     for (const draft of drafts) {
@@ -505,7 +514,8 @@ function factsByPlace(facts: readonly EvidenceFact[], context: ReviewContext): P
       const { sources, quote, says } = fact;
       const whole = isAboutAllOfIt(fact, place, context);
       if (!whole && sources.length > 0) {
-        const sure = (says === 'includes' || says === 'only') && !UNSURE.test(quote);
+        const sure =
+          (says === 'includes' || says === 'only') && !UNSURE.test(quote) && !deniesIt(quote);
         includes.push({ sources, quote, sure });
         continue;
       }
@@ -532,6 +542,9 @@ const MADE_WITH = /\b(?:with|using|has|have)\b/i;
 /** "Contains no", "don't include", which rule something out. */
 const HAS_NOT =
   /\b(?:contain|includ)\w*\s+(?:no|nothing|neither|zero)\b|(?:\bnot|n[’']t|\bnever)\s+(?:contain|includ)\w*/gi;
+/** "Contains no chicken", and nothing it does contain. */
+const deniesIt = (quote: string) =>
+  CONTAINS.test(quote) && !CONTAINS.test(quote.replace(HAS_NOT, ' '));
 const ONLY = /\b(?:only|solely|entirely|exclusively|purely)\b/i;
 /** "Milk is its only allergen" is about allergens alone. */
 const PARTLY =
@@ -659,13 +672,30 @@ function leavesOnly(fact: PlacedFact, source: string): boolean {
   );
 }
 
-/** Whether the claim is that a mixture has it, and not that there's nothing else: "It has meat". */
+/**
+ * Whether the claim is that a mixture has something in it, and not that there's nothing else: "It
+ * has meat in it". The form only asks that of what every diet always excludes, so a rule that names
+ * nothing else can only be stricter.
+ */
 function claimsItsIn({ claim, kb }: ReviewContext): boolean {
-  const entry = kb.ingredients.find((i) => i.id === claim.ingredient);
+  const { ingredient, comesFrom } = claim;
+  const entry = kb.ingredients.find((i) => i.id === ingredient);
   return (
     entry !== undefined &&
-    claim.comesFrom !== null &&
-    answerMeansContained(entry, claim.comesFrom, kb)
+    comesFrom !== null &&
+    answerMeansContained(entry, comesFrom, kb) &&
+    kb.diets.every((d) => d.excluded.includes(comesFrom))
+  );
+}
+
+/** Whether what's in a place is what such a claim says is in it. */
+function bearsOut(
+  { sources, sure }: Included,
+  place: LabelPlace,
+  { ingredient, comesFrom }: ReviewContext['claim'],
+): boolean {
+  return (
+    sure && place.ingredient === ingredient && comesFrom !== null && sameSet(sources, [comesFrom])
   );
 }
 
@@ -698,20 +728,25 @@ function supportFor(
   const leaves = contained ? leavesSome : leavesOnly;
   if (about.every((f) => !leaves(f, wanted))) return 'contradicted';
   const everywhere = places.filter((p) => p.ingredient === claim.ingredient);
-  // That something from it is in there never says that's all of it.
-  return about.length === everywhere.length &&
-    about.every((f) => sameSet(f.sources, [wanted]) && leavesOnly(f, wanted))
-    ? 'supported'
-    : 'partly';
+  // That something from it is in there is enough only for a claim that it's in there.
+  const says = (f: PlacedFact) =>
+    (sameSet(f.sources, [wanted]) && leavesOnly(f, wanted)) ||
+    (contained && f.includes.some((i) => bearsOut(i, f.place, claim)));
+  return about.length === everywhere.length && about.every(says) ? 'supported' : 'partly';
 }
 
 interface Draft {
   ingredient: string;
   within: string | undefined;
   comesFrom: string[];
+  /** It's only said to be in there (claimsItsIn). */
+  contained: boolean;
   quotes: string[];
   places: LabelPlace[];
 }
+
+/** What a rule would say of a place. */
+type Settled = Pick<PlacedFact, 'place' | 'sources' | 'quotes'> & Pick<Draft, 'contained'>;
 
 /**
  * The narrowest rules the facts support. A rule reaches every place its ingredient is printed (or
@@ -721,9 +756,26 @@ interface Draft {
  */
 function draftRules(
   facts: readonly PlacedFact[],
-  places: readonly LabelPlace[],
+  contained: boolean,
+  { claim, places }: ReviewContext,
 ): { drafts: Draft[]; outOfReach: LabelPlace[] } {
-  const settled = new Map(facts.filter(settles).map((f) => [f.place.number, f]));
+  const settled = new Map<number, Settled>();
+  for (const fact of facts) {
+    const { place, sources, includes, quotes, otherSource } = fact;
+    const bearing = includes.filter((i) => contained && bearsOut(i, place, claim));
+    if (bearing.length > 0 && otherSource === '' && !disagrees(fact)) {
+      // The claim's own source, which is stricter than whatever else is left open.
+      const words = bearing.map((i) => i.quote);
+      settled.set(place.number, {
+        place,
+        sources: [claim.comesFrom!],
+        quotes: words,
+        contained: !sameSet(sources, [claim.comesFrom!]),
+      });
+    } else if (settles(fact)) {
+      settled.set(place.number, { place, sources, quotes, contained: false });
+    }
+  }
   const drafted = new Set<number>();
   const drafts: Draft[] = [];
   const outOfReach: LabelPlace[] = [];
@@ -750,6 +802,7 @@ function draftRules(
       ingredient,
       within: found.within,
       comesFrom: fact.place.mayComeFrom.filter((c) => fact.sources.includes(c)),
+      contained: found.reached.some((p) => settled.get(p.number)!.contained),
       quotes: [...new Set(quotes)],
       places: found.reached,
     });
