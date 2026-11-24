@@ -50,6 +50,14 @@ jobs:
         working-directory: apps/mobile
         run: npx expo export --platform ios --output-dir "$RUNNER_TEMP/expo-export"
 
+      # With a local address and a made-up public key: the page refuses to build without settings, or
+      # with a secret key.
+      - name: Build the admin page
+        run: npm run build --workspace apps/admin
+        env:
+          EXPO_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+          EXPO_PUBLIC_SUPABASE_KEY: sb_publishable_ci
+
       - name: Generated ingredient list is up to date
         run: |
           npm run build:ingredients
@@ -119,6 +127,10 @@ jobs:
       # After the ingredient database is published: the engine judges claims with its diets.
       - name: Check that a suggested correction is stored with its evidence, and limited
         run: npx tsx --env-file="$RUNNER_TEMP/supabase.env" scripts/check-corrections.ts
+
+      # It uses check-corrections' kind of suggestions, with the published ingredient database.
+      - name: Check that only the owner can use the admin functions, and what approving does
+        run: npx tsx --env-file="$RUNNER_TEMP/supabase.env" scripts/check-admin.ts
 
       # Last, so it also moves what the other checks stored.
       - name: Check that stored fingerprints move to the current version without redating a list
