@@ -367,7 +367,7 @@ export function reviewSuggestion(reading: EvidenceReading | null, context: Revie
         add('other_source', false, say.otherSource(fact.place, fact.otherSource, names));
       }
       for (const included of fact.includes) {
-        const never = counts ? dietsWithout(included, kb) : [];
+        const never = counts && !disagrees(fact) ? dietsWithout(included, kb) : [];
         add('includes', false, say.includes(fact.place, included, never, names));
       }
     }
@@ -533,7 +533,7 @@ const HAS_NOT =
 const ONLY = /\b(?:only|solely|entirely|exclusively|purely)\b/i;
 /** "Milk is its only allergen" is about allergens alone. */
 const PARTLY =
-  /\ballerg|\b(?:some|part(?:s|ly|ially)?|mostly|mainly|primarily|others?|such as|also)\b/i;
+  /\ballerg|\b(?:some|part(?:s|ly|ially)?|mostly|mainly|primarily|others?|such as|also|not (?:only|just|solely))\b/i;
 const NO_OTHER = /\b(?:no|nothing)\s+others?\b/gi;
 /** A question, or a warning about traces. */
 const UNSURE = /\?\W*$|\b(?:may|might|could|traces?|facility|equipment)\b/i;
@@ -556,14 +556,10 @@ function isAboutAllOfIt(
   place: LabelPlace,
   context: ReviewContext,
 ): boolean {
-  if (says === 'includes') return false;
-  if (says === 'rules_out') {
-    return RULES_OUT.test(quote.replace(ANSWERS_NO, ' ')) && !UNSURE.test(quote);
-  }
+  if (says === 'includes' || UNSURE.test(quote)) return false;
+  if (says === 'rules_out') return RULES_OUT.test(quote.replace(ANSWERS_NO, ' '));
   if (!place.several) return true;
-  if (says === undefined || UNSURE.test(quote) || PARTLY.test(quote.replace(NO_OTHER, ' '))) {
-    return false;
-  }
+  if (says === undefined || PARTLY.test(quote.replace(NO_OTHER, ' '))) return false;
   if (CONTAINS.test(quote.replace(HAS_NOT, ' ')) && !ONLY.test(quote)) return false;
   if (!place.mixture && RENNET.test(quote)) return true;
   if (isAboutPartOfIt(quote, place, context)) return false;
@@ -626,16 +622,23 @@ function namesOf(id: string, kb: KnowledgeBase, printedAs: readonly string[]): s
   return [...aliases, ...printedAs].map(phraseKey).filter((name) => name !== '');
 }
 
+/** A source it says it's from, or has in it, that the rest of its words leave out. */
+function disagrees({ sources, ruledOut, includes }: PlacedFact): boolean {
+  if (sources.some((s) => ruledOut.includes(s))) return true;
+  if (sources.length === 0 && ruledOut.length === 0) return false;
+  return includes.some((i) => i.sure && i.sources.every((s) => !sources.includes(s)));
+}
+
 /**
- * A source it states that our list doesn't have leaves the place unsettled, and so does one it says
- * it's from, or has in it, that the rest of its words leave out.
+ * A source it states that our list doesn't have leaves the place unsettled, and so does one that
+ * may be in it and that the rest of its words leave out.
  */
 function settles(fact: PlacedFact): boolean {
   return (
     fact.otherSource === '' &&
     fact.sources.length > 0 &&
     !sameSet(fact.sources, fact.place.mayComeFrom) &&
-    !fact.sources.some((s) => fact.ruledOut.includes(s)) &&
+    !disagrees(fact) &&
     fact.includes.every((i) => i.sources.every((s) => fact.sources.includes(s)))
   );
 }
@@ -672,7 +675,7 @@ function supportFor(
     return noted.includes(claim.ingredient) ? 'word_only' : 'not_addressed';
   }
   // A source our database doesn't list for it: whether that's the claim's can't be told.
-  if (about.some((f) => f.otherSource !== '')) return 'unclear';
+  if (about.some((f) => f.otherSource !== '' || disagrees(f))) return 'unclear';
   const wanted = claim.comesFrom;
   if (about.every((f) => !leavesOnly(f, wanted))) return 'contradicted';
   const everywhere = places.filter((p) => p.ingredient === claim.ingredient);

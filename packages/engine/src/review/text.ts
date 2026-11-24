@@ -135,6 +135,9 @@ export function claimLine(
     case 'word_only':
       return `Only the shopper’s own note says where the ${name} ${come(name)} from.`;
     case 'unclear':
+      if (about.every((f) => f.otherSource === '')) {
+        return `It says different things about where the ${name} ${come(name)} from, so whether it supports the claim can’t be told.`;
+      }
       return `It gives a source for the ${name} that our database doesn’t list, so whether it supports the claim can’t be told.`;
     case 'partly': {
       const everywhere = context.places.filter((p) => p.ingredient === ingredient);

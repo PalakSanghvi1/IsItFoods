@@ -436,6 +436,7 @@ describe('what an ingredient includes isn’t all it comes from', () => {
       'Our sauce is from milk and other ingredients.',
       'The sauce contains milk only in some places.',
       'Some of the sauce is from milk.',
+      'The sauce contains not only milk.',
     ];
     for (const quote of words) {
       const review = read([about('only', ['dairy'], quote)], sauce);
@@ -485,11 +486,11 @@ describe('what an ingredient includes isn’t all it comes from', () => {
     const { mayComeFrom } = sauce.places.find((p) => p.ingredient === 'sauce')!;
     const left = mayComeFrom.filter((s) => s !== 'slaughter' && s !== 'egg');
     for (const quote of [
-      'The sauce has no meat or eggs.',
-      'The sauce contains no meat or eggs.',
-      'The sauce doesn’t contain meat or eggs.',
-      'The sauce contains milk, without any meat or eggs.',
-      'Our sauce is free of meat and eggs.',
+      'The sauce has no eggs, meat, fish or anything else from killed animals.',
+      'The sauce contains no eggs, meat, fish or anything else from killed animals.',
+      'The sauce doesn’t contain eggs, meat, fish or anything else from killed animals.',
+      'The sauce contains milk, without eggs or anything from killed animals.',
+      'Our sauce is free of eggs and anything from killed animals.',
     ]) {
       const review = read([about('rules_out', ['egg', 'slaughter'], quote)], sauce);
       expect([quote, review.support]).toEqual([quote, 'partly']);
@@ -497,7 +498,10 @@ describe('what an ingredient includes isn’t all it comes from', () => {
     }
     // One at a time, too.
     const each = read(
-      [about('rules_out', ['egg'], 'no eggs'), about('rules_out', ['slaughter'], 'no meat')],
+      [
+        about('rules_out', ['egg'], 'no eggs'),
+        about('rules_out', ['slaughter'], 'no animal parts'),
+      ],
       sauce,
     );
     expect(each.rules.map((r) => r.rule.comesFrom)).toEqual([left]);
@@ -530,9 +534,10 @@ describe('what an ingredient includes isn’t all it comes from', () => {
     const { mayComeFrom } = sauce.places.find((p) => p.ingredient === 'sauce')!;
     const left = mayComeFrom.filter((s) => s !== 'slaughter');
     const milk = about('includes', ['dairy'], 'contains milk');
-    const review = read([milk, about('rules_out', ['slaughter'], 'no meat')], sauce);
+    const quote = 'nothing from killed animals';
+    const review = read([milk, about('rules_out', ['slaughter'], quote)], sauce);
     expect(review.support).toBe('partly');
-    expect(review.rules.map((r) => [r.rule.comesFrom, r.quote])).toEqual([[left, 'no meat']]);
+    expect(review.rules.map((r) => [r.rule.comesFrom, r.quote])).toEqual([[left, quote]]);
     expect(checkOf(review, 'includes')).toHaveLength(1);
   });
 
@@ -543,7 +548,11 @@ describe('what an ingredient includes isn’t all it comes from', () => {
       about('rules_out', ['dairy', 'slaughter'], 'no milk or fish'),
     ]) {
       const review = read([milk, other], sauce);
-      expect([other.says, review.support, review.rules]).toEqual([other.says, 'contradicted', []]);
+      expect([other.says, review.support, review.rules]).toEqual([other.says, 'unclear', []]);
+      expect(checkOf(review, 'claim')).toEqual([
+        'warn: It says different things about where the sauce comes from, so whether it supports the claim can’t be told.',
+      ]);
+      expect(checkOf(review, 'includes').join()).not.toContain('a No for');
     }
     const { mayComeFrom } = sauce.places.find((p) => p.ingredient === 'sauce')!;
     const nothing = read([about('rules_out', mayComeFrom, 'none of these')], sauce);
@@ -563,6 +572,14 @@ describe('what an ingredient includes isn’t all it comes from', () => {
         const plants = { ...sauce, claim: { ...sauce.claim, comesFrom: 'plant' } };
         expect(read([about(says, ['dairy'], quote)], plants).support).toBe('partly');
       }
+    }
+  });
+
+  it('nor for an ingredient with one source', () => {
+    const lecithin = listed('Water, lecithin.', 'lecithin', 'plant');
+    for (const quote of ['Is the lecithin from soy?', 'The lecithin may be from soy.']) {
+      const review = read([about('only', ['plant'], quote, lecithin)], lecithin);
+      expect([quote, review.support, review.rules]).toEqual([quote, 'partly', []]);
     }
   });
 
