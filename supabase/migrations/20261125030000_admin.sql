@@ -999,7 +999,7 @@ begin
         'rules', (select count(*) from public.rule_labels l
           join public.rules r on r.id = l.rule_id and r.status = 'active'
           where l.barcode = p.barcode and l.fingerprint <> p.fingerprint))
-        order by p.confirmed_at desc)
+        order by p.confirmed_at desc, p.id)
       from public.label_reads p
       where p.confirmed_at is not null and p.published_at is null and p.raw_text is not null
         and p.photo_path is not null and p.fingerprint is not null

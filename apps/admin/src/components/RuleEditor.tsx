@@ -73,7 +73,8 @@ export function RuleEditor({
     Boolean(shopperEvidence?.file_path || shopperEvidence?.link || shopperEvidence?.note);
   const [useOwn, setUseOwn] = useState(!theirs);
   const [own, setOwn] = useState({ link: '', note: '' });
-  // What's ticked, with the evidence it was ticked for: any change to either unticks it.
+  // What's ticked, for everything that was on screen then (approvalKey): any change to the list, the
+  // release, the rules, what they'd do, or the evidence unticks it.
   const [confirmed, setConfirmed] = useState<ReadonlySet<string>>(new Set());
   const [openedFor, setOpenedFor] = useState<string | null>(null);
   const [note, setNote] = useState('');
@@ -94,10 +95,15 @@ export function RuleEditor({
     evidence,
     approvalContext(product, kb, today, { listChanged, existing }),
   );
-  const basis = JSON.stringify([kind, date, useOwn ? own : null]);
-  const ticked = (statement: string) => confirmed.has(`${basis}${statement}`);
-  const everything = JSON.stringify([basis, check.rules.map((r) => r.statement)]);
-  const opened = openedFor === everything;
+  const key = approvalKey(
+    check,
+    product.list,
+    release.version,
+    evidence,
+    existing ? null : shopperEvidence,
+  );
+  const ticked = (statement: string) => confirmed.has(`${key}${statement}`);
+  const opened = openedFor === key;
   const problems = [
     ...check.problems,
     ...(!useOwn && shopperEvidence?.file_path && !photoShown
@@ -120,13 +126,7 @@ export function RuleEditor({
           evidence: { kind, date, own: useOwn ? own : null },
           confirmed: check.rules.map((r) => r.statement),
           opened,
-          key: approvalKey(
-            check,
-            product.list,
-            release.version,
-            evidence,
-            existing ? null : shopperEvidence,
-          ),
+          key,
           note: note.trim() === '' ? null : note.trim(),
         },
       );
@@ -202,8 +202,8 @@ export function RuleEditor({
               checked={ticked(r.statement)}
               onChange={(event) => {
                 const next = new Set(confirmed);
-                if (event.target.checked) next.add(`${basis}${r.statement}`);
-                else next.delete(`${basis}${r.statement}`);
+                if (event.target.checked) next.add(`${key}${r.statement}`);
+                else next.delete(`${key}${r.statement}`);
                 setConfirmed(next);
               }}
             />
@@ -225,7 +225,7 @@ export function RuleEditor({
           <input
             type="checkbox"
             checked={opened}
-            onChange={(event) => setOpenedFor(event.target.checked ? everything : null)}
+            onChange={(event) => setOpenedFor(event.target.checked ? key : null)}
           />
           <span>
             It could make a verdict less strict. I opened the evidence, and it really is from who it

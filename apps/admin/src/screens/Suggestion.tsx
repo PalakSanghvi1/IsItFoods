@@ -224,7 +224,16 @@ function Loaded({
       </div>
 
       {undecided && <ListSent suggestion={suggestion} />}
-      <PreCheckPart suggestion={suggestion} check={check} undecided={undecided} refresh={refresh} />
+      <PreCheckPart
+        suggestion={suggestion}
+        check={check}
+        undecided={undecided}
+        refresh={async (next) => {
+          // A form that's open started from the old check.
+          setOpen(null);
+          await refresh(next);
+        }}
+      />
       {review && <Suggested review={review} />}
 
       {lookup && (
