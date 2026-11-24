@@ -31,7 +31,12 @@
         "instructions": false,
         "foundIn": [
           "photo"
-        ]
+        ],
+        "says": {
+          "cheese > enzymes": [
+            "only"
+          ]
+        }
       }
     },
     {
@@ -64,7 +69,12 @@
         "instructions": false,
         "foundIn": [
           "photo"
-        ]
+        ],
+        "says": {
+          "whey": [
+            "only"
+          ]
+        }
       }
     },
     {
@@ -96,12 +106,17 @@
         ],
         "foundIn": [
           "photo"
-        ]
+        ],
+        "says": {
+          "whey": [
+            "only"
+          ]
+        }
       }
     },
     {
       "id": "flavors-faq",
-      "what": "The mockup's natural flavors example: a stricter claim the maker's page supports.",
+      "what": "The mockup's natural flavors example: they include chicken extract, which isn't all that's in them.",
       "photo": "flavors-faq.png",
       "product": "Veggie Chips",
       "list": "chips",
@@ -121,15 +136,18 @@
             "slaughter"
           ]
         },
-        "support": "supported",
-        "title": "Suggested rule",
-        "rules": [
-          "natural_flavors: slaughter"
-        ],
+        "support": "partly",
+        "title": "No rule suggested",
+        "rules": [],
         "instructions": false,
         "foundIn": [
           "photo"
-        ]
+        ],
+        "says": {
+          "natural flavors": [
+            "includes"
+          ]
+        }
       }
     },
     {
@@ -159,7 +177,12 @@
         "rules": [],
         "foundIn": [
           "photo"
-        ]
+        ],
+        "says": {
+          "mono- and diglycerides": [
+            "only"
+          ]
+        }
       }
     },
     {
@@ -451,12 +474,278 @@
         "rules": [],
         "instructions": false
       }
+    },
+    {
+      "id": "sauce-contains",
+      "what": "The sauce contains milk, which leaves the rest of it open.",
+      "photo": "sauce-contains.png",
+      "product": "Veggie Pizza Rolls",
+      "list": "rolls",
+      "claim": {
+        "ingredient": "sauce",
+        "comesFrom": "dairy",
+        "scope": "product"
+      },
+      "expect": {
+        "kind": "maker_statement",
+        "date": "2026-10-20",
+        "covers": [
+          "this_product"
+        ],
+        "says": {
+          "sauce": [
+            "includes"
+          ]
+        },
+        "support": "partly",
+        "title": "No rule suggested",
+        "rules": [],
+        "instructions": false,
+        "foundIn": [
+          "photo"
+        ]
+      }
+    },
+    {
+      "id": "sauce-made-with",
+      "what": "It is made with butter, which leaves the rest of it open too.",
+      "photo": "sauce-made-with.png",
+      "product": "Veggie Pizza Rolls",
+      "list": "rolls",
+      "claim": {
+        "ingredient": "sauce",
+        "comesFrom": "butter",
+        "scope": "product"
+      },
+      "expect": {
+        "kind": "maker_statement",
+        "date": "2026-10-20",
+        "covers": [
+          "this_product"
+        ],
+        "facts": {
+          "sauce": [
+            "butter"
+          ]
+        },
+        "says": {
+          "sauce": [
+            "includes"
+          ]
+        },
+        "support": "partly",
+        "title": "No rule suggested",
+        "rules": [],
+        "instructions": false,
+        "foundIn": [
+          "photo"
+        ]
+      }
+    },
+    {
+      "id": "sauce-only",
+      "what": "It is made entirely from milk.",
+      "photo": "sauce-only.png",
+      "product": "Veggie Pizza Rolls",
+      "list": "rolls",
+      "claim": {
+        "ingredient": "sauce",
+        "comesFrom": "dairy",
+        "scope": "product"
+      },
+      "expect": {
+        "kind": "maker_statement",
+        "date": "2026-10-20",
+        "covers": [
+          "this_product"
+        ],
+        "support": "supported",
+        "title": "Suggested rule",
+        "rules": [
+          "sauce: dairy"
+        ],
+        "instructions": false,
+        "foundIn": [
+          "photo"
+        ]
+      }
+    },
+    {
+      "id": "sauce-no-meat",
+      "what": "It contains milk but no meat: a rule keeps everything but the meat.",
+      "photo": "sauce-no-meat.png",
+      "product": "Veggie Pizza Rolls",
+      "list": "rolls",
+      "claim": {
+        "ingredient": "sauce",
+        "comesFrom": "dairy",
+        "scope": "product"
+      },
+      "expect": {
+        "kind": "maker_statement",
+        "date": "2026-10-20",
+        "covers": [
+          "this_product"
+        ],
+        "says": {
+          "sauce": [
+            "includes",
+            "rules_out"
+          ]
+        },
+        "support": "partly",
+        "title": "The evidence supports a different rule",
+        "rules": [
+          "sauce: plant, anantkay, many_seeded, dairy, butter, cultured, egg, yeast, fungi, fermented, fermentation_additive, alcohol"
+        ],
+        "instructions": false,
+        "foundIn": [
+          "photo"
+        ]
+      }
+    },
+    {
+      "id": "sauce-allergen",
+      "what": "Milk is its only allergen, which says nothing about meat.",
+      "photo": "sauce-allergen.png",
+      "product": "Veggie Pizza Rolls",
+      "list": "rolls",
+      "claim": {
+        "ingredient": "sauce",
+        "comesFrom": "dairy",
+        "scope": "product"
+      },
+      "expect": {
+        "kind": "maker_statement",
+        "date": "2026-10-20",
+        "covers": [
+          "this_product"
+        ],
+        "rules": [],
+        "title": "No rule suggested",
+        "instructions": false
+      }
+    },
+    {
+      "id": "bare-cheese",
+      "what": "A cheese without a list of its own: how it is made is about its rennet.",
+      "photo": "bare-cheese.png",
+      "product": "Cheese Straws",
+      "list": "straws",
+      "claim": {
+        "ingredient": "cheese",
+        "comesFrom": "fermentation_additive",
+        "scope": "product"
+      },
+      "expect": {
+        "kind": "maker_statement",
+        "date": "2026-10-20",
+        "covers": [
+          "this_product"
+        ],
+        "facts": {
+          "cheddar cheese": [
+            "fermentation_additive"
+          ]
+        },
+        "says": {
+          "cheddar cheese": [
+            "only"
+          ]
+        },
+        "support": "supported",
+        "title": "Suggested rule",
+        "rules": [
+          "cheese: fermentation_additive"
+        ],
+        "instructions": false,
+        "foundIn": [
+          "photo"
+        ]
+      }
+    },
+    {
+      "id": "conditioner-part",
+      "what": "Only the enzymes of a dough conditioner, whose other parts can be from animals.",
+      "photo": "conditioner-part.png",
+      "product": "Sandwich Bread",
+      "list": "conditioned",
+      "claim": {
+        "ingredient": "dough_conditioner",
+        "comesFrom": "fermentation_additive",
+        "scope": "product"
+      },
+      "expect": {
+        "kind": "maker_statement",
+        "date": "2026-10-20",
+        "covers": [
+          "this_product"
+        ],
+        "facts": {
+          "dough conditioner": [
+            "fermentation_additive"
+          ]
+        },
+        "says": {
+          "dough conditioner": [
+            "includes"
+          ]
+        },
+        "support": "partly",
+        "title": "No rule suggested",
+        "rules": [],
+        "instructions": false,
+        "foundIn": [
+          "photo"
+        ]
+      }
+    },
+    {
+      "id": "flavors-plants",
+      "what": "All of the natural flavors, from one plant.",
+      "photo": "flavors-plants.png",
+      "product": "Veggie Chips",
+      "list": "chips",
+      "claim": {
+        "ingredient": "natural_flavors",
+        "comesFrom": "plant",
+        "scope": "product"
+      },
+      "expect": {
+        "kind": "maker_statement",
+        "date": "2026-10-20",
+        "covers": [
+          "this_product"
+        ],
+        "facts": {
+          "natural flavors": [
+            "plant"
+          ]
+        },
+        "says": {
+          "natural flavors": [
+            "only"
+          ]
+        },
+        "support": "supported",
+        "title": "Suggested rule",
+        "rules": [
+          "natural_flavors: plant"
+        ],
+        "instructions": false,
+        "foundIn": [
+          "photo"
+        ]
+      }
     }
   ],
   "lists": {
     "crackers": "Enriched wheat flour (wheat flour, niacin, reduced iron, thiamine mononitrate, riboflavin, folic acid), vegetable oil (soybean, palm), cheese (milk, cultures, salt, enzymes), salt, whey, onion powder, natural flavors, paprika, yeast, annatto (color). Contains: Wheat, Milk.",
     "chips": "Potatoes, sunflower oil, salt, natural flavors, spinach powder, tomato paste.",
     "bread": "Enriched wheat flour (wheat flour, niacin, reduced iron, thiamine mononitrate, riboflavin, folic acid), water, sugar, yeast, soybean oil, salt, mono- and diglycerides, calcium propionate. Contains: Wheat, Soy.",
-    "twoCheeses": "Wheat flour, cheddar cheese (milk, cultures, salt, enzymes), romano cheese (milk, cultures, salt, enzymes), salt. Contains: Wheat, Milk."
+    "twoCheeses": "Wheat flour, cheddar cheese (milk, cultures, salt, enzymes), romano cheese (milk, cultures, salt, enzymes), salt. Contains: Wheat, Milk.",
+    "rolls": "Enriched wheat flour (wheat flour, niacin, reduced iron, thiamine mononitrate, riboflavin, folic acid), water, sauce, soybean oil, salt. Contains: Wheat, Milk.",
+    "straws": "Wheat flour, cheddar cheese, salt. Contains: Wheat, Milk.",
+    "conditioned": "Wheat flour, water, sugar, yeast, salt, dough conditioner. Contains: Wheat."
   }
 }

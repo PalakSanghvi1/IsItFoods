@@ -60,6 +60,7 @@ const READING: EvidenceReading = {
     {
       place: placeOf('enzymes'),
       sources: ['fermentation_additive'],
+      says: 'only',
       otherSource: '',
       foundIn: 'photo',
       quote: 'the cheese is made with microbial enzymes',
@@ -152,12 +153,54 @@ describe('runPreCheck', () => {
     expect(JSON.parse(JSON.stringify(stored[0]!.result))).toEqual(stored[0]!.result);
   });
 
+  it('takes “includes” for what’s in there, not for all of it', async () => {
+    const text = 'Wheat flour, natural flavors, sauce, salt.';
+    const places = labelPlaces(matchLabel(parseLabel(text), knowledgeBase), knowledgeBase);
+    const fingerprint = labelFingerprint(text);
+    for (const says of ['includes', 'only']) {
+      const { deps, stored } = fakeDeps({
+        claim: async () => ({
+          ...SUBMISSION,
+          ingredient_id: 'sauce',
+          comes_from: ['dairy'],
+          requested_scope: 'product',
+          label_fingerprint: fingerprint,
+          lookup: { ...SUBMISSION.lookup!, ingredients: { ...LIST, text, fingerprint } },
+        }),
+        read: async () =>
+          attempt({
+            answer: {
+              ...READING,
+              facts: [
+                {
+                  ...READING.facts[0],
+                  place: places.find((p) => p.ingredient === 'sauce')!.number,
+                  sources: ['dairy'],
+                  says,
+                  quote: 'The sauce contains milk.',
+                },
+              ],
+              answer: 'supported',
+            },
+          }),
+      });
+      expect(await runPreCheck('sub-1', deps)).toBe('checked');
+      const { version, reading, review } = stored[0]!.result!;
+      expect(version).toBe(2);
+      expect(reading!.facts[0]!.says).toBe(says);
+      expect(review).toMatchObject({ support: 'partly', rules: [], title: 'No rule suggested' });
+      expect(review.checks.filter((c) => c.id === 'includes')).toHaveLength(1);
+    }
+  });
+
   it('asks Sonnet when Haiku’s answer doesn’t hold up', async () => {
     const bad: Partial<EvidenceAttempt>[] = [
       { answer: undefined, error: 'API error 529 InternalServerError' },
       { answer: { nonsense: true } },
       { answer: { ...READING, facts: [{ ...READING.facts[0], place: 99 }] } },
       { answer: { ...READING, facts: [{ ...READING.facts[0], sources: ['egg'] }] } },
+      // Prompt version 1's answer.
+      { answer: { ...READING, facts: [{ ...READING.facts[0], says: undefined }] } },
     ];
     for (const haiku of bad) {
       const { deps, stored, requests } = fakeDeps({ read: byModel({ [HAIKU]: haiku }) });
@@ -450,6 +493,12 @@ describe('evidenceMessage', () => {
         'It should cover: Everything from [Brand].',
     );
     expect(message).toContain('Photo: above.\nLink: none to open.\nNote: none.');
+  });
+
+  it('says which can hold several of their sources at once', () => {
+    expect(evidenceMessage(request, knowledgeBase)).toContain(
+      'Natural flavors. Sources, several at once: plant (Other plants);',
+    );
   });
 
   it('keeps everything from outside inside its tags', () => {

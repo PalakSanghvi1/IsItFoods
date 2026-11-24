@@ -79,6 +79,7 @@ const deps = {
               .map((p) => ({
                 place: p.number,
                 sources: ['fermentation_additive'],
+                says: 'only',
                 otherSource: '',
                 foundIn: photo ? 'photo' : 'note',
                 quote: 'microbial rennet',

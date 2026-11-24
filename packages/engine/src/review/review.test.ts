@@ -8,6 +8,7 @@ import { labelPlaces, openPlaces } from './places';
 import {
   readReading,
   reviewSuggestion,
+  type EvidenceFact,
   type EvidenceReading,
   type Review,
   type ReviewContext,
@@ -66,9 +67,15 @@ function reading(overrides: Partial<EvidenceReading> = {}): EvidenceReading {
   };
 }
 
-const fact = (number: number, sources: string[], quote = 'as it says') => ({
+const fact = (
+  number: number,
+  sources: string[],
+  quote = 'as it says',
+  says: EvidenceFact['says'] = 'only',
+) => ({
   place: number,
   sources,
+  says,
   otherSource: '',
   foundIn: 'photo' as const,
   quote,
@@ -387,6 +394,247 @@ describe('whether the evidence supports the claim', () => {
   });
 });
 
+describe('what an ingredient includes isn’t all it comes from', () => {
+  const listed = (text: string, ingredient: string, comesFrom: string) => {
+    const ctx = context({ text });
+    const claim = { ingredient, comesFrom, scope: 'product' as const };
+    return { ...ctx, claim: { ...claim, fingerprint: ctx.list.fingerprint } };
+  };
+  const sauce = listed('Wheat flour, sauce, salt.', 'sauce', 'dairy');
+  const read = (facts: EvidenceFact[], ctx: ReviewContext, more: Partial<EvidenceReading> = {}) =>
+    reviewSuggestion(reading({ facts, ...more }), ctx);
+  const about = (
+    says: EvidenceFact['says'],
+    sources: string[],
+    quote: string,
+    ctx: ReviewContext = sauce,
+  ) => fact(place(ctx, ctx.claim.ingredient!.replace('_', ' ')), sources, quote, says);
+
+  it('“contains milk” leaves the rest of a sauce open, so it doesn’t support “from milk”', () => {
+    const review = read([about('includes', ['dairy'], 'The sauce contains milk.')], sauce);
+    expect(review.support).toBe('partly');
+    expect(review.rules).toEqual([]);
+    expect(review.title).toBe('No rule suggested');
+    expect(checkOf(review, 'claim')).toEqual([
+      'warn: It says the sauce includes milk & dairy but leaves the rest open, so it doesn’t fully support the claim.',
+    ]);
+    expect(checkOf(review, 'includes')).toEqual([
+      'warn: “The sauce contains milk.” says the sauce includes milk & dairy but leaves the rest open, so no rule is drafted from it. If it’s true, that’s a No for Vegan, whatever the rest is.',
+    ]);
+  });
+
+  it('whatever Claude makes of words that only say what’s in it', () => {
+    const words = [
+      'The sauce contains milk.',
+      'Our sauce includes milk',
+      'It is a tomato sauce containing milk, but no meat.',
+      'Including milk',
+      'Milk is the only allergen in the sauce.',
+      'The sauce is made with milk.',
+      'Our sauce has real milk in it.',
+      'The cheese in our sauce is from milk.',
+    ];
+    for (const quote of words) {
+      const review = read([about('only', ['dairy'], quote)], sauce);
+      expect([quote, review.support, review.rules]).toEqual([quote, 'partly', []]);
+      expect(checkOf(review, 'includes')).toHaveLength(1);
+    }
+    const ruledOut = read([about('rules_out', ['dairy'], 'The sauce contains milk.')], sauce);
+    expect([ruledOut.support, ruledOut.rules]).toEqual(['partly', []]);
+  });
+
+  it('nor for any other ingredient that can hold several sources', () => {
+    for (const { id, aliases, mayComeFrom } of knowledgeBase.ingredients.filter(
+      (i) => (i.mixture || i.composite) && (i.mayComeFrom ?? []).length > 0,
+    )) {
+      const ctx = listed(`Water, ${aliases[0]}.`, id, mayComeFrom![0]!);
+      const open = ctx.places.filter((p) => p.ingredient === id);
+      expect([id, open.map((p) => p.several)]).toEqual([id, [true]]);
+      for (const source of mayComeFrom!) {
+        for (const says of ['includes', 'only', undefined] as const) {
+          const review = read([fact(open[0]!.number, [source], 'contains it', says)], {
+            ...ctx,
+            claim: { ...ctx.claim, comesFrom: source },
+          });
+          expect([id, source, review.support, review.rules]).toEqual([id, source, 'partly', []]);
+        }
+      }
+    }
+  });
+
+  it('words about all of it do settle it', () => {
+    const only = [
+      'The sauce is made only from milk.',
+      'The sauce contains only milk.',
+      'The sauce contains nothing but milk.',
+      'The sauce is from milk.',
+    ];
+    for (const quote of only) {
+      const review = read([about('only', ['dairy'], quote)], sauce);
+      expect([quote, review.support]).toEqual([quote, 'supported']);
+      expect(review.rules.map((r) => r.rule.comesFrom)).toEqual([['dairy']]);
+      expect(checkOf(review, 'includes')).toEqual([]);
+    }
+  });
+
+  it('and so do words that rule sources out, which leave all the others', () => {
+    const { mayComeFrom } = sauce.places.find((p) => p.ingredient === 'sauce')!;
+    const left = mayComeFrom.filter((s) => s !== 'slaughter' && s !== 'egg');
+    for (const quote of [
+      'The sauce has no meat or eggs.',
+      'The sauce contains no meat or eggs.',
+      'The sauce doesn’t contain meat or eggs.',
+      'The sauce contains milk, without any meat or eggs.',
+      'Our sauce is free of meat and eggs.',
+    ]) {
+      const review = read([about('rules_out', ['egg', 'slaughter'], quote)], sauce);
+      expect([quote, review.support]).toEqual([quote, 'partly']);
+      expect(review.rules.map((r) => r.rule.comesFrom)).toEqual([left]);
+    }
+    // One at a time, too.
+    const each = read(
+      [about('rules_out', ['egg'], 'no eggs'), about('rules_out', ['slaughter'], 'no meat')],
+      sauce,
+    );
+    expect(each.rules.map((r) => r.rule.comesFrom)).toEqual([left]);
+    const claimed = read([about('rules_out', ['dairy'], 'It has no milk.')], sauce);
+    expect(claimed.support).toBe('contradicted');
+    expect(checkOf(claimed, 'claim')[0]).toContain(', not milk & dairy as the claim says.');
+  });
+
+  it('but only words that rule something out do', () => {
+    const ctx = listed('Water, enzymes.', 'enzymes', 'plant');
+    for (const quote of ['The enzymes are from pigs.', 'No. The enzymes are from pigs.']) {
+      const review = read([about('rules_out', ['slaughter'], quote, ctx)], ctx);
+      expect([quote, review.support, review.rules]).toEqual([quote, 'contradicted', []]);
+    }
+    for (const quote of ['Never from animals.', 'The enzymes are animal-free.', 'Vegan enzymes']) {
+      const review = read([about('rules_out', ['slaughter'], quote, ctx)], ctx);
+      const left = ['fermentation_additive', 'plant'];
+      expect(review.rules.map((r) => r.rule.comesFrom)).toEqual([left]);
+    }
+  });
+
+  it('beside what’s ruled out, keeps every other source', () => {
+    const { mayComeFrom } = sauce.places.find((p) => p.ingredient === 'sauce')!;
+    const left = mayComeFrom.filter((s) => s !== 'slaughter');
+    const milk = about('includes', ['dairy'], 'contains milk');
+    const review = read([milk, about('rules_out', ['slaughter'], 'no meat')], sauce);
+    expect(review.support).toBe('partly');
+    expect(review.rules.map((r) => [r.rule.comesFrom, r.quote])).toEqual([[left, 'no meat']]);
+    expect(checkOf(review, 'includes')).toHaveLength(1);
+  });
+
+  it('something in it that its other words leave out settles nothing', () => {
+    const milk = about('only', ['dairy'], 'made only from milk');
+    for (const other of [
+      about('includes', ['slaughter'], 'has fish in it'),
+      about('rules_out', ['dairy', 'slaughter'], 'no milk or fish'),
+    ]) {
+      const review = read([milk, other], sauce);
+      expect([other.says, review.support, review.rules]).toEqual([other.says, 'contradicted', []]);
+    }
+    const { mayComeFrom } = sauce.places.find((p) => p.ingredient === 'sauce')!;
+    const nothing = read([about('rules_out', mayComeFrom, 'none of these')], sauce);
+    expect([nothing.support, nothing.rules]).toEqual(['contradicted', []]);
+  });
+
+  it('a cheese made with one rennet has no other', () => {
+    const cheese = listed('Water, cheese, salt.', 'cheese', 'fermentation_additive');
+    for (const quote of [
+      'The cheese is made with microbial rennet.',
+      'The enzymes in our cheese are microbial.',
+    ]) {
+      const review = read([about('only', ['fermentation_additive'], quote, cheese)], cheese);
+      expect([quote, review.support, review.rules.length]).toEqual([quote, 'supported', 1]);
+    }
+  });
+
+  it('something else in it contradicts the claim, and a stricter fact says what it means', () => {
+    const flavors = listed('Potatoes, natural flavors.', 'natural_flavors', 'plant');
+    const quote = 'The natural flavor includes chicken extract.';
+    const review = read([about('includes', ['slaughter'], quote, flavors)], flavors);
+    expect(review.support).toBe('contradicted');
+    expect(review.rules).toEqual([]);
+    expect(checkOf(review, 'claim')).toEqual([
+      'warn: It says the natural flavors include meat, fish & slaughter by-products, not just other plants as the claim says.',
+    ]);
+    expect(checkOf(review, 'includes')).toEqual([
+      `warn: “${quote}” says the natural flavors include meat, fish & slaughter by-products but leaves the rest open, so no rule is drafted from it. If it’s true, that’s a No for Vegetarian, Vegan, and Jain, whatever the rest is.`,
+    ]);
+    // Without a claim it contradicts, it's as useful.
+    const stricter = { ...flavors, claim: { ...flavors.claim, comesFrom: 'slaughter' } };
+    const claimed = read([about('includes', ['slaughter'], quote, flavors)], stricter);
+    expect([claimed.support, claimed.rules]).toEqual(['partly', []]);
+    expect(checkOf(claimed, 'includes')).toEqual(checkOf(review, 'includes'));
+  });
+
+  it('what it means for a diet takes evidence that counts, and one that can only mean a No', () => {
+    const says = (more: Partial<EvidenceReading>, sources = ['dairy'], ctx = sauce) =>
+      checkOf(read([about('includes', sources, 'contains it')], ctx, more), 'includes')[0];
+    expect(says({})).toContain('a No for Vegan,');
+    expect(says({}, ['dairy', 'cultured'])).not.toContain('a No for');
+    expect(says({}, ['plant'])).not.toContain('a No for');
+    const blog = { source: { kind: 'other' as const, from: 'a blog', date: '' } };
+    expect(says(blog)).not.toContain('a No for');
+    const elsewhere = { products: { covers: 'not_stated' as const, named: '' } };
+    expect(says(elsewhere)).not.toContain('a No for');
+    const older = { ...sauce, claim: { ...sauce.claim, fingerprint: 'older' } };
+    expect(says({}, ['dairy'], older)).not.toContain('a No for');
+  });
+
+  it('leaves an ingredient that has one source open too, when only some of it is said', () => {
+    const ctx = listed('Water, enzymes.', 'enzymes', 'plant');
+    const some = [about('includes', ['plant'], 'some enzymes are from plants', ctx)];
+    expect(read(some, ctx)).toMatchObject({ support: 'partly', rules: [] });
+    // But words that say what it contains are about all of it: "contains soy lecithin".
+    const lecithin = listed('Water, lecithin.', 'lecithin', 'plant');
+    const all = [about('only', ['plant'], 'Contains: soy lecithin', lecithin)];
+    expect(read(all, lecithin).support).toBe('supported');
+  });
+
+  it('printed on the package, words our list doesn’t have still mean it needs updating', () => {
+    const label = { source: { kind: 'label' as const, from: 'the package', date: '' } };
+    const fresh = read([about('includes', ['dairy'], 'sauce (contains milk)')], sauce, label);
+    expect([fresh.action, fresh.rules]).toEqual(['update_list', []]);
+    const ours = listed('Wheat flour, sauce, salt. Contains milk.', 'sauce', 'dairy');
+    const known = read([about('includes', ['dairy'], 'Contains milk', ours)], ours, label);
+    expect([known.action, known.rules]).toEqual([null, []]);
+  });
+
+  describe('in a version 1 check, which didn’t tell them apart', () => {
+    // As stored: `says` isn't there at all.
+    const stored = (sources: string[], quote: string, ctx: ReviewContext) => {
+      const old: EvidenceFact = about('only', sources, quote, ctx);
+      delete old.says;
+      return read([old], ctx);
+    };
+
+    it('an ingredient that can hold several sources isn’t settled', () => {
+      const review = stored(['dairy'], 'The sauce is made with milk.', sauce);
+      expect([review.support, review.rules]).toEqual(['partly', []]);
+      expect(checkOf(review, 'claim')).toEqual([
+        'warn: It may say where only some of the sauce comes from, so it doesn’t fully support the claim.',
+      ]);
+      expect(checkOf(review, 'includes')).toEqual([
+        'warn: “The sauce is made with milk.” may be about only some of the sauce, so no rule is drafted from it.',
+      ]);
+      // Whichever it was, it isn't just from plants.
+      const plants = { ...sauce, claim: { ...sauce.claim, comesFrom: 'plant' } };
+      expect(stored(['dairy'], 'The sauce is made with milk.', plants).support).toBe(
+        'contradicted',
+      );
+    });
+
+    it('and any other is, as before', () => {
+      const whey = context({ claim: { ...context().claim, scope: 'product' } });
+      const review = stored(['fermentation_additive'], 'The whey is microbial.', whey);
+      expect(review.support).toBe('supported');
+      expect(review.rules).toHaveLength(1);
+    });
+  });
+});
+
 describe('when no rule is drafted', () => {
   const enzymes = (ctx: ReviewContext) => [
     fact(place(ctx, 'cheese > enzymes'), ['fermentation_additive']),
@@ -665,7 +913,9 @@ describe('the narrowest rule', () => {
     const ctx = context({ text: 'Potatoes, natural flavors.', claim: context().claim });
     const listed = { ...ctx, claim: { ...ctx.claim, fingerprint: ctx.list.fingerprint } };
     const review = reviewSuggestion(
-      reading({ facts: [fact(place(ctx, 'natural flavors'), ['slaughter'], 'chicken extract')] }),
+      reading({
+        facts: [fact(place(ctx, 'natural flavors'), ['slaughter'], 'made only from chicken')],
+      }),
       listed,
     );
     expect(review.rules[0]!.direction).toBe('stricter');
@@ -926,6 +1176,13 @@ describe('readReading', () => {
       'fact 3 names no source',
       'fact 3 has no quote',
     ]);
+  });
+
+  it('asks of every fact how much it is about, which version 1 didn’t', () => {
+    for (const says of [undefined, 'all', null]) {
+      const read = readReading({ ...good, facts: [{ ...good.facts[0], says }] }, places);
+      expect(read.problems).toEqual(["fact 1's says isn't one of its options"]);
+    }
   });
 
   it('refuses anything that isn’t the format', () => {

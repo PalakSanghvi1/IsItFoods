@@ -49,12 +49,23 @@ export type Answer = (typeof ANSWERS)[number];
 export const FOUND_IN = ['photo', 'page', 'note'] as const;
 export type FoundIn = (typeof FOUND_IN)[number];
 
+/**
+ * What the evidence says about a place's sources:
+ * - `only`: it comes from them and nothing else.
+ * - `includes`: something from them is in it, and the rest could be anything.
+ * - `rules_out`: it doesn't come from them.
+ */
+export const SAYS = ['only', 'includes', 'rules_out'] as const;
+export type Says = (typeof SAYS)[number];
+
 /** What the evidence states about one place on the list. */
 export interface EvidenceFact {
   /** The place's number. */
   place: number;
-  /** Every one of the place's sources that the evidence leaves possible. */
+  /** The sources it says that of: all it could mean, or for `rules_out` the ones it's sure of. */
   sources: string[];
+  /** Missing in a version 1 check, which didn't tell these apart. */
+  says?: Says;
   /** A source it states that isn't one of the place's, in its words, or "". */
   otherSource: string;
   foundIn: FoundIn;
@@ -107,7 +118,8 @@ export interface ReviewContext {
 
 /**
  * Whether the evidence supports the claim:
- * - `partly`: it leaves other sources open, or covers only some of the places the ingredient is.
+ * - `partly`: it leaves other sources open, as "contains milk" does for a sauce, or covers only
+ *   some of the places the ingredient is.
  * - `word_only`: only the shopper's own note says anything about the ingredient.
  * - `not_addressed`: it says nothing about the ingredient the claim is about, in this product.
  * - `no_evidence`: none was sent.
@@ -131,6 +143,7 @@ export interface Check {
     | 'list_changed'
     | 'reach'
     | 'other_source'
+    | 'includes'
     | 'carried_over'
     | 'label'
     | 'conflict'
@@ -259,6 +272,7 @@ export function readReading(
     return {
       place: place?.number ?? 0,
       sources: [...new Set(sources)],
+      says: oneOf(fact.says, SAYS, `fact ${i + 1}'s says`),
       otherSource,
       foundIn,
       quote,
@@ -304,7 +318,7 @@ export function reviewSuggestion(reading: EvidenceReading | null, context: Revie
   const carriedOver = shown.filter((f) => isAboutAnother(f, context));
   const facts = factsByPlace(
     shown.filter((f) => !carriedOver.includes(f)),
-    context.places,
+    context,
   );
   const support = supportFor(reading, facts, context);
   const { drafts, outOfReach } = draftRules(facts, context.places);
@@ -335,6 +349,12 @@ export function reviewSuggestion(reading: EvidenceReading | null, context: Revie
     add('evidence', false, say.NO_EVIDENCE);
   }
 
+  // Whether it's good enough for a rule: from the right source, about this product, and about the
+  // list as it is. Evidence about an older recipe can't settle a new one.
+  const coversProduct = reading !== null && COVERS_RANK[reading.products.covers] !== undefined;
+  const listChanged = claim.fingerprint !== context.list.fingerprint;
+  const counts = kind !== undefined && coversProduct && !listChanged;
+
   // 2. Whether it supports the claim.
   if (reading && reading.instructions === '') {
     add(
@@ -346,6 +366,10 @@ export function reviewSuggestion(reading: EvidenceReading | null, context: Revie
       if (fact.otherSource !== '') {
         add('other_source', false, say.otherSource(fact.place, fact.otherSource, names));
       }
+      for (const included of fact.includes) {
+        const never = counts ? dietsWithout(included, kb) : [];
+        add('includes', false, say.includes(fact.place, included, never, names));
+      }
     }
     for (const fact of carriedOver) {
       const place = context.places.find((p) => p.number === fact.place);
@@ -354,7 +378,6 @@ export function reviewSuggestion(reading: EvidenceReading | null, context: Revie
   }
 
   // 3. Which products it covers.
-  const coversProduct = reading !== null && COVERS_RANK[reading.products.covers] !== undefined;
   if (reading && reading.source.kind !== 'none') {
     const rank = COVERS_RANK[reading.products.covers];
     add(
@@ -364,25 +387,31 @@ export function reviewSuggestion(reading: EvidenceReading | null, context: Revie
     );
   }
 
-  // 4. The list it's about. Evidence about an older recipe can't settle a new one.
-  const listChanged = claim.fingerprint !== context.list.fingerprint;
+  // 4. The list it's about.
   if (listChanged) add('list_changed', false, say.LIST_CHANGED);
 
   // 5. The rules it supports: the narrowest, for this product alone. Evidence that tries to steer
   // the reading is left to the reviewer.
   let action: Review['action'] = null;
   const rules: SuggestedRule[] = [];
-  if (reading && kind && coversProduct && !listChanged && reading.instructions === '') {
+  if (reading && kind && counts && reading.instructions === '') {
+    // Words printed on the package: the list itself should say them.
+    const missingFromList = (quotes: readonly string[]): boolean => {
+      const missing = quotes.filter((q) => !printed(q, context.list.text));
+      for (const quote of missing) add('label', false, say.labelDiffers(quote));
+      return missing.length > 0;
+    };
+    if (kind === 'label_qualifier') {
+      const included = facts.flatMap((f) => f.includes.map((i) => i.quote));
+      if (missingFromList([...new Set(included)])) action = 'update_list';
+    }
     for (const draft of drafts) {
       if (kind === 'label_qualifier') {
-        // Words printed on the package: the list itself should say them, and then they may settle
-        // it without a rule.
-        const missing = draft.quotes.filter((q) => !printed(q, context.list.text));
-        if (missing.length > 0) {
+        if (missingFromList(draft.quotes)) {
           action = 'update_list';
-          for (const quote of missing) add('label', false, say.labelDiffers(quote));
           continue;
         }
+        // It does, so they may settle it without a rule.
         if (draft.places.every((p) => p.labelSources.every((s) => draft.comesFrom.includes(s)))) {
           add('label', true, say.LABEL_SETTLES);
           continue;
@@ -437,28 +466,116 @@ export function reviewSuggestion(reading: EvidenceReading | null, context: Revie
   return { support, checks, title: titleFor(rules, action, claim), rules, action };
 }
 
-/** A fact with its place. Two facts about one place leave both their sources open. */
+/** What the facts say about one place. */
 export interface PlacedFact {
   place: LabelPlace;
+  /**
+   * Every source left possible by what's said about all of it: those it comes from only, or those
+   * that aren't ruled out. Two facts that name some leave both theirs open. Empty when nothing is
+   * said about all of it.
+   */
   sources: string[];
+  /** What's said to be in it, whatever else is. */
+  includes: Included[];
+  ruledOut: string[];
   otherSource: string;
+  /** The words for `sources` and `otherSource`. */
   quotes: string[];
 }
 
-function factsByPlace(facts: readonly EvidenceFact[], places: readonly LabelPlace[]): PlacedFact[] {
-  const byPlace = new Map<number, PlacedFact>();
-  for (const fact of facts) {
-    const place = places.find((p) => p.number === fact.place);
-    if (!place) continue;
-    const known = byPlace.get(place.number);
-    byPlace.set(place.number, {
+/** Something from one of these sources is in it. */
+export interface Included {
+  sources: string[];
+  quote: string;
+  /** False when its words may be about all of it, as in a version 1 check. */
+  sure: boolean;
+}
+
+function factsByPlace(facts: readonly EvidenceFact[], context: ReviewContext): PlacedFact[] {
+  return context.places.flatMap((place) => {
+    const about = facts.filter((f) => f.place === place.number);
+    if (about.length === 0) return [];
+    const only = new Set<string>();
+    const ruledOut = new Set<string>();
+    const quotes = new Set<string>();
+    const includes: Included[] = [];
+    for (const fact of about) {
+      const { sources, quote, says } = fact;
+      const whole = isAboutAllOfIt(fact, place, context);
+      if (!whole && sources.length > 0) {
+        includes.push({ sources, quote, sure: says === 'includes' || says === 'only' });
+        continue;
+      }
+      for (const s of sources) (says === 'rules_out' ? ruledOut : only).add(s);
+      quotes.add(quote);
+    }
+    const left = place.mayComeFrom.filter((s) => !ruledOut.has(s));
+    return {
       place,
-      sources: [...new Set([...(known?.sources ?? []), ...fact.sources])],
-      otherSource: [known?.otherSource, fact.otherSource].filter(Boolean).join('; '),
-      quotes: [...new Set([...(known?.quotes ?? []), fact.quote])],
-    });
-  }
-  return [...byPlace.values()].sort((a, b) => a.place.number - b.place.number);
+      sources: only.size > 0 ? [...only] : ruledOut.size > 0 ? left : [],
+      includes,
+      ruledOut: [...ruledOut],
+      otherSource: about
+        .map((f) => f.otherSource)
+        .filter(Boolean)
+        .join('; '),
+      quotes: [...quotes],
+    };
+  });
+}
+
+const CONTAINS = /\b(?:contain|includ)/i;
+/** For a mixture, so is "made with butter". A cheese "made with microbial rennet" has no other. */
+const MADE_WITH = /\b(?:with|using|has|have)\b/i;
+/** "Contains no", "don't include", which rule something out. */
+const CONTAINS_NO =
+  /\b(?:contain|includ)\w*\s+(?:no|nothing|neither|zero)\b|(?:\bnot|n[’']t|\bnever)\s+(?:contain|includ)\w*/gi;
+const ONLY = /\b(?:only|solely|entirely|exclusively|purely)\b/i;
+/** "Milk is its only allergen" is about allergens alone. */
+const ALLERGEN = /\ballerg/i;
+const RULES_OUT =
+  /\b(?:no|not|never|none|nothing|without|free|neither|nor|zero|exclud\w*|\w+less|vegan|vegetarians?|plant[ -]based)\b|n[’']t\b/i;
+/** "No." and "No," answer a question. */
+const ANSWERS_NO = /\bno\s*[.,;:!]/gi;
+
+/**
+ * Whether a fact says what all of its ingredient comes from, and not just what's in it. "It
+ * contains butter" leaves the rest of a sauce open, so for an ingredient that can hold several
+ * sources at once, words like those only ever say what's in it, whatever Claude makes of them, and
+ * so do words about a part of a mixture: "the enzymes in our dough conditioner". And for any
+ * ingredient, only words that rule something out can.
+ */
+function isAboutAllOfIt(
+  { says, quote }: EvidenceFact,
+  place: LabelPlace,
+  context: ReviewContext,
+): boolean {
+  if (says === 'includes') return false;
+  if (says === 'rules_out') return RULES_OUT.test(quote.replace(ANSWERS_NO, ' '));
+  if (!place.several) return true;
+  if (says === undefined || ALLERGEN.test(quote)) return false;
+  if (place.mixture && isAboutPartOfIt(quote, place, context)) return false;
+  if (ONLY.test(quote)) return true;
+  const said = quote.replace(CONTAINS_NO, ' ');
+  return !CONTAINS.test(said) && !(place.mixture && MADE_WITH.test(said));
+}
+
+const IN_THE = ['the', 'our', 'your', 'its', 'their', 'this'].flatMap((word) =>
+  ['in', 'inside', 'within'].map((before) => ` ${before} ${word} `),
+);
+
+/** "The enzymes in our dough conditioner". */
+function isAboutPartOfIt(quote: string, place: LabelPlace, context: ReviewContext): boolean {
+  const words = quoteWords(quote, context);
+  return namesOf(place.ingredient, context.kb, place.path.slice(-1)).some((name) =>
+    IN_THE.some((before) => words.includes(`${before}${name} `)),
+  );
+}
+
+/** The diets that never allow what's in it, whatever else is. */
+function dietsWithout({ sources, sure }: Included, kb: KnowledgeBase): string[] {
+  if (!sure) return [];
+  return kb.diets.filter((d) => sources.every((s) => d.excluded.includes(s))).map((d) => d.label);
 }
 
 /**
@@ -468,21 +585,12 @@ function factsByPlace(facts: readonly EvidenceFact[], places: readonly LabelPlac
  * of it.
  */
 function isAboutAnother(fact: EvidenceFact, context: ReviewContext): boolean {
-  const { places, kb, productName, brandName } = context;
+  const { places, kb } = context;
   const place = places.find((p) => p.number === fact.place);
   if (!place) return false;
-  // "Cheddar Crackers" isn't about the cheddar.
-  let quote = ` ${phraseKey(fact.quote)} `;
-  for (const name of [productName, brandName]) {
-    const key = phraseKey(name ?? '');
-    if (key !== '') quote = quote.replaceAll(` ${key} `, ' | ');
-  }
-  const entries = new Map(kb.ingredients.map((i) => [i.id, i]));
+  const quote = quoteWords(fact.quote, context);
   const named = (id: string, printedAs: string[] = []) =>
-    [...(entries.get(id)?.aliases ?? []), ...printedAs].some((words) => {
-      const key = phraseKey(words);
-      return key !== '' && quote.includes(` ${key} `);
-    });
+    namesOf(id, kb, printedAs).some((name) => quote.includes(` ${name} `));
   if (named(place.ingredient, place.path.slice(-1))) return false;
   return places.some(
     (p) =>
@@ -492,12 +600,42 @@ function isAboutAnother(fact: EvidenceFact, context: ReviewContext): boolean {
   );
 }
 
-/** A source it states that our list doesn't have leaves the place unsettled. */
+/** A quote as the matcher compares words. "Cheddar Crackers" isn't about the cheddar. */
+function quoteWords(quote: string, { productName, brandName }: ReviewContext): string {
+  let words = ` ${phraseKey(quote)} `;
+  for (const name of [productName, brandName]) {
+    const key = phraseKey(name ?? '');
+    if (key !== '') words = words.replaceAll(` ${key} `, ' | ');
+  }
+  return words;
+}
+
+/** What an ingredient can be called, as the matcher compares words. */
+function namesOf(id: string, kb: KnowledgeBase, printedAs: readonly string[]): string[] {
+  const aliases = kb.ingredients.find((i) => i.id === id)?.aliases ?? [];
+  return [...aliases, ...printedAs].map(phraseKey).filter((name) => name !== '');
+}
+
+/**
+ * A source it states that our list doesn't have leaves the place unsettled, and so does one it says
+ * it's from, or has in it, that the rest of its words leave out.
+ */
 function settles(fact: PlacedFact): boolean {
   return (
     fact.otherSource === '' &&
     fact.sources.length > 0 &&
-    !sameSet(fact.sources, fact.place.mayComeFrom)
+    !sameSet(fact.sources, fact.place.mayComeFrom) &&
+    !fact.sources.some((s) => fact.ruledOut.includes(s)) &&
+    fact.includes.every((i) => i.sources.some((s) => fact.sources.includes(s)))
+  );
+}
+
+/** Whether it leaves open that all of it comes from this source. */
+function leavesOnly(fact: PlacedFact, source: string): boolean {
+  return (
+    !fact.ruledOut.includes(source) &&
+    (fact.sources.length === 0 || fact.sources.includes(source)) &&
+    fact.includes.every((i) => i.sources.includes(source))
   );
 }
 
@@ -526,9 +664,11 @@ function supportFor(
   // A source our database doesn't list for it: whether that's the claim's can't be told.
   if (about.some((f) => f.otherSource !== '')) return 'unclear';
   const wanted = claim.comesFrom;
-  if (about.every((f) => !f.sources.includes(wanted))) return 'contradicted';
+  if (about.every((f) => !leavesOnly(f, wanted))) return 'contradicted';
   const everywhere = places.filter((p) => p.ingredient === claim.ingredient);
-  return about.length === everywhere.length && about.every((f) => sameSet(f.sources, [wanted]))
+  // That something from it is in there never says that's all of it.
+  return about.length === everywhere.length &&
+    about.every((f) => sameSet(f.sources, [wanted]) && leavesOnly(f, wanted))
     ? 'supported'
     : 'partly';
 }

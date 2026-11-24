@@ -57,9 +57,12 @@ export interface ClaimedSubmission {
   } | null;
 }
 
-/** What's stored in submissions.ai_check. Bump the version when its shape changes. */
+/**
+ * What's stored in submissions.ai_check. Bump the version when its shape changes. In version 1, the
+ * reading's facts have no `says`, which reviewSuggestion still takes.
+ */
 export interface PreCheck {
-  version: 1;
+  version: 1 | 2;
   /** What it was checked with, so the reviewer knows when to check it again. */
   checkedWith: {
     /** The model whose reading this is, or null when there was nothing to read. */
@@ -235,7 +238,7 @@ async function preCheck(claimed: ClaimedSubmission, deps: PreCheckDeps): Promise
   }
 
   return {
-    version: 1,
+    version: 2,
     checkedWith: {
       model,
       prompt: EVIDENCE_PROMPT_VERSION,

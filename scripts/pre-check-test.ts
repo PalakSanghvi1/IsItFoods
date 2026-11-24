@@ -50,6 +50,7 @@ interface Case {
     date?: string;
     covers?: string[];
     facts?: Record<string, string[]>;
+    says?: Record<string, string[]>;
     foundIn?: string[];
     support?: string;
     title?: string;
@@ -208,12 +209,14 @@ function compare(c: Case, { check, error }: Result): string[] {
   const places = labelPlaces(label, knowledgeBase);
   // Two quotes for one place are one fact.
   const factsRead = new Map<string, string[]>();
+  const saysRead = new Map<string, string[]>();
   for (const f of reading.facts) {
     const path = places
       .find((p) => p.number === f.place)!
       .path.join(' > ')
       .toLowerCase();
     factsRead.set(path, [...new Set([...(factsRead.get(path) ?? []), ...f.sources])]);
+    saysRead.set(path, [...new Set([...(saysRead.get(path) ?? []), f.says ?? ''])]);
   }
   const sorted = (entries: [string, string[]][]) =>
     entries.sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => [k, [...v].sort()]);
@@ -224,6 +227,7 @@ function compare(c: Case, { check, error }: Result): string[] {
     problems.push(`covers: ${reading.products.covers}, not ${c.expect.covers.join(' or ')}`);
   }
   if (c.expect.facts) same('facts', sorted([...factsRead]), sorted(Object.entries(c.expect.facts)));
+  if (c.expect.says) same('says', sorted([...saysRead]), sorted(Object.entries(c.expect.says)));
   if (c.expect.foundIn) {
     same('found in', [...new Set(reading.facts.map((f) => f.foundIn))], c.expect.foundIn);
   }
