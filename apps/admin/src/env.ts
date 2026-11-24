@@ -20,24 +20,24 @@ export function settingsProblem(url: string | undefined, key: string | undefined
   if (!local && !/^https:\/\/[a-z0-9.-]+$/.test(url)) {
     return 'EXPO_PUBLIC_SUPABASE_URL isn’t an address like https://example.supabase.co.';
   }
-  if (isSecret(key)) {
+  if (!isPublic(key)) {
     return (
-      'EXPO_PUBLIC_SUPABASE_KEY is a secret key, which must never be built into a page. Use the ' +
-      'publishable key. If this secret key was shared anywhere, replace it in the dashboard.'
+      'EXPO_PUBLIC_SUPABASE_KEY isn’t a publishable key (sb_publishable_…), and nothing else may be ' +
+      'built into a page. If it’s a secret key that was shared anywhere, replace it.'
     );
   }
   return null;
 }
 
-/** A new secret key, or an old key whose role is anything but the public one. */
-function isSecret(key: string): boolean {
-  if (key.startsWith('sb_secret_')) return true;
+/** A publishable key, or an old key whose role is the public one. */
+function isPublic(key: string): boolean {
+  if (/^sb_publishable_[\w-]+$/.test(key)) return true;
   const payload = key.split('.')[1];
   if (payload === undefined) return false;
   try {
     const claims = JSON.parse(atob(payload.replaceAll('-', '+').replaceAll('_', '/'))) as unknown;
-    return (claims as { role?: unknown } | null)?.role !== 'anon';
+    return (claims as { role?: unknown } | null)?.role === 'anon';
   } catch {
-    return true;
+    return false;
   }
 }

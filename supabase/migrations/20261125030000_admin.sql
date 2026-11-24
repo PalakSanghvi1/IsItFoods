@@ -266,21 +266,22 @@ as $$
   where r.status = 'active' and r.ingredient_id = any (rules_state.ingredients);
 $$;
 
--- Refuses when what the owner approved from isn't how things are any more. `checked` is
--- {fingerprint, format, release, ingredients, rules_state}. Call it with the rules lock held.
-create function public.require_unchanged(barcode text, checked jsonb)
-returns void
+-- The product's current list, as what the owner approved from. Refuses when that isn't how things are
+-- any more. `checked` is {fingerprint, format, release, ingredients, rules_state}. Call it with the
+-- rules lock held, and use the list it answers with: an import can commit another one at any moment.
+-- A rule then keeps the fingerprint of the list it was judged with, and doesn't count for another.
+create function public.unchanged_list(barcode text, checked jsonb)
+returns table (raw_text text, fingerprint text, source text, source_date date)
 language plpgsql
-stable
 set search_path = ''
 as $$
 declare
-  current_print text;
+  list record;
   newest text;
 begin
-  select cur.fingerprint into current_print
-  from public.current_ingredient_list(require_unchanged.barcode) cur;
-  if current_print is null or current_print is distinct from checked ->> 'fingerprint' then
+  select cur.raw_text, cur.fingerprint, cur.source, cur.source_date into list
+  from public.current_ingredient_list(unchanged_list.barcode) cur;
+  if list.fingerprint is null or list.fingerprint is distinct from checked ->> 'fingerprint' then
     raise exception using
       errcode = 'PT409',
       message = 'The product''s ingredient list has changed since you opened this. Look at it again.';
@@ -303,6 +304,8 @@ begin
       errcode = 'PT409',
       message = 'A rule for this product has changed since you opened this. Look at it again.';
   end if;
+
+  return query select list.raw_text, list.fingerprint, list.source, list.source_date;
 end;
 $$;
 
@@ -331,6 +334,16 @@ begin
     values (said_kind, own_link, own_note, said_date, reviewer)
     returning id into row_id;
   else
+    -- A photo that's gone can't be what a rule rests on.
+    if exists (
+      select from public.evidence e
+      where e.id = theirs and e.file_path is not null and not exists (
+        select from storage.objects o
+        where o.bucket_id = 'evidence-photos' and o.name = e.file_path)
+    ) then
+      raise exception using
+        errcode = '22023', message = 'The shopper''s photo isn''t there any more. Add what you found.';
+    end if;
     update public.evidence e set kind = said_kind, evidence_date = said_date
     where e.id = theirs
     returning e.id into row_id;
@@ -348,7 +361,8 @@ $$;
 --
 -- approved: [{"ingredient", "within" (or null), "comes_from": [...]}], for this product alone.
 -- evidence: {"kind", "date", "own": null or {"link", "note"}}.
--- checked: what the engine judged with, as require_unchanged takes it, and "evidence_id".
+-- checked: what the engine judged with, as unchanged_list takes it, and the shopper's evidence as the
+-- owner saw it: "evidence_id" and "evidence" ({"file_path", "link", "note"} or null).
 -- details: what the owner confirmed and the engine's answer, for the log.
 -- Errors: 42501 not an admin, P0002 no such suggestion, PT409 things have changed, 22023 anything
 -- else wrong, each with a message the page can show.
@@ -370,6 +384,7 @@ as $$
 declare
   earlier public.admin_actions;
   item public.submissions;
+  theirs public.evidence;
   proof uuid;
   list record;
   wanted jsonb;
@@ -410,15 +425,17 @@ begin
   if item.barcode is null then
     raise exception using errcode = '22023', message = 'This suggestion has no product.';
   end if;
-  if item.evidence_id is distinct from (checked ->> 'evidence_id')::uuid then
+  select * into theirs from public.evidence e where e.id = item.evidence_id for update;
+  if item.evidence_id is distinct from (checked ->> 'evidence_id')::uuid
+    or coalesce(checked -> 'evidence', 'null') is distinct from (
+      case when theirs.id is null then 'null'::jsonb else jsonb_build_object(
+        'file_path', theirs.file_path, 'link', theirs.link, 'note', theirs.note) end) then
     raise exception using errcode = 'PT409', message = 'The evidence has changed. Look at it again.';
   end if;
 
   -- The product's label lock, as in confirm_label_read, so a label photo can't replace the list.
   perform pg_advisory_xact_lock(hashtextextended('label-photo:' || item.barcode, 0));
-  perform public.require_unchanged(item.barcode, checked);
-  select cur.raw_text, cur.fingerprint, cur.source, cur.source_date into list
-  from public.current_ingredient_list(item.barcode) cur;
+  select * into list from public.unchanged_list(item.barcode, checked);
 
   if jsonb_typeof(approved) is distinct from 'array'
     or jsonb_array_length(approved) not between 1 and 10 then
@@ -477,8 +494,8 @@ begin
 end;
 $$;
 
--- Says a rule still holds for a product whose list has changed, on new evidence. Same checks and
--- arguments as approve_submission.
+-- Says a rule for one product still holds for its changed list, on new evidence. Same checks and
+-- arguments as approve_submission. Not a broader rule: its evidence is about more than this product.
 create function public.recheck_rule(
   reviewer uuid,
   rule uuid,
@@ -521,6 +538,11 @@ begin
   if not found or item.status <> 'active' then
     raise exception using errcode = 'P0002', message = 'That rule isn''t active any more.';
   end if;
+  if item.scope <> 'product' then
+    raise exception using
+      errcode = '22023',
+      message = 'Only a rule for one product can be checked again here. Retire this one instead.';
+  end if;
   select * into label from public.rule_labels l
   where l.rule_id = item.id and l.barcode = recheck_rule.barcode;
   if not found then
@@ -528,9 +550,7 @@ begin
   end if;
 
   perform pg_advisory_xact_lock(hashtextextended('label-photo:' || label.barcode, 0));
-  perform public.require_unchanged(label.barcode, checked);
-  select cur.raw_text, cur.fingerprint, cur.source, cur.source_date into list
-  from public.current_ingredient_list(label.barcode) cur;
+  select * into list from public.unchanged_list(label.barcode, checked);
   if list.fingerprint = label.fingerprint then
     raise exception using errcode = '22023', message = 'The rule is already checked against this list.';
   end if;
@@ -565,7 +585,7 @@ $$;
 
 revoke execute on function public.rules_state(text[]) from public, anon, authenticated;
 grant execute on function public.rules_state(text[]) to service_role;
-revoke execute on function public.require_unchanged(text, jsonb)
+revoke execute on function public.unchanged_list(text, jsonb)
   from public, anon, authenticated, service_role;
 revoke execute on function public.reviewed_evidence(uuid, uuid, jsonb)
   from public, anon, authenticated, service_role;
@@ -579,6 +599,13 @@ revoke execute on function
   from public, anon, authenticated;
 grant execute on function
   public.recheck_rule(uuid, uuid, text, uuid, jsonb, jsonb, text, jsonb) to service_role;
+
+-- The only ways to make a rule count are those two, and the database owner (the SQL editor, the
+-- dashboard's table editor, kb:publish and fingerprints:update). No other function the backend runs
+-- with the service role writes rules, so none can by mistake, unchecked and unlogged.
+revoke insert, update, delete, truncate on table public.rules, public.rule_labels from service_role;
+-- The same for a label photo the owner publishes: admin_publish_label, below.
+revoke execute on function public.approve_label_read(uuid) from service_role;
 
 -- 6. The owner's other decisions, called from the page with the owner's own session
 
@@ -728,6 +755,15 @@ begin
     raise exception using
       errcode = 'PT409',
       message = 'The product''s ingredient list has changed since you opened this. Look at it again.';
+  end if;
+
+  -- The owner can't have checked the words against a photo that isn't there.
+  if not exists (
+    select from storage.objects o
+    where o.bucket_id = 'label-photos' and o.name = candidate.photo_path
+  ) then
+    raise exception using
+      errcode = '22023', message = 'The label photo isn''t there any more, so it can''t be checked.';
   end if;
 
   stored := public.approve_label_read(admin_publish_label.read_id);

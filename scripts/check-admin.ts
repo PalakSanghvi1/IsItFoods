@@ -237,6 +237,11 @@ async function call(token: string | null, body: Record<string, unknown>) {
 
 // 1. Nobody but the owner
 
+const serviceAuth: Record<string, string> = {
+  apikey: serviceKey,
+  ...(serviceKey.split('.').length === 3 && { Authorization: `Bearer ${serviceKey}` }),
+};
+
 const calls: [string, Record<string, unknown>][] = [
   ['admin_queue', {}],
   ['admin_submission', { submission: first }],
@@ -337,7 +342,13 @@ interface Detail {
   ai_check: { version: number; review: { title: string }; places: unknown[] } | null;
   ai_check_error: string | null;
   rules: { id: string; status: string }[];
-  evidence: { id: string; kind: string | null } | null;
+  evidence: {
+    id: string;
+    kind: string | null;
+    file_path: string | null;
+    link: string | null;
+    note: string | null;
+  } | null;
 }
 const detail = async (id: string) =>
   (await rpc(owner.token, 'admin_submission', { submission: id })).body as Detail;
@@ -411,10 +422,13 @@ const asRule = (r: RuleAnswer): SourceRule => ({
 async function prepared(
   rules: ApprovalRule[],
   {
+    about = first,
     text = LIST,
     existing = null,
     own = null,
   }: {
+    /** The suggestion. */
+    about?: string;
     text?: string;
     existing?: SourceRule | null;
     own?: ApprovalEvidence['own'];
@@ -446,10 +460,24 @@ async function prepared(
     evidence,
     confirmed: result.rules.map((r) => r.statement),
     opened: true,
-    key: approvalKey(result, list, release!.version),
+    key: approvalKey(
+      result,
+      list,
+      release!.version,
+      evidence,
+      existing === null ? await sentEvidence(about) : null,
+    ),
     note: 'Checked the email.',
   };
 }
+/** The shopper's evidence, as the page has it. */
+async function sentEvidence(id: string) {
+  const { evidence } = await detail(id);
+  if (!evidence) return null;
+  const { file_path, link, note } = evidence;
+  return { id: evidence.id, file_path, link, note };
+}
+
 const ENZYMES: ApprovalRule = {
   ingredient: 'enzymes',
   within: 'cheese',
@@ -465,6 +493,14 @@ const unseen = await approveWith(first, { ...sent, key: `${sent.key} ` });
 check(unseen.status === 409, 'or when it isn’t what the owner was looking at', unseen);
 const changedRule = await approveWith(first, sent, [{ ...ENZYMES, comesFrom: ['plant'] }]);
 check(changedRule.status === 409, 'or when the rule was changed on the way', changedRule);
+
+const otherEvidence = await approveWith(first, {
+  ...sent,
+  evidence: { ...sent.evidence, own: { link: 'https://example.com/other', note: '' } },
+});
+check(otherEvidence.status === 409, 'or when the evidence was', otherEvidence);
+const othersKey = await approveWith(second, sent);
+check(othersKey.status === 409, 'or for another suggestion', othersKey);
 
 const approved = await approveWith(first, sent);
 const ruleId = (approved.body.rule_ids as string[] | undefined)?.[0];
@@ -502,7 +538,7 @@ check(
   'the shopper can read that it was, and not the owner’s note',
   shopperView.status,
 );
-const stale = await approveWith(second, await prepared([ENZYMES]));
+const stale = await approveWith(second, await prepared([ENZYMES], { about: second }));
 check(
   stale.status === 422 && String(stale.body.message).includes('already an active rule'),
   'a second rule for the same spot isn’t approved',
@@ -518,11 +554,8 @@ check(
   'undoing retires the rule, and the suggestion waits again',
   undone,
 );
-const atOnce = await prepared([ENZYMES]);
-const both = await Promise.all([
-  approveWith(first, { ...atOnce, request_id: crypto.randomUUID() }),
-  approveWith(second, { ...atOnce, request_id: crypto.randomUUID() }),
-]);
+const atOnce = await Promise.all([first, second].map((about) => prepared([ENZYMES], { about })));
+const both = await Promise.all([approveWith(first, atOnce[0]!), approveWith(second, atOnce[1]!)]);
 const activeNow = (await ownerRules()).filter(
   (r) => r.scope_id === STORED && r.status === 'active',
 );
@@ -566,6 +599,23 @@ const { rows: reads } = await db.query<{ id: string }>(
   [shopper.id, STORED, NEW_LIST, labelFingerprint(NEW_LIST), `${STORED}/a.jpg`, 'a'.repeat(64)],
 );
 const read = reads[0]!.id;
+const gone = await rpc(owner.token, 'admin_publish_label', {
+  read_id: read,
+  beside_fingerprint: SHOWN,
+});
+check(gone.status === 400, 'a label photo that isn’t in the bucket can’t be published', gone);
+const upload = await fetch(`${api}/storage/v1/object/label-photos/${STORED}/a.jpg`, {
+  method: 'POST',
+  headers: { ...serviceAuth, 'Content-Type': 'image/jpeg' },
+  body: new Blob([TINY_JPEG as Uint8Array<ArrayBuffer>], { type: 'image/jpeg' }),
+});
+check(upload.ok, 'the check puts one there', upload.status);
+const labelPhoto = await photo(owner.token, 'label-photos', `${STORED}/a.jpg`);
+check(
+  labelPhoto.ok && !(await photo(shopper.token, 'label-photos', `${STORED}/a.jpg`)).ok,
+  'which the owner sees, and a shopper doesn’t',
+  labelPhoto.status,
+);
 const beside = { read_id: read, beside_fingerprint: 'v2:other' };
 const moved = await rpc(owner.token, 'admin_publish_label', beside);
 check(
@@ -574,9 +624,12 @@ check(
   moved,
 );
 
-const ready = await prepared([
-  { ...ENZYMES, within: null, ingredient: 'natural_flavors', comesFrom: ['plant'] },
-]);
+const FLAVORS: ApprovalRule = {
+  ingredient: 'natural_flavors',
+  within: null,
+  comesFrom: ['plant'],
+};
+const ready = await prepared([FLAVORS], { about: loser });
 const published = await rpc(owner.token, 'admin_publish_label', {
   ...beside,
   beside_fingerprint: SHOWN,
@@ -588,9 +641,7 @@ check(
   published,
 );
 await rpc(owner.token, 'admin_reopen', { submission: loser });
-const meanwhile = await approveWith(loser, ready, [
-  { ingredient: 'natural_flavors', within: null, comesFrom: ['plant'] },
-]);
+const meanwhile = await approveWith(loser, ready, [FLAVORS]);
 check(meanwhile.status === 409, 'and an approval from before it is refused', meanwhile);
 
 interface Changes {
@@ -631,42 +682,50 @@ check(
 
 // 8. A release that's published meanwhile
 
-const before = await prepared(
-  [{ ingredient: 'natural_flavors', within: null, comesFrom: ['plant'] }],
-  {
-    text: NEW_LIST,
-    own: { link: '', note: 'Their site says so.' },
-  },
+const own = { link: '', note: 'Their site says so.' };
+const before = await prepared([FLAVORS], { about: loser, text: NEW_LIST, own });
+const flavors = async (releaseVersion: string) => {
+  const { approve, rulesState } = supabaseDeps(env);
+  const { id, ...evidence } = (await sentEvidence(loser))!;
+  return approve({
+    reviewer: owner.id,
+    submission: loser,
+    request_id: before.request_id,
+    approved: [{ ingredient: 'natural_flavors', within: null, comes_from: ['plant'] }],
+    evidence: before.evidence,
+    checked: {
+      fingerprint: labelFingerprint(NEW_LIST),
+      format: RELEASE_FORMAT,
+      release: releaseVersion,
+      ingredients: [],
+      rules_state: await rulesState([]),
+      evidence_id: id,
+      evidence,
+    },
+    note: null,
+    details: {},
+  });
+};
+const older = await flavors('older');
+check(
+  !older.ok && older.code === 'PT409' && older.message.includes('published again'),
+  'an approval judged with another release is refused in the database',
+  older,
 );
-await db.query(
-  `insert into public.knowledge_base_releases (version, format, release, ingredients, rules)
-   select 'check-admin', format, jsonb_set(release, '{version}', '"check-admin"'), ingredients, rules
-   from public.knowledge_base_releases where version = $1`,
-  [release.version],
-);
-const database = await supabaseDeps(env).approve({
-  reviewer: owner.id,
-  submission: loser,
-  request_id: crypto.randomUUID(),
-  approved: [{ ingredient: 'natural_flavors', within: null, comes_from: ['plant'] }],
-  evidence: before.evidence,
-  checked: {
-    fingerprint: labelFingerprint(NEW_LIST),
-    format: RELEASE_FORMAT,
-    release: release.version,
-    ingredients: [],
-    rules_state: await supabaseDeps(env).rulesState([]),
-    evidence_id: (await detail(loser)).evidence?.id,
-  },
-  note: null,
-  details: {},
+const same = await flavors(release.version);
+check(same.ok, 'and the same approval with the release phones have is stored', same);
+
+// The service role can't make a rule any other way.
+const bypass = await fetch(`${api}/rest/v1/rules?scope_id=eq.${STORED}`, {
+  method: 'PATCH',
+  headers: { ...serviceAuth, 'Content-Type': 'application/json' },
+  body: JSON.stringify({ comes_from: ['slaughter'] }),
 });
 check(
-  !database.ok && database.code === 'PT409',
-  'an approval judged with an older release is refused in the database',
-  database,
+  bypass.status === 401 || bypass.status === 403,
+  'the backend’s own key can’t change a rule',
+  bypass.status,
 );
-await db.query(`delete from public.knowledge_base_releases where version = 'check-admin'`);
 
 // 9. Everything is in the log, which the backend's own key can't change
 
@@ -676,7 +735,7 @@ const { rows: log } = await db.query<{ action: string; count: string }>(
 );
 check(
   isDeepStrictEqual(Object.fromEntries(log.map((l) => [l.action, Number(l.count)])), {
-    approve: 2,
+    approve: 3,
     check_again: 2,
     publish_label: 1,
     recheck_rule: 1,
@@ -688,10 +747,7 @@ check(
 );
 const tamper = await fetch(`${api}/rest/v1/admin_actions?admin_id=eq.${owner.id}`, {
   method: 'DELETE',
-  headers: {
-    apikey: serviceKey,
-    ...(serviceKey.split('.').length === 3 && { Authorization: `Bearer ${serviceKey}` }),
-  },
+  headers: serviceAuth,
 });
 check(tamper.status === 401 || tamper.status === 403, 'which nothing can delete', tamper.status);
 

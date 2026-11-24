@@ -5,7 +5,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(184);
+select plan(193);
 
 -- The owner, someone else with a real account, an anonymous shopper, and an anonymous account that
 -- is in admins by mistake.
@@ -83,6 +83,14 @@ insert into storage.objects (bucket_id, name) values
   ('evidence-photos', '00000000-0000-0000-0000-00000000000a/one/a.jpg'),
   ('label-photos', '00012345678905/a.jpg'),
   ('other', 'private.jpg');
+-- A label photo that was read and confirmed, and is gone from the bucket.
+insert into public.label_reads
+  (id, user_id, barcode, outcome, prompt_version, attempts, cost_usd, raw_text, fingerprint,
+   photo_path, photo_sha256, confirmed_at, created_at)
+values
+  ('20000000-0000-0000-0000-000000000004', '00000000-0000-0000-0000-00000000000a', '00098765432109',
+   'read', '2', '[]', 0, 'Tomatoes, garlic', 'off-4', '00098765432109/gone.jpg',
+   repeat('d', 64), now(), now());
 
 create temporary table answers (name text, answer jsonb);
 grant all on table answers to service_role, authenticated;
@@ -116,7 +124,7 @@ insert into service_calls values
      '{}')$$),
   ($$select public.is_admin_user('00000000-0000-0000-0000-000000000001')$$),
   ($$select public.require_admin()$$),
-  ($$select public.require_unchanged('00012345678905', '{}')$$),
+  ($$select * from public.unchanged_list('00012345678905', '{}')$$),
   ($$select public.reviewed_evidence('00000000-0000-0000-0000-000000000001', null, '{}')$$),
   ($$select public.admin_note('a', 'b')$$),
   ($$select public.product_names('00012345678905')$$);
@@ -270,9 +278,10 @@ select is(public.admin_submission('50000000-0000-0000-0000-000000000009'), null,
 
 select is(
   (select jsonb_agg(p ->> 'id') from jsonb_array_elements(public.admin_label_changes() -> 'photos') p),
-  '["20000000-0000-0000-0000-000000000001", "20000000-0000-0000-0000-000000000002"]',
+  '["20000000-0000-0000-0000-000000000001", "20000000-0000-0000-0000-000000000002",
+    "20000000-0000-0000-0000-000000000004"]',
   'the label photos that wait are those the shopper confirmed');
-select is(jsonb_array_length(public.admin_lists()), 5,
+select is(jsonb_array_length(public.admin_lists()), 6,
   'the lists to look through are the label photos'' and the suggestions'' products''');
 
 -- 3. Checking again
@@ -351,7 +360,9 @@ returns jsonb language sql as $$
     evidence,
     jsonb_build_object('fingerprint', 'print-1', 'format', 1, 'release', 'release-1',
       'ingredients', '["whey"]'::jsonb, 'rules_state', public.rules_state('{whey}'),
-      'evidence_id', '40000000-0000-0000-0000-000000000001') || checked,
+      'evidence_id', '40000000-0000-0000-0000-000000000001',
+      'evidence', '{"file_path": "00000000-0000-0000-0000-00000000000a/one/a.jpg", "link": null,
+        "note": "A reply."}'::jsonb) || checked,
     note, '{"statements": ["The whey comes only from fermentation."]}');
 $$;
 
@@ -363,6 +374,8 @@ select throws_ok($$select pg_temp.approve(checked => '{"rules_state": "x"}')$$, 
   'or a rule has changed');
 select throws_ok($$select pg_temp.approve(checked => '{"evidence_id": null}')$$, 'PT409', null,
   'or the evidence has');
+select throws_ok($$select pg_temp.approve(checked => '{"evidence": null}')$$, 'PT409', null,
+  'or what''s in it');
 select throws_ok($$select pg_temp.approve(checked => '{"fingerprint": null}')$$, 'PT409', null,
   'or it doesn''t say which list');
 select throws_ok($$select pg_temp.approve(request => null)$$, '22023', null, 'it needs a request id');
@@ -400,6 +413,32 @@ select throws_ok(
 select is((select count(*) from public.rules), 0::bigint, 'none of those wrote a rule');
 select is((select kind from public.evidence where id = '40000000-0000-0000-0000-000000000001'), null,
   'or touched the evidence');
+
+-- Rules only through these.
+select throws_ok(
+  $$insert into public.rules (scope, scope_id, ingredient_id, comes_from, evidence_kind,
+      evidence_date, status, verified_at)
+    values ('product', '00012345678905', 'whey', '{fermentation_additive}',
+      'manufacturer_statement', '2026-10-20', 'active', now())$$,
+  '42501', null, 'the service role can''t write a rule itself');
+select throws_ok($$update public.rules set status = 'active'$$, '42501', null, 'or change one');
+select throws_ok($$delete from public.rules$$, '42501', null, 'or delete one');
+select throws_ok(
+  $$insert into public.rule_labels (rule_id, barcode, fingerprint)
+    values ('30000000-0000-0000-0000-000000000001', '00012345678905', 'x')$$,
+  '42501', null, 'or say which list one was checked against');
+
+-- Evidence whose photo has gone.
+reset role;
+update storage.objects set name = 'moved.jpg' where name like '%/one/a.jpg';
+set local role service_role;
+select throws_ok('select pg_temp.approve()', '22023',
+  'The shopper''s photo isn''t there any more. Add what you found.',
+  'a rule can''t rest on a photo that''s gone');
+reset role;
+update storage.objects set name = '00000000-0000-0000-0000-00000000000a/one/a.jpg'
+  where name = 'moved.jpg';
+set local role service_role;
 
 insert into answers values ('approved', pg_temp.approve());
 select is((select answer - 'rule_ids' from answers where name = 'approved'),
@@ -445,19 +484,19 @@ select throws_ok(
   'a decided suggestion can''t be approved again');
 select throws_ok(
   $$select pg_temp.approve('50000000-0000-0000-0000-000000000002',
-      '60000000-0000-0000-0000-000000000003', checked => '{"evidence_id": null}',
+      '60000000-0000-0000-0000-000000000003', checked => '{"evidence_id": null, "evidence": null}',
       approved => '[{"ingredient": "whey", "within": null, "comes_from": ["rennet_byproduct"]}]')$$,
   '22023', 'A rule needs evidence. Add what you found.', 'a rule needs evidence');
 select throws_ok(
   $$select pg_temp.approve('50000000-0000-0000-0000-000000000002',
-      '60000000-0000-0000-0000-000000000003', checked => '{"evidence_id": null}',
+      '60000000-0000-0000-0000-000000000003', checked => '{"evidence_id": null, "evidence": null}',
       approved => '[{"ingredient": "whey", "within": null, "comes_from": ["rennet_byproduct"]}]',
       evidence => '{"kind": "community_report", "date": "2026-10-20", "own": {"note": "Asked."}}')$$,
   'PT409', 'There''s already an active rule for that ingredient in this product. Retire it first.',
   'two rules can''t be active for one spot');
 select lives_ok(
   $$select pg_temp.approve('50000000-0000-0000-0000-000000000002',
-      '60000000-0000-0000-0000-000000000003', checked => '{"evidence_id": null}',
+      '60000000-0000-0000-0000-000000000003', checked => '{"evidence_id": null, "evidence": null}',
       approved => '[{"ingredient": "whey", "within": "cheese", "comes_from": ["rennet_byproduct"]},
         {"ingredient": "enzymes", "within": null, "comes_from": ["rennet_byproduct"]}]',
       evidence => '{"kind": "community_report", "date": "2026-10-20",
@@ -532,6 +571,10 @@ select throws_ok(
 select throws_ok(
   $$select public.admin_publish_label('20000000-0000-0000-0000-000000000009', null)$$,
   'P0002', null, 'or when it isn''t there');
+select throws_ok(
+  $$select public.admin_publish_label('20000000-0000-0000-0000-000000000004', 'off-1')$$,
+  '22023', 'The label photo isn''t there any more, so it can''t be checked.',
+  'or when its photo has gone');
 select is(
   public.admin_publish_label('20000000-0000-0000-0000-000000000001', 'print-1') -> 'rules_to_recheck',
   '1'::jsonb, 'publishing one says which rules it leaves to check again');
@@ -550,6 +593,9 @@ select throws_ok(
 select lives_ok(
   $$select public.admin_dismiss_label('20000000-0000-0000-0000-000000000002', 'Blurred.')$$,
   'a waiting one can be');
+select lives_ok(
+  $$select public.admin_dismiss_label('20000000-0000-0000-0000-000000000004', 'No photo.')$$,
+  'and one whose photo has gone');
 select is(jsonb_array_length(public.admin_label_changes() -> 'photos'), 0, 'none is left waiting');
 
 reset role;
@@ -561,7 +607,7 @@ select throws_ok(
     '00000000-0000-0000-0000-00000000000a')$$,
   '23514', null, 'a photo that was turned down can''t be confirmed again');
 select throws_ok($$select public.approve_label_read('20000000-0000-0000-0000-000000000002')$$,
-  '22023', null, 'or published');
+  '42501', null, 'and the service role can''t publish one for the owner');
 
 create function pg_temp.recheck(
   request uuid default '60000000-0000-0000-0000-000000000011',
@@ -583,6 +629,14 @@ select throws_ok($$select pg_temp.recheck(checked => '{"rules_state": "x"}')$$, 
   'with the rules as they are');
 select throws_ok($$select pg_temp.recheck(barcode => '00098765432109')$$, 'P0002', null,
   'for a product it was checked against');
+reset role;
+update public.rules set scope = 'brand' where status = 'active';
+set local role service_role;
+select throws_ok('select pg_temp.recheck()', '22023', null,
+  'a broader rule isn''t, whose evidence is about more than this product');
+reset role;
+update public.rules set scope = 'product' where status = 'active';
+set local role service_role;
 select throws_ok(
   $$select pg_temp.recheck(evidence => '{"kind": "manufacturer_statement", "date": "2026-11-20", "own": null}')$$,
   '22023', 'A rule needs evidence. Add what you found.', 'and on new evidence');
@@ -624,7 +678,7 @@ reset role;
 select results_eq(
   'select action, count(*) from public.admin_actions group by action order by action',
   $$values ('approve', 2::bigint), ('ask_for_info', 1), ('check_again', 4), ('close', 1),
-    ('dismiss_label', 1), ('publish_label', 1), ('recheck_rule', 1), ('reject', 1), ('reopen', 2),
+    ('dismiss_label', 2), ('publish_label', 1), ('recheck_rule', 1), ('reject', 1), ('reopen', 2),
     ('retire_rule', 1)$$,
   'every action is in the log');
 

@@ -143,7 +143,10 @@ function Loaded({
     [undecided, suggestion, product, release, today],
   );
   const [open, setOpen] = useState<Open>(null);
+  const [photoShown, setPhotoShown] = useState<string | null>(null);
   const review = check.kind === 'none' ? null : check.review;
+  // Only today's check can be what a rule starts from.
+  const draft = check.kind === 'fresh' ? check.review : null;
   const { label, tone } = directionPill(suggestion.direction);
   const answer = claimAnswer(suggestion, kb);
   const { shopper, evidence, lookup } = suggestion;
@@ -194,6 +197,7 @@ function Loaded({
             bucket="evidence-photos"
             path={evidence.file_path}
             alt="The photo the shopper sent"
+            onShown={() => setPhotoShown(evidence.file_path)}
           />
         )}
         <div className="stack" style={{ flex: '1 1 240px' }}>
@@ -239,18 +243,19 @@ function Loaded({
         </p>
       )}
 
-      {undecided && open === null && <Choices review={review} product={product} choose={setOpen} />}
+      {undecided && open === null && <Choices review={draft} product={product} choose={setOpen} />}
       {undecided && open === 'approve' && product && (
         <RuleEditor
           release={release}
           product={product}
           shopperEvidence={evidence}
+          photoShown={photoShown !== null && photoShown === evidence?.file_path}
           listChanged={suggestion.label_fingerprint !== product.list.fingerprint}
           existing={null}
           start={{
-            rules: startingRules(suggestion, review, product),
-            kind: review?.rules[0]?.rule.evidenceKind ?? null,
-            date: review?.rules[0]?.rule.evidenceDate ?? '',
+            rules: startingRules(suggestion, draft, product),
+            kind: draft?.rules[0]?.rule.evidenceKind ?? null,
+            date: draft?.rules[0]?.rule.evidenceDate ?? '',
           }}
           action="Approve"
           today={today}

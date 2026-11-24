@@ -104,6 +104,12 @@ export function checkApproval(
   if (proposed.length === 0) problems.push('There’s no rule to approve.');
   if (proposed.length > MAX_RULES) problems.push(`Approve at most ${MAX_RULES} rules at once.`);
   if (list.text.trim() === '') problems.push('We don’t have this product’s ingredient list.');
+  // Its evidence is about more than this product, and checking it again replaces the evidence.
+  if (existing && existing.scope !== 'product') {
+    problems.push(
+      'Only a rule for one product can be checked again here. Retire this one instead.',
+    );
+  }
 
   const candidates = proposed.map((rule, i) => asSourceRule(rule, i, evidence, context));
   const entries = new Map(kb.ingredients.map((i) => [i.id, i]));
@@ -194,18 +200,31 @@ export function checkApproval(
   };
 }
 
+/** The shopper's evidence, as it was on screen. */
+export interface ShopperEvidence {
+  id: string | null;
+  file_path: string | null;
+  link: string | null;
+  note: string | null;
+}
+
 /**
- * What the owner was looking at, as text: what they confirm, what it would do, and what it was
- * judged with. The function works it out again and refuses when it isn't the same any more.
+ * What the owner was looking at, as text: what they confirm, on what evidence, what it would do, and
+ * what it was judged with. The function works it out again and refuses when it isn't the same any
+ * more.
  */
 export function approvalKey(
   check: ApprovalCheck,
   list: { fingerprint: string },
   release: string,
+  { kind, date, own }: Pick<ApprovalEvidence, 'kind' | 'date' | 'own'>,
+  theirs: ShopperEvidence | null,
 ): string {
   return JSON.stringify([
     list.fingerprint,
     release,
+    [kind, date, own && [own.link, own.note]],
+    theirs && [theirs.id, theirs.file_path, theirs.link, theirs.note],
     check.rules.map((r) => [r.rule, r.statement, r.direction, r.related.map((o) => o.ruleId)]),
     check.effects.map((e) => [e.diet, e.preset, e.before, e.after]),
   ]);

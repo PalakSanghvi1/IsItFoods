@@ -50,6 +50,8 @@ const EMAIL: ApprovalEvidence = {
 };
 const NOTE: ApprovalEvidence = { ...EMAIL, kind: 'community_report', photo: false, note: true };
 
+const PHOTO = { id: 'e1', file_path: 'a/b.jpg', link: null, note: null };
+
 const CHEESE_ENZYMES: ApprovalRule = {
   ingredient: 'enzymes',
   within: 'cheese',
@@ -351,9 +353,22 @@ describe('checking a rule again', () => {
   });
 });
 
+describe('a broader rule', () => {
+  it('isn’t checked again here: its evidence is about more than one product', () => {
+    const brand = activeRule({ scope: 'brand', scopeId: 'brand-1' });
+    const own = { link: '', note: 'They wrote again.' };
+    const check = checkApproval(
+      [{ ...CHEESE_ENZYMES, comesFrom: ['slaughter'] }],
+      { ...EMAIL, own },
+      { ...context(), rules: [brand], existing: brand },
+    );
+    expect(check.problems).toEqual([expect.stringMatching(/^Only a rule for one product/)]);
+  });
+});
+
 describe('approvalKey', () => {
   const key = (rules = [CHEESE_ENZYMES], ctx = context(), release = 'r1') =>
-    approvalKey(checkApproval(rules, EMAIL, ctx), ctx.list, release);
+    approvalKey(checkApproval(rules, EMAIL, ctx), ctx.list, release, EMAIL, PHOTO);
 
   it('is the same for the same thing, and changes with what the owner saw', () => {
     expect(key()).toBe(key());
@@ -372,5 +387,25 @@ describe('approvalKey', () => {
       verifiedLabels: [{ product: '00098765432109', fingerprint: 'x' }],
     });
     expect(key([CHEESE_ENZYMES], { ...context(), rules: [brand] })).not.toBe(key());
+  });
+
+  it('changes with the evidence, so nothing else can be put under what was confirmed', () => {
+    const ctx = context();
+    const check = checkApproval([CHEESE_ENZYMES], EMAIL, ctx);
+    const on = (evidence: Partial<ApprovalEvidence>, theirs: typeof PHOTO | null = PHOTO) =>
+      approvalKey(check, ctx.list, 'r1', { ...EMAIL, ...evidence }, theirs);
+    const keys = [
+      on({}),
+      on({ kind: 'certification' }),
+      on({ date: '2026-10-21' }),
+      on({ own: { link: '', note: 'One.' } }),
+      on({ own: { link: '', note: 'Another.' } }),
+      on({ own: { link: 'https://example.com', note: '' } }),
+      on({}, null),
+      on({}, { ...PHOTO, file_path: 'a/c.jpg' }),
+      on({}, { ...PHOTO, id: 'e2' }),
+    ];
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(on({})).toBe(on({}));
   });
 });

@@ -103,15 +103,17 @@ function RecheckCard({
       </p>
       {!checking && (
         <div className="row">
-          <button
-            type="button"
-            className="button"
-            disabled={product === null}
-            onClick={() => setChecking(true)}
-          >
-            Check it against this list
-          </button>
-          <a href="#rules">Retire it instead</a>
+          {rule.scope === 'product' && (
+            <button
+              type="button"
+              className="button"
+              disabled={product === null}
+              onClick={() => setChecking(true)}
+            >
+              Check it against this list
+            </button>
+          )}
+          <a href="#rules">{rule.scope === 'product' ? 'Retire it instead' : 'Retire it'}</a>
         </div>
       )}
       {checking && product && (
@@ -119,6 +121,7 @@ function RecheckCard({
           release={data.release}
           product={product}
           shopperEvidence={null}
+          photoShown={false}
           listChanged
           existing={rule}
           start={{
@@ -157,11 +160,16 @@ function PhotoCard({
   photo: LabelPhotoWaiting;
   done: (message: string, ok?: boolean) => Promise<void>;
 }) {
-  const [whole, setWhole] = useState(false);
+  // What's ticked, for this photo beside this list: if either changes, it's unticked.
+  const [wholeFor, setWholeFor] = useState<string | null>(null);
+  const [shown, setShown] = useState<string | null>(null);
   const [dismissing, setDismissing] = useState(false);
   const { busy, error, go } = useAction();
   const { lookup } = photo;
   const before = lookup.ingredients?.text ?? null;
+  const beside = `${photo.photo_path}/${lookup.ingredients?.fingerprint ?? ''}`;
+  const onScreen = shown === photo.photo_path;
+  const whole = onScreen && wholeFor === beside;
   return (
     <section className="card">
       <div className="between">
@@ -175,7 +183,12 @@ function PhotoCard({
         <Pill tone="new">{before === null ? 'First list' : 'Changed list'}</Pill>
       </div>
       <div className="split">
-        <Photo bucket="label-photos" path={photo.photo_path} alt="The label photo" />
+        <Photo
+          bucket="label-photos"
+          path={photo.photo_path}
+          alt="The label photo"
+          onShown={() => setShown(photo.photo_path)}
+        />
         <div className="stack" style={{ flex: '1 1 260px' }}>
           <span className="label">What the photo says</span>
           <p className="list-text">
@@ -202,7 +215,8 @@ function PhotoCard({
         <input
           type="checkbox"
           checked={whole}
-          onChange={(event) => setWhole(event.target.checked)}
+          disabled={!onScreen}
+          onChange={(event) => setWholeFor(event.target.checked ? beside : null)}
         />
         <span>
           I opened the photo. It’s this product, the whole ingredient list is in it, and every word

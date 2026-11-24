@@ -6,6 +6,7 @@ import {
   labelPlaces,
   matchLabel,
   namesFrom,
+  openPlaces,
   parseLabel,
   readingFits,
   reviewSuggestion,
@@ -109,7 +110,9 @@ export function checkNow(
 ): CheckNow {
   const check = suggestion.ai_check;
   if (!check) return { kind: 'none' };
-  if (!product || !readingFits(check, product.places, product.list, release.version)) {
+  if (!product) return { kind: 'stored', review: check.review };
+  const open = openPlaces(product.places, suggestion.ingredient_id);
+  if (!readingFits(check, open, product.list, release.version)) {
     return { kind: 'stored', review: check.review };
   }
   const { evidence, lookup } = suggestion;

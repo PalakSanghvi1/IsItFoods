@@ -27,6 +27,7 @@ import {
   type ApprovalContext,
   type ApprovalEvidence,
   type ApprovalRule,
+  type ShopperEvidence,
 } from '../../../packages/engine/src/review/approval.ts';
 import { matchLabel } from '../../../packages/engine/src/matcher/match-label.ts';
 import { parseLabel } from '../../../packages/engine/src/parser/parse-label.ts';
@@ -202,6 +203,7 @@ async function approve(body: Body, reviewer: string, deps: Deps): Promise<Respon
       link: Boolean(evidence?.link),
       note: Boolean(evidence?.note),
     },
+    evidence && { id: submission.evidence_id, ...evidence },
     lookup,
     {
       listChanged: submission.label_fingerprint !== lookup?.ingredients?.fingerprint,
@@ -223,7 +225,7 @@ async function approve(body: Body, reviewer: string, deps: Deps): Promise<Respon
         comes_from: rule.comesFrom,
       })),
       evidence: { kind: sent.evidence.kind, date: sent.evidence.date, own: sent.evidence.own },
-      checked: { ...judged.checked, evidence_id: submission.evidence_id },
+      checked: { ...judged.checked, evidence_id: submission.evidence_id, evidence },
       note: sent.note,
       details: judged.details,
     }),
@@ -255,6 +257,7 @@ async function recheckRule(body: Body, reviewer: string, deps: Deps): Promise<Re
       },
     ],
     { ...sent.evidence, photo: false, link: false, note: false },
+    null,
     lookup,
     { listChanged: true, existing },
     sent,
@@ -280,6 +283,7 @@ async function recheckRule(body: Body, reviewer: string, deps: Deps): Promise<Re
 async function judge(
   rules: ApprovalRule[],
   evidence: ApprovalEvidence,
+  theirs: ShopperEvidence | null,
   lookup: Lookup,
   { listChanged, existing }: Pick<ApprovalContext, 'listChanged' | 'existing'>,
   sent: Sent,
@@ -314,7 +318,7 @@ async function judge(
     existing,
   });
   // What they saw comes first: a problem they couldn't have seen is news, not a mistake.
-  if (sent.key !== approvalKey(check, list, release.version)) {
+  if (sent.key !== approvalKey(check, list, release.version, evidence, theirs)) {
     return error(409, 'changed', CHANGED);
   }
   if (check.problems.length > 0) return error(422, 'cannot_approve', check.problems.join(' '));

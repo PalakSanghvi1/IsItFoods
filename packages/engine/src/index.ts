@@ -78,6 +78,7 @@ export type {
   ApprovalEvidence,
   ApprovalRule,
   CheckedRule,
+  ShopperEvidence,
 } from './review/approval';
 export { namesFrom, scopeLabel } from './review/text';
 export type { RelatedRule, RelationKind, RuleEffect, RuleImpact } from './review/effects';

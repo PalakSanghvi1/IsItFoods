@@ -11,6 +11,7 @@ import {
   type ApprovalContext,
   type ApprovalEvidence,
   type ApprovalRule,
+  type ShopperEvidence,
   type SourceRule,
 } from '../../../packages/engine/src/index.ts';
 import { handleAdminReview, type Deps, type SubmissionFacts } from './handler.ts';
@@ -31,6 +32,8 @@ const ENZYMES: ApprovalRule = {
   comesFrom: ['fermentation_additive'],
 };
 const EMAIL = { kind: 'manufacturer_statement' as const, date: '2026-10-20', own: null };
+
+const SENT_PHOTO = { id: EVIDENCE, file_path: 'a/b.jpg', link: null, note: null };
 
 const lookup = () => ({
   barcode: BARCODE,
@@ -87,6 +90,7 @@ function seen(
   rules: ApprovalRule[],
   evidence: ApprovalEvidence = { ...EMAIL, photo: true, link: false, note: false },
   overrides: Partial<ApprovalContext> = {},
+  theirs: ShopperEvidence | null = overrides.existing ? null : SENT_PHOTO,
 ) {
   const label = matchLabel(parseLabel(LIST), knowledgeBase);
   const list = { text: LIST, fingerprint: PRINT };
@@ -104,7 +108,7 @@ function seen(
   });
   return {
     confirmed: check.rules.map((r) => r.statement),
-    key: approvalKey(check, list, RELEASE.version),
+    key: approvalKey(check, list, RELEASE.version, evidence, theirs),
   };
 }
 
@@ -250,6 +254,7 @@ describe('approving', () => {
         release: RELEASE.version,
         rules_state: 'state-1',
         evidence_id: EVIDENCE,
+        evidence: { file_path: 'a/b.jpg', link: null, note: null },
       },
       note: 'Opened it.',
       details: {
@@ -314,6 +319,24 @@ describe('approving', () => {
     expectNothingDone(d);
   });
 
+  it('refuses evidence the owner didn’t confirm it with', async () => {
+    const d = deps();
+    for (const evidence of [
+      { ...EMAIL, date: '2026-10-21' },
+      { ...EMAIL, kind: 'certification' },
+      { ...EMAIL, own: { link: 'https://example.com/other', note: '' } },
+    ]) {
+      expect((await send(approval({ evidence }), d.all)).status).toBe(409);
+    }
+    const other = deps({
+      loadSubmission: async () =>
+        submission({ evidence: { file_path: 'a/other.jpg', link: null, note: null } }),
+    });
+    expect((await send(approval(), other.all)).status).toBe(409);
+    expectNothingDone(d);
+    expectNothingDone(other);
+  });
+
   it('refuses a rule the owner didn’t look at', async () => {
     const d = deps();
     const rules = [{ ...ENZYMES, comesFrom: ['plant'] }];
@@ -331,11 +354,10 @@ describe('approving', () => {
   });
 
   it('refuses a safer rule on a shopper’s word, whatever evidence the page says there is', async () => {
-    const d = deps({
-      loadSubmission: async () =>
-        submission({ evidence: { file_path: null, link: null, note: 'Trust me.' } }),
-    });
-    const { status, body } = await send(approval(), d.all);
+    const word = { file_path: null, link: null, note: 'Trust me.' };
+    const d = deps({ loadSubmission: async () => submission({ evidence: word }) });
+    const { key } = seen([ENZYMES], undefined, {}, { id: EVIDENCE, ...word });
+    const { status, body } = await send(approval({ key }), d.all);
     expect(status).toBe(422);
     expect(body!.message).toMatch(/more than a shopper’s word/);
     expectNothingDone(d);
@@ -361,7 +383,8 @@ describe('approving', () => {
     expect(status).toBe(422);
     expect(body!.message).toMatch(/list has changed since this was sent/);
     const evidence = { ...EMAIL, own: { link: 'https://example.com/new', note: '' } };
-    expect((await send(approval({ evidence }), d.all)).status).toBe(200);
+    const { key } = seen([ENZYMES], { ...evidence, photo: true, link: false, note: false });
+    expect((await send(approval({ evidence, key }), d.all)).status).toBe(200);
     expect(d.spies.approve.mock.calls[0]![0]).toMatchObject({ evidence });
   });
 
@@ -475,7 +498,9 @@ describe('checking a rule again', () => {
 
   it('refuses the evidence it had, and a rule that isn’t active', async () => {
     const d = ruleDeps();
-    expect((await send(body({ evidence: EMAIL }), d.all)).status).toBe(422);
+    const old = { ...EMAIL, photo: false, link: false, note: false };
+    const { key } = seen([ENZYMES], old, { rules: [existing], existing, listChanged: true });
+    expect((await send(body({ evidence: EMAIL, key }), d.all)).status).toBe(422);
     expectNothingDone(d);
     const gone = deps();
     expect((await send(body(), gone.all)).status).toBe(404);

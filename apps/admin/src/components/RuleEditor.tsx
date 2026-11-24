@@ -37,6 +37,7 @@ export function RuleEditor({
   release,
   product,
   shopperEvidence,
+  photoShown,
   listChanged,
   existing,
   start,
@@ -48,6 +49,8 @@ export function RuleEditor({
   release: KnowledgeBaseRelease;
   product: ReadProduct;
   shopperEvidence: Evidence | null;
+  /** The shopper's photo is on screen, so it can be what a rule rests on. */
+  photoShown: boolean;
   listChanged: boolean;
   /** The rule that's being checked again. */
   existing: SourceRule | null;
@@ -70,8 +73,9 @@ export function RuleEditor({
     Boolean(shopperEvidence?.file_path || shopperEvidence?.link || shopperEvidence?.note);
   const [useOwn, setUseOwn] = useState(!theirs);
   const [own, setOwn] = useState({ link: '', note: '' });
+  // What's ticked, with the evidence it was ticked for: any change to either unticks it.
   const [confirmed, setConfirmed] = useState<ReadonlySet<string>>(new Set());
-  const [opened, setOpened] = useState(false);
+  const [openedFor, setOpenedFor] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -90,9 +94,19 @@ export function RuleEditor({
     evidence,
     approvalContext(product, kb, today, { listChanged, existing }),
   );
+  const basis = JSON.stringify([kind, date, useOwn ? own : null]);
+  const ticked = (statement: string) => confirmed.has(`${basis}${statement}`);
+  const everything = JSON.stringify([basis, check.rules.map((r) => r.statement)]);
+  const opened = openedFor === everything;
+  const problems = [
+    ...check.problems,
+    ...(!useOwn && shopperEvidence?.file_path && !photoShown
+      ? ['The shopper’s photo isn’t on screen, so nothing can rest on it. Add what you found.']
+      : []),
+  ];
   const ready =
-    check.problems.length === 0 &&
-    check.rules.every((r) => confirmed.has(r.statement)) &&
+    problems.length === 0 &&
+    check.rules.every((r) => ticked(r.statement)) &&
     (!check.needsConfirmedEvidence || opened);
 
   const send = async () => {
@@ -106,7 +120,13 @@ export function RuleEditor({
           evidence: { kind, date, own: useOwn ? own : null },
           confirmed: check.rules.map((r) => r.statement),
           opened,
-          key: approvalKey(check, product.list, release.version),
+          key: approvalKey(
+            check,
+            product.list,
+            release.version,
+            evidence,
+            existing ? null : shopperEvidence,
+          ),
           note: note.trim() === '' ? null : note.trim(),
         },
       );
@@ -167,10 +187,7 @@ export function RuleEditor({
         today={today}
         theirs={theirs}
         useOwn={useOwn}
-        setUseOwn={(next) => {
-          setUseOwn(next);
-          setOpened(false);
-        }}
+        setUseOwn={setUseOwn}
         own={own}
         setOwn={setOwn}
       />
@@ -182,11 +199,11 @@ export function RuleEditor({
           <label className="option statement">
             <input
               type="checkbox"
-              checked={confirmed.has(r.statement)}
+              checked={ticked(r.statement)}
               onChange={(event) => {
                 const next = new Set(confirmed);
-                if (event.target.checked) next.add(r.statement);
-                else next.delete(r.statement);
+                if (event.target.checked) next.add(`${basis}${r.statement}`);
+                else next.delete(`${basis}${r.statement}`);
                 setConfirmed(next);
               }}
             />
@@ -208,7 +225,7 @@ export function RuleEditor({
           <input
             type="checkbox"
             checked={opened}
-            onChange={(event) => setOpened(event.target.checked)}
+            onChange={(event) => setOpenedFor(event.target.checked ? everything : null)}
           />
           <span>
             It could make a verdict less strict. I opened the evidence, and it really is from who it
@@ -227,9 +244,9 @@ export function RuleEditor({
         />
       </label>
 
-      {check.problems.length > 0 && (
+      {problems.length > 0 && (
         <ul className="stack" aria-label="What’s missing">
-          {check.problems.map((p) => (
+          {problems.map((p) => (
             <li key={p} className="banner">
               {p}
             </li>

@@ -214,10 +214,17 @@ describe('settingsProblem', () => {
     expect(settingsProblem('http://127.0.0.1:54321', 'sb_publishable_x')).toBeNull();
   });
 
-  it('refuses a secret key, without repeating it', () => {
-    for (const key of ['sb_secret_abc', jwt('service_role'), jwt('postgres'), 'a.%%%.b']) {
+  it('refuses any other key, without repeating it', () => {
+    for (const key of [
+      'sb_secret_abc',
+      'sk-ant-abc',
+      'a-password',
+      jwt('service_role'),
+      jwt('postgres'),
+      'a.%%%.b',
+    ]) {
       const problem = settingsProblem('https://abc.supabase.co', key);
-      expect(problem).toMatch(/secret key/);
+      expect(problem).toMatch(/isn’t a publishable key/);
       expect(problem).not.toContain(key);
     }
   });

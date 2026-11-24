@@ -74,7 +74,18 @@ function FactRow({ label, value }: { label: string; value: ReactNode }) {
 }
 
 /** A private photo, loaded with the owner's session. Opens full size. */
-export function Photo({ bucket, path, alt }: { bucket: Bucket; path: string; alt: string }) {
+export function Photo({
+  bucket,
+  path,
+  alt,
+  onShown,
+}: {
+  bucket: Bucket;
+  path: string;
+  alt: string;
+  /** It's there, and a picture. */
+  onShown?: () => void;
+}) {
   const [loaded, setLoaded] = useState<{ path: string; src?: string; error?: string } | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
 
@@ -113,7 +124,12 @@ export function Photo({ bucket, path, alt }: { bucket: Bucket; path: string; alt
         aria-label={`${alt}. Open full size`}
         onClick={() => dialog.current?.showModal()}
       >
-        <img src={current.src} alt="" />
+        <img
+          src={current.src}
+          alt=""
+          onLoad={onShown}
+          onError={() => setLoaded({ path, error: 'That file isn’t a photo.' })}
+        />
       </button>
       <dialog ref={dialog} className="photo-full" aria-label={alt}>
         <form method="dialog">

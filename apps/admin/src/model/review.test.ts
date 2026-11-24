@@ -7,6 +7,7 @@ import {
   labelFingerprint,
   labelPlaces,
   matchLabel,
+  openPlaces,
   parseLabel,
   placeRefs,
   reviewSuggestion,
@@ -157,7 +158,7 @@ function stored(item = suggestion()): StoredCheck {
       linkRead: null,
     },
     reading: read,
-    places: placeRefs(product.places),
+    places: placeRefs(openPlaces(product.places, 'whey')),
     review: reviewSuggestion(read, {
       claim: {
         ingredient: 'whey',
@@ -234,13 +235,18 @@ describe('checkNow', () => {
     expect(now(suggestion({ ai_check: old })).kind).toBe('fresh');
   });
 
-  it('drafts no rule once the list has changed, even with the same places', () => {
-    const check = now(
-      suggestion({ ai_check: stored(), lookup: lookup(`${LIST.slice(0, -1)}, salt.`) }),
-    );
+  it('never checks a reading again on another list, even with the same places', () => {
+    const longer = suggestion({
+      ai_check: stored(),
+      lookup: lookup(`${LIST.slice(0, -1)}, salt.`),
+    });
+    expect(now(longer).kind).toBe('stored');
+    // With nothing to point at, the list doesn't matter, and no rule is drafted from it.
+    const empty = stored();
+    empty.reading!.facts = [];
+    const check = now({ ...longer, ai_check: empty });
     expect(check.kind).toBe('fresh');
     if (check.kind === 'none') throw new Error('not checked');
-    expect(check.review.rules).toEqual([]);
     expect(check.review.checks.map((c) => c.id)).toContain('list_changed');
   });
 
@@ -320,8 +326,11 @@ describe('what’s sent to be approved', () => {
     expect(here.problems).toEqual([]);
     expect(here.rules[0]!.related).toHaveLength(1);
     const list = { fingerprint: labelFingerprint(LIST) };
-    expect(approvalKey(here, product.list, release.version)).toBe(
-      approvalKey(there, list, release.version),
+    // The database's column order, with more than the key needs.
+    const theirs = { ...suggestion().evidence!, kind: null };
+    const read = { id: theirs.id, file_path: 'a/b.jpg', link: null, note: null };
+    expect(approvalKey(here, product.list, release.version, evidence, theirs)).toBe(
+      approvalKey(there, list, release.version, evidence, read),
     );
   });
 });
