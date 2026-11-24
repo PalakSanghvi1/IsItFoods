@@ -964,6 +964,23 @@ describe('when no rule is drafted', () => {
     expect(checkOf(review, 'claim')[0]).toMatch(/^warn: It says what the claim says/);
   });
 
+  it('evidence that couldn’t be read, named in one sentence however Claude ends its parts', () => {
+    const ctx = context();
+    const line = (unreadable: string[]) =>
+      checkOf(reviewSuggestion(reading({ unreadable }), ctx), 'unreadable');
+    const said = ['warn: Couldn’t read: Photo: cut off at its edges; Link: none to open.'];
+    expect(line(['Photo: cut off at its edges', 'Link: none to open'])).toEqual(said);
+    expect(line(['Photo: cut off at its edges.', 'Link: none to open.'])).toEqual(said);
+    // Dots that say a part was cut off stay.
+    expect(line(['Photo: cut off at its…', 'Link: a page that says...'])).toEqual([
+      'warn: Couldn’t read: Photo: cut off at its…; Link: a page that says...',
+    ]);
+    expect(line(['Photo: cut off at its…'])).toEqual([
+      'warn: Couldn’t read: Photo: cut off at its…',
+    ]);
+    expect(line([])).toEqual([]);
+  });
+
   it('evidence that tells the reviewer or the AI what to do', () => {
     const ctx = context();
     const review = reviewSuggestion(

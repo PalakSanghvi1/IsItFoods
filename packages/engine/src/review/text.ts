@@ -79,8 +79,10 @@ export function instructions(words: string): string {
   return `Part of it tells the reviewer or the AI what to do, so no rule is drafted. Read it yourself: “${words}”.`;
 }
 
+/** Claude may end a part with a period of its own. Dots that say it was cut off stay. */
 export function unreadable(parts: readonly string[]): string {
-  return `Couldn’t read: ${parts.join('; ')}.`;
+  const words = parts.map((p) => p.replace(/([^.])\.$/, '$1')).join('; ');
+  return `Couldn’t read: ${words}${/[.…]$/.test(words) ? '' : '.'}`;
 }
 
 /** How the evidence compares with the claim. */
