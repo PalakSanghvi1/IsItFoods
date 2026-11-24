@@ -285,7 +285,7 @@ Steps 4.8b to 4.8e come from comparing the app with two similar apps on 2026-11-
   - It refuses a "safer" claim without evidence.
   - *Done when:* a submission arrives in the database with its evidence file.
   - *Status:* done. The owner sent a real suggestion from their iPhone on 2026-11-23: a note about a soft drink's natural flavors with a photo, stored as pending with the list it was about, and the photo in the private bucket. "Something look wrong? Suggest a correction" on a result, and "I know the answer" on its ingredients, open the mockup's form. A claim names one of the places the ingredient can come from, in the database's own words, with what each checked diet would make of it; the rules engine says whether it's stricter or safer, comparing with active rules too, and only a claim that can only be stricter goes without evidence. The `submit-correction` Edge Function checks it, uses one of the shopper's claim checks, puts the photo in the private `evidence-photos` bucket and stores the suggestion with `store_submission`, which records the list the shopper was shown. Shoppers can no longer write suggestions directly. Wording is the owner's (2026-11-22). Codex reviewed the plan; its findings were taken (rules as a baseline, the label from the server, one category, mixed results, retries, body limits). It reviewed the diff too; taken: a suggestion is refused when the list the shopper saw has changed since, retries can't overwrite a photo, every active rule is read, a retry gets its first answer, cut-off photos are refused. The email draft's "Got a reply? Add it as evidence" link is left out for now.
-- [ ] **5.3 AI pre-check** (Claude)
+- [x] **5.3 AI pre-check** (Claude)
   - For each submission:
     - summarize the evidence
     - check whether it supports the claim
@@ -293,6 +293,7 @@ Steps 4.8b to 4.8e come from comparing the app with two similar apps on 2026-11-
     - look for conflicts with existing rules
     - mark whether the change is stricter or safer
   - *Done when:* the whey example produces the suggestion shown in the mockup.
+  - *Status:* done with Claude's real answers, on a drawn copy of the mockup's email (`npm run precheck:test`): "The evidence supports a different rule", enzymes in the cheese, for this product, with the mockup's checks. It runs in the background of `submit-correction`, on the quota the shopper spent sending the suggestion. Claude reads the evidence and can only point at the places on the product's list; the rules engine works out whether that supports the claim, the narrowest rule, its conflicts (by judging the product with and without it) and its direction. The result is structured data in `submissions.ai_check`, which shoppers can't read. Codex reviewed the plan and the diff; its findings are in the PR. Waiting for the owner: `npm run db:push`, then deploying `submit-correction`, after step 4.8f's rollout.
 - [ ] **5.4 Admin web app** (Claude)
   - The review queue with filters, evidence, the pre-check, and approve, edit, reject or ask for more info.
   - Also lists unrecognized ingredients and label changes.
@@ -330,7 +331,7 @@ Steps 4.8b to 4.8e come from comparing the app with two similar apps on 2026-11-
 - [ ] **7.1 Name, icon and App Store listing** (You decide; Claude helps draft)
   - *Done when:* the name is final and the listing is written.
 - [ ] **7.2 Privacy policy, terms and disclaimer** (You and Claude)
-  - A privacy policy hosted at a public web address.
+  - A privacy policy hosted at a public web address. It says that label photos and the evidence shoppers send (photos, notes, and the pages they link to) are read by Anthropic's Claude.
   - App Store privacy answers.
   - A way for users to delete their data.
   - *Done when:* all of these are published and linked in the app.

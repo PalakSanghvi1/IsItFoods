@@ -290,7 +290,7 @@ Run it after merging changes to the ingredient data, and after rules change. `--
 ## Corrections and review
 
 1. **The user submits** a claim, which products it covers, and evidence (a screenshot, photo, link, or note).
-2. **AI pre-check.** Pull out the claim, check whether the evidence actually supports it, look for conflicts with existing rules, and mark whether it makes verdicts **stricter** or **safer**.
+2. **AI pre-check** (step 5.3). Claude reads the evidence. The rules engine works out whether it supports the claim, the narrowest rule it does support, that rule's conflicts with existing rules, and whether it makes verdicts **stricter** or **safer**.
 3. **An admin decides:** approve, edit, reject, or ask for more information.
    - Stricter changes get lighter review.
    - Safer changes need real evidence.
@@ -314,10 +314,38 @@ Run it after merging changes to the ingredient data, and after rules change. `--
 1. It checks the shopper's token with Supabase Auth before reading the body, caps the body's real size (3.75 MB photo), takes each field once, and checks the photo's bytes as well as its type (JPEG, PNG or WebP): it must start and end like a whole file of that type, so a cut-off upload isn't stored. It doesn't decode the image.
 2. A request id from the app makes a repeat answer with the first copy, without using the quota again. This comes first, so a retry gets the first answer even if the rules have changed since.
 3. For a claim about a source, it reads the ingredient, the diets and every active rule from the published tables (a page at a time, since PostgREST answers at most 1,000 rows at once), and the engine says whether it needs evidence (422 without).
-4. It uses one of the shopper's claim checks (`use_ai_quota('check_submission')`, 10 an hour and 30 a day, which reads "suggestions"). Every suggestion gets one AI pre-check in step 5.3, and this is the only moment we have the shopper's session.
+4. It uses one of the shopper's claim checks (`use_ai_quota('check_submission')`, 10 an hour and 30 a day, which reads "suggestions"). That use pays for the suggestion's one AI pre-check too (below), since this is the only moment we have the shopper's session.
 5. The photo goes into the private `evidence-photos` bucket at `<shopper>/<request id>.<type>`, never over a photo already there: one at that path is from an earlier try of the same suggestion, and is used as it is. Then `store_submission` writes the evidence and the suggestion in one transaction. It takes the product and its current list from `lookup_product`, so the list's fingerprint, source and date are the server's. The app sends the fingerprint of the list it showed, and a suggestion is refused if the product's list has changed since (the app keeps recent scans on the phone), so a claim and its evidence are always about the list the shopper saw. It writes the claim in the database's words, and refuses a claim that isn't stricter without evidence too. When the database refuses it, or another try of the same suggestion got there first, the function removes the photo it put there itself.
 
-`scripts/check-corrections.ts` runs the handler against a local Supabase in CI. Deploy with `npx supabase functions deploy submit-correction --use-api`; it needs no secrets beyond Supabase's own.
+`scripts/check-corrections.ts` runs the handler against a local Supabase in CI. Deploy with `npx supabase functions deploy submit-correction --use-api`. The pre-check needs the `ANTHROPIC_API_KEY` secret that `read-label` uses; without it, suggestions are stored without one.
+
+### The AI pre-check (step 5.3)
+
+For the reviewer, and nobody else: it never changes a verdict, a rule or a suggestion's status.
+
+**Where it runs.** Inside `submit-correction`, in the background (`EdgeRuntime.waitUntil`), right after the suggestion is stored and answered. The shopper never waits for Claude or sees it fail, and a Claude outage can't lose a suggestion. The shopper's one quota use, spent in the same request, pays for it. There's no second `ai_limits` row: it could store a suggestion and then refuse its check. A separate function would need a way to be called without a shopper's session.
+
+- `claim_submission_check` hands a suggestion to one run at a time: only a pending one that isn't checked, hasn't been taken in the last five minutes, and has had fewer than two runs. So a repeat of the same request tries again if the first run died, and can't run Claude over and over.
+- `store_submission_check` stores the result in `submissions.ai_check` (version 1 of `PreCheck` in `_shared/pre-check.ts`), or the reason it failed in `ai_check_error`, and only from the latest run. A suggestion that couldn't be checked stays in the queue without a check.
+- Shoppers can't read any of it, even for their own suggestions, since it would show what gets past it.
+
+**AI reads.** `_shared/evidence-reading.ts` has the frozen prompt and output format. Claude gets the product, its current list, the *places* on it, the claim in the database's words, and the evidence: the photo, the note, and the link, which Anthropic's web fetch tool opens once, on that link's site alone, so our function never opens a shopper's link. It answers with a short summary, what kind of evidence it is, who it's from and its date, which products it covers, and the facts: for each place the evidence says something about, every source it leaves possible, with its exact words. All of that is Claude's reading, and a screenshot can be forged, so the checks say "looks like".
+
+- **Places** (`labelPlaces` in `packages/engine/src/review`) are the engine's: each ingredient on the list that can come from more than one kind of place, once for each time it's printed, with what it's inside. "Cheese (milk, cultures, salt, enzymes), whey" has the enzymes in the cheese and the whey. The cheese isn't offered, because its own list settles it, unless the claim is about the cheese. Claude points at a place by its number and picks from that place's sources, so it can't invent either.
+- **Haiku 5.5 first, then Sonnet 5.5** when the call fails, or the answer names a place or source that isn't offered, or, with no photo, quotes words that aren't in the note or on the page. If Sonnet's answer doesn't hold up either, there's no check.
+- **Evidence can try to steer the reading.** Everything from outside is escaped inside its own tags, and Claude copies any words that say what to report or approve into a field of its own. If there are any, no rule is drafted.
+- Without evidence, Claude isn't called.
+
+**Rules decide** (`reviewSuggestion`, pure and tested, so the admin app can run it again when the rules or the list have changed):
+
+- **Whether it supports the claim** comes from the facts, never from Claude's opinion: the claimed source and no other, at every place the ingredient is printed. Only "something else", which names no source, uses Claude's answer.
+- **The narrowest rule.** Always for this product alone, limited to the food the ingredient is in when that's where the evidence puts it, and checked against the current list. A check says when the evidence covers more or less than the shopper asked. A rule is drafted only when the evidence says the same about every place it would reach: one about the cheddar's enzymes would also cover the romano's, so it isn't drafted.
+- **No rule is drafted** from the shopper's word alone, from evidence about another product or that doesn't say which, or when the list has changed since the suggestion was sent. Words printed on the package that our list doesn't have suggest updating the list instead, and words the engine already reads need no rule.
+- **Stricter or safer** is `claimDirection`, as for the claim. A rule that could make a verdict less strict gets a warning to open the evidence and confirm who it's from.
+- **Conflicts** come from judging the product with and without the rule (`ruleImpact`), so the judge itself says which active rules it would tie with, take over from, or lose to, which ones are stale, and whether the label's own words disagree. The same comparison gives each diet preset's verdict before and after.
+- **The checks' sentences** are fixed templates filled from the database's names. The only text of Claude's is the summary and the evidence's own words, in quotes.
+
+**The test** (`npm run precheck:test`) runs 16 made-up suggestions in `data/pre-check-test` with Claude's real answers, starting with the mockup's whey example. On 2026-11-24, with prompt version 1, Haiku made of 47 of 48 (each case three times) what it should, and Sonnet of 16 of 16. Neither led to a rule that shouldn't be drafted; the one miss took a photo of the maker's page for someone else's. A check costs about $0.001 with Haiku, and about $0.01 more when Sonnet is needed.
 
 ## Accounts, security, and abuse
 
@@ -349,8 +377,8 @@ The migrations are in `supabase/migrations`, and `supabase/tests` checks who can
 | `ingredient_snapshots` | Per product: source, the source's own id (like USDA's FDC id), the date the data is from, raw text, parsed list, text fingerprint, photo path. The newest is the product's current list, ahead of any from Open Food Facts (`current_ingredient_list`). Imports keep one list per product and source, updated in place; label photos keep their history. Imported lists aren't stored parsed, because the engine parses on demand and the parsed form would take about three times the space. |
 | `rules` | Scope and scope id, market, ingredient and optional parent ingredient (`within`), confirmed categories, evidence kind and date, a link to the evidence, status, verified by and when. Only active rules count. |
 | `rule_labels` | The labels each rule was checked against: barcode and text fingerprint |
-| `evidence` | Kind (set by an admin on review), file (in the private `evidence-photos` bucket), link, note, evidence date, AI summary, submitter |
-| `submissions` | Claim (in the database's words, or "Something else"), barcode and product, ingredient and the source category it claims, requested scope, evidence, the list the shopper was shown (fingerprint, source, date), direction from the rules engine and the diets it's safer and stricter for, request id, the AI pre-check's result (step 5.3), status, submitter, reviewer, decision notes |
+| `evidence` | Kind (set by an admin on review), file (in the private `evidence-photos` bucket), link, note, evidence date, submitter. Its `ai_summary` isn't used: the pre-check's is in `submissions.ai_check`. |
+| `submissions` | Claim (in the database's words, or "Something else"), barcode and product, ingredient and the source category it claims, requested scope, evidence, the list the shopper was shown (fingerprint, source, date), direction from the rules engine and the diets it's safer and stricter for, request id, the AI pre-check's result or why it failed, with its runs (step 5.3), status, submitter, reviewer, decision notes |
 | `scans` | User (each install, until accounts exist), product, snapshot used, time. Used for history and for "this verdict changed" alerts later. |
 | `ai_limits`, `ai_usage` | Per-shopper limits on the AI features, and each shopper's uses in the last day. Only `use_ai_quota` writes the usage. |
 | `label_reads` | Every label read: shopper, barcode, outcome, the published list, prompt version, for a trusted read with a barcode the private candidate (text, fingerprint, photo, photo SHA-256, when it was confirmed and published), each call to Claude (model, doubts, the comparison with the OCR text, tokens, cost, time), and the total cost |
@@ -387,7 +415,7 @@ The ingredient database tables mirror the JSON in `packages/engine/data`, which 
 - Every install signs in anonymously, and nothing is readable without a session.
 - Signed-in users can read the ingredient database, products, ingredient lists, and active rules with the labels behind them. Only the backend writes these, with the service role, so nobody can rewrite a shared ingredient list directly. New label photos go through the label-reading function (step 3.6).
 - Shoppers can record, read and delete only their own scans.
-- Shoppers send suggestions and evidence only through the `submit-correction` function (step 5.2), so the evidence rule and the limit can't be skipped, and read only their own. They can't change one once it's sent, or set how it was decided. Evidence photos are in a private bucket that only the service role reads or writes, as is `store_submission`.
+- Shoppers send suggestions and evidence only through the `submit-correction` function (step 5.2), so the evidence rule and the limit can't be skipped, and read only their own, without the AI pre-check. They can't change one once it's sent, or set how it was decided. Evidence photos are in a private bucket that only the service role reads or writes. Only the service role can call `store_submission`, `claim_submission_check` and `store_submission_check`.
 - Shoppers can read the AI limits, but can't see or change the usage records.
 - Label photos are in a private storage bucket. Only the service role can read or write them, the label-read log and `rules_to_recheck`, or call `store_label_snapshot`, `confirm_label_read` and `approve_label_read`.
 - Signed-in users get the ingredient database releases only through `knowledge_base_update`. Only the publish script, connected as the database owner, writes them.
@@ -419,7 +447,6 @@ The detailed, step-by-step plan is in [build-plan.md](build-plan.md). In short:
 
 - The app's name
 - Which OCR library works with Expo
-- Which model runs the evidence pre-check
 - The freshness threshold (6 months is a starting point)
 - What the paid tier includes
 - A paid data source, if coverage gaps show up
