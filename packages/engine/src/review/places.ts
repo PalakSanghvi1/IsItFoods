@@ -22,6 +22,10 @@ export interface LabelPlace {
   itemsAround: number[];
   /** Where the database says it may come from. */
   mayComeFrom: string[];
+  /** It can hold several of those at once, like a sauce: one of them in it isn't all of it. */
+  several: boolean;
+  /** Each of its parts can be from anywhere, like a sauce's. A cheese's sources are its rennet's. */
+  mixture: boolean;
   /** What the label's own words leave of that: just plants for "soy lecithin". */
   labelSources: string[];
   /**
@@ -62,6 +66,8 @@ export function labelPlaces(label: MatchedLabel, kb: KnowledgeBase): LabelPlace[
           item,
           itemsAround,
           mayComeFrom: [...mayComeFrom],
+          several: entry?.mixture === true || entry?.composite === true,
+          mixture: entry?.mixture === true,
           labelSources: [...match.mayComeFrom, ...match.ruledOut],
           settledByList: settledByList && entry?.composite === true,
         });
