@@ -1,18 +1,18 @@
-import { knowledgeBase as bundledKnowledgeBase } from '../knowledge-base';
-import type { Diet, Ingredient, KnowledgeBase } from '../knowledge-base/types';
+import { knowledgeBase as bundledKnowledgeBase } from '../knowledge-base/index.ts';
+import type { Diet, Ingredient, KnowledgeBase } from '../knowledge-base/types.ts';
 import {
   matchLabel,
   namesProductPart,
   type IngredientMatch,
   type MatchedIngredient,
   type MatchedLabel,
-} from '../matcher/match-label';
-import { phraseKey } from '../matcher/normalize';
-import { parseLabel } from '../parser/parse-label';
-import { ruleRank, type ProductRules, type SourceRule } from '../rules/rules';
-import { worstVerdict, type Verdict } from '../verdict';
-import { references, type EntryReason, type Reason, type References } from './reasons';
-import { sourceVerdict } from './sources';
+} from '../matcher/match-label.ts';
+import { phraseKey } from '../matcher/normalize.ts';
+import { parseLabel } from '../parser/parse-label.ts';
+import { ruleRank, type ProductRules, type SourceRule } from '../rules/rules.ts';
+import { worstVerdict, type Verdict } from '../verdict.ts';
+import { references, type EntryReason, type Reason, type References } from './reasons.ts';
+import { sourceVerdict } from './sources.ts';
 
 export type Override = 'allow' | 'avoid';
 

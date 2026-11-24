@@ -1,5 +1,5 @@
-import { phraseKey } from '../matcher/normalize';
-import type { KnowledgeBase, Qualifier } from './types';
+import { phraseKey } from '../matcher/normalize.ts';
+import type { KnowledgeBase, Qualifier } from './types.ts';
 
 /** Every problem found in the knowledge base, as readable messages. An empty list means it's valid. */
 export function validateKnowledgeBase(kb: KnowledgeBase): string[] {

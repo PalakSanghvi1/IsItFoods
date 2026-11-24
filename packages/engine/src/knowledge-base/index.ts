@@ -1,8 +1,8 @@
-import categoriesFile from '../../data/categories.json';
-import dietsFile from '../../data/diets.json';
-import ingredientsFile from '../../data/ingredients.json';
-import qualifiersFile from '../../data/qualifiers.json';
-import type { KnowledgeBase } from './types';
+import categoriesFile from '../../data/categories.json' with { type: 'json' };
+import dietsFile from '../../data/diets.json' with { type: 'json' };
+import ingredientsFile from '../../data/ingredients.json' with { type: 'json' };
+import qualifiersFile from '../../data/qualifiers.json' with { type: 'json' };
+import type { KnowledgeBase } from './types.ts';
 
 /** Format version of the files in packages/engine/data. Bump it on breaking structure changes. */
 export const KNOWLEDGE_BASE_SCHEMA_VERSION = 1;
@@ -24,5 +24,5 @@ export const knowledgeBase: KnowledgeBase = {
   descriptors: qualifiersFile.descriptors,
 };
 
-export { validateKnowledgeBase } from './validate';
-export type * from './types';
+export { validateKnowledgeBase } from './validate.ts';
+export type * from './types.ts';

@@ -1,5 +1,5 @@
-import { knowledgeBase as bundledKnowledgeBase } from '../knowledge-base';
-import type { KnowledgeBase } from '../knowledge-base/types';
+import { knowledgeBase as bundledKnowledgeBase } from '../knowledge-base/index.ts';
+import type { KnowledgeBase } from '../knowledge-base/types.ts';
 
 /** Rule scopes, from most to least specific. The most specific rule wins. */
 export const RULE_SCOPES = ['product', 'product_line', 'brand', 'manufacturer'] as const;

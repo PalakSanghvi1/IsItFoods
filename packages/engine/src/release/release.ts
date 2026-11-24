@@ -1,6 +1,6 @@
-import type { KnowledgeBase } from '../knowledge-base/types';
-import { validateKnowledgeBase } from '../knowledge-base/validate';
-import { validateRules, type SourceRule } from '../rules/rules';
+import type { KnowledgeBase } from '../knowledge-base/types.ts';
+import { validateKnowledgeBase } from '../knowledge-base/validate.ts';
+import { validateRules, type SourceRule } from '../rules/rules.ts';
 
 /**
  * The ingredient database as the app downloads it (build plan step 3.7): the knowledge base from

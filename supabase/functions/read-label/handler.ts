@@ -31,6 +31,7 @@
  */
 import { normalizeBarcode } from '../../../packages/engine/src/barcode.ts';
 import { labelFingerprint } from '../../../packages/engine/src/rules/fingerprint.ts';
+import { base64 } from '../_shared/base64.ts';
 import {
   HAIKU,
   SONNET,
@@ -346,14 +347,6 @@ function userIdOf(req: Request): string | null {
 async function sha256(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
   return Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join('');
-}
-
-function base64(bytes: Uint8Array): string {
-  let binary = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  }
-  return btoa(binary);
 }
 
 function json(status: number, body: unknown): Response {

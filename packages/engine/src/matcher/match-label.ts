@@ -1,7 +1,7 @@
-import { knowledgeBase as bundledKnowledgeBase } from '../knowledge-base';
-import type { Ingredient, KnowledgeBase, Qualifier } from '../knowledge-base/types';
-import type { ParsedIngredient, ParsedLabel } from '../parser/parse-label';
-import { isBareENumber, tokenize, type Token } from './normalize';
+import { knowledgeBase as bundledKnowledgeBase } from '../knowledge-base/index.ts';
+import type { Ingredient, KnowledgeBase, Qualifier } from '../knowledge-base/types.ts';
+import type { ParsedIngredient, ParsedLabel } from '../parser/parse-label.ts';
+import { isBareENumber, tokenize, type Token } from './normalize.ts';
 
 export interface AppliedQualifier {
   /** The words on the label, e.g. "soy", or "soy / sunflower" for "soy and/or sunflower lecithin". */

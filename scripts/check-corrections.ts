@@ -4,9 +4,11 @@
 // the same request sent twice is stored once, shoppers read only their own suggestions and can't
 // write them or read the photos directly, a suggestion about a list that has changed since is
 // refused, a photo an earlier try left is never replaced, and the limit refuses with a clear
-// message. It runs the
-// function's handler in Node rather than the deployed function. CI runs it after the ingredient
-// database is published to the local Supabase (check-knowledge-base.ts).
+// message. Then the AI pre-check (step 5.3), with a stand-in for Claude: it reads the evidence
+// photo, judges with the published ingredient database and the active rules, and stores its result
+// where shoppers can't read it. It runs the function's handler in Node rather than the deployed
+// function. CI runs it after the ingredient database is published to the local Supabase
+// (check-knowledge-base.ts).
 //
 // Usage:
 //   npx supabase status -o env > supabase.env
@@ -17,6 +19,11 @@
 import process from 'node:process';
 import { isDeepStrictEqual } from 'node:util';
 import { labelFingerprint } from '../packages/engine/src/rules/fingerprint.ts';
+import type { EvidenceReading } from '../packages/engine/src/review/review.ts';
+import { HAIKU } from '../supabase/functions/_shared/claude-label-reader.ts';
+import type { EvidenceRequest } from '../supabase/functions/_shared/evidence-reading.ts';
+import { preCheckRest } from '../supabase/functions/_shared/pre-check-rest.ts';
+import { runPreCheck, type PreCheck } from '../supabase/functions/_shared/pre-check.ts';
 import { handleSubmitCorrection } from '../supabase/functions/submit-correction/handler.ts';
 import { supabaseDeps } from '../supabase/functions/submit-correction/supabase-rest.ts';
 import { TINY_JPEG as JPEG } from '../supabase/functions/submit-correction/test-images.ts';
@@ -48,7 +55,55 @@ const STORED_BARCODE = '00041303006016';
 const LIST = 'Enriched wheat flour, sugar, palm oil, whey, soy lecithin, salt.';
 const SHOWN = labelFingerprint(LIST);
 
-const deps = supabaseDeps({ url: api, serviceKey, anonKey: publicKey });
+const env = { url: api, serviceKey, anonKey: publicKey };
+
+// The pre-checks started, and what the stand-in for Claude was asked. It reads every piece of
+// evidence as the maker's statement that the whey is from microbial-rennet cheese.
+const preChecks: Promise<string>[] = [];
+const asked: { request: EvidenceRequest; photo: string | null }[] = [];
+const deps = {
+  ...supabaseDeps(env),
+  startPreCheck: (submissionId: string) => {
+    preChecks.push(
+      runPreCheck(submissionId, {
+        ready: true,
+        ...preCheckRest(env),
+        read: async (model, request, photo) => {
+          asked.push({ request, photo: photo?.data ?? null });
+          const answer: EvidenceReading = {
+            summary: 'The maker says the whey is from cheese made with microbial rennet.',
+            source: { kind: 'maker_statement', from: 'the maker', date: '2026-10-20' },
+            products: { covers: 'this_product', named: 'Test sandwich cookies' },
+            facts: request.places
+              .filter((p) => p.ingredient === 'whey')
+              .map((p) => ({
+                place: p.number,
+                sources: ['fermentation_additive'],
+                otherSource: '',
+                foundIn: photo ? 'photo' : 'note',
+                quote: 'microbial rennet',
+              })),
+            instructions: '',
+            answer: 'supported',
+            unreadable: [],
+          };
+          return {
+            model,
+            effort: 'medium',
+            answer,
+            linkRead: false,
+            pageText: null,
+            servedBy: null,
+            usage: { input: 0, output: 0, thinking: 0, cacheWrite: 0, cacheRead: 0 },
+            costUsd: 0,
+            seconds: 0,
+          };
+        },
+        now: () => new Date(),
+      }),
+    );
+  },
+};
 const serviceAuth: Record<string, string> = {
   apikey: serviceKey,
   ...(serviceKey.split('.').length === 3 ? { Authorization: `Bearer ${serviceKey}` } : {}),
@@ -326,6 +381,122 @@ await service('/rest/v1/ai_limits?action=eq.check_submission', {
   method: 'PATCH',
   body: JSON.stringify({ per_hour: (original.body as { per_hour: number }[])[0]!.per_hour }),
 });
+
+// 8. The pre-checks, which ran in the background.
+const ran = await Promise.all(preChecks);
+check(
+  ran.filter((r) => r === 'checked').length === 3 && !ran.includes('failed'),
+  'every stored suggestion is pre-checked once, and a repeat isn’t checked again',
+  ran,
+);
+const checkOf = async (requestId: string) => {
+  const { body } = await service(
+    `/rest/v1/submissions?request_id=eq.${requestId}` +
+      '&select=id,ai_check,ai_checked_at,ai_check_attempts,ai_check_error,status',
+  );
+  return (
+    body as {
+      id: string;
+      ai_check: PreCheck | null;
+      ai_checked_at: string | null;
+      ai_check_attempts: number;
+      ai_check_error: string | null;
+      status: string;
+    }[]
+  )[0]!;
+};
+const bareCheck = await checkOf(first);
+check(
+  bareCheck.ai_check?.review.support === 'no_evidence' &&
+    bareCheck.ai_check.checkedWith.model === null &&
+    bareCheck.ai_check_attempts === 1 &&
+    bareCheck.status === 'pending',
+  'a suggestion without evidence is checked against the rules without Claude',
+  bareCheck,
+);
+const photoCheck = await checkOf(withPhoto);
+const suggested = photoCheck.ai_check?.review.rules[0];
+check(
+  photoCheck.ai_check?.version === 1 &&
+    photoCheck.ai_check.checkedWith.model === HAIKU &&
+    photoCheck.ai_check.checkedWith.list.fingerprint === SHOWN &&
+    photoCheck.ai_check.review.support === 'supported' &&
+    photoCheck.ai_checked_at !== null &&
+    isDeepStrictEqual(suggested?.rule, {
+      scope: 'product',
+      scopeId: STORED_BARCODE,
+      market: 'US',
+      ingredient: 'whey',
+      within: null,
+      comesFrom: ['fermentation_additive'],
+      evidenceKind: 'manufacturer_statement',
+      evidenceDate: '2026-10-20',
+      verifiedLabels: [{ product: STORED_BARCODE, fingerprint: SHOWN }],
+    }) &&
+    suggested?.direction === safer.body.direction,
+  'a suggestion with a photo has the rule its evidence supports, with the engine’s direction',
+  photoCheck,
+);
+check(
+  asked.length === 2 &&
+    asked.some((a) => a.photo === Buffer.from(JPEG).toString('base64')) &&
+    asked.every((a) => a.request.places.some((p) => p.ingredient === 'whey')),
+  'Claude is given the photo and the places on the product’s list',
+  asked.map((a) => ({ photo: a.photo?.length, places: a.request.places.length })),
+);
+
+// An active rule that disagrees is found, and a check that’s done isn’t run again.
+const rule = await service('/rest/v1/rules?select=id', {
+  method: 'POST',
+  headers: { Prefer: 'return=representation' },
+  body: JSON.stringify({
+    scope: 'product',
+    scope_id: STORED_BARCODE,
+    ingredient_id: 'whey',
+    comes_from: ['rennet_byproduct'],
+    evidence_kind: 'manufacturer_statement',
+    evidence_date: '2026-03-12',
+    status: 'active',
+    verified_at: new Date().toISOString(),
+  }),
+});
+const ruleId = (rule.body as { id: string }[])[0]!.id;
+await service('/rest/v1/rule_labels', {
+  method: 'POST',
+  body: JSON.stringify({ rule_id: ruleId, barcode: STORED_BARCODE, fingerprint: SHOWN }),
+});
+await service(`/rest/v1/submissions?id=eq.${photoCheck.id}`, {
+  method: 'PATCH',
+  body: JSON.stringify({ ai_check_claimed_at: '2026-01-01T00:00:00Z' }),
+});
+preChecks.length = 0;
+deps.startPreCheck(photoCheck.id);
+check(
+  (await preChecks[0]) === 'skipped',
+  'a check that’s done isn’t run again',
+  await preChecks[0],
+);
+await service(`/rest/v1/submissions?id=eq.${photoCheck.id}`, {
+  method: 'PATCH',
+  body: JSON.stringify({ ai_check: null, ai_checked_at: null }),
+});
+deps.startPreCheck(photoCheck.id);
+await Promise.all(preChecks);
+const withRule = await checkOf(withPhoto);
+check(
+  isDeepStrictEqual(withRule.ai_check?.review.rules[0]?.related, [{ kind: 'disagrees', ruleId }]) &&
+    withRule.ai_check_attempts === 2,
+  'a conflicting active rule is found',
+  withRule.ai_check?.review,
+);
+await service(`/rest/v1/rules?id=eq.${ruleId}`, { method: 'DELETE' });
+
+const readCheck = await asShopper(a.token, '/rest/v1/submissions?select=id,ai_check');
+check(
+  readCheck.status === 401 || readCheck.status === 403,
+  'a shopper can’t read the pre-check of their own suggestion',
+  readCheck,
+);
 
 if (failures > 0) {
   console.error(`\n${failures} check(s) failed.`);
