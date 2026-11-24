@@ -628,11 +628,33 @@ describe('what an ingredient includes isn’t all it comes from', () => {
     expect(checkOf(review, 'includes')).toEqual([
       `warn: “${quote}” says the natural flavors include meat, fish & slaughter by-products but leaves the rest open, so no rule is drafted from it. If it’s true, that’s a No for Vegetarian, Vegan, and Jain, whatever the rest is.`,
     ]);
-    // Without a claim it contradicts, it's as useful.
-    const stricter = { ...flavors, claim: { ...flavors.claim, comesFrom: 'slaughter' } };
-    const claimed = read([about('includes', ['slaughter'], quote, flavors)], stricter);
-    expect([claimed.support, claimed.rules]).toEqual(['partly', []]);
-    expect(checkOf(claimed, 'includes')).toEqual(checkOf(review, 'includes'));
+  });
+
+  it('a claim that a mixture has something isn’t one that it has nothing else', () => {
+    // "It has meat, fish, bones or animal fat in it", as the form asks it.
+    const flavors = listed('Potatoes, natural flavors.', 'natural_flavors', 'slaughter');
+    const quote = 'The natural flavor includes chicken extract.';
+    const review = read([about('includes', ['slaughter'], quote, flavors)], flavors);
+    expect([review.support, review.rules]).toEqual(['partly', []]);
+    expect(checkOf(review, 'claim')).toEqual([
+      'warn: It says the natural flavors include meat, fish & slaughter by-products, as the claim says, but leaves the rest open.',
+    ]);
+    expect(checkOf(review, 'includes')[0]).toContain('a No for Vegetarian, Vegan, and Jain,');
+    // Milk in it says nothing about meat, and leaving meat out does.
+    const milk = read([about('includes', ['dairy'], 'includes milk', flavors)], flavors);
+    expect(milk.support).toBe('partly');
+    expect(checkOf(milk, 'claim')[0]).not.toContain('as the claim says');
+    const none = read(
+      [about('rules_out', ['slaughter'], 'nothing from animals', flavors)],
+      flavors,
+    );
+    expect(none.support).toBe('contradicted');
+    const plants = read([about('only', ['plant'], 'only from plants', flavors)], flavors);
+    expect(plants.support).toBe('contradicted');
+    // Refried beans ask about all of it.
+    const beans = listed('Refried beans, salt.', 'refried_beans', 'slaughter');
+    const lard = fact(place(beans, 'refried beans'), ['plant'], 'has lard', 'includes');
+    expect(read([lard], beans).support).toBe('contradicted');
   });
 
   it('what it means for a diet takes evidence that counts, and one that can only mean a No', () => {

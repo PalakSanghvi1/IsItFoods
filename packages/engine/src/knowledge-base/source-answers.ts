@@ -49,6 +49,15 @@ export function sourceAnswers(entry: Ingredient, kb: KnowledgeBase): SourceAnswe
   });
 }
 
+/** Whether an answer says an ingredient has it, whatever else is in it: "It has meat in it". */
+export function answerMeansContained(entry: Ingredient, category: string, kb: KnowledgeBase) {
+  const words = kb.categories.find((c) => c.id === category)?.asContained;
+  return (
+    words !== undefined &&
+    sourceAnswers(entry, kb).some((a) => a.category === category && a.text === words)
+  );
+}
+
 /**
  * A mixture's answers when it could hold many things, like natural flavors: that it's only plants,
  * with all that leaves out on the line under it, or that it has something every diet always

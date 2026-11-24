@@ -89,6 +89,8 @@ export function claimLine(
   claim: ReviewContext['claim'],
   covers: Covers,
   facts: readonly PlacedFact[],
+  /** The claim is that it's in there, whatever else is. */
+  contained: boolean,
   context: ReviewContext,
   names: Names,
 ): string {
@@ -146,6 +148,9 @@ export function claimLine(
         return `It doesn’t cover every place the ${name} is on the list: nothing about ${joinAnd(missing.map(placeName))}.`;
       }
       const sure = included.filter((i) => i.sure);
+      if (contained && sure.some((i) => i.sources.length === 1 && i.sources[0] === comesFrom)) {
+        return `It says the ${name} ${includedWords(sure)}, as the claim says, but leaves the rest open.`;
+      }
       if (sure.length > 0) {
         return `It says the ${name} ${includedWords(sure)} but leaves the rest open, so it doesn’t fully support the claim.`;
       }

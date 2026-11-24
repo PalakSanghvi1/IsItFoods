@@ -12,6 +12,7 @@
  * Pure, so the admin app can run it again when the rules or the list have changed since.
  */
 import { claimDirection, overallDirection, type Direction } from '../judge/sources.ts';
+import { answerMeansContained } from '../knowledge-base/source-answers.ts';
 import type { KnowledgeBase } from '../knowledge-base/types.ts';
 import type { MatchedLabel } from '../matcher/match-label.ts';
 import { phraseKey } from '../matcher/normalize.ts';
@@ -320,7 +321,8 @@ export function reviewSuggestion(reading: EvidenceReading | null, context: Revie
     shown.filter((f) => !carriedOver.includes(f)),
     context,
   );
-  const support = supportFor(reading, facts, context);
+  const contained = claimsItsIn(context);
+  const support = supportFor(reading, facts, contained, context);
   const { drafts, outOfReach } = draftRules(facts, context.places);
 
   // 1. What the evidence is. With nothing but the note, it's only ever what the shopper wrote.
@@ -360,7 +362,7 @@ export function reviewSuggestion(reading: EvidenceReading | null, context: Revie
     add(
       'claim',
       support === 'supported' && kind !== undefined,
-      say.claimLine(support, claim, reading.products.covers, facts, context, names),
+      say.claimLine(support, claim, reading.products.covers, facts, contained, context, names),
     );
     for (const fact of facts) {
       if (fact.otherSource !== '') {
@@ -643,18 +645,34 @@ function settles(fact: PlacedFact): boolean {
   );
 }
 
-/** Whether it leaves open that all of it comes from this source. */
+/** Whether it leaves open that some of it comes from this source. */
+function leavesSome(fact: PlacedFact, source: string): boolean {
+  return (
+    !fact.ruledOut.includes(source) && (fact.sources.length === 0 || fact.sources.includes(source))
+  );
+}
+
+/** Whether it leaves open that all of it does. */
 function leavesOnly(fact: PlacedFact, source: string): boolean {
   return (
-    !fact.ruledOut.includes(source) &&
-    (fact.sources.length === 0 || fact.sources.includes(source)) &&
-    fact.includes.every((i) => !i.sure || i.sources.includes(source))
+    leavesSome(fact, source) && fact.includes.every((i) => !i.sure || i.sources.includes(source))
+  );
+}
+
+/** Whether the claim is that a mixture has it, and not that there's nothing else: "It has meat". */
+function claimsItsIn({ claim, kb }: ReviewContext): boolean {
+  const entry = kb.ingredients.find((i) => i.id === claim.ingredient);
+  return (
+    entry !== undefined &&
+    claim.comesFrom !== null &&
+    answerMeansContained(entry, claim.comesFrom, kb)
   );
 }
 
 function supportFor(
   reading: EvidenceReading | null,
   facts: readonly PlacedFact[],
+  contained: boolean,
   context: ReviewContext,
 ): Support {
   const { claim, places } = context;
@@ -677,7 +695,8 @@ function supportFor(
   // A source our database doesn't list for it: whether that's the claim's can't be told.
   if (about.some((f) => f.otherSource !== '' || disagrees(f))) return 'unclear';
   const wanted = claim.comesFrom;
-  if (about.every((f) => !leavesOnly(f, wanted))) return 'contradicted';
+  const leaves = contained ? leavesSome : leavesOnly;
+  if (about.every((f) => !leaves(f, wanted))) return 'contradicted';
   const everywhere = places.filter((p) => p.ingredient === claim.ingredient);
   // That something from it is in there never says that's all of it.
   return about.length === everywhere.length &&
