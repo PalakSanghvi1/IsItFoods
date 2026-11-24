@@ -15,6 +15,13 @@ export function validateKnowledgeBase(kb: KnowledgeBase): string[] {
   for (const c of kb.categories) {
     const where = `category ${c.id}`;
     if (c.asSource !== undefined) checkText(where, c.asSource, problems);
+    if (c.wholeMixture !== undefined && typeof c.wholeMixture !== 'boolean')
+      problems.push(`${where}: wholeMixture isn't true or false`);
+    if (c.asContained !== undefined) {
+      checkText(where, c.asContained, problems);
+      if (!kb.diets.every((d) => d.excluded.includes(c.id)))
+        problems.push(`${where}: asContained, but a diet can allow it`);
+    }
     for (const exceptions of [c.notIn, c.without]) {
       const byCategory = textsByKey(where, exceptions, problems);
       checkCategories(where, Object.keys(byCategory));

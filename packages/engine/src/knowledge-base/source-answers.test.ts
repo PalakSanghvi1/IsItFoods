@@ -35,25 +35,15 @@ describe('sourceAnswers', () => {
       'Only roots, bulbs, tubers or sprouts, like onion, garlic or potato, but not dried ginger or turmeric',
       'Only dried root spices, like ginger or turmeric',
     ]);
-    // Cheese and yogurt are cultured, and milk as well.
-    for (const id of ['sauce', 'base', 'filled_pasta']) {
-      expect(answers(id)).toContain(
-        'Only added cultures, like cultured dextrose / With no milk or long fermentation',
-      );
-    }
-    expect(answers('coating')).toContain(
-      'Only added cultures, like cultured dextrose / With no milk',
-    );
     expect(answers('vitamin_d2')).toEqual(['Yeast', 'Mushrooms or other fungi, but not yeast']);
-    expect(answers('amino_acids')[1]).toBe('Made in a lab, or from minerals, but not by microbes');
+    expect(answers('amino_acids')[1]).toBe(
+      'Made in a lab, or from minerals / With no fermentation',
+    );
     // "Vegan" or "non-animal" enzymes can still be microbial.
     expect(answers('enzymes')[2]).toBe('Plants / With no fermentation');
   });
 
   it('says "Only" for what can hold several at once, as a claim means', () => {
-    expect(answers('natural_flavors')[0]).toBe(
-      'Only plants, but not roots, bulbs, tubers, sprouts, mushrooms or yeast / With no alcohol or fermentation',
-    );
     // Vegetable oil in refried beans doesn't rule out lard.
     expect(answers('refried_beans')).toEqual([
       'Only plants, but not roots, bulbs, tubers or sprouts',
@@ -70,14 +60,80 @@ describe('sourceAnswers', () => {
     expect(answers('artificial_flavors')[0]).toBe(
       'Only made in a lab, or from minerals / With no alcohol',
     );
-    // Vinegar and soy sauce are fermented too, so this one says what it means.
-    for (const id of ['seasoning', 'sauce', 'base']) {
-      expect(answers(id)).toContain('Only purified additives made by microbes, like citric acid');
-    }
+    const contained = kb.categories.flatMap((c) => c.asContained ?? []);
     for (const entry of ambiguous.filter((i) => i.mixture || i.composite)) {
       for (const answer of sourceAnswers(entry, kb)) {
         const own = entry.sourceAnswers?.[answer.category] !== undefined;
-        expect(own || answer.text.startsWith('Only '), `${entry.id}: ${answer.text}`).toBe(true);
+        const ok = own || contained.includes(answer.text) || answer.text.startsWith('Only ');
+        expect(ok, `${entry.id}: ${answer.text}`).toBe(true);
+      }
+    }
+  });
+
+  it('asks only what someone could know about a mixture that could hold many things', () => {
+    const meat = 'It has meat, fish, bones or animal fat in it';
+    expect(answers('natural_flavors')).toEqual([
+      'Only plants / No roots, bulbs, tubers, sprouts, mushrooms, yeast, alcohol or fermentation',
+      meat,
+    ]);
+    expect(answers('seasoning')).toEqual([
+      'Only plants / No roots, bulbs, tubers, sprouts, yeast, mushrooms or fermentation',
+      meat,
+    ]);
+    for (const id of ['sauce', 'base']) {
+      expect(answers(id)).toEqual([
+        'Only plants / No roots, bulbs, tubers, sprouts, many-seeded foods, yeast, mushrooms, fermentation or alcohol',
+        meat,
+      ]);
+    }
+    expect(answers('bread')).toEqual([
+      'Only plants / No yeast, fermentation or animal products used in processing',
+      meat,
+    ]);
+    expect(answers('filled_pasta')).toEqual([
+      'Only plants / No roots, bulbs, tubers, sprouts, many-seeded foods, mushrooms, yeast or fermentation',
+      meat,
+    ]);
+    expect(answers('coating')).toEqual([
+      'Only plants / No animal products used in processing',
+      meat,
+      'It has something from insects in it',
+    ]);
+    expect(answers('vitamins_unspecified')).toEqual([
+      'Only made in a lab, or from minerals / No fermentation',
+      'Only plants / No fermentation, yeast or mushrooms',
+      meat,
+    ]);
+    const short = ambiguous.filter((i) => sourceAnswers(i, kb).length < i.mayComeFrom!.length);
+    expect(short.map((i) => i.id)).toEqual([
+      'natural_flavors',
+      'seasoning',
+      'vitamins_unspecified',
+      'sauce',
+      'base',
+      'bread',
+      'filled_pasta',
+      'coating',
+    ]);
+  });
+
+  it('claims that a mixture has something only when that settles it for every diet', () => {
+    const contained = kb.categories.filter((c) => c.asContained !== undefined);
+    expect(contained.map((c) => c.id)).toEqual(['slaughter', 'insect']);
+    // A diet that could allow it: the answer isn't offered, even if the data says so.
+    const allowing: KnowledgeBase = {
+      ...kb,
+      diets: kb.diets.map((d) => ({ ...d, excluded: d.excluded.filter((c) => c !== 'slaughter') })),
+    };
+    expect(answers('natural_flavors', allowing)).toHaveLength(1);
+    expect(validateKnowledgeBase(allowing)).toContain(
+      'category slaughter: asContained, but a diet can allow it',
+    );
+    for (const { id } of ambiguous) {
+      const entry = kb.ingredients.find((i) => i.id === id)!;
+      const texts = contained.map((c) => c.asContained);
+      for (const answer of sourceAnswers(entry, kb).filter((a) => texts.includes(a.text))) {
+        for (const diet of kb.diets) expect(diet.excluded, id).toContain(answer.category);
       }
     }
   });
@@ -161,14 +217,11 @@ describe('sourceAnswers', () => {
       const plant = sourceAnswers(entry, kb).find((a) => a.category === 'plant')!;
       for (const other of entry.mayComeFrom!.filter((c) => alsoPlant.includes(c))) {
         const category = kb.categories.find((c) => c.id === other)!;
-        for (const word of category.notIn?.plant ?? []) {
-          expect(plant.text, `${entry.id}: ${other}`).toContain(word);
-        }
-        for (const word of category.without?.plant ?? []) {
-          expect(plant.detail, `${entry.id}: ${other}`).toContain(word);
-        }
         const exceptions = [...(category.notIn?.plant ?? []), ...(category.without?.plant ?? [])];
         expect(exceptions.length, other).toBeGreaterThan(0);
+        for (const word of exceptions) {
+          expect(`${plant.text} ${plant.detail ?? ''}`, `${entry.id}: ${other}`).toContain(word);
+        }
       }
     }
   });

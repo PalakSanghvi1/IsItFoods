@@ -777,10 +777,7 @@
       "typicalSourceUs": "Usually followed by sub-ingredients; when it is not, anything is possible",
       "concern": "High",
       "howToResolve": "Sub-ingredients on the label; manufacturer statement",
-      "commonIn": "Chips, crackers, instant noodles, frozen meals",
-      "sourceAnswers": {
-        "fermentation_additive": "Only purified additives made by microbes, like citric acid"
-      }
+      "commonIn": "Chips, crackers, instant noodles, frozen meals"
     },
     {
       "id": "onion_garlic",
@@ -4113,10 +4110,7 @@
       "typicalSourceUs": "Usually followed by sub-ingredients. Tomato sauces often have onion and garlic; cream and cheese sauces have dairy",
       "concern": "High",
       "howToResolve": "Sub-ingredients on the label; manufacturer statement",
-      "commonIn": "Frozen meals, pasta, condiments",
-      "sourceAnswers": {
-        "fermentation_additive": "Only purified additives made by microbes, like citric acid"
-      }
+      "commonIn": "Frozen meals, pasta, condiments"
     },
     {
       "id": "base",
@@ -4143,10 +4137,7 @@
       "typicalSourceUs": "A concentrate such as chicken base or vegetable base; usually followed by sub-ingredients",
       "concern": "High",
       "howToResolve": "Type named on the label; sub-ingredients",
-      "commonIn": "Soups, sauces, frozen meals",
-      "sourceAnswers": {
-        "fermentation_additive": "Only purified additives made by microbes, like citric acid"
-      }
+      "commonIn": "Soups, sauces, frozen meals"
     },
     {
       "id": "bread",

@@ -14,6 +14,13 @@ export interface Category {
   notIn?: Partial<Record<string, string[]>>;
   /** The same for how something is made: "With no alcohol". */
   without?: Partial<Record<string, string[]>>;
+  /** Whether a mixture that could hold many things can be only this, like "Only plants". */
+  wholeMixture?: boolean;
+  /**
+   * That a mixture has it, whatever else is in it: "It has meat, fish, bones or animal fat in it".
+   * Only for what every diet always excludes, since a claim still names one category.
+   */
+  asContained?: string;
 }
 
 export interface DietSetting {

@@ -291,6 +291,7 @@ To change something:
 The JSON also holds the answers to "Where does this ingredient come from?" in the correction form (decided 2026-11-24), which `sourceAnswers` in the engine puts together:
 - **`asSource`** on a category: its words for shoppers, like "Roots, bulbs, tubers or sprouts, like onion, garlic or potato". The label stays for the diet settings and the explanations.
 - **`notIn` and `without`** on a category: what it takes out of a broader answer beside it, like "roots" out of `plant`, or "alcohol" on the line under it. Every category that loose evidence could call plant-based needs one, and the tests check it.
+- **`wholeMixture` and `asContained`** on a category: the answers a mixture of many things gets, like "Only plants" and "It has meat, fish, bones or animal fat in it". `asContained` is only for a category every diet always excludes, and the validator checks it.
 - **`sourceAnswers`** on an ingredient: its own answers where the category's words would read wrong or say too little, like "Made with microbial rennet" for cheese.
 
 They change no verdict. An answer still claims the category, and a suggestion is stored with the category's label.

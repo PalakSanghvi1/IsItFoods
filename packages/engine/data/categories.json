@@ -4,7 +4,8 @@
     {
       "id": "slaughter",
       "label": "Meat, fish & slaughter by-products",
-      "asSource": "Animals (meat, fish, bones or fat)"
+      "asSource": "Animals (meat, fish, bones or fat)",
+      "asContained": "It has meat, fish, bones or animal fat in it"
     },
     {
       "id": "egg",
@@ -38,7 +39,8 @@
     {
       "id": "insect",
       "label": "Insects killed in production",
-      "asSource": "Insects"
+      "asSource": "Insects",
+      "asContained": "It has something from insects in it"
     },
     {
       "id": "bee",
@@ -123,11 +125,9 @@
       "id": "fermentation_additive",
       "label": "Purified additives made by fermentation",
       "asSource": "Made by microbes (fermentation)",
-      "notIn": {
-        "synthetic": ["by microbes"]
-      },
       "without": {
-        "plant": ["fermentation"]
+        "plant": ["fermentation"],
+        "synthetic": ["fermentation"]
       }
     },
     {
@@ -162,12 +162,14 @@
     {
       "id": "plant",
       "label": "Other plants",
-      "asSource": "Plants"
+      "asSource": "Plants",
+      "wholeMixture": true
     },
     {
       "id": "synthetic",
       "label": "Synthetic or mineral",
-      "asSource": "Made in a lab, or from minerals"
+      "asSource": "Made in a lab, or from minerals",
+      "wholeMixture": true
     }
   ]
 }

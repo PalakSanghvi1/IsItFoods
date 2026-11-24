@@ -332,8 +332,8 @@ function CorrectionForm({
             Where does this ingredient come from?
           </AppText>
           <AppText variant="caption" color={colors.textMuted}>
-            Pick an answer only if it’s the whole answer. If you know just part of it, pick the last
-            one.
+            Pick an answer only if your evidence says all of it. If you know just part, pick the
+            last one.
           </AppText>
           {options.map((o) => (
             <RadioCard
