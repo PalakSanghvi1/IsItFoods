@@ -20,9 +20,9 @@ export default defineConfig(
     files: ['scripts/**/*.{mjs,ts}', 'eslint.config.js'],
     languageOptions: { globals: globals.node },
   },
-  // The rules of hooks, plus the React Compiler's checks (the app turns the compiler on).
+  // The rules of hooks, plus the React Compiler's checks (the phone app turns the compiler on).
   {
-    files: ['apps/mobile/**/*.{ts,tsx}'],
+    files: ['apps/mobile/**/*.{ts,tsx}', 'apps/admin/**/*.{ts,tsx}'],
     extends: [reactHooks.configs.flat.recommended],
   },
   // Last, so formatting is left to Prettier.

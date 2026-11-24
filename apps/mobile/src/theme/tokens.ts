@@ -103,7 +103,7 @@ export interface TextStyleToken {
 
 /** The type scale. Line heights are in points, as React Native wants them. */
 export const textStyles = {
-  /** "[App name]" and screen titles like "Result" and "My diets". */
+  /** The app's name, and screen titles like "Result" and "My diets". */
   screenTitle: { fontFamily: fonts.extrabold, fontSize: 20, letterSpacing: -0.2 },
   /** The verdict card's heading and an ingredient's name on its own screen. */
   verdictTitle: { fontFamily: fonts.extrabold, fontSize: 22, lineHeight: 26 },

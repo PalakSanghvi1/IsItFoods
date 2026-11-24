@@ -279,7 +279,7 @@ Steps 4.8b to 4.8e come from comparing the app with two similar apps on 2026-11-
 
 - [ ] **5.1 Seed brand rules** (You, with Claude's help)
   - Enter verified facts for the products you and your testers buy most. Spice blends and sugar sources first, since they affect the most Jain results.
-  - Use Supabase's table editor until the admin app exists.
+  - Use Supabase's table editor: the admin app makes rules from suggestions, not from scratch yet.
   - *Done when:* at least 20 rules are entered, each with evidence.
 - [x] **5.2 Suggest a correction** (Claude)
   - The in-app form from the mockup: claim, which products, and evidence (photo, link or note).
@@ -295,11 +295,12 @@ Steps 4.8b to 4.8e come from comparing the app with two similar apps on 2026-11-
     - mark whether the change is stricter or safer
   - *Done when:* the whey example produces the suggestion shown in the mockup.
   - *Status:* done with Claude's real answers, on a drawn copy of the mockup's email (`npm run precheck:test`): "The evidence supports a different rule", enzymes in the cheese, for this product, with the mockup's checks. It runs in the background of `submit-correction`, on the quota the shopper spent sending the suggestion. Claude reads the evidence and can only point at the places on the product's list; the rules engine works out whether that supports the claim, the narrowest rule, its conflicts (by judging the product with and without it) and its direction. The result is structured data in `submissions.ai_check`, which shoppers can't read. Since prompt version 2, "the sauce contains milk" isn't read as only milk: what an ingredient includes is kept apart from all it comes from. Codex reviewed the plan and the diff; its findings are in the PR. Rolled out on 2026-11-24, after step 4.8f, and deployed again that day with version 2 of the pre-check. It checked two of the owner's test suggestions, whose photos say nothing about the product, and rightly said so and drafted no rule: one with version 1, one with version 2.
-- [ ] **5.4 Admin web app** (Claude)
+- [x] **5.4 Admin web app** (Claude)
   - The review queue with filters, evidence, the pre-check, and approve, edit, reject or ask for more info.
   - Also lists unrecognized ingredients and label changes.
   - Only you can sign in.
   - *Done when:* it matches the mockup and uses real data.
+  - *Status:* built, and waiting for the owner's rollout. `apps/admin` is a React and Vite page that the owner opens from a GitHub Codespace and signs in to with an email and password (the owner's choices, 2026-11-24: no authenticator app for now, and GitHub rather than their PC). It has the mockup's queue with its filters, evidence, pre-check and suggested rule; approve, edit, reject, ask for more info, close without a rule and undo; "Check again"; the rules, with what phones don't have yet; the ingredients we don't have; and label changes: rules to check again, and label photos waiting. The database decides who the owner is and checks every action, and `admin-review` has the rules engine check a rule before it counts: the owner confirms each rule's statement, and nothing may have changed since they looked. Everything is logged. The mockup's Products section has no screen, so it's left out. Codex reviewed the plan and the diff; its findings are in the PR. Tested in a browser against the real migrations and function with a read-only copy of the hosted rows (the three test suggestions and the waiting label photo), and in CI against a local Supabase. Not tested against the hosted project, which doesn't have the migration or the function yet.
 - [ ] **5.5 Re-scoring** (Claude)
   - Approving a rule or ingredient re-scores the products it affects.
   - *Done when:* a verdict on the phone changes after an approval.
@@ -366,9 +367,8 @@ Steps 4.8b to 4.8e come from comparing the app with two similar apps on 2026-11-
 
 ## Still open
 
-- The app's name
+- The app's final name (the working one is in `app-name.json`)
 - Which OCR library
-- The admin app's web framework
 - Which crash reporting and usage-count tools to use
 - The freshness threshold for "Check the label" (6 months is a starting point)
 - What the paid tier includes

@@ -1,4 +1,4 @@
-# [App name]: architecture and decisions (v0.1, 2026-10-24)
+# Architecture and decisions (v0.1, 2026-10-24)
 
 What we've decided so far about how the app works and how it will be built. The diet rules are in [diet-definitions.md](diet-definitions.md), and the starter ingredient list is in [ingredients-starter.csv](../data/ingredients-starter.csv).
 
@@ -33,7 +33,7 @@ A shopper scans a packaged food, and the app says whether it fits their diet: ve
 | Backend | Supabase | Postgres, anonymous sign-in, file storage (label photos, evidence), Edge Functions |
 | Rules engine | One TypeScript package shared by the app and the backend | Runs on the phone. The ingredient database is small enough to download, so changing a setting re-scores instantly, even offline. |
 | AI | Claude API, called only from Edge Functions | Claude Haiku 5.5 reads labels and fronts of packages. Claude Sonnet 5.5 is the fallback when a check fails. |
-| Admin | Web app on the same backend | Supabase's table editor is enough at first |
+| Admin | React and Vite web app on the same backend (`apps/admin`) | Run from a GitHub Codespace. See "The admin app" |
 | Payments (later) | Apple in-app purchases, probably managed with RevenueCat | Not decided yet |
 
 ## Looking up a product
@@ -96,7 +96,7 @@ Tapping a result runs the same barcode lookup as a scan. Typing only the numbers
 - Each stored ingredient list records its **source, date, raw text, parsed list, and a fingerprint of the text**.
 - The result screen shows that source and date, for example "Label photo, Oct 2026" or "USDA data, Apr 2026".
 - If the data is more than about **6 months** old or came from a database, the result shows **"Check the label?"**, which opens the camera.
-- **A new photo with different text replaces the stored list for everyone, once it's seconded** (decided 2026-11-21, after a review by Codex). The shopper first confirms that the list matches the package. A photo of the list shoppers already see is published at once: it only shows the list is current. A changed list, or a product's first, waits privately in `label_reads` until another shopper confirms the same list from a different photo, or the owner approves it (`approve_label_read`, until the admin app's queue). One photo of the wrong package, or a read that silently stopped early, can't change everyone's answer. Every rule verified against the old text goes back to **Can't confirm**, and an admin is notified.
+- **A new photo with different text replaces the stored list for everyone, once it's seconded** (decided 2026-11-21, after a review by Codex). The shopper first confirms that the list matches the package. A photo of the list shoppers already see is published at once: it only shows the list is current. A changed list, or a product's first, waits privately in `label_reads` until another shopper confirms the same list from a different photo, or the owner approves it in the admin app (`admin_publish_label`, through `approve_label_read`). One photo of the wrong package, or a read that silently stopped early, can't change everyone's answer. Every rule verified against the old text goes back to **Can't confirm**, and an admin is notified.
 - **A shopper's own photo always wins** for their own verdict.
 - **Which list is current.** A product can have lists from USDA, label photos and Open Food Facts. The current one is what the barcode lookup and the name search show, what verified rules are compared against (`rules_to_recheck`, and the engine's `rulesForProduct` with the list the lookup gave), and what a label photo is checked against before it's published. The database function `current_ingredient_list(barcode)` picks it, and all of these use it (decided 2026-11-23, after Codex found three places picking it differently):
   1. **Our own lists first.** Of the lists in `ingredient_snapshots` (USDA and label photos), the newest by the date the data is from, then the one stored last, then the larger id, so two lists never tie.
@@ -231,7 +231,7 @@ The full rules are in [diet-definitions.md](diet-definitions.md). In short:
 2. **Apply brand and product rules.** The most specific scope wins.
 3. **Apply the diet.** Use the shared definitions and the user's settings, then their **personal overrides**, which are stored on the device.
 4. **Score each ingredient,** then the product, where the worst ingredient decides.
-5. **Unrecognized ingredient:** the product is **Incomplete** and the ingredient goes to the admin queue.
+5. **Unrecognized ingredient:** the product is **Incomplete**, and the admin app lists the ingredient when it's on a label photo or a product with a suggestion.
 6. **Explain** every verdict with structured reasons in the ingredient database's own words: the entry and its hint text, the category and why the diet excludes it (always, a setting, or the shopper's override), any rule with its scope and evidence, and any words that weren't recognized. The app turns these into sentences. Nothing is generated.
 
 **Looking up an ingredient** (step 4.8d) works the same way, without a product. The scan screen's "Look up an ingredient" (the owner's choice, 2026-11-22) finds entries for what the shopper types: first an exact spelling, compared with the matcher's own normalization, so "Mono- & Diglycerides", "E471" and "INS 471" all find mono- and diglycerides; otherwise the matcher reads the text as a label would; then entries with a word that starts with what was typed. Each entry's screen is the result's ingredient screen without the product card, and each checked diet's verdict comes from the engine judging a one-ingredient label of that entry, with the shopper's settings and overrides. A qualifier counts only when the text is that one ingredient and nothing else: "soy lecithin" is judged as typed, and the screen says what "soy" rules out, while "soy lecithin, gelatin" or "soy and/or sunflower lecithin" offers each entry on its own terms. There are no verified rules without a product, so an entry that could come from something a diet avoids stays Can't confirm.
@@ -338,7 +338,7 @@ For the reviewer, and nobody else: it never changes a verdict, a rule or a sugge
 **Where it runs.** Inside `submit-correction`, in the background (`EdgeRuntime.waitUntil`), right after the suggestion is stored and answered. The shopper never waits for Claude or sees it fail, and a Claude outage can't lose a suggestion. The shopper's one quota use, spent in the same request, pays for it. There's no second `ai_limits` row: it could store a suggestion and then refuse its check. A separate function would need a way to be called without a shopper's session.
 
 - `claim_submission_check` hands a suggestion to one run at a time: only a pending one that isn't checked, hasn't been taken in the last five minutes, and has had fewer than two runs. So a repeat of the same request tries again if the first run died, and can't run Claude over and over.
-- `store_submission_check` stores the result in `submissions.ai_check` (version 2 of `PreCheck` in `_shared/pre-check.ts`; version 1's facts don't say how much of the ingredient they're about, below), or the reason it failed in `ai_check_error`, and only from the latest run. A suggestion that couldn't be checked stays in the queue without a check.
+- `store_submission_check` stores the result in `submissions.ai_check` (version 3 of `PreCheck` in `_shared/pre-check.ts`, which records its places; version 1's facts don't say how much of the ingredient they're about, below), or the reason it failed in `ai_check_error`, and only from the latest run. A suggestion that couldn't be checked stays in the queue without a check.
 - Shoppers can't read any of it, even for their own suggestions, since it would show what gets past it.
 
 **AI reads.** `_shared/evidence-reading.ts` has the frozen prompt and output format. Claude gets the product, its current list, the *places* on it, the claim in the database's words, and the evidence: the photo, the note, and the link, which Anthropic's web fetch tool opens, so our function never opens a shopper's link. The tool may open one page of that link's site, and only the link itself counts as opened. It answers with a short summary, what kind of evidence it is, who it's from and its date, which products it covers, and the facts: for each place the evidence says something about, the sources it names and whether the ingredient comes from them *only*, *includes* something from them, or has them *ruled out*, where it says so (photo, page or note), and its exact words. All of that is Claude's reading, and a screenshot can be forged, so the checks say "looks like".
@@ -368,6 +368,52 @@ For the reviewer, and nobody else: it never changes a verdict, a rule or a sugge
 
 **The test** (`npm run precheck:test`) runs 26 made-up suggestions in `data/pre-check-test` with Claude's real answers, starting with the mockup's whey example. On 2026-11-24, with prompt version 2, 125 of 130 (each case five times, Haiku first) came out as they should, the whey example all five times, and no rule was drafted that shouldn't be. Four of the five misses were about the shopper's note, and one read nothing; none drafted more. Sonnet alone got all 26. Those runs are from before evidence of meat in a mixture supported a claim that it has meat in it, so the recorded natural flavors example still shows no rule; the readings are the same. Version 1 got 81 of 85 on the 17 cases it had. Before the engine left carried-over words out, one run in three of the whey example, in one set of runs, drafted a rule for the whey. A check costs about $0.001 with Haiku, and about $0.01 more when Sonnet is needed.
 
+## The admin app (step 5.4)
+
+A web page for the owner alone, in `apps/admin` (React and Vite). It shows the review queue from the mockup, the rules, the ingredients our database doesn't have, and what changed on labels. Nothing in it changes a verdict by itself: an approved rule reaches phones with the next `npm run kb:publish`, and the page says when that's due.
+
+**Who can use it.** The owner's choices (2026-11-24): an email and password for now, without an authenticator app, and GitHub Codespaces rather than their PC.
+
+- The owner makes their account in the Supabase dashboard, and adds it to the `admins` table in the SQL editor. `admins` is keyed by user id, and nothing else can write it, the service role included, so nobody becomes an admin by signing up.
+- `is_admin()` is the one check: the session says it isn't anonymous, the account isn't either, and it's in `admins`. Taking the row away stops an open session at once.
+- Every admin function in the database checks it first, whatever the page does. They are functions rather than policies because shoppers share the `authenticated` role: a grant on the pre-check for the owner would be one for shoppers too.
+- The page holds only the publishable key and the owner's session, kept for the one browser tab. It refuses to build with a secret key. Its content security policy allows its own scripts, styles and fonts, and requests to Supabase.
+- It works with a password alone because that's what was chosen. Asking for a code later means one condition in `is_admin()` (`aal2`) and a sign-in step.
+
+**Where it runs.** `.devcontainer` sets up a Codespace that builds the page and serves it on port 5190, which stays private: only the GitHub account that opened the Codespace can load it. `npm run admin` does the same on a computer. The page is a static build, so it can be hosted later; the `admin-review` function then needs that address added (`ORIGIN` in its handler).
+
+**What the owner's session can do by itself:** read through `admin_queue`, `admin_submission`, `admin_rules`, `admin_label_changes` and `admin_lists`; see the private evidence and label photos (a policy on storage, for those two buckets); reject, ask for more information, or close a suggestion without a rule (`admin_decide`); undo a decision, which retires the rules it made (`admin_reopen`); retire a rule (`admin_retire_rule`); publish a waiting label photo, beside the list it was shown next to, or turn it down (`admin_publish_label`, `admin_dismiss_label`).
+
+**What makes a rule count goes through the `admin-review` Edge Function,** with the service role, because the rules engine checks it first. Nothing the page sends is taken on trust:
+
+1. The caller is checked with Supabase Auth and with `is_admin()` as them.
+2. The function reads the suggestion, the product's current list, the active rules and the published ingredient database itself, and runs `checkApproval` (`packages/engine/src/review/approval.ts`, which the page runs too, to show problems as the owner types). A rule is for this product alone, checked against its current list. It's refused when:
+   - its ingredient isn't where it says on the list, or a source isn't one the database lists for it, or it names all of them
+   - the label's own words contradict it, or it changes no verdict
+   - there's an active rule for exactly that spot
+   - the evidence has no kind, or no date, or one in the future
+   - it could make a verdict less strict (`claimDirection`), and rests on a shopper's word alone
+   - the list has changed since the suggestion was sent, and the owner adds nothing of their own about the new one
+3. **No AI's reading counts here.** Whether the evidence says it is the owner's to judge, so each rule is put in one statement: where the ingredient comes from, what that leaves out, and every place on the list it counts for ("The enzymes in the cheese come only from …. Not from …. On the list: …"). A mixture's says that nothing else is in it, or, for what every diet always excludes, that the rest doesn't matter. The owner ticks each one, and the function compares the ticks word for word. One that could make a verdict less strict needs a second tick, that they opened the evidence and it's from who it says.
+4. The page sends what was on screen (`approvalKey`: the list, the release, the rules, the statements, the evidence, and every verdict before and after). If the engine doesn't get exactly the same now, the function answers 409, and the page loads it all again.
+5. `approve_submission` writes the rule, its label and its evidence, and decides the suggestion, in one transaction. It holds one lock for all rule changes (`kb:publish` takes it too) and the product's label lock, and refuses if the list, the release, the evidence, or any active rule for an ingredient on the list has changed since the engine read them, or the evidence photo is gone. It reads the list once, so a rule keeps the fingerprint of the very list it was judged with: if an import commits another at that moment, the rule is stale rather than wrong. A unique index allows one active rule for each spot. Sending the same request again answers the first result.
+
+Nothing else writes rules with the service role: its rights to write `rules` and `rule_labels`, and to run `approve_label_read`, are taken away, so no other function can make a rule count by mistake. It can still call `approve_submission` with the owner's id, so a leaked service key could forge an approval, as it could anything else.
+
+**A rule checked again** (`recheck_rule`, for a rule whose product's list changed) goes through the same checks against the new list, and needs new evidence: the old is about the old recipe. Only a rule for one product: a broader one's evidence is about more than the product whose list changed. The list a rule was checked against is kept with its label (`rule_labels.list_text`), so the owner sees both.
+
+**Check again.** `claim_submission_recheck` and `store_submission_recheck` run the pre-check again for a suggestion that's still open, whatever version its check is, or if it has none. The check it has stays until the new one is stored, so a Claude outage can't lose it. It uses a quota of the owner's own (`use_ai_quota('check_again')`, 20 an hour and 100 a day). The shopper's functions from step 5.3 are unchanged.
+
+**A stored check, today.** The page runs `reviewSuggestion` again with the stored reading and today's list, rules and release, and says whether that still says the same. A reading points at places by number, and a changed list or ingredient database can give a number to something else, so a reading only counts for the same list, with the same places; since version 3 a check records its places, and an older one only counts for the same release too (`readingFits`). Otherwise the page shows what was stored, and says so.
+
+**Ingredients we don't have.** The page runs the engine over the label photos read for a product and the lists of products with suggestions (`admin_lists`), and lists the words it doesn't recognize. It only lists them: the JSON stays the source of truth for ingredients.
+
+**The log.** `admin_actions` records who did what and when, in the same transaction, with what's needed to see later why: the rules, the statements confirmed, the list's text and source, the engine's direction and effects, the active rules and the release it judged with. Nothing can change or delete a row. A rule points to its suggestion and its evidence.
+
+**What shoppers can read:** their suggestion's status and `decision_notes`, through the API; the app doesn't show them yet, and the page tells the owner so. Notes on approvals, retirements and label photos are only in the log.
+
+**Not here:** writing a rule without a suggestion, rules for a brand or a product line (nothing has their ids yet), AI-drafted ingredient entries, replacing a list from an evidence photo, and the mockup's Products section, which has no screen in it.
+
 ## Accounts, security, and abuse
 
 - **The Claude API key lives only on the server.** Every AI call goes through an Edge Function.
@@ -379,6 +425,7 @@ For the reviewer, and nobody else: it never changes a verdict, a rule or a sugge
   | Reading a label photo | 20 | 100 |
   | Reading a package photo | 20 | 100 |
   | Checking a submitted claim | 10 | 30 |
+  | Checking a suggestion again (the owner) | 20 | 100 |
 - **Apple App Attest** blocks fake clients calling the backend.
 - **Settings and personal overrides live on the device** and will sync once accounts exist.
 
@@ -396,11 +443,13 @@ The migrations are in `supabase/migrations`, and `supabase/tests` checks who can
 | `manufacturers`, `brands`, `product_lines` | The ownership hierarchy that rule scopes use |
 | `products` | Barcode, name, brand and brand owner as the source printed them, brand and product line rows (once matched), size, market. Barcodes are stored as zero-padded GTIN-14 by the engine's `normalizeBarcode`, which the app uses on scans too, so a UPC-A, the 13-digit form iOS reports it as, an EAN-13 and a UPC-E all find the same product. |
 | `ingredient_snapshots` | Per product: source, the source's own id (like USDA's FDC id), the date the data is from, raw text, parsed list, text fingerprint, photo path. The newest is the product's current list, ahead of any from Open Food Facts (`current_ingredient_list`). Imports keep one list per product and source, updated in place; label photos keep their history. Imported lists aren't stored parsed, because the engine parses on demand and the parsed form would take about three times the space. |
-| `rules` | Scope and scope id, market, ingredient and optional parent ingredient (`within`), confirmed categories, evidence kind and date, a link to the evidence, status, verified by and when. Only active rules count. |
-| `rule_labels` | The labels each rule was checked against: barcode and text fingerprint |
+| `rules` | Scope and scope id, market, ingredient and optional parent ingredient (`within`), confirmed categories, evidence kind and date, a link to the evidence and to the suggestion it came from, status, verified by and when. Only active rules count, and each spot has at most one. |
+| `rule_labels` | The labels each rule was checked against: barcode, text fingerprint, and the list's text when it was approved in the admin app |
 | `evidence` | Kind (set by an admin on review), file (in the private `evidence-photos` bucket), link, note, evidence date, submitter. Its `ai_summary` isn't used: the pre-check's is in `submissions.ai_check`. |
-| `submissions` | Claim (in the database's words, or "Something else"), barcode and product, ingredient and the source category it claims, requested scope, evidence, the list the shopper was shown (fingerprint, source, date), direction from the rules engine and the diets it's safer and stricter for, request id, the AI pre-check's result or why it failed, with its runs (step 5.3), status, submitter, reviewer, decision notes |
+| `submissions` | Claim (in the database's words, or "Something else"), barcode and product, ingredient and the source category it claims, requested scope, evidence, the list the shopper was shown (fingerprint, source, date), direction from the rules engine and the diets it's safer and stricter for, request id, the AI pre-check's result or why it failed, with its runs (step 5.3), status (pending, needs info, approved, rejected, or done without a rule), submitter, reviewer, decision notes (the shopper's to read) |
 | `scans` | User (each install, until accounts exist), product, snapshot used, time. Used for history and for "this verdict changed" alerts later. |
+| `admins` | The owner's account, by user id (step 5.4). Only the database owner writes it |
+| `admin_actions` | Everything the owner does in the admin app: what, when, on which suggestion, rule or label photo, and what it was judged with. Append-only |
 | `ai_limits`, `ai_usage` | Per-shopper limits on the AI features, and each shopper's uses in the last day, with the request a use was for and its tries. Only `use_ai_quota` writes the usage. |
 | `label_reads` | Every label read: shopper, barcode, outcome, the published list, prompt version, for a trusted read with a barcode the private candidate (text, fingerprint, photo, photo SHA-256, when it was confirmed and published), each call to Claude (model, doubts, the comparison with the OCR text, tokens, cost, time), and the total cost |
 | `rules_to_recheck` (view) | Active rules checked against a version of a product's label that is no longer its current list (`current_ingredient_list`, so Open Food Facts' list for a barcode only it has), with both fingerprints, for an admin to check again |
@@ -436,9 +485,10 @@ The ingredient database tables mirror the JSON in `packages/engine/data`, which 
 - Every install signs in anonymously, and nothing is readable without a session.
 - Signed-in users can read the ingredient database, products, ingredient lists, and active rules with the labels behind them. Only the backend writes these, with the service role, so nobody can rewrite a shared ingredient list directly. New label photos go through the label-reading function (step 3.6).
 - Shoppers can record, read and delete only their own scans.
-- Shoppers send suggestions and evidence only through the `submit-correction` function (step 5.2), so the evidence rule and the limit can't be skipped, and read only their own, without the AI pre-check. They can't change one once it's sent, or set how it was decided. Evidence photos are in a private bucket that only the service role reads or writes. Only the service role can call `store_submission`, `stored_submission`, `claim_submission_check` and `store_submission_check`.
+- Shoppers send suggestions and evidence only through the `submit-correction` function (step 5.2), so the evidence rule and the limit can't be skipped, and read only their own, without the AI pre-check. They can't change one once it's sent, or set how it was decided. Evidence photos are in a private bucket that only the service role reads or writes. Only the service role can call `store_submission`, `stored_submission`, `claim_submission_check` and `store_submission_check`, and, for the admin app, `approve_submission`, `recheck_rule`, `rules_state`, `claim_submission_recheck` and `store_submission_recheck`, which check that the reviewer is the owner.
+- Only the owner can call the `admin_*` functions and see evidence and label photos (see "The admin app"). Nobody can read `admins` or `admin_actions` directly but the service role, which can't write them.
 - Shoppers can read the AI limits, but can't see or change the usage records.
-- Label photos are in a private storage bucket. Only the service role can read or write them, the label-read log and `rules_to_recheck`, or call `store_label_snapshot`, `confirm_label_read` and `approve_label_read`.
+- Label photos are in a private storage bucket. Only the service role can read or write them, the label-read log and `rules_to_recheck`, or call `store_label_snapshot` and `confirm_label_read`. The owner can see them, and publish a waiting one, in the admin app.
 - Signed-in users get the ingredient database releases only through `knowledge_base_update`. Only the publish script, connected as the database owner, writes them.
 
 ## Build order
@@ -466,7 +516,7 @@ The detailed, step-by-step plan is in [build-plan.md](build-plan.md). In short:
 
 ## Still open
 
-- The app's name
+- The app's final name (the working one is in `app-name.json`)
 - Which OCR library works with Expo
 - The freshness threshold (6 months is a starting point)
 - What the paid tier includes

@@ -20,7 +20,12 @@ import {
 } from '../../../packages/engine/src/matcher/match-label.ts';
 import { parseLabel } from '../../../packages/engine/src/parser/parse-label.ts';
 import type { KnowledgeBaseRelease } from '../../../packages/engine/src/release/release.ts';
-import { labelPlaces, openPlaces } from '../../../packages/engine/src/review/places.ts';
+import {
+  labelPlaces,
+  openPlaces,
+  placeRefs,
+  type PlaceRef,
+} from '../../../packages/engine/src/review/places.ts';
 import {
   readReading,
   reviewSuggestion,
@@ -59,10 +64,11 @@ export interface ClaimedSubmission {
 
 /**
  * What's stored in submissions.ai_check. Bump the version when its shape changes. In version 1, the
- * reading's facts have no `says`, which reviewSuggestion still takes.
+ * reading's facts have no `says`, which reviewSuggestion still takes. Versions 1 and 2 have no
+ * `places` (readingFits).
  */
 export interface PreCheck {
-  version: 1 | 2;
+  version: 1 | 2 | 3;
   /** What it was checked with, so the reviewer knows when to check it again. */
   checkedWith: {
     /** The model whose reading this is, or null when there was nothing to read. */
@@ -76,6 +82,8 @@ export interface PreCheck {
   };
   /** Claude's reading of the evidence, or null when none was sent. Not verified. */
   reading: EvidenceReading | null;
+  /** The places the reading's facts point at by number, as they were. */
+  places?: PlaceRef[];
   /** What the rules make of it. */
   review: Review;
   attempts: { model: string; error?: string; seconds: number; costUsd: number }[];
@@ -238,7 +246,7 @@ async function preCheck(claimed: ClaimedSubmission, deps: PreCheckDeps): Promise
   }
 
   return {
-    version: 2,
+    version: 3,
     checkedWith: {
       model,
       prompt: EVIDENCE_PROMPT_VERSION,
@@ -251,6 +259,7 @@ async function preCheck(claimed: ClaimedSubmission, deps: PreCheckDeps): Promise
       linkRead: context.linkRead,
     },
     reading,
+    places: placeRefs(open),
     review: reviewSuggestion(reading, context),
     attempts,
   };
@@ -297,7 +306,7 @@ function words(text: string): string {
 }
 
 /** Every ingredient database entry on the list. */
-function ingredientsOf(nodes: readonly MatchedIngredient[]): string[] {
+export function ingredientsOf(nodes: readonly MatchedIngredient[]): string[] {
   const ids = new Set<string>();
   const walk = (node: MatchedIngredient) => {
     for (const match of node.matches) ids.add(match.ingredientId);

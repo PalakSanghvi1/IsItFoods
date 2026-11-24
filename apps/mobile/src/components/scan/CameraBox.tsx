@@ -2,6 +2,7 @@ import { CameraView, useCameraPermissions, type BarcodeType } from 'expo-camera'
 import { useEffect, useEffectEvent, useState, type RefObject } from 'react';
 import { ActivityIndicator, AppState, Linking, Pressable, StyleSheet, View } from 'react-native';
 
+import { APP_NAME } from '../../app-name';
 import {
   cameraAccess,
   cameraBlockCopy,
@@ -150,7 +151,7 @@ function CameraMessage({
   mode: CameraMode;
   onPress: () => void;
 }) {
-  const { message, button } = cameraBlockCopy(reason, mode);
+  const { message, button } = cameraBlockCopy(reason, mode, APP_NAME);
   return (
     <View style={[styles.box, styles.center]}>
       <AppText

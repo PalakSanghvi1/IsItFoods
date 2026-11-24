@@ -28,7 +28,8 @@
     "precheck:test": "tsx --env-file=.env scripts/pre-check-test.ts",
     "kb:publish": "tsx --env-file=.env scripts/publish-knowledge-base.ts",
     "fingerprints:update": "tsx --env-file=.env scripts/refingerprint.ts",
-    "mobile": "npm run start --workspace apps/mobile --"
+    "mobile": "npm run start --workspace apps/mobile --",
+    "admin": "npm run start --workspace apps/admin"
   },
   "devDependencies": {
     "@anthropic-ai/sdk": "1.3.0",

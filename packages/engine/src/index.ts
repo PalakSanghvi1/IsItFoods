@@ -58,8 +58,8 @@ export {
   validateRules,
 } from './rules/rules';
 export type { EvidenceKind, Product, ProductRules, RuleScope, SourceRule } from './rules/rules';
-export { labelPlaces, openPlaces } from './review/places';
-export type { LabelPlace } from './review/places';
+export { labelPlaces, openPlaces, placeRefs, placesReached, readingFits } from './review/places';
+export type { LabelPlace, PlaceRef } from './review/places';
 export { readReading, reviewSuggestion } from './review/review';
 export type {
   Check,
@@ -71,6 +71,16 @@ export type {
   SuggestedRule,
   Support,
 } from './review/review';
+export { approvalKey, checkApproval } from './review/approval';
+export type {
+  ApprovalCheck,
+  ApprovalContext,
+  ApprovalEvidence,
+  ApprovalRule,
+  CheckedRule,
+  ShopperEvidence,
+} from './review/approval';
+export { namesFrom, scopeLabel } from './review/text';
 export type { RelatedRule, RelationKind, RuleEffect, RuleImpact } from './review/effects';
 export { buildRelease, readRelease, RELEASE_FORMAT } from './release/release';
 export type { KnowledgeBaseRelease, ReadResult } from './release/release';

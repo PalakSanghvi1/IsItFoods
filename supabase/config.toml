@@ -397,6 +397,12 @@ enabled = true
 verify_jwt = true
 import_map = "./functions/submit-correction/deno.json"
 
+# The admin app's function (step 5.4). Only the owner can do anything with it, which it checks itself.
+[functions.admin-review]
+enabled = true
+verify_jwt = true
+import_map = "./functions/admin-review/deno.json"
+
 [analytics]
 enabled = true
 port = 54327
