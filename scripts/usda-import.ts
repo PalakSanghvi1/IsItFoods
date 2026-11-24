@@ -119,6 +119,7 @@ const client = databaseClient();
 await client.connect();
 let productsWritten = 0;
 let listsWritten = 0;
+let listsRefingerprinted = 0;
 let sinceVacuum = 0;
 const all = [...products.values()];
 try {
@@ -127,7 +128,9 @@ try {
     const written = await writeProducts(batch);
     productsWritten += written;
     sinceVacuum += written;
-    listsWritten += await writeLists(batch);
+    const lists = await writeLists(batch);
+    listsWritten += lists.written;
+    listsRefingerprinted += lists.refingerprinted;
     if (sinceVacuum >= VACUUM_EVERY) {
       await client.query('vacuum public.products');
       sinceVacuum = 0;
@@ -143,7 +146,8 @@ try {
   console.log(
     `Products: ${productsWritten.toLocaleString()} added or changed. ` +
       `Ingredient lists: ${listsWritten.toLocaleString()} added or changed, ` +
-      `${(all.length - listsWritten).toLocaleString()} unchanged, ` +
+      `${listsRefingerprinted.toLocaleString()} given only a new fingerprint, ` +
+      `${(all.length - listsWritten - listsRefingerprinted).toLocaleString()} unchanged, ` +
       `${listsRemoved.toLocaleString()} removed because they can't be separated from package text.`,
   );
 } finally {
@@ -321,21 +325,37 @@ async function writeProducts(batch: Product[]): Promise<number> {
   return result.rowCount ?? 0;
 }
 
-/** Adds each product's USDA list, or updates it when USDA's text or date changed. */
-async function writeLists(batch: Product[]): Promise<number> {
-  const result = await client.query(
-    `insert into public.ingredient_snapshots
-       (product_id, source, source_ref, source_date, raw_text, fingerprint)
-     select p.id, 'usda', s.ref, s.day, s.ingredients, s.fingerprint
-     from unnest($1::text[], $2::text[], $3::date[], $4::text[], $5::text[])
-       as s (barcode, ref, day, ingredients, fingerprint)
-     join public.products p on p.barcode = s.barcode
-     on conflict (product_id, source) where source in ('usda', 'open_food_facts') do update
-       set source_ref = excluded.source_ref, source_date = excluded.source_date,
-           raw_text = excluded.raw_text, fingerprint = excluded.fingerprint, parsed = null,
-           created_at = now()
-       where ingredient_snapshots.fingerprint <> excluded.fingerprint
-         or ingredient_snapshots.source_date <> excluded.source_date`,
+/**
+ * Adds each product's USDA list, or updates it when USDA's text or date changed. Text that differs
+ * only in spacing, which the parser and the label fingerprint ignore, isn't a change. Only a
+ * changed list is dated now, which can make it the product's newest list. A list whose only
+ * difference is its fingerprint, after the fingerprint's version changes, gets the new one and
+ * keeps its date. Returns how many lists it added or changed, and how many only got a new
+ * fingerprint.
+ */
+async function writeLists(batch: Product[]): Promise<{ written: number; refingerprinted: number }> {
+  const changed = `(public.label_text_key(ingredient_snapshots.raw_text)
+       <> public.label_text_key(excluded.raw_text)
+     or ingredient_snapshots.source_date <> excluded.source_date)`;
+  const result = await client.query<{ written: string; refingerprinted: string }>(
+    `with written as (
+       insert into public.ingredient_snapshots
+         (product_id, source, source_ref, source_date, raw_text, fingerprint)
+       select p.id, 'usda', s.ref, s.day, s.ingredients, s.fingerprint
+       from unnest($1::text[], $2::text[], $3::date[], $4::text[], $5::text[])
+         as s (barcode, ref, day, ingredients, fingerprint)
+       join public.products p on p.barcode = s.barcode
+       on conflict (product_id, source) where source in ('usda', 'open_food_facts') do update
+         set source_ref = excluded.source_ref, source_date = excluded.source_date,
+             raw_text = excluded.raw_text, fingerprint = excluded.fingerprint,
+             parsed = case when ${changed} then null else ingredient_snapshots.parsed end,
+             created_at = case when ${changed} then now() else ingredient_snapshots.created_at end
+         where ${changed} or ingredient_snapshots.fingerprint <> excluded.fingerprint
+       returning created_at = now() as changed
+     )
+     select count(*) filter (where changed)::text as written,
+       count(*) filter (where not changed)::text as refingerprinted
+     from written`,
     [
       batch.map((p) => p.barcode),
       batch.map((p) => String(p.fdcId)),
@@ -344,5 +364,6 @@ async function writeLists(batch: Product[]): Promise<number> {
       batch.map((p) => labelFingerprint(p.ingredients)),
     ],
   );
-  return result.rowCount ?? 0;
+  const counts = result.rows[0]!;
+  return { written: Number(counts.written), refingerprinted: Number(counts.refingerprinted) };
 }

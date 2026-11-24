@@ -118,3 +118,7 @@ jobs:
       # After the ingredient database is published: the engine judges claims with its diets.
       - name: Check that a suggested correction is stored with its evidence, and limited
         run: npx tsx --env-file="$RUNNER_TEMP/supabase.env" scripts/check-corrections.ts
+
+      # Last, so it also moves what the other checks stored.
+      - name: Check that stored fingerprints move to the current version without redating a list
+        run: npx tsx --env-file="$RUNNER_TEMP/supabase.env" scripts/check-fingerprints.ts

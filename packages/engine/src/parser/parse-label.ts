@@ -11,6 +11,7 @@
  *   in doubt, an item stays an ingredient.
  */
 import { isPlace } from './places';
+import { tidySpacing } from '../rules/fingerprint';
 
 export interface ParsedIngredient {
   /** The ingredient as printed, with spacing tidied and footnote marks removed. */
@@ -172,8 +173,9 @@ export function parseLabel(raw: string): ParsedLabel {
     warnings: [],
     structureProblems: [],
   };
-  const text = raw
-    .replace(/\s+/g, ' ')
+  // Everything after this reads only the tidied text, so the label fingerprint, which hashes it,
+  // changes whenever what the parser reads could.
+  const text = tidySpacing(raw)
     .replace(INGREDIENTS_HEADER, '')
     .replace(INS_VARIANT, '$1')
     .replace(INS_VARIANT_UNBRACKETED, '$1')

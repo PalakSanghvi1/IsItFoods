@@ -113,9 +113,16 @@ describe('judging with verified rules', () => {
     expect(itemReason(flavors)).toContain(STALE_CHECK);
   });
 
-  it('still applies when only case or punctuation differ, which the fingerprint ignores', () => {
+  it('stops applying when case or punctuation differ, which the parser can read', () => {
     const shouted = 'CARBONATED WATER, CARAMEL COLOR, NATURAL FLAVORS, CITRIC ACID';
-    expect(result(shouted, only('vegetarian'), facts([rule()])).verdict).toBe('yes');
+    const { verdict, stale } = result(shouted, only('vegetarian'), facts([rule()]));
+    expect(verdict).toBe('cant_confirm');
+    expect(stale.map((r) => r.id)).toEqual(['r1']);
+  });
+
+  it('still applies when only spacing differs, which the fingerprint ignores', () => {
+    const spaced = '\nCarbonated water,  caramel color,\nnatural flavors, citric acid. ';
+    expect(result(spaced, only('vegetarian'), facts([rule()])).verdict).toBe('yes');
   });
 
   it('applies a brand rule through the brand id the lookup returned', () => {
