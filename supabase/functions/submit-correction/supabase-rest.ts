@@ -56,30 +56,21 @@ export function supabaseDeps(env: SupabaseEnv): Omit<Deps, 'startPreCheck'> {
     },
 
     async findStored(shopper, requestId): Promise<Stored | null> {
-      const rows = await get<{ id: string; status: string; direction: string | null }[]>(
-        `/rest/v1/submissions?submitted_by=eq.${encodeURIComponent(shopper)}` +
-          `&request_id=eq.${encodeURIComponent(requestId)}&select=id,status,direction`,
-      );
-      const row = rows[0];
-      return row ? { submission_id: row.id, status: row.status, direction: row.direction } : null;
+      const answer = await serviceRpc(env, 'stored_submission', { shopper, request_id: requestId });
+      if (!answer.ok) throw new Error(`stored_submission: ${answer.code} ${answer.message}`);
+      return answer.result as Stored | null;
     },
 
-    useQuota: (req) => useAiQuota(env, req, 'check_submission'),
+    useQuota: (req, requestId) => useAiQuota(env, req, 'check_submission', requestId),
 
     async uploadPhoto(path, bytes, mediaType) {
-      // Without x-upsert, so a photo already there is never replaced.
+      // Without x-upsert, so Storage refuses a path that has a photo already.
       const res = await fetch(`${env.url}/storage/v1/object/${PHOTO_BUCKET}/${path}`, {
         method: 'POST',
         headers: { ...service, 'Content-Type': mediaType },
         body: new Blob([bytes as Uint8Array<ArrayBuffer>], { type: mediaType }),
       });
-      if (res.ok) return 'stored';
-      const body = await res.text();
-      // Storage says so with HTTP 409, or with 400 and a statusCode of "409" in older versions.
-      if (res.status === 409 || (res.status === 400 && /"statusCode"\s*:\s*"409"/.test(body))) {
-        return 'exists';
-      }
-      throw new Error(`Uploading ${path}: HTTP ${res.status} ${body}`);
+      if (!res.ok) throw new Error(`Uploading ${path}: HTTP ${res.status} ${await res.text()}`);
     },
 
     async removePhoto(path) {
@@ -87,9 +78,11 @@ export function supabaseDeps(env: SupabaseEnv): Omit<Deps, 'startPreCheck'> {
         method: 'DELETE',
         headers: service,
       });
-      if (!res.ok && res.status !== 404) {
-        throw new Error(`Removing ${path}: HTTP ${res.status} ${await res.text()}`);
-      }
+      if (res.ok || res.status === 404) return;
+      // Not there: Storage says so with HTTP 404, or with 400 and a statusCode of "404".
+      const body = await res.text();
+      if (res.status === 400 && /"statusCode"\s*:\s*"404"/.test(body)) return;
+      throw new Error(`Removing ${path}: HTTP ${res.status} ${body}`);
     },
 
     storeSubmission: (args) => serviceRpc(env, 'store_submission', { ...args }),

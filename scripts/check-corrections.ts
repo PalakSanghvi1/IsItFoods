@@ -3,8 +3,9 @@
 // strict is refused without evidence, a photo lands in the private bucket with its evidence row,
 // the same request sent twice is stored once, shoppers read only their own suggestions and can't
 // write them or read the photos directly, a suggestion about a list that has changed since is
-// refused, a photo an earlier try left is never replaced, and the limit refuses with a clear
-// message. Then the AI pre-check (step 5.3), with a stand-in for Claude: it reads the evidence
+// refused, a photo an earlier try left is removed once the suggestion is stored, two tries of a
+// suggestion at the same moment store it once with its photo on one use of the quota, and the limit
+// refuses with a clear message. Then the AI pre-check (step 5.3), with a stand-in for Claude: it reads the evidence
 // photo, judges with the published ingredient database and the active rules, and stores its result
 // where shoppers can't read it. It runs the function's handler in Node rather than the deployed
 // function. CI runs it after the ingredient database is published to the local Supabase
@@ -110,6 +111,26 @@ const serviceAuth: Record<string, string> = {
   ...(serviceKey.split('.').length === 3 ? { Authorization: `Bearer ${serviceKey}` } : {}),
 };
 
+/** The photos in the bucket under a request, whichever try put them there. */
+async function photosOf(shopper: string, requestId: string) {
+  const list = async (prefix: string, search: string) => {
+    const res = await fetch(`${api}/storage/v1/object/list/evidence-photos`, {
+      method: 'POST',
+      headers: { ...serviceAuth, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prefix, search, limit: 100 }),
+    });
+    if (!res.ok) throw new Error(`Listing photos: HTTP ${res.status} ${await res.text()}`);
+    // A folder is listed too, without an id.
+    return ((await res.json()) as { name: string; id: string | null }[])
+      .filter((o) => o.id !== null)
+      .map((o) => `${prefix}/${o.name}`);
+  };
+  return [
+    ...(await list(shopper, requestId)),
+    ...(await list(`${shopper}/${requestId}`, '')),
+  ].sort();
+}
+
 async function photoBytes(path: string) {
   const res = await fetch(`${api}/storage/v1/object/evidence-photos/${path}`, {
     headers: serviceAuth,
@@ -152,7 +173,11 @@ async function signUp() {
   return { token: session.access_token, id: session.user.id };
 }
 
-async function send(token: string, fields: Record<string, string | Blob>) {
+async function send(
+  token: string,
+  fields: Record<string, string | Blob>,
+  using: typeof deps = deps,
+) {
   const form = new FormData();
   for (const [name, value] of Object.entries(fields)) form.set(name, value);
   const res = await handleSubmitCorrection(
@@ -161,7 +186,7 @@ async function send(token: string, fields: Record<string, string | Blob>) {
       headers: { apikey: publicKey!, Authorization: `Bearer ${token}` },
       body: form,
     }),
-    deps,
+    using,
   );
   return { status: res.status, body: (await res.json()) as Record<string, unknown> };
 }
@@ -274,7 +299,12 @@ check(
 const evidence = await service(
   `/rest/v1/submissions?request_id=eq.${withPhoto}&select=evidence(file_path,note,submitted_by)`,
 );
-const path = `${a.id}/${withPhoto}.jpg`;
+const path = (await photosOf(a.id, withPhoto))[0]!;
+check(
+  new RegExp(`^${a.id}/${withPhoto}/[0-9a-f-]{36}\\.jpg$`).test(path),
+  'the photo is under its shopper and request, at its try’s own path',
+  path,
+);
 check(
   isDeepStrictEqual(evidence.body, [
     {
@@ -326,8 +356,8 @@ const notSignedIn = await handleSubmitCorrection(
 );
 check(notSignedIn.status === 401, 'without a session, nothing is sent', notSignedIn.status);
 
-// 6. A list that has changed since the shopper saw it, and a photo an earlier try left (as the
-// other shopper, so the counts above stay as they are).
+// 6. A list that has changed since the shopper saw it, and photos earlier tries left (as the other
+// shopper, so the counts above stay as they are).
 const stale = await send(b.token, {
   ...egg,
   label_fingerprint: 'v2:0000000000000000',
@@ -343,27 +373,168 @@ check(
   stale,
 );
 const retried = crypto.randomUUID();
-const earlierPath = `${b.id}/${retried}.jpg`;
 const earlier = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 0xff, 0xd9]);
-const put = await fetch(`${api}/storage/v1/object/evidence-photos/${earlierPath}`, {
-  method: 'POST',
-  headers: { ...serviceAuth, 'Content-Type': 'image/jpeg' },
-  body: new Blob([earlier], { type: 'image/jpeg' }),
-});
+// One that died before it was stored, and one from the function before each try had its own path.
+for (const name of [`${crypto.randomUUID()}.jpg`, null]) {
+  const left = `${b.id}/${retried}${name === null ? '.jpg' : `/${name}`}`;
+  await deps.uploadPhoto(left, earlier, 'image/jpeg');
+  const over = await deps.uploadPhoto(left, JPEG, 'image/jpeg').then(
+    () => 'replaced',
+    (e: unknown) => String(e),
+  );
+  check(
+    over !== 'replaced' && same((await photoBytes(left)).bytes, earlier),
+    'a photo is never put over one already there',
+    over,
+  );
+}
+const leftBefore = await photosOf(b.id, retried);
 const retry = await send(b.token, {
   ...microbial,
   request_id: retried,
   note: 'The maker replied that the cheese uses microbial rennet.',
   photo: new Blob([JPEG], { type: 'image/jpeg' }),
 });
-const kept = await photoBytes(earlierPath);
+const leftAfter = await photosOf(b.id, retried);
 check(
-  put.ok && retry.status === 200 && kept.ok && same(kept.bytes, earlier),
-  'a photo an earlier try of the same suggestion left is used as it is, never replaced',
-  { put: put.status, retry, kept: kept.bytes.length },
+  leftBefore.length === 2 &&
+    retry.status === 200 &&
+    !('unused_photos' in retry.body) &&
+    leftAfter.length === 1 &&
+    !leftBefore.includes(leftAfter[0]!) &&
+    same((await photoBytes(leftAfter[0]!)).bytes, JPEG),
+  'once a suggestion is stored, photos earlier tries of it left are removed',
+  { leftBefore, retry, leftAfter },
+);
+await deps.removePhoto(leftBefore[0]!);
+check(true, 'removing a photo that isn’t there does nothing', null);
+
+// 7. Two tries of the same suggestion at the same moment (as a third shopper). Both look for an
+// earlier copy before either is stored, and both have put their photo in the bucket before either
+// is stored, which lost the photo and used the quota twice before 20261124192000.
+const c = await signUp();
+/** Everyone who waits goes on once all have arrived, or after a while if one never does. */
+function meeting(size: number) {
+  let open!: () => void;
+  const all = new Promise<void>((r) => (open = r));
+  setTimeout(open, 20_000).unref();
+  return async () => {
+    if (--size === 0) open();
+    await all;
+  };
+}
+async function settled(requestId: string) {
+  const rows = await service(
+    `/rest/v1/submissions?request_id=eq.${requestId}&select=id,evidence(file_path)`,
+  );
+  const uses = await service(
+    `/rest/v1/ai_usage?user_id=eq.${c.id}&request_id=eq.${requestId}&select=tries`,
+  );
+  const photos = await photosOf(c.id, requestId);
+  const photo = photos[0] ? await photoBytes(photos[0]) : null;
+  return {
+    rows: rows.body as { id: string; evidence: { file_path: string } | null }[],
+    uses: uses.body as { tries: number }[],
+    photos,
+    whole: photo !== null && photo.ok && same(photo.bytes, JPEG),
+  };
+}
+const withBoth = {
+  ...microbial,
+  note: 'The maker replied that the cheese uses microbial rennet.',
+  photo: new Blob([JPEG], { type: 'image/jpeg' }),
+};
+for (const order of ['either first', 'the one that uploaded first last'] as const) {
+  const requestId = crypto.randomUUID();
+  const looked = meeting(2);
+  const uploaded = meeting(2);
+  let uploads = 0;
+  let otherIsStored!: () => void;
+  const otherStored = new Promise<void>((r) => (otherIsStored = r));
+  const tries = await Promise.all(
+    [0, 1].map(async () => {
+      let uploadedFirst = false;
+      const res = await send(
+        c.token,
+        { ...withBoth, request_id: requestId },
+        {
+          ...deps,
+          findStored: async (...args) => {
+            const found = await deps.findStored(...args);
+            await looked();
+            return found;
+          },
+          uploadPhoto: async (...args) => {
+            await deps.uploadPhoto(...args);
+            uploadedFirst = ++uploads === 1;
+            await uploaded();
+          },
+          storeSubmission: async (args) => {
+            if (order !== 'either first' && uploadedFirst) await otherStored;
+            return deps.storeSubmission(args);
+          },
+        },
+      );
+      if (!uploadedFirst) otherIsStored();
+      return res;
+    }),
+  );
+  const s = await settled(requestId);
+  check(
+    tries.every((t) => t.status === 200 && t.body.submission_id === s.rows[0]?.id) &&
+      tries.filter((t) => t.body.repeat === false).length === 1 &&
+      s.rows.length === 1,
+    `two tries at the same moment (${order}) are stored once, and get the same answer`,
+    { tries, rows: s.rows },
+  );
+  check(
+    s.photos.length === 1 && s.photos[0] === s.rows[0]?.evidence?.file_path && s.whole,
+    'the suggestion has its photo, and there’s no other',
+    s,
+  );
+  check(isDeepStrictEqual(s.uses, [{ tries: 2 }]), 'and the quota was used once for both', s.uses);
+}
+
+// A call whose answer is lost after the database stored it, and one refused.
+const unheard = crypto.randomUUID();
+let heard = false;
+const settledLater = await send(
+  c.token,
+  { ...withBoth, request_id: unheard },
+  {
+    ...deps,
+    storeSubmission: async (args) => {
+      const stored = await deps.storeSubmission(args);
+      if (heard) return stored;
+      heard = true;
+      throw new Error('connection reset');
+    },
+  },
+);
+const afterUnheard = await settled(unheard);
+check(
+  settledLater.status === 200 &&
+    settledLater.body.submission_id === afterUnheard.rows[0]?.id &&
+    afterUnheard.photos.length === 1 &&
+    afterUnheard.photos[0] === afterUnheard.rows[0]?.evidence?.file_path &&
+    afterUnheard.whole,
+  'a suggestion stored by a call whose answer was lost keeps its photo',
+  { settledLater, afterUnheard },
+);
+const refusedId = crypto.randomUUID();
+const refused = await send(c.token, {
+  ...withBoth,
+  label_fingerprint: 'v2:0000000000000000',
+  request_id: refusedId,
+});
+const afterRefused = await settled(refusedId);
+check(
+  refused.status === 400 && afterRefused.rows.length === 0 && afterRefused.photos.length === 0,
+  'a suggestion that’s refused leaves no photo',
+  { refused, afterRefused },
 );
 
-// 7. The limit: two suggestions an hour for this check.
+// 8. The limit: two suggestions an hour for this check.
 const original = await service('/rest/v1/ai_limits?action=eq.check_submission&select=per_hour');
 const limit = await service('/rest/v1/ai_limits?action=eq.check_submission', {
   method: 'PATCH',
@@ -383,10 +554,10 @@ await service('/rest/v1/ai_limits?action=eq.check_submission', {
   body: JSON.stringify({ per_hour: (original.body as { per_hour: number }[])[0]!.per_hour }),
 });
 
-// 8. The pre-checks, which ran in the background.
+// 9. The pre-checks, which ran in the background.
 const ran = await Promise.all(preChecks);
 check(
-  ran.filter((r) => r === 'checked').length === 3 && !ran.includes('failed'),
+  ran.filter((r) => r === 'checked').length === 6 && !ran.includes('failed'),
   'every stored suggestion is pre-checked once, and a repeat isn’t checked again',
   ran,
 );
@@ -439,7 +610,7 @@ check(
   photoCheck,
 );
 check(
-  asked.length === 2 &&
+  asked.length === 5 &&
     asked.some((a) => a.photo === Buffer.from(JPEG).toString('base64')) &&
     asked.every((a) => a.request.places.some((p) => p.ingredient === 'whey')),
   'Claude is given the photo and the places on the product’s list',

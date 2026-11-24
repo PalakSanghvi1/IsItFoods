@@ -27,6 +27,12 @@
  *
  * It answers { submission_id, status: 'pending', direction, repeat }.
  *
+ * The app sends a suggestion again when the answer didn't come back, so two tries of it can run at
+ * the same moment. The database settles it, whatever order their calls arrive in: use_ai_quota
+ * records one use for the request id, and store_submission stores it once and answers both with
+ * the same suggestion. Each try puts the photo at a path of its own, and only removes a photo that
+ * nothing will ever point to.
+ *
  * Then, in the background, so the shopper neither waits for Claude nor sees it fail, the
  * suggestion gets its AI pre-check for the reviewer (../_shared/pre-check.ts, step 5.3). The use of
  * the quota above pays for it. A repeat asks for it too, in case the first try died before its
@@ -106,11 +112,15 @@ export interface StoreArgs {
   shown_fingerprint: string;
 }
 
-/** A suggestion already stored for this request. */
+/** A request's stored suggestion: what stored_submission and store_submission answer. */
 export interface Stored {
   submission_id: string;
   status: string;
   direction: string | null;
+  /** False for the try that stored it. */
+  repeat: boolean;
+  /** The request's photos that no evidence points to. Not for the app. */
+  unused_photos: string[];
 }
 
 export interface Deps {
@@ -120,13 +130,14 @@ export interface Deps {
   loadSources(ingredientId: string): Promise<Sources | null>;
   /** The shopper's suggestion with this request id, if it's already stored. */
   findStored(shopper: string, requestId: string): Promise<Stored | null>;
-  /** Uses one of the shopper's claim checks (use_ai_quota), or the refusal to return as it is. */
-  useQuota(req: Request): Promise<QuotaResult>;
   /**
-   * Puts the photo in the evidence-photos bucket, never over one already there: 'exists' when an
-   * earlier try of the same suggestion put one at that path.
+   * Uses one of the shopper's claim checks (use_ai_quota), or the refusal to return as it is. Tries
+   * with the same request id share one use.
    */
-  uploadPhoto(path: string, bytes: Uint8Array, mediaType: string): Promise<'stored' | 'exists'>;
+  useQuota(req: Request, requestId: string): Promise<QuotaResult>;
+  /** Puts the photo in the evidence-photos bucket. Throws rather than replace one already there. */
+  uploadPhoto(path: string, bytes: Uint8Array, mediaType: string): Promise<void>;
+  /** Removes a photo, or does nothing when it isn't there. */
   removePhoto(path: string): Promise<void>;
   /** store_submission, with the service role. Throws only when the database can't be reached. */
   storeSubmission(args: StoreArgs): Promise<RpcResult>;
@@ -170,10 +181,7 @@ export async function handleSubmitCorrection(req: Request, deps: Deps): Promise<
   // so a retry gets the first answer even if the rules have changed since.
   try {
     const stored = await deps.findStored(shopper, input.requestId);
-    if (stored) {
-      startPreCheck(stored.submission_id, deps);
-      return json(200, { ...stored, repeat: true });
-    }
+    if (stored) return await answerStored(stored, deps);
   } catch (e) {
     console.error('Looking for an earlier copy failed:', e);
     return error(500, 'submit_failed', FAILED);
@@ -202,34 +210,27 @@ export async function handleSubmitCorrection(req: Request, deps: Deps): Promise<
     return error(422, 'needs_evidence', NEEDS_EVIDENCE);
   }
 
-  const quota = await deps.useQuota(req);
+  const quota = await deps.useQuota(req, input.requestId);
   if (!quota.ok) return quota.response;
 
-  // One path per suggestion. A photo already there is from an earlier try of the same suggestion,
-  // which the database may store at the same moment: it stays as it is, and isn't ours to remove.
+  // A path of this try's own, so nothing another try of the request does can touch its photo.
   const path = input.photo
-    ? `${shopper}/${input.requestId}.${EXTENSIONS[input.photo.mediaType]}`
+    ? `${shopper}/${input.requestId}/${crypto.randomUUID()}.${EXTENSIONS[input.photo.mediaType]}`
     : null;
-  let uploaded = false;
+  const ours = path === null ? [] : [path];
   if (input.photo && path) {
     try {
-      const put = await deps.uploadPhoto(path, input.photo.bytes, input.photo.mediaType);
-      uploaded = put === 'stored';
+      await deps.uploadPhoto(path, input.photo.bytes, input.photo.mediaType);
     } catch (e) {
       console.error('Storing the photo failed:', e);
+      // It may have arrived all the same.
+      await removePhotos(ours, deps);
       return error(500, 'submit_failed', FAILED);
     }
   }
-  const removeOurPhoto = async () => {
-    if (!uploaded || !path) return;
-    await deps.removePhoto(path).catch((e: unknown) => {
-      console.error('Removing the photo failed:', e);
-    });
-  };
 
-  let answer: RpcResult;
-  try {
-    answer = await deps.storeSubmission({
+  const { answer, unheard } = await store(
+    {
       shopper,
       request_id: input.requestId,
       barcode: input.barcode,
@@ -243,28 +244,71 @@ export async function handleSubmitCorrection(req: Request, deps: Deps): Promise<
       link: input.link,
       note: input.note,
       shown_fingerprint: input.labelFingerprint,
-    });
-  } catch (e) {
-    // The database may have stored it before the connection failed, so the photo stays.
-    console.error('Storing the suggestion failed:', e);
-    return error(500, 'submit_failed', FAILED);
-  }
-  if (answer.ok) {
-    // Another try of the same suggestion got there first, with its own photo or none: nothing
-    // points to the one we just put there.
-    const result = answer.result as { submission_id?: unknown; repeat?: unknown } | null;
-    if (result?.repeat === true) await removeOurPhoto();
-    if (typeof result?.submission_id === 'string') startPreCheck(result.submission_id, deps);
-    return json(200, answer.result);
-  }
+    },
+    deps,
+  );
+  if (answer?.ok) return answerStored(answer.result as Stored, deps);
 
-  // The database refused it, so nothing points to the photo.
-  await removeOurPhoto();
+  // Nothing will point to this try's photo, unless a call we never heard back from is stored yet.
+  // Then the photo stays, and the try that's stored in the end removes it if it's unused.
+  if (!unheard) await removePhotos(ours, deps);
   // P0002: a product we don't have. 22023: something else wrong, with a message the app can show.
-  if (answer.code === 'P0002') return error(404, 'unknown_product', answer.message);
-  if (answer.code === '22023') return error(400, 'bad_request', answer.message);
-  console.error('Storing the suggestion failed:', answer.code, answer.message);
+  if (answer?.code === 'P0002') return error(404, 'unknown_product', answer.message);
+  if (answer?.code === '22023') return error(400, 'bad_request', answer.message);
   return error(500, 'submit_failed', FAILED);
+}
+
+/**
+ * Stores the suggestion. When the answer to the call never came back (the connection broke, or a
+ * gateway answered instead), the database may have stored it all the same, so this calls once more.
+ * store_submission takes one call of a request at a time, so that usually says what became of the
+ * first. If it's stored, that settles it. If it's refused, `unheard` still says that the first call
+ * may have been late, and be stored after it.
+ */
+async function store(
+  args: StoreArgs,
+  deps: Deps,
+): Promise<{ answer: RpcResult | null; unheard: boolean }> {
+  let unheard = false;
+  for (let call = 1; call <= 2; call++) {
+    try {
+      const answer = await deps.storeSubmission(args);
+      if (answer.ok) return { answer, unheard };
+      console.error('Storing the suggestion failed:', answer.code, answer.message);
+      if (isDatabaseError(answer.code)) return { answer, unheard };
+    } catch (e) {
+      console.error('Storing the suggestion failed:', e);
+    }
+    unheard = true;
+  }
+  return { answer: null, unheard };
+}
+
+/**
+ * An error Postgres raised (a SQLSTATE), which undid the whole call. Not a gateway's, PostgREST's
+ * own ("PGRST003"), or a lost connection to the database (class 08).
+ */
+function isDatabaseError(code: string | null): boolean {
+  return code !== null && /^(?!08)[0-9A-Z]{5}$/.test(code);
+}
+
+/** Answers with a stored suggestion, after clearing away the photos it doesn't use. */
+async function answerStored(stored: Stored, deps: Deps): Promise<Response> {
+  const { unused_photos: unused, ...answer } = stored;
+  startPreCheck(answer.submission_id, deps);
+  await removePhotos(unused, deps);
+  return json(200, answer);
+}
+
+/** Removes photos nothing points to. One that can't be removed doesn't change the answer. */
+async function removePhotos(paths: string[], deps: Deps) {
+  for (const path of paths) {
+    try {
+      await deps.removePhoto(path);
+    } catch (e) {
+      console.error('Removing a photo failed:', e);
+    }
+  }
 }
 
 /** Starts the pre-check. The suggestion is stored, so nothing here may change the answer. */
