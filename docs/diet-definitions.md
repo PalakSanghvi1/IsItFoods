@@ -289,7 +289,7 @@ To change something:
 `npm test` checks the data itself: duplicate spellings (compared the way the matcher compares them), unknown categories, missing preset defaults, qualifier words that clash with ingredient spellings, and more. CI fails if the CSV is out of date.
 
 The JSON also holds the answers to "Where does this ingredient come from?" in the correction form (decided 2026-11-24), which `sourceAnswers` in the engine puts together:
-- **`asSource`** on a category: its words for shoppers, like "Roots, bulbs or sprouts, like onion, garlic or potato". The label stays for the diet settings and the explanations.
+- **`asSource`** on a category: its words for shoppers, like "Roots, bulbs, tubers or sprouts, like onion, garlic or potato". The label stays for the diet settings and the explanations.
 - **`notIn` and `without`** on a category: what it takes out of a broader answer beside it, like "roots" out of `plant`, or "alcohol" on the line under it. Every category that loose evidence could call plant-based needs one, and the tests check it.
 - **`sourceAnswers`** on an ingredient: its own answers where the category's words would read wrong or say too little, like "Made with microbial rennet" for cheese.
 

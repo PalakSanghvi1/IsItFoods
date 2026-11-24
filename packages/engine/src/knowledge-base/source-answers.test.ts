@@ -25,22 +25,46 @@ describe('sourceAnswers', () => {
   });
 
   it('leaves narrower answers out of a broad one beside them', () => {
-    expect(answers('modified_starch')[0]).toBe('Plants, but not roots, bulbs or sprouts');
-    expect(answers('spices')[0]).toBe('Plants, but not dried roots');
-    expect(answers('vitamin_d2')).toEqual(['Yeast', 'Mushrooms or other fungi, but not yeast']);
-    expect(answers('natural_flavors')[0]).toBe(
-      'Plants, but not roots, bulbs, sprouts, mushrooms or yeast / With no alcohol or fermentation',
-    );
-    expect(answers('caramel').slice(0, 2)).toEqual([
-      'Plants, but not beets / With no animal products used in processing',
-      'Milk, but not butter',
+    expect(answers('modified_starch')).toEqual([
+      'Plants, but not roots, bulbs, tubers or sprouts',
+      'Roots, bulbs, tubers or sprouts, like onion, garlic or potato',
     ]);
+    expect(answers('vitamin_d2')).toEqual(['Yeast', 'Mushrooms or other fungi, but not yeast']);
     expect(answers('amino_acids')[1]).toBe('Made in a lab, or from minerals, but not by microbes');
-    expect(answers('artificial_flavors')[0]).toBe(
-      'Made in a lab, or from minerals / With no alcohol',
-    );
     // "Vegan" or "non-animal" enzymes can still be microbial.
     expect(answers('enzymes')[2]).toBe('Plants / With no fermentation');
+  });
+
+  it('says "Only" for what can hold several at once, as a claim means', () => {
+    expect(answers('natural_flavors')[0]).toBe(
+      'Only plants, but not roots, bulbs, tubers, sprouts, mushrooms or yeast / With no alcohol or fermentation',
+    );
+    // Vegetable oil in refried beans doesn't rule out lard.
+    expect(answers('refried_beans')).toEqual([
+      'Only plants, but not roots, bulbs, tubers or sprouts',
+      'Only roots, bulbs, tubers or sprouts, like onion, garlic or potato',
+      'Only animals (meat, fish, bones or fat)',
+    ]);
+    expect(answers('caramel')).toEqual([
+      'Only plants, but not beets / With no animal products used in processing',
+      'Only milk, but not butter',
+      'Only butter',
+      'Only sugar beets',
+      'Only plants processed with something from animals, like bone char',
+    ]);
+    expect(answers('artificial_flavors')[0]).toBe(
+      'Only made in a lab, or from minerals / With no alcohol',
+    );
+    // Vinegar and soy sauce are fermented too, so this one says what it means.
+    for (const id of ['seasoning', 'sauce', 'base']) {
+      expect(answers(id)).toContain('Only purified additives made by microbes, like citric acid');
+    }
+    for (const entry of ambiguous.filter((i) => i.mixture || i.composite)) {
+      for (const answer of sourceAnswers(entry, kb)) {
+        const own = entry.sourceAnswers?.[answer.category] !== undefined;
+        expect(own || answer.text.startsWith('Only '), `${entry.id}: ${answer.text}`).toBe(true);
+      }
+    }
   });
 
   it('uses an ingredient’s own answers where the category’s words would say too little', () => {
@@ -51,7 +75,8 @@ describe('sourceAnswers', () => {
     ]);
     expect(answers('whey')).toEqual([
       'Cheese made with animal rennet',
-      'Cheese made with microbial rennet',
+      // As the pre-check reads it too: microbial, vegetable or no rennet.
+      'Cheese made without animal rennet',
     ]);
     // All lactose is from milk, so "Milk" alone would answer nothing.
     expect(answers('lactose')).toEqual([
@@ -101,11 +126,24 @@ describe('sourceAnswers', () => {
     const checked = ambiguous.filter(
       (i) => i.mayComeFrom!.includes('plant') && i.mayComeFrom!.some((c) => alsoPlant.includes(c)),
     );
-    expect(checked.length).toBeGreaterThan(30);
-    for (const entry of checked) {
+    // Those with their own answer, whose words are checked by hand.
+    const own = checked.filter((i) => i.sourceAnswers?.plant !== undefined);
+    expect(own.map((i) => [i.id, i.sourceAnswers!.plant])).toEqual([
+      ['rennet', 'Plant rennet'],
+      ['cheese', 'Made with plant rennet'],
+      ['alcohol_forms', 'Made without anything from animals, like gelatin or isinglass'],
+      ['sugar', 'Sugar cane, processed without bone char'],
+      ['cane_sugar', 'Processed without bone char'],
+      ['organic_sugar', 'Sugar cane'],
+      ['sago', 'Sago palm'],
+      ['fruit_unspecified', 'Fruit that isn’t many-seeded'],
+      ['milk_chocolate', 'Its sugar is cane, processed without bone char'],
+      ['sweet_chocolate', 'It has no milk, and its sugar is cane, processed without bone char'],
+    ]);
+    const composed = checked.filter((i) => !own.includes(i));
+    expect(composed.length).toBeGreaterThan(20);
+    for (const entry of composed) {
       const plant = sourceAnswers(entry, kb).find((a) => a.category === 'plant')!;
-      if (entry.sourceAnswers?.plant !== undefined) continue;
-      expect(`${plant.text}${plant.detail ?? ''}`, entry.id).not.toBe('Plants');
       for (const other of entry.mayComeFrom!.filter((c) => alsoPlant.includes(c))) {
         const category = kb.categories.find((c) => c.id === other)!;
         for (const word of category.notIn?.plant ?? []) {
@@ -160,6 +198,29 @@ describe('validateKnowledgeBase: words for shoppers', () => {
     expect(validateKnowledgeBase(withCategory({ notIn: { plant: [''] } }))).toEqual([
       'category anantkay: badly spaced text ""',
     ]);
+  });
+
+  it('refuses a download whose words aren’t words', () => {
+    const problems = (change: object) =>
+      readRelease(JSON.parse(JSON.stringify(buildRelease(withCategory(change), [])))).problems;
+    expect(problems({ without: { plant: 'alcohol' } })).toEqual([
+      'category anantkay: not a list of words: "alcohol"',
+    ]);
+    expect(problems({ notIn: { plant: [3] } })).toEqual(['category anantkay: badly spaced text 3']);
+    expect(problems({ notIn: ['plant'] })).toEqual([
+      'category anantkay: not words by category: ["plant"]',
+    ]);
+    expect(problems({ asSource: null })).toEqual(['category anantkay: badly spaced text null']);
+    const glycerin = (sourceAnswers: unknown) => ({
+      ...kb,
+      ingredients: kb.ingredients.map((i) => (i.id === 'glycerin' ? { ...i, sourceAnswers } : i)),
+    });
+    for (const bad of [false, 'Plants', null, { plant: 3 }]) {
+      const release = buildRelease(glycerin(bad) as KnowledgeBase, []);
+      expect(readRelease(JSON.parse(JSON.stringify(release))).problems, String(bad)).toHaveLength(
+        1,
+      );
+    }
   });
 
   it('allows an ingredient’s own answer only for a place it can come from', () => {

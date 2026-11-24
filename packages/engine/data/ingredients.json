@@ -575,7 +575,7 @@
       "commonIn": "Chips, crackers, bread, chocolate, protein bars, cereal",
       "sourceAnswers": {
         "rennet_byproduct": "Cheese made with animal rennet",
-        "fermentation_additive": "Cheese made with microbial rennet"
+        "fermentation_additive": "Cheese made without animal rennet"
       }
     },
     {
@@ -777,7 +777,10 @@
       "typicalSourceUs": "Usually followed by sub-ingredients; when it is not, anything is possible",
       "concern": "High",
       "howToResolve": "Sub-ingredients on the label; manufacturer statement",
-      "commonIn": "Chips, crackers, instant noodles, frozen meals"
+      "commonIn": "Chips, crackers, instant noodles, frozen meals",
+      "sourceAnswers": {
+        "fermentation_additive": "Only purified additives made by microbes, like citric acid"
+      }
     },
     {
       "id": "onion_garlic",
@@ -4110,7 +4113,10 @@
       "typicalSourceUs": "Usually followed by sub-ingredients. Tomato sauces often have onion and garlic; cream and cheese sauces have dairy",
       "concern": "High",
       "howToResolve": "Sub-ingredients on the label; manufacturer statement",
-      "commonIn": "Frozen meals, pasta, condiments"
+      "commonIn": "Frozen meals, pasta, condiments",
+      "sourceAnswers": {
+        "fermentation_additive": "Only purified additives made by microbes, like citric acid"
+      }
     },
     {
       "id": "base",
@@ -4137,7 +4143,10 @@
       "typicalSourceUs": "A concentrate such as chicken base or vegetable base; usually followed by sub-ingredients",
       "concern": "High",
       "howToResolve": "Type named on the label; sub-ingredients",
-      "commonIn": "Soups, sauces, frozen meals"
+      "commonIn": "Soups, sauces, frozen meals",
+      "sourceAnswers": {
+        "fermentation_additive": "Only purified additives made by microbes, like citric acid"
+      }
     },
     {
       "id": "bread",

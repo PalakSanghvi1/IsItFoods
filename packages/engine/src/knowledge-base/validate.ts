@@ -14,11 +14,16 @@ export function validateKnowledgeBase(kb: KnowledgeBase): string[] {
 
   for (const c of kb.categories) {
     const where = `category ${c.id}`;
-    checkText(where, c.asSource === undefined ? [] : [c.asSource], problems);
-    for (const exceptions of [c.notIn ?? {}, c.without ?? {}]) {
-      checkCategories(where, Object.keys(exceptions));
-      if (c.id in exceptions) problems.push(`${where}: takes something out of itself`);
-      for (const texts of Object.values(exceptions)) checkText(where, texts ?? [], problems);
+    if (c.asSource !== undefined) checkText(where, c.asSource, problems);
+    for (const exceptions of [c.notIn, c.without]) {
+      const byCategory = textsByKey(where, exceptions, problems);
+      checkCategories(where, Object.keys(byCategory));
+      if (c.id in byCategory) problems.push(`${where}: takes something out of itself`);
+      for (const texts of Object.values(byCategory)) {
+        if (!Array.isArray(texts) || texts.length === 0) {
+          problems.push(`${where}: not a list of words: ${JSON.stringify(texts)}`);
+        } else for (const text of texts) checkText(where, text, problems);
+      }
     }
   }
 
@@ -75,10 +80,10 @@ export function validateKnowledgeBase(kb: KnowledgeBase): string[] {
       problems.push(`${where}: a single "may come from" category should be "always contains"`);
     if (may.length > 0 && !ing.concern)
       problems.push(`${where}: ambiguous but has no concern level`);
-    for (const [category, text] of Object.entries(ing.sourceAnswers ?? {})) {
+    for (const [category, text] of Object.entries(textsByKey(where, ing.sourceAnswers, problems))) {
       if (!may.includes(category))
         problems.push(`${where}: an answer for "${category}", which it can't come from`);
-      checkText(where, [text ?? ''], problems);
+      checkText(where, text, problems);
     }
     if (may.length > 0 && !ing.howToResolve)
       problems.push(`${where}: ambiguous but has no "how to resolve"`);
@@ -137,9 +142,18 @@ function uniqueIds(
   return ids;
 }
 
-/** Words a shopper reads are there, and tidily spaced. */
-function checkText(where: string, texts: readonly string[], problems: string[]): void {
-  for (const text of texts) {
-    if (text === '' || text !== text.trim()) problems.push(`${where}: badly spaced text "${text}"`);
+/** Words a shopper reads: text, and tidily spaced. A download may hold anything. */
+function checkText(where: string, text: unknown, problems: string[]): void {
+  if (typeof text !== 'string' || text === '' || text !== text.trim())
+    problems.push(`${where}: badly spaced text ${JSON.stringify(text)}`);
+}
+
+/** The words by category, or none, with a problem, when they aren't an object. */
+function textsByKey(where: string, value: unknown, problems: string[]): Record<string, unknown> {
+  if (value === undefined) return {};
+  if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
+    return value as Record<string, unknown>;
   }
+  problems.push(`${where}: not words by category: ${JSON.stringify(value)}`);
+  return {};
 }

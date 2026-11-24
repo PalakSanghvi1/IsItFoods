@@ -12,13 +12,16 @@ export interface SourceAnswer {
 /**
  * The places an ingredient can come from, as a shopper would answer. A broad answer leaves out the
  * narrower ones offered beside it, so that loose evidence ("plant-based") doesn't pass for a
- * category it doesn't establish: `plant` means no other category, and onion is a plant too.
+ * category it doesn't establish: `plant` means no other category, and onion is a plant too. For an
+ * ingredient that can hold several at once, like a sauce, an answer says "Only": a rule with that
+ * one category says nothing else is in it, and "it has butter" doesn't.
  *
  * Falls back to the category's label where a release has no words for shoppers.
  */
 export function sourceAnswers(entry: Ingredient, kb: KnowledgeBase): SourceAnswer[] {
   const categories = new Map(kb.categories.map((c) => [c.id, c]));
   const offered = entry.mayComeFrom ?? [];
+  const several = entry.mixture === true || entry.composite === true;
   return offered.map((id) => {
     const own = entry.sourceAnswers?.[id];
     if (own !== undefined) return { category: id, text: own, detail: null };
@@ -29,9 +32,10 @@ export function sourceAnswers(entry: Ingredient, kb: KnowledgeBase): SourceAnswe
     const beside = offered.flatMap((other) => categories.get(other) ?? []);
     const not = exceptions(beside, (c) => c.notIn?.[id]);
     const without = exceptions(beside, (c) => c.without?.[id]);
+    const words = several ? `Only ${lowerFirst(category.asSource)}` : category.asSource;
     return {
       category: id,
-      text: not.length > 0 ? `${category.asSource}, but not ${joinOr(not)}` : category.asSource,
+      text: not.length > 0 ? `${words}, but not ${joinOr(not)}` : words,
       detail: without.length > 0 ? `With no ${joinOr(without)}` : null,
     };
   });
@@ -42,6 +46,10 @@ function exceptions(
   read: (category: Category) => readonly string[] | undefined,
 ): string[] {
   return [...new Set(categories.flatMap((c) => read(c) ?? []))];
+}
+
+function lowerFirst(text: string): string {
+  return text.charAt(0).toLowerCase() + text.slice(1);
 }
 
 function joinOr(words: readonly string[]): string {

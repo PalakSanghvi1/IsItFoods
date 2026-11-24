@@ -50,7 +50,7 @@
     {
       "id": "processing_aid",
       "label": "Animal-derived processing aids",
-      "asSource": "Processed with something from animals, like bone char or gelatin",
+      "asSource": "Plants processed with something from animals, like bone char",
       "without": {
         "plant": ["animal products used in processing"]
       }
@@ -58,9 +58,9 @@
     {
       "id": "anantkay",
       "label": "Roots, bulbs, tubers & sprouts",
-      "asSource": "Roots, bulbs or sprouts, like onion, garlic or potato",
+      "asSource": "Roots, bulbs, tubers or sprouts, like onion, garlic or potato",
       "notIn": {
-        "plant": ["roots", "bulbs", "sprouts"]
+        "plant": ["roots", "bulbs", "tubers", "sprouts"]
       }
     },
     {

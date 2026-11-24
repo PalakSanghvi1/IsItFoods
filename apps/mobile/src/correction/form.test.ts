@@ -62,7 +62,7 @@ describe('claimOptions', () => {
     const options = claimOptions('whey', checking('vegetarian', 'vegan'), kb);
     expect(options.map((o) => [o.category, o.label, o.detail])).toEqual([
       ['rennet_byproduct', 'Cheese made with animal rennet', null],
-      ['fermentation_additive', 'Cheese made with microbial rennet', null],
+      ['fermentation_additive', 'Cheese made without animal rennet', null],
     ]);
     const enzymes = claimOptions('enzymes', checking('vegetarian'), kb);
     expect(enzymes.map((o) => [o.category, o.label, o.detail])).toEqual([
