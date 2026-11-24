@@ -52,22 +52,23 @@ insert into public.off_products (barcode, code, name, brands, ingredients_text, 
 insert into public.source_categories (id, label, position) values ('synthetic', 'Synthetic or mineral', 0);
 insert into public.ingredient_groups (id, label, position) values ('basics', 'Basics', 0);
 insert into public.ingredients (id, name, group_id, always_contains, position)
-  values ('salt', 'Salt', 'basics', '{synthetic}', 0);
+  values ('salt', 'Salt', 'basics', '{synthetic}', 0), ('water', 'Water', 'basics', '{synthetic}', 1);
 
+-- A product has one active rule for an ingredient, so its second rule is about another.
 insert into public.rules
   (id, scope, scope_id, ingredient_id, comes_from, evidence_kind, evidence_date, status, verified_at)
-select r.id::uuid, 'product', r.barcode, 'salt', '{synthetic}'::text[], 'manufacturer_statement',
-  '2026-10-01'::date, 'active', now()
+select r.id::uuid, 'product', r.barcode, r.ingredient, '{synthetic}'::text[],
+  'manufacturer_statement', '2026-10-01'::date, 'active', now()
 from (values
-  ('30000000-0000-0000-0000-000000000001', '00098765432109'),
-  ('30000000-0000-0000-0000-000000000002', '00098765432109'),
-  ('30000000-0000-0000-0000-000000000003', '00012345678905'),
-  ('30000000-0000-0000-0000-000000000004', '00012345678905'),
-  ('30000000-0000-0000-0000-000000000005', '00012345678912'),
-  ('30000000-0000-0000-0000-000000000006', '00012345678912'),
-  ('30000000-0000-0000-0000-000000000007', '00012345678929'),
-  ('30000000-0000-0000-0000-000000000008', '00012345678936')
-) as r (id, barcode);
+  ('30000000-0000-0000-0000-000000000001', '00098765432109', 'salt'),
+  ('30000000-0000-0000-0000-000000000002', '00098765432109', 'water'),
+  ('30000000-0000-0000-0000-000000000003', '00012345678905', 'salt'),
+  ('30000000-0000-0000-0000-000000000004', '00012345678905', 'water'),
+  ('30000000-0000-0000-0000-000000000005', '00012345678912', 'salt'),
+  ('30000000-0000-0000-0000-000000000006', '00012345678912', 'water'),
+  ('30000000-0000-0000-0000-000000000007', '00012345678929', 'salt'),
+  ('30000000-0000-0000-0000-000000000008', '00012345678936', 'salt')
+) as r (id, barcode, ingredient);
 
 insert into public.rule_labels (rule_id, barcode, fingerprint) values
   -- Open Food Facts' list has changed since this one was checked; the other matches it.
