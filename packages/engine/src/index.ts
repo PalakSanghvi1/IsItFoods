@@ -47,7 +47,7 @@ export type {
   VerdictBasis,
 } from './judge/judge-label';
 export { checkDigit, normalizeBarcode } from './barcode';
-export { labelFingerprint } from './rules/fingerprint';
+export { LABEL_FINGERPRINT_VERSION, labelFingerprint } from './rules/fingerprint';
 export {
   EVIDENCE_KINDS,
   RULE_SCOPES,
