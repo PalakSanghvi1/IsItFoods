@@ -371,7 +371,7 @@ export function reviewSuggestion(reading: EvidenceReading | null, context: Revie
       for (const included of fact.includes) {
         const agrees = counts && !disagrees(fact);
         const never = agrees ? dietsWithout(included, kb) : [];
-        const claimed = contained && bearsOut(included, fact.place, claim);
+        const claimed = contained && bearing(fact, context).includes(included);
         add(
           'includes',
           agrees && claimed,
@@ -514,8 +514,7 @@ function factsByPlace(facts: readonly EvidenceFact[], context: ReviewContext): P
       const { sources, quote, says } = fact;
       const whole = isAboutAllOfIt(fact, place, context);
       if (!whole && sources.length > 0) {
-        const sure =
-          (says === 'includes' || says === 'only') && !UNSURE.test(quote) && !deniesIt(quote);
+        const sure = (says === 'includes' || says === 'only') && !UNSURE.test(quote);
         includes.push({ sources, quote, sure });
         continue;
       }
@@ -542,9 +541,6 @@ const MADE_WITH = /\b(?:with|using|has|have)\b/i;
 /** "Contains no", "don't include", which rule something out. */
 const HAS_NOT =
   /\b(?:contain|includ)\w*\s+(?:no|nothing|neither|zero)\b|(?:\bnot|n[’']t|\bnever)\s+(?:contain|includ)\w*/gi;
-/** "Contains no chicken", and nothing it does contain. */
-const deniesIt = (quote: string) =>
-  CONTAINS.test(quote) && !CONTAINS.test(quote.replace(HAS_NOT, ' '));
 const ONLY = /\b(?:only|solely|entirely|exclusively|purely)\b/i;
 /** "Milk is its only allergen" is about allergens alone. */
 const PARTLY =
@@ -556,6 +552,9 @@ const RULES_OUT =
   /\b(?:no|not|never|none|nothing|without|free|neither|nor|zero|exclud\w*|\w+less|vegan|vegetarians?|plant[ -]based)\b|n[’']t\b/i;
 /** "No." before more words answers a question, and those words needn't rule anything out. */
 const ANSWERS_NO = /\bno\s*[.,;:!]+(?=\s*\S)/gi;
+/** "It isn't suitable for vegetarians" says nothing is left out. */
+const NOT_FOR =
+  /(?:\bnot|n[’']t)\s+(?:(?:be|a|an|considered|suitable|for)\s+)*(?:vegan|vegetarian)s?\b/gi;
 /** What a cheese's sources are about. */
 const RENNET = /\b(?:rennet|enzyme|coagulant)/i;
 
@@ -688,15 +687,36 @@ function claimsItsIn({ claim, kb }: ReviewContext): boolean {
   );
 }
 
-/** Whether what's in a place is what such a claim says is in it. */
+/**
+ * Whether what's in a place is what such a claim says is in it, in words that leave nothing out:
+ * "it has no chicken" isn't, whatever Claude makes of it.
+ */
 function bearsOut(
-  { sources, sure }: Included,
+  { sources, sure, quote }: Included,
   place: LabelPlace,
   { ingredient, comesFrom }: ReviewContext['claim'],
 ): boolean {
   return (
-    sure && place.ingredient === ingredient && comesFrom !== null && sameSet(sources, [comesFrom])
+    sure &&
+    place.ingredient === ingredient &&
+    comesFrom !== null &&
+    sameSet(sources, [comesFrom]) &&
+    !RULES_OUT.test(quote.replace(ANSWERS_NO, ' ').replace(NOT_FOR, ' '))
   );
+}
+
+/** What's in a place that a claim that it's in there is about, when nothing else says otherwise. */
+function bearing(fact: PlacedFact, { claim }: ReviewContext): Included[] {
+  const { place, sources, ruledOut, includes, otherSource } = fact;
+  const left = place.mayComeFrom.filter((s) => !ruledOut.includes(s));
+  if (otherSource !== '' || disagrees(fact)) return [];
+  if (sources.length > 0 && !sameSet(sources, left) && !isOnly(fact, claim.comesFrom)) return [];
+  return includes.filter((i) => bearsOut(i, place, claim));
+}
+
+/** Whether it says all of it comes from this source. */
+function isOnly(fact: PlacedFact, source: string | null): boolean {
+  return source !== null && sameSet(fact.sources, [source]) && leavesOnly(fact, source);
 }
 
 function supportFor(
@@ -730,8 +750,7 @@ function supportFor(
   const everywhere = places.filter((p) => p.ingredient === claim.ingredient);
   // That something from it is in there is enough only for a claim that it's in there.
   const says = (f: PlacedFact) =>
-    (sameSet(f.sources, [wanted]) && leavesOnly(f, wanted)) ||
-    (contained && f.includes.some((i) => bearsOut(i, f.place, claim)));
+    isOnly(f, wanted) || (contained && bearing(f, context).length > 0);
   return about.length === everywhere.length && about.every(says) ? 'supported' : 'partly';
 }
 
@@ -757,21 +776,18 @@ type Settled = Pick<PlacedFact, 'place' | 'sources' | 'quotes'> & Pick<Draft, 'c
 function draftRules(
   facts: readonly PlacedFact[],
   contained: boolean,
-  { claim, places }: ReviewContext,
+  context: ReviewContext,
 ): { drafts: Draft[]; outOfReach: LabelPlace[] } {
+  const { claim, places } = context;
   const settled = new Map<number, Settled>();
   for (const fact of facts) {
-    const { place, sources, includes, quotes, otherSource } = fact;
-    const bearing = includes.filter((i) => contained && bearsOut(i, place, claim));
-    if (bearing.length > 0 && otherSource === '' && !disagrees(fact)) {
-      // The claim's own source, which is stricter than whatever else is left open.
-      const words = bearing.map((i) => i.quote);
-      settled.set(place.number, {
-        place,
-        sources: [claim.comesFrom!],
-        quotes: words,
-        contained: !sameSet(sources, [claim.comesFrom!]),
-      });
+    const { place, sources, quotes } = fact;
+    // Stricter than whatever else its words leave open.
+    const inThere = contained && !isOnly(fact, claim.comesFrom) ? bearing(fact, context) : [];
+    if (inThere.length > 0) {
+      const words = inThere.map((i) => i.quote);
+      const comesFrom = inThere[0]!.sources;
+      settled.set(place.number, { place, sources: comesFrom, quotes: words, contained: true });
     } else if (settles(fact)) {
       settled.set(place.number, { place, sources, quotes, contained: false });
     }
@@ -813,6 +829,7 @@ function draftRules(
       !food.places.every((around) =>
         drafts.some(
           (d) =>
+            !d.contained &&
             sameSet(d.comesFrom, food.comesFrom) &&
             d.places.some((p) => p.itemsAround.includes(around.item)),
         ),

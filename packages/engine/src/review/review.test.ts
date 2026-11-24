@@ -702,10 +702,11 @@ describe('what an ingredient includes isn’t all it comes from', () => {
     // Nor what may be meat or may not, what's unsure, an older check's, or another claim's.
     const either = about('includes', ['slaughter', 'dairy'], 'includes animal parts', flavors);
     const maybe = about('includes', ['slaughter'], 'may contain chicken', flavors);
-    const not = about('includes', ['slaughter'], 'The flavors contain no chicken', flavors);
+    const not = about('includes', ['slaughter'], 'The flavors have no chicken', flavors);
+    const without = about('includes', ['slaughter'], 'Made without chicken', flavors);
     const old: EvidenceFact = { ...chicken };
     delete old.says;
-    for (const unsure of [either, maybe, not, old]) {
+    for (const unsure of [either, maybe, not, without, old]) {
       expect(read([unsure], flavors)).toMatchObject({ support: 'partly', rules: [] });
     }
     const plants = { ...flavors, claim: { ...flavors.claim, comesFrom: 'plant' } };
@@ -715,6 +716,50 @@ describe('what an ingredient includes isn’t all it comes from', () => {
     const blogged = read([chicken], flavors, blog);
     expect(blogged.rules).toEqual([]);
     expect(checkOf(blogged, 'includes')[0]).toMatch(/^warn: /);
+  });
+
+  it('takes a maker’s way of saying so', () => {
+    const flavors = listed('Potatoes, natural flavors.', 'natural_flavors', 'slaughter');
+    for (const quote of [
+      'No. The natural flavor includes chicken extract.',
+      'It isn’t vegetarian: the natural flavors contain chicken.',
+      'The chips are not suitable for vegetarians, as the natural flavors include chicken.',
+    ]) {
+      const review = read([about('includes', ['slaughter'], quote, flavors)], flavors);
+      expect([quote, review.support, review.rules.length]).toEqual([quote, 'supported', 1]);
+    }
+  });
+
+  it('leaves words about all of it as they were', () => {
+    const flavors = listed('Potatoes, natural flavors.', 'natural_flavors', 'slaughter');
+    const includes = about('includes', ['slaughter'], 'includes chicken', flavors);
+    const chicken = about('only', ['slaughter'], 'only from chicken', flavors);
+    const all = read([includes, chicken], flavors);
+    expect(all.support).toBe('supported');
+    expect(all.rules.map((r) => [r.rows[2]!.value, r.quote])).toEqual([
+      ['Comes from meat, fish & slaughter by-products', 'only from chicken'],
+    ]);
+    expect(checkOf(all, 'claim')[0]).toContain('come from meat');
+    // Two that can't both be true leave both open, as for any ingredient.
+    const plants = about('only', ['plant'], 'only from plants', flavors);
+    expect(read([includes, chicken, plants], flavors).support).not.toBe('supported');
+    const clash = read([includes, chicken, plants], flavors).rules.map((r) => r.rule.comesFrom);
+    expect(clash).not.toContainEqual(['slaughter']);
+    // What's in an ingredient doesn't stand in for a food that comes only from it.
+    const beans = listed('Refried beans (natural flavors).', 'natural_flavors', 'slaughter');
+    const outer = beans.places.find((p) => p.ingredient === 'refried_beans')!.number;
+    const inner = beans.places.find((p) => p.ingredient === 'natural_flavors')!.number;
+    const both = read(
+      [
+        fact(outer, ['slaughter'], 'the beans come only from animals'),
+        fact(inner, ['slaughter'], 'the natural flavors include chicken', 'includes'),
+      ],
+      beans,
+    );
+    expect(both.rules.map((r) => r.rule.ingredient).sort()).toEqual([
+      'natural_flavors',
+      'refried_beans',
+    ]);
   });
 
   it('is drafted only for every place it would reach', () => {
