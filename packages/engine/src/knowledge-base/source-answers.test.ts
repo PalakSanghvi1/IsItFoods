@@ -71,7 +71,7 @@ describe('sourceAnswers', () => {
   });
 
   it('asks only what someone could know about a mixture that could hold many things', () => {
-    const meat = 'It has meat, fish, bones or animal fat in it';
+    const meat = 'It has meat, fish, gelatin or animal fat in it';
     expect(answers('natural_flavors')).toEqual([
       'Only plants / No roots, bulbs, tubers, sprouts, mushrooms, yeast, alcohol or fermentation',
       meat,
@@ -82,22 +82,22 @@ describe('sourceAnswers', () => {
     ]);
     for (const id of ['sauce', 'base']) {
       expect(answers(id)).toEqual([
-        'Only plants / No roots, bulbs, tubers, sprouts, many-seeded foods, yeast, mushrooms, fermentation or alcohol',
+        'Only plants / No roots, bulbs, tubers, sprouts, many-seeded foods, added cultures, yeast, mushrooms, fermentation or alcohol',
         meat,
       ]);
     }
     expect(answers('bread')).toEqual([
-      'Only plants / No yeast, fermentation or animal products used in processing',
+      'Only plants / No yeast, fermentation, added cultures or animal products used in processing',
       meat,
     ]);
     expect(answers('filled_pasta')).toEqual([
-      'Only plants / No roots, bulbs, tubers, sprouts, many-seeded foods, mushrooms, yeast or fermentation',
+      'Only plants / No roots, bulbs, tubers, sprouts, many-seeded foods, added cultures, mushrooms, yeast or fermentation',
       meat,
     ]);
     expect(answers('coating')).toEqual([
-      'Only plants / No animal products used in processing',
+      'Only plants / No added cultures or animal products used in processing',
       meat,
-      'It has something from insects in it',
+      'It has shellac, carmine or another part of an insect in it',
     ]);
     expect(answers('vitamins_unspecified')).toEqual([
       'Only made in a lab, or from minerals / No fermentation',
@@ -189,11 +189,27 @@ describe('sourceAnswers', () => {
       'fungi',
       'yeast',
       'fermented',
+      'cultured',
       'fermentation_additive',
       'alcohol',
       'alcohol_trace',
       'processing_aid',
     ];
+    // Every other place an ingredient can come from is nothing anyone calls a plant, or is `plant`.
+    const notPlant = [
+      'plant',
+      'slaughter',
+      'egg',
+      'dairy',
+      'butter',
+      'rennet_byproduct',
+      'insect',
+      'bee',
+      'wool',
+      'synthetic',
+    ];
+    const offered = new Set(ambiguous.flatMap((i) => i.mayComeFrom!));
+    expect([...offered].sort()).toEqual([...alsoPlant, ...notPlant].sort());
     const checked = ambiguous.filter(
       (i) => i.mayComeFrom!.includes('plant') && i.mayComeFrom!.some((c) => alsoPlant.includes(c)),
     );
@@ -289,6 +305,18 @@ describe('validateKnowledgeBase: words for shoppers', () => {
         1,
       );
     }
+  });
+
+  it('wants words for what can be a whole mixture', () => {
+    expect(
+      validateKnowledgeBase(withCategory({ wholeMixture: true, asSource: undefined })),
+    ).toEqual(['category anantkay: wholeMixture, but no asSource']);
+    expect(validateKnowledgeBase(withCategory({ wholeMixture: 'yes' }))).toEqual([
+      "category anantkay: wholeMixture isn't true or false",
+    ]);
+    expect(validateKnowledgeBase(withCategory({ asContained: 'It has roots in it' }))).toEqual([
+      'category anantkay: asContained, but a diet can allow it',
+    ]);
   });
 
   it('allows an ingredient’s own answer only for a place it can come from', () => {

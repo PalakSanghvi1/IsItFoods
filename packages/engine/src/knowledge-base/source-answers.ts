@@ -26,7 +26,7 @@ export function sourceAnswers(entry: Ingredient, kb: KnowledgeBase): SourceAnswe
   const categories = new Map(kb.categories.map((c) => [c.id, c]));
   const offered = entry.mayComeFrom ?? [];
   const several = entry.mixture === true || entry.composite === true;
-  if (several && offered.length >= SHORT_FROM) {
+  if (several && offered.length >= SHORT_FROM && entry.sourceAnswers === undefined) {
     const short = shortAnswers(offered, categories, kb);
     if (short.length > 0) return short;
   }

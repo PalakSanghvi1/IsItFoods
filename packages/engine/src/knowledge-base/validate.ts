@@ -17,6 +17,8 @@ export function validateKnowledgeBase(kb: KnowledgeBase): string[] {
     if (c.asSource !== undefined) checkText(where, c.asSource, problems);
     if (c.wholeMixture !== undefined && typeof c.wholeMixture !== 'boolean')
       problems.push(`${where}: wholeMixture isn't true or false`);
+    if (c.wholeMixture === true && c.asSource === undefined)
+      problems.push(`${where}: wholeMixture, but no asSource`);
     if (c.asContained !== undefined) {
       checkText(where, c.asContained, problems);
       if (!kb.diets.every((d) => d.excluded.includes(c.id)))

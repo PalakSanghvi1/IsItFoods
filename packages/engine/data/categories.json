@@ -5,7 +5,7 @@
       "id": "slaughter",
       "label": "Meat, fish & slaughter by-products",
       "asSource": "Animals (meat, fish, bones or fat)",
-      "asContained": "It has meat, fish, bones or animal fat in it"
+      "asContained": "It has meat, fish, gelatin or animal fat in it"
     },
     {
       "id": "egg",
@@ -40,7 +40,7 @@
       "id": "insect",
       "label": "Insects killed in production",
       "asSource": "Insects",
-      "asContained": "It has something from insects in it"
+      "asContained": "It has shellac, carmine or another part of an insect in it"
     },
     {
       "id": "bee",
@@ -119,6 +119,9 @@
       "asSource": "Added cultures, like cultured dextrose",
       "notIn": {
         "dairy": ["yogurt", "cheese"]
+      },
+      "without": {
+        "plant": ["added cultures"]
       }
     },
     {
