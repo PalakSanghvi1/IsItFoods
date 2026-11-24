@@ -103,7 +103,7 @@ export function CheckboxCard({
   );
 }
 
-/** One of a set of cards where one is chosen, like each answer in "What did you find out?". */
+/** One of a set of cards where one is chosen, like each answer in "Where does this ingredient come from?". */
 export function RadioCard({
   title,
   subtitle,

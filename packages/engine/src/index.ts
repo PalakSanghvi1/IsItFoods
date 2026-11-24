@@ -6,6 +6,8 @@ export {
   knowledgeBaseFileVersions,
   validateKnowledgeBase,
 } from './knowledge-base';
+export { sourceAnswers } from './knowledge-base/source-answers';
+export type { SourceAnswer } from './knowledge-base/source-answers';
 export type * from './knowledge-base/types';
 export { parseLabel } from './parser/parse-label';
 export type { ParsedIngredient, ParsedLabel, StructureProblem } from './parser/parse-label';

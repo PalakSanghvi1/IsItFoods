@@ -30,10 +30,10 @@ import {
   claimSubjects,
   correctionProblem,
   directionNote,
+  ifRightLine,
   normalizeLink,
   scopeOptions,
   verdictsLine,
-  wouldBeLine,
   type Scope,
 } from '../../correction/form';
 import {
@@ -61,8 +61,8 @@ import {
 const TITLE = 'Suggest a correction';
 
 /**
- * "Suggest a correction", from the mockup (build plan step 5.2): what the suggestion is about,
- * what the shopper found out, which products it covers, and the evidence. Opened from a product's
+ * "Suggest a correction", from the mockup (build plan step 5.2): the ingredient it's about, where it
+ * comes from, which products that's true for, and the evidence. Opened from a product's
  * result ("Something look wrong?"), or from one of its ingredients ("I know the answer").
  */
 export default function CorrectionScreen() {
@@ -153,7 +153,9 @@ function CorrectionForm({
     [entry, prefs, kb, rules],
   );
   const option = options.find((o) => o.category === claim);
-  const directionText = option ? directionNote(option) : null;
+  const notes = option
+    ? [ifRightLine(option.wouldBe), directionNote(option)].filter((n) => n !== null)
+    : [];
   const now = entry ? entryInProduct(entry.id, judgements, kb) : [];
   const scopes = scopeOptions(brand);
 
@@ -298,7 +300,7 @@ function CorrectionForm({
       {fixedEntry === undefined && (
         <View style={styles.group} accessibilityRole="radiogroup">
           <AppText variant="heading" accessibilityRole="header">
-            What’s it about?
+            Which ingredient?
           </AppText>
           {subjects.map((s) => (
             <RadioCard
@@ -314,7 +316,7 @@ function CorrectionForm({
           ))}
           <RadioCard
             title="Something else about this product"
-            subtitle="Explain below"
+            subtitle="Tell us below"
             selected={subject === 'product'}
             onPress={() => {
               edit(setSubject)('product');
@@ -327,28 +329,34 @@ function CorrectionForm({
       {entry && (
         <View style={styles.group} accessibilityRole="radiogroup">
           <AppText variant="heading" accessibilityRole="header">
-            What did you find out?
+            Where does this ingredient come from?
+          </AppText>
+          <AppText variant="caption" color={colors.textMuted}>
+            Pick an answer only if your evidence says all of it. If you know just part, pick the
+            last one.
           </AppText>
           {options.map((o) => (
             <RadioCard
               key={o.category}
               title={o.label}
-              subtitle={wouldBeLine(entry.name, o.wouldBe)}
+              subtitle={o.detail ?? undefined}
               selected={claim === o.category}
               onPress={() => edit(setClaim)(o.category)}
             />
           ))}
           <RadioCard
-            title="Something else"
-            subtitle="Explain below"
+            title="None of these, or I only know part of it"
+            subtitle="Tell us below"
             selected={claim === 'other'}
             onPress={() => edit(setClaim)('other')}
           />
-          {directionText !== null && (
+          {notes.length > 0 && (
             <View style={styles.directionNote}>
-              <AppText variant="caption" color={verifiedTone.text}>
-                {directionText}
-              </AppText>
+              {notes.map((text) => (
+                <AppText key={text} variant="caption" color={verifiedTone.text}>
+                  {text}
+                </AppText>
+              ))}
             </View>
           )}
         </View>
@@ -357,7 +365,7 @@ function CorrectionForm({
       {scopes.length > 1 && (
         <View style={styles.group} accessibilityRole="radiogroup">
           <AppText variant="heading" accessibilityRole="header">
-            Which products does it cover?
+            Which products is this true for?
           </AppText>
           {scopes.map((s) => (
             <RadioCard
@@ -368,14 +376,14 @@ function CorrectionForm({
             />
           ))}
           <AppText variant="caption" color={colors.textMuted}>
-            An admin will narrow this if the evidence covers less.
+            We’ll narrow this if your evidence covers less.
           </AppText>
         </View>
       )}
 
       <View style={styles.group}>
         <AppText variant="heading" accessibilityRole="header">
-          Evidence
+          How do you know?
         </AppText>
         {photo ? (
           <View style={styles.attached}>
@@ -420,11 +428,11 @@ function CorrectionForm({
           />
         </View>
         <View style={styles.field}>
-          <AppText variant="fieldLabel">Explain what you found</AppText>
+          <AppText variant="fieldLabel">Tell us what you found</AppText>
           <TextInput
             value={note}
             onChangeText={edit(setNote)}
-            accessibilityLabel="Explain what you found"
+            accessibilityLabel="Tell us what you found"
             placeholder="e.g. Customer service replied on Oct 20 that the cheese uses microbial enzymes."
             placeholderTextColor={colors.textMuted}
             multiline
@@ -435,7 +443,7 @@ function CorrectionForm({
       </View>
 
       <AppText variant="caption" color={colors.textMuted}>
-        An admin reviews every suggestion. Nothing changes for other shoppers until it’s verified.
+        We review every suggestion. Nothing changes for other shoppers until it’s verified.
       </AppText>
 
       <View style={styles.sendGroup}>

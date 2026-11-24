@@ -1,4 +1,4 @@
-import { knowledgeBase as kb, type SourceRule } from '@isitfoods/engine';
+import { knowledgeBase as kb, type SourceRule, type Verdict } from '@isitfoods/engine';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -14,6 +14,7 @@ import {
   claimSubjects,
   correctionProblem,
   directionNote,
+  ifRightLine,
   normalizeLink,
   NEEDS_EVIDENCE,
   NEEDS_NOTE,
@@ -21,7 +22,6 @@ import {
   scopeOptions,
   STRICTER_NOTE,
   verdictsLine,
-  wouldBeLine,
   type ClaimOption,
   type CorrectionDraft,
 } from './form';
@@ -58,11 +58,17 @@ describe('claimSubjects', () => {
 });
 
 describe('claimOptions', () => {
-  it('offers each place the ingredient can come from, in the database’s words', () => {
+  it('offers each place the ingredient can come from, in the database’s words for shoppers', () => {
     const options = claimOptions('whey', checking('vegetarian', 'vegan'), kb);
-    expect(options.map((o) => [o.category, o.label])).toEqual([
-      ['rennet_byproduct', 'Whey/lactose from animal-rennet cheese'],
-      ['fermentation_additive', 'Purified additives made by fermentation'],
+    expect(options.map((o) => [o.category, o.label, o.detail])).toEqual([
+      ['rennet_byproduct', 'Cheese made with animal rennet', null],
+      ['fermentation_additive', 'Cheese made without animal rennet', null],
+    ]);
+    const enzymes = claimOptions('enzymes', checking('vegetarian'), kb);
+    expect(enzymes.map((o) => [o.category, o.label, o.detail])).toEqual([
+      ['slaughter', 'Animals (meat, fish, bones or fat)', null],
+      ['fermentation_additive', 'Made by microbes (fermentation)', null],
+      ['plant', 'Plants', 'With no fermentation'],
     ]);
   });
 
@@ -135,8 +141,27 @@ describe('lines', () => {
       { diet: 'Vegetarian', verdict: 'yes' as const },
       { diet: 'Jain · Standard', verdict: 'no' as const },
     ];
-    expect(wouldBeLine('Whey', lines)).toBe('Whey would be: Vegetarian Yes · Jain · Standard No');
     expect(verdictsLine(lines)).toBe('Vegetarian: Yes · Jain · Standard: No');
+  });
+
+  it('says what the picked answer would mean, diets with the same verdict together', () => {
+    const line = (...verdicts: Verdict[]) =>
+      ifRightLine(
+        verdicts.map((verdict, i) => ({
+          diet: ['Vegetarian', 'Vegan', 'Jain · Standard'][i]!,
+          verdict,
+        })),
+      );
+    expect(line('yes', 'yes', 'yes')).toBe(
+      'If that’s right, this ingredient is: Yes for Vegetarian, Vegan and Jain · Standard.',
+    );
+    expect(line('yes', 'no', 'no')).toBe(
+      'If that’s right, this ingredient is: Yes for Vegetarian. No for Vegan and Jain · Standard.',
+    );
+    expect(line('cant_confirm', 'no')).toBe(
+      "If that’s right, this ingredient is: Can't confirm for Vegetarian. No for Vegan.",
+    );
+    expect(line()).toBeNull();
   });
 });
 
@@ -166,6 +191,7 @@ describe('correctionProblem', () => {
   const stricter: ClaimOption = {
     category: 'egg',
     label: 'Eggs',
+    detail: null,
     wouldBe: [],
     direction: 'stricter',
     needsEvidence: false,
@@ -203,12 +229,12 @@ describe('correctionProblem', () => {
     ).toBeNull();
   });
 
-  it('asks what it’s about and what was found first', () => {
+  it('asks which ingredient and where it comes from first', () => {
     expect(correctionProblem(draft({ subject: null }), undefined)).toBe(
-      'Pick what it’s about first.',
+      'Pick the ingredient first.',
     );
     expect(correctionProblem(draft({ claim: null }), undefined)).toBe(
-      'Pick what you found out first.',
+      'Pick where it comes from first.',
     );
   });
 

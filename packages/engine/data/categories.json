@@ -1,31 +1,178 @@
 {
   "schemaVersion": 1,
   "categories": [
-    { "id": "slaughter", "label": "Meat, fish & slaughter by-products" },
-    { "id": "egg", "label": "Eggs" },
-    { "id": "dairy", "label": "Milk & dairy" },
-    { "id": "butter", "label": "Butter" },
-    { "id": "rennet_byproduct", "label": "Whey/lactose from animal-rennet cheese" },
-    { "id": "insect", "label": "Insects killed in production" },
-    { "id": "bee", "label": "Bee products" },
-    { "id": "wool", "label": "Lanolin (sheep wool)" },
-    { "id": "processing_aid", "label": "Animal-derived processing aids" },
-    { "id": "anantkay", "label": "Roots, bulbs, tubers & sprouts" },
-    { "id": "anantkay_dried", "label": "Dried ginger, turmeric & other dried root spices" },
-    { "id": "beet_sugar", "label": "Sugar refined from beets" },
-    { "id": "fungi", "label": "Mushrooms & other fungi" },
-    { "id": "yeast", "label": "Yeast & yeast extracts" },
-    { "id": "fermented", "label": "Long or natural fermentation (vinegar, soy sauce, sourdough)" },
-    { "id": "cultured", "label": "Made with added cultures (yogurt, cheese)" },
-    { "id": "fermentation_additive", "label": "Purified additives made by fermentation" },
-    { "id": "alcohol", "label": "Alcohol" },
-    { "id": "alcohol_trace", "label": "Trace alcohol from flavor extracts" },
+    {
+      "id": "slaughter",
+      "label": "Meat, fish & slaughter by-products",
+      "asSource": "Animals (meat, fish, bones or fat)",
+      "asContained": "It has meat, fish, gelatin or animal fat in it"
+    },
+    {
+      "id": "egg",
+      "label": "Eggs",
+      "asSource": "Eggs"
+    },
+    {
+      "id": "dairy",
+      "label": "Milk & dairy",
+      "asSource": "Milk",
+      "without": {
+        "cultured": ["milk"]
+      }
+    },
+    {
+      "id": "butter",
+      "label": "Butter",
+      "asSource": "Butter",
+      "notIn": {
+        "dairy": ["butter"]
+      }
+    },
+    {
+      "id": "rennet_byproduct",
+      "label": "Whey/lactose from animal-rennet cheese",
+      "asSource": "Whey or lactose from cheese made with animal rennet",
+      "notIn": {
+        "dairy": ["anything made with animal rennet"]
+      }
+    },
+    {
+      "id": "insect",
+      "label": "Insects killed in production",
+      "asSource": "Insects",
+      "asContained": "It has shellac, carmine or another part of an insect in it"
+    },
+    {
+      "id": "bee",
+      "label": "Bee products",
+      "asSource": "Bees (honey or beeswax)"
+    },
+    {
+      "id": "wool",
+      "label": "Lanolin (sheep wool)",
+      "asSource": "Sheep’s wool (lanolin)"
+    },
+    {
+      "id": "processing_aid",
+      "label": "Animal-derived processing aids",
+      "asSource": "Plants processed with something from animals, like bone char",
+      "without": {
+        "plant": ["animal products used in processing"]
+      }
+    },
+    {
+      "id": "anantkay",
+      "label": "Roots, bulbs, tubers & sprouts",
+      "asSource": "Roots, bulbs, tubers or sprouts, like onion, garlic or potato",
+      "notIn": {
+        "plant": ["roots", "bulbs", "tubers", "sprouts"]
+      }
+    },
+    {
+      "id": "anantkay_dried",
+      "label": "Dried ginger, turmeric & other dried root spices",
+      "asSource": "Dried root spices, like ginger or turmeric",
+      "notIn": {
+        "plant": ["dried root spices"],
+        "anantkay": ["dried ginger", "turmeric"]
+      }
+    },
+    {
+      "id": "beet_sugar",
+      "label": "Sugar refined from beets",
+      "asSource": "Sugar beets",
+      "notIn": {
+        "plant": ["beets"]
+      }
+    },
+    {
+      "id": "fungi",
+      "label": "Mushrooms & other fungi",
+      "asSource": "Mushrooms or other fungi",
+      "notIn": {
+        "plant": ["mushrooms"]
+      }
+    },
+    {
+      "id": "yeast",
+      "label": "Yeast & yeast extracts",
+      "asSource": "Yeast",
+      "notIn": {
+        "plant": ["yeast"],
+        "fungi": ["yeast"],
+        "fermentation_additive": ["yeast"]
+      }
+    },
+    {
+      "id": "fermented",
+      "label": "Long or natural fermentation (vinegar, soy sauce, sourdough)",
+      "asSource": "Long or natural fermentation, like vinegar, soy sauce or sourdough",
+      "without": {
+        "plant": ["fermentation"],
+        "cultured": ["long fermentation"],
+        "fermentation_additive": ["long fermentation"]
+      }
+    },
+    {
+      "id": "cultured",
+      "label": "Made with added cultures (yogurt, cheese)",
+      "asSource": "Added cultures, like cultured dextrose",
+      "notIn": {
+        "dairy": ["yogurt", "cheese"]
+      },
+      "without": {
+        "plant": ["added cultures"]
+      }
+    },
+    {
+      "id": "fermentation_additive",
+      "label": "Purified additives made by fermentation",
+      "asSource": "Made by microbes (fermentation)",
+      "without": {
+        "plant": ["fermentation"],
+        "synthetic": ["fermentation"]
+      }
+    },
+    {
+      "id": "alcohol",
+      "label": "Alcohol",
+      "asSource": "Alcohol",
+      "without": {
+        "plant": ["alcohol"]
+      }
+    },
+    {
+      "id": "alcohol_trace",
+      "label": "Trace alcohol from flavor extracts",
+      "asSource": "A trace of alcohol, from flavor extracts",
+      "without": {
+        "plant": ["alcohol"],
+        "synthetic": ["alcohol"]
+      }
+    },
     {
       "id": "many_seeded",
-      "label": "Many-seeded foods (eggplant, tomato, okra, figs, strawberries)"
+      "label": "Many-seeded foods (eggplant, tomato, okra, figs, strawberries)",
+      "asSource": "Many-seeded foods, like eggplant, tomato or figs",
+      "notIn": {
+        "plant": ["many-seeded foods"]
+      }
     },
-    { "id": "cereal_grass", "label": "Barley grass & oat grass" },
-    { "id": "plant", "label": "Other plants" },
-    { "id": "synthetic", "label": "Synthetic or mineral" }
+    {
+      "id": "cereal_grass",
+      "label": "Barley grass & oat grass"
+    },
+    {
+      "id": "plant",
+      "label": "Other plants",
+      "asSource": "Plants",
+      "wholeMixture": true
+    },
+    {
+      "id": "synthetic",
+      "label": "Synthetic or mineral",
+      "asSource": "Made in a lab, or from minerals",
+      "wholeMixture": true
+    }
   ]
 }

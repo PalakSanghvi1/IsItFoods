@@ -3,8 +3,8 @@
  * about, what the shopper found out, which products it covers, and the evidence. Plain TypeScript
  * with no React Native imports, so the tests run it in Node.
  *
- * A claim names one of the places an ingredient can come from, in the ingredient database's own
- * words (the owner's choice, 2026-11-22). Whether it would make verdicts stricter or safer comes
+ * A claim names one of the places an ingredient can come from, in the ingredient database's words
+ * for shoppers (the owner's choice, 2026-11-24). Whether it would make verdicts stricter or safer comes
  * from the rules engine, compared with the ingredient's list and every active rule for it, as on
  * the server. The server decides in the end, with its own copy of the rules.
  */
@@ -13,6 +13,7 @@ import {
   judgeLabel,
   needsEvidence,
   overallDirection,
+  sourceAnswers,
   type Direction,
   type KnowledgeBase,
   type SourceRule,
@@ -39,11 +40,13 @@ export interface Subject {
   verdicts: DietVerdictLine[];
 }
 
-/** One answer to "What did you find out?": the ingredient comes from this category. */
+/** One answer to "Where does this ingredient come from?": from this category, and no other. */
 export interface ClaimOption {
   category: string;
-  /** The category's label, from the ingredient database. */
+  /** In the ingredient database's words for shoppers (the engine's sourceAnswers). */
   label: string;
+  /** What it rules out about how it's made, or null. */
+  detail: string | null;
   /** What each checked diet would make of the ingredient if it's true, with the shopper's settings. */
   wouldBe: DietVerdictLine[];
   direction: Direction;
@@ -76,7 +79,7 @@ export const SAFER_NOTE =
 export const STRICTER_NOTE = 'This makes the verdict stricter, so it’s reviewed faster.';
 export const NEEDS_EVIDENCE =
   'Add evidence first: a screenshot, photo, link, or a note about what you found.';
-export const NEEDS_NOTE = 'Explain what you found first.';
+export const NEEDS_NOTE = 'Tell us what you found first.';
 export const BAD_LINK = 'That link isn’t a web address. Check it, or leave it out.';
 
 /**
@@ -106,7 +109,7 @@ export function claimSubjects(judgements: DietJudgement[], kb: KnowledgeBase): S
     .map(({ s }) => s);
 }
 
-/** Each place the ingredient can come from, as an answer to "What did you find out?". */
+/** Each place it can come from, as an answer to "Where does this ingredient come from?". */
 export function claimOptions(
   entryId: string,
   prefs: Preferences,
@@ -119,7 +122,7 @@ export function claimOptions(
   const ruleSources = rules.filter((r) => r.ingredient === entry.id).map((r) => r.comesFrom);
   const label = entryLabel(entry);
   const choices = dietChoices(prefs, kb);
-  return (entry.mayComeFrom ?? []).map((category) => {
+  return sourceAnswers(entry, kb).map(({ category, text, detail }) => {
     // The engine judges the ingredient as if a verified rule said so.
     const rule: SourceRule = {
       id: 'claim',
@@ -141,7 +144,8 @@ export function claimOptions(
     const direction = claimDirection(entry, [category], kb.diets, ruleSources);
     return {
       category,
-      label: kb.categories.find((c) => c.id === category)?.label ?? category,
+      label: text,
+      detail,
       wouldBe,
       direction: overallDirection(direction),
       needsEvidence: needsEvidence(direction),
@@ -149,9 +153,18 @@ export function claimOptions(
   });
 }
 
-/** "Whey would be: Vegetarian Yes · Jain · Standard No" */
-export function wouldBeLine(name: string, wouldBe: DietVerdictLine[]): string {
-  return `${name} would be: ${wouldBe.map((w) => `${w.diet} ${verdictLabels[w.verdict]}`).join(' · ')}`;
+/**
+ * What the picked answer would make of the ingredient, diets with the same verdict together: "If
+ * that's right, this ingredient is: Yes for Vegetarian. No for Vegan and Jain · Standard." Only
+ * shown for the answer picked: under every answer, it would nudge shoppers to the one they want.
+ * Null when no diet is checked.
+ */
+export function ifRightLine(wouldBe: DietVerdictLine[]): string | null {
+  const groups = VERDICT_ORDER.flatMap((verdict) => {
+    const diets = wouldBe.filter((w) => w.verdict === verdict).map((w) => w.diet);
+    return diets.length > 0 ? [`${verdictLabels[verdict]} for ${joinAnd(diets)}.`] : [];
+  });
+  return groups.length > 0 ? `If that’s right, this ingredient is: ${groups.join(' ')}` : null;
 }
 
 /** "Vegetarian: Can't confirm · Jain · Standard: No" */
@@ -207,9 +220,9 @@ export function correctionProblem(
   draft: CorrectionDraft,
   option: ClaimOption | undefined,
 ): string | null {
-  if (draft.subject === null) return 'Pick what it’s about first.';
+  if (draft.subject === null) return 'Pick the ingredient first.';
   const other = draft.subject === 'product' || draft.claim === 'other';
-  if (!other && !option) return 'Pick what you found out first.';
+  if (!other && !option) return 'Pick where it comes from first.';
   const note = draft.note.trim();
   if (other && note === '') return NEEDS_NOTE;
   const link = normalizeLink(draft.link);
@@ -218,6 +231,12 @@ export function correctionProblem(
   const hasEvidence = draft.hasPhoto || link !== null || note !== '';
   if (!hasEvidence && (other || option?.needsEvidence)) return NEEDS_EVIDENCE;
   return null;
+}
+
+const VERDICT_ORDER: readonly Verdict[] = ['yes', 'cant_confirm', 'incomplete', 'no'];
+
+function joinAnd(words: readonly string[]): string {
+  return words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`;
 }
 
 const SEVERITY: Record<Verdict, number> = { yes: 0, cant_confirm: 1, incomplete: 2, no: 3 };

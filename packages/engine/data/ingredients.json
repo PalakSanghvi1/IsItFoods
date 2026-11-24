@@ -327,7 +327,11 @@
       "typicalSourceUs": "Fish oil or algal oil; both are common",
       "concern": "High",
       "howToResolve": "\"Algal oil\" or \"from algae\" on the label",
-      "commonIn": "Milk, juice, infant formula, bread, nutrition bars"
+      "commonIn": "Milk, juice, infant formula, bread, nutrition bars",
+      "sourceAnswers": {
+        "slaughter": "Fish or other sea animals",
+        "fermentation_additive": "Algae"
+      }
     },
     {
       "id": "enzymes",
@@ -398,7 +402,12 @@
       "typicalSourceUs": "Plain \"rennet\" usually means animal (calf) rennet",
       "concern": "High",
       "howToResolve": "Label says microbial/vegetable rennet; manufacturer statement",
-      "commonIn": "Cheese"
+      "commonIn": "Cheese",
+      "sourceAnswers": {
+        "slaughter": "Animal rennet",
+        "fermentation_additive": "Microbial rennet",
+        "plant": "Plant rennet"
+      }
     },
     {
       "id": "animal_enzymes",
@@ -489,7 +498,12 @@
       "concern": "Medium",
       "howToResolve": "Sub-ingredients list microbial enzymes; \"vegetarian\" on the label; manufacturer statement",
       "commonIn": "Chips, crackers, frozen meals, pizza, pasta",
-      "notes": "Sub-ingredients in parentheses override this row, e.g. \"cheese (milk, cultures, salt, microbial enzymes)\"."
+      "notes": "Sub-ingredients in parentheses override this row, e.g. \"cheese (milk, cultures, salt, microbial enzymes)\".",
+      "sourceAnswers": {
+        "slaughter": "Made with animal rennet",
+        "fermentation_additive": "Made with microbial rennet",
+        "plant": "Made with plant rennet"
+      }
     },
     {
       "id": "parmigiano_reggiano",
@@ -529,7 +543,11 @@
       "typicalSourceUs": "Traditionally animal rennet; some brands use microbial",
       "concern": "High",
       "howToResolve": "\"Vegetarian\" on the label; manufacturer statement",
-      "commonIn": "Pasta sauces, pesto, crackers, seasonings, salad dressings"
+      "commonIn": "Pasta sauces, pesto, crackers, seasonings, salad dressings",
+      "sourceAnswers": {
+        "slaughter": "Made with animal rennet",
+        "fermentation_additive": "Made with microbial rennet"
+      }
     },
     {
       "id": "whey",
@@ -554,7 +572,11 @@
       "typicalSourceUs": "Depends on the cheese it came from; acid whey (e.g. from Greek yogurt) involves no rennet",
       "concern": "Medium",
       "howToResolve": "Manufacturer statement about the rennet; vegetarian certification",
-      "commonIn": "Chips, crackers, bread, chocolate, protein bars, cereal"
+      "commonIn": "Chips, crackers, bread, chocolate, protein bars, cereal",
+      "sourceAnswers": {
+        "rennet_byproduct": "Cheese made with animal rennet",
+        "fermentation_additive": "Cheese made without animal rennet"
+      }
     },
     {
       "id": "lactose",
@@ -566,7 +588,11 @@
       "typicalSourceUs": "Usually made from whey, so the same rennet question applies, though it is a minor one",
       "concern": "Low",
       "howToResolve": "Manufacturer statement; vegetarian certification",
-      "commonIn": "Chips, bread, seasonings, chocolate, medications"
+      "commonIn": "Chips, bread, seasonings, chocolate, medications",
+      "sourceAnswers": {
+        "rennet_byproduct": "Cheese made with animal rennet",
+        "dairy": "Milk, with no animal rennet used"
+      }
     },
     {
       "id": "casein",
@@ -588,7 +614,11 @@
       "concern": "Low",
       "howToResolve": "Manufacturer statement",
       "commonIn": "Non-dairy creamers, processed cheese, protein bars",
-      "notes": "\"Non-dairy\" creamers can still contain caseinate, so they are not vegan."
+      "notes": "\"Non-dairy\" creamers can still contain caseinate, so they are not vegan.",
+      "sourceAnswers": {
+        "dairy": "Milk, with no animal rennet used",
+        "rennet_byproduct": "Milk curdled with animal rennet"
+      }
     },
     {
       "id": "milk_derivatives",
@@ -1009,7 +1039,11 @@
       "typicalSourceUs": "Wine and beer may be clarified with gelatin, isinglass or egg white, which is never labeled",
       "concern": "Medium",
       "howToResolve": "Vegan certification; manufacturer statement",
-      "commonIn": "Sauces, desserts, chocolates, flavorings"
+      "commonIn": "Sauces, desserts, chocolates, flavorings",
+      "sourceAnswers": {
+        "plant": "Made without anything from animals, like gelatin or isinglass",
+        "processing_aid": "Clarified with something from animals, like gelatin or isinglass"
+      }
     },
     {
       "id": "carmine",
@@ -1179,7 +1213,11 @@
       "typicalSourceUs": "In dry products usually ground ginger; sauces and drinks often use fresh",
       "concern": "Medium (Jain)",
       "howToResolve": "Form stated on the label; manufacturer statement",
-      "commonIn": "Cookies, sauces, drinks, candy"
+      "commonIn": "Cookies, sauces, drinks, candy",
+      "sourceAnswers": {
+        "anantkay": "Fresh ginger",
+        "anantkay_dried": "Dried ginger"
+      }
     },
     {
       "id": "ginger_fresh",
@@ -1223,7 +1261,12 @@
       "typicalSourceUs": "In the US it is either cane (often filtered with bone char) or beet (never bone char); labels rarely say which",
       "concern": "Medium",
       "howToResolve": "\"Organic\", \"beet sugar\" or \"raw cane sugar\" on the label; vegan certification; manufacturer statement",
-      "commonIn": "Almost every sweet product"
+      "commonIn": "Almost every sweet product",
+      "sourceAnswers": {
+        "plant": "Sugar cane, processed without bone char",
+        "beet_sugar": "Sugar beets",
+        "processing_aid": "Filtered with bone char"
+      }
     },
     {
       "id": "cane_sugar",
@@ -1235,7 +1278,11 @@
       "typicalSourceUs": "Conventional refined cane sugar is often filtered with bone char",
       "concern": "Medium",
       "howToResolve": "\"Organic\" on the label; vegan certification; manufacturer statement",
-      "commonIn": "Sweet products"
+      "commonIn": "Sweet products",
+      "sourceAnswers": {
+        "plant": "Processed without bone char",
+        "processing_aid": "Filtered with bone char"
+      }
     },
     {
       "id": "beet_sugar",
@@ -1283,7 +1330,11 @@
       "typicalSourceUs": "Usually organic cane; organic beet sugar exists",
       "concern": "Low (Jain)",
       "howToResolve": "\"Organic cane sugar\" on the label",
-      "commonIn": "Sweet products"
+      "commonIn": "Sweet products",
+      "sourceAnswers": {
+        "plant": "Sugar cane",
+        "beet_sugar": "Sugar beets"
+      }
     },
     {
       "id": "modified_starch",
@@ -1393,7 +1444,11 @@
       "typicalSourceUs": "Sago sold in India (sabudana) is made from tapioca, a root; elsewhere it can come from the pith of the sago palm",
       "concern": "High (Jain)",
       "howToResolve": "Label names tapioca, cassava or sago palm",
-      "commonIn": "Indian snacks and fasting foods, puddings"
+      "commonIn": "Indian snacks and fasting foods, puddings",
+      "sourceAnswers": {
+        "anantkay": "Tapioca (cassava)",
+        "plant": "Sago palm"
+      }
     },
     {
       "id": "other_roots",
@@ -1557,7 +1612,10 @@
       "typicalSourceUs": "Often made from poultry feathers; fermented and synthetic versions exist",
       "concern": "High",
       "howToResolve": "Manufacturer statement; vegan certification",
-      "commonIn": "Bagels, pizza dough, buns, crackers"
+      "commonIn": "Bagels, pizza dough, buns, crackers",
+      "sourceAnswers": {
+        "slaughter": "Animals (like feathers)"
+      }
     },
     {
       "id": "dough_conditioner",
@@ -1683,7 +1741,10 @@
       "typicalSourceUs": "Usually from lanolin (fine for vegetarians, not vegans); sometimes fish oil; vegan D3 comes from lichen",
       "concern": "Medium (vegan), low (vegetarian)",
       "howToResolve": "\"From lichen\" or \"vegan D3\" on the label; manufacturer statement",
-      "commonIn": "Milk, plant milks, cereal, juice, margarine"
+      "commonIn": "Milk, plant milks, cereal, juice, margarine",
+      "sourceAnswers": {
+        "plant": "Lichen"
+      }
     },
     {
       "id": "vitamin_a",
@@ -3000,7 +3061,11 @@
       "mayComeFrom": ["plant", "many_seeded"],
       "typicalSourceUs": "Usually apple, grape, citrus or blueberry, but can include strawberries or other many-seeded fruit",
       "concern": "Low",
-      "howToResolve": "Check which fruits are listed. Only matters if you avoid many-seeded foods."
+      "howToResolve": "Check which fruits are listed. Only matters if you avoid many-seeded foods.",
+      "sourceAnswers": {
+        "plant": "Fruit that isn’t many-seeded",
+        "many_seeded": "Many-seeded fruit, like figs or strawberries"
+      }
     },
     {
       "id": "vegetables",
@@ -3732,7 +3797,12 @@
       "mayComeFrom": ["plant", "beet_sugar", "processing_aid"],
       "typicalSourceUs": "Sugar, milk and cocoa butter",
       "concern": "Low",
-      "howToResolve": "Manufacturer statement on the sugar source"
+      "howToResolve": "Manufacturer statement on the sugar source",
+      "sourceAnswers": {
+        "plant": "Its sugar is cane, processed without bone char",
+        "beet_sugar": "Its sugar is from beets",
+        "processing_aid": "Its sugar is filtered with bone char"
+      }
     },
     {
       "id": "artificial_flavors",
@@ -3935,7 +4005,13 @@
       "mayComeFrom": ["plant", "dairy", "beet_sugar", "processing_aid"],
       "typicalSourceUs": "Sugar, chocolate liquor and cocoa butter; can also contain milk fat",
       "concern": "Medium",
-      "howToResolve": "Check the sub-ingredients for milk and the sugar source; vegan certification"
+      "howToResolve": "Check the sub-ingredients for milk and the sugar source; vegan certification",
+      "sourceAnswers": {
+        "plant": "It has no milk, and its sugar is cane, processed without bone char",
+        "dairy": "It has milk, and its sugar isn’t from beets or filtered with bone char",
+        "beet_sugar": "It has no milk, and its sugar is from beets",
+        "processing_aid": "It has no milk, and its sugar is filtered with bone char"
+      }
     },
     {
       "id": "extracts",
@@ -3955,7 +4031,11 @@
       "mayComeFrom": ["slaughter", "plant"],
       "typicalSourceUs": "Natural (intestine) or collagen casings in most sausages; cellulose casings are peeled off",
       "concern": "High",
-      "howToResolve": "Label names the casing: natural and collagen casings are animal, cellulose casings are plant"
+      "howToResolve": "Label names the casing: natural and collagen casings are animal, cellulose casings are plant",
+      "sourceAnswers": {
+        "slaughter": "Natural or collagen casing",
+        "plant": "Cellulose casing"
+      }
     },
     {
       "id": "vitamin_k",
