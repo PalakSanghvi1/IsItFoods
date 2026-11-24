@@ -138,7 +138,7 @@ as $$
     'direction', s.direction,
     'repeat', true,
     'unused_photos', coalesce((
-      select jsonb_agg(o.name order by o.name)
+      select jsonb_agg(o.name order by o.name collate "C")
       from storage.objects o
       where o.bucket_id = 'evidence-photos'
         and o.name like s.submitted_by::text || '/' || s.request_id::text || '%'

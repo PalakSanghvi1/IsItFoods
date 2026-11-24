@@ -5,14 +5,16 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(14);
+select plan(24);
 
--- Three anonymous shoppers and a small test limit, set up as the database owner.
+-- Five anonymous shoppers and a small test limit, set up as the database owner.
 
 insert into auth.users (id, aud, role) values
   ('00000000-0000-0000-0000-00000000000a', 'authenticated', 'authenticated'),
   ('00000000-0000-0000-0000-00000000000b', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-00000000000c', 'authenticated', 'authenticated');
+  ('00000000-0000-0000-0000-00000000000c', 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-00000000000d', 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-00000000000e', 'authenticated', 'authenticated');
 
 insert into public.ai_limits (action, label, per_hour, per_day) values ('test', 'test reads', 2, 3);
 
@@ -28,6 +30,9 @@ set local role anon;
 
 select throws_ok($$select public.use_ai_quota('test')$$, '42501', null,
   'without a session, the AI features can''t be used');
+select throws_ok(
+  $$select public.use_ai_quota('test', '50000000-0000-0000-0000-000000000001')$$, '42501', null,
+  'with a request id or not');
 
 -- Shopper A: the hourly limit.
 
@@ -69,6 +74,55 @@ set local request.jwt.claims to '{"sub": "00000000-0000-0000-0000-00000000000c",
 
 select is(public.use_ai_quota('test') ->> 'remaining_today', '2',
   'uses older than a day don''t count');
+
+-- Shopper D: the same request, sent again.
+
+set local request.jwt.claims to '{"sub": "00000000-0000-0000-0000-00000000000d", "role": "authenticated"}';
+
+select is(public.use_ai_quota('test', '50000000-0000-0000-0000-000000000001'),
+  '{"action": "test", "remaining_this_hour": 1, "remaining_today": 2}'::jsonb,
+  'a request''s use is recorded');
+select is(public.use_ai_quota('test', '50000000-0000-0000-0000-000000000001'),
+  '{"action": "test", "remaining_this_hour": 1, "remaining_today": 2}'::jsonb,
+  'the same request sent again doesn''t use it again');
+select is(public.use_ai_quota('test', '50000000-0000-0000-0000-000000000002'),
+  '{"action": "test", "remaining_this_hour": 0, "remaining_today": 1}'::jsonb,
+  'another request does');
+select is(public.use_ai_quota('test', '50000000-0000-0000-0000-000000000001'),
+  '{"action": "test", "remaining_this_hour": 0, "remaining_today": 1}'::jsonb,
+  'over the limit, a request that has its use isn''t refused');
+select throws_ok(
+  $$select public.use_ai_quota('test', '50000000-0000-0000-0000-000000000003')$$, 'PT429',
+  'You''ve reached the limit of 2 test reads an hour. Try again in 1 hour.',
+  'but a new one is');
+
+-- Shopper E: the same request id from someone else.
+
+set local request.jwt.claims to '{"sub": "00000000-0000-0000-0000-00000000000e", "role": "authenticated"}';
+
+select is(public.use_ai_quota('test', '50000000-0000-0000-0000-000000000001') ->> 'remaining_today',
+  '2', 'another shopper''s request with the same id uses their own');
+
+-- A use covers ten tries of its request, so it can't be sent without end.
+
+reset role;
+
+select is(
+  (select array_agg(tries order by request_id) from public.ai_usage
+   where user_id = '00000000-0000-0000-0000-00000000000d'),
+  '{3,1}'::smallint[], 'a use counts its tries');
+update public.ai_usage set tries = 10, used_at = now() - interval '2 hours'
+where user_id = '00000000-0000-0000-0000-00000000000d';
+
+set local role authenticated;
+set local request.jwt.claims to '{"sub": "00000000-0000-0000-0000-00000000000d", "role": "authenticated"}';
+
+select is(public.use_ai_quota('test', '50000000-0000-0000-0000-000000000001'),
+  '{"action": "test", "remaining_this_hour": 1, "remaining_today": 0}'::jsonb,
+  'after ten tries, a request uses another');
+select throws_ok(
+  $$select public.use_ai_quota('test', '50000000-0000-0000-0000-000000000002')$$, 'PT429', null,
+  'if there is one');
 
 reset role;
 

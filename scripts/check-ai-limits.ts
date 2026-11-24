@@ -97,6 +97,31 @@ check(
   details,
 );
 
+// The same request sent many times at once, as two tries of one suggestion can be: one use.
+const other = await request('/auth/v1/signup', { body: {} });
+const otherToken = other.body.access_token as string;
+const useFor = (requestId: string) =>
+  request('/rest/v1/rpc/use_ai_quota', {
+    token: otherToken,
+    body: { action: 'ci_test', request_id: requestId },
+  });
+const requestId = crypto.randomUUID();
+const atOnce = await Promise.all(Array.from({ length: 8 }, () => useFor(requestId)));
+check(
+  atOnce.every((r) => r.status === 200 && r.body.remaining_this_hour === 1),
+  'one request sent eight times at once is one use',
+  atOnce,
+);
+const nextRequest = await useFor(crypto.randomUUID());
+check(
+  nextRequest.status === 200 && nextRequest.body.remaining_this_hour === 0,
+  'another request is another use',
+  nextRequest,
+);
+check((await useFor(crypto.randomUUID())).status === 429, 'a third is over the limit', null);
+const onceMore = await useFor(requestId);
+check(onceMore.status === 200, 'the first request, sent again, isn’t refused', onceMore);
+
 const anonymous = await request('/rest/v1/rpc/use_ai_quota', { body: { action: 'ci_test' } });
 check(anonymous.status === 401, 'without a session, the request is refused', anonymous.status);
 
