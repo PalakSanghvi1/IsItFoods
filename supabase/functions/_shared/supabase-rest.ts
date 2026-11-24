@@ -91,6 +91,32 @@ export async function useAiQuota(
   };
 }
 
+/** Rows read with the service role. `path` starts at /rest/v1/. */
+export async function serviceGet<T>(env: SupabaseEnv, path: string): Promise<T> {
+  const res = await fetch(`${env.url}${path}`, { headers: serviceHeaders(env.serviceKey) });
+  if (!res.ok) throw new Error(`${path}: HTTP ${res.status} ${await res.text()}`);
+  return (await res.json()) as T;
+}
+
+/**
+ * Every row, a page at a time, with the service role: PostgREST answers at most its max-rows
+ * (1,000 on Supabase) at once, and a rule left out could be the one that matters. Pages until it
+ * has the total that Content-Range gives, or an empty page if it gives none.
+ */
+export async function serviceGetAll<T>(env: SupabaseEnv, path: string): Promise<T[]> {
+  const rows: T[] = [];
+  for (;;) {
+    const res = await fetch(`${env.url}${path}&offset=${rows.length}`, {
+      headers: { ...serviceHeaders(env.serviceKey), Prefer: 'count=exact' },
+    });
+    if (!res.ok) throw new Error(`${path}: HTTP ${res.status} ${await res.text()}`);
+    const page = (await res.json()) as T[];
+    rows.push(...page);
+    const total = Number(res.headers.get('Content-Range')?.split('/')[1] ?? Number.NaN);
+    if (page.length === 0 || rows.length >= total) return rows;
+  }
+}
+
 /** Calls a database function with the service role. Throws only when the database can't be reached. */
 export async function serviceRpc(
   env: SupabaseEnv,

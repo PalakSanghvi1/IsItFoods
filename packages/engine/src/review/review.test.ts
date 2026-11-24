@@ -39,6 +39,7 @@ function context(overrides: Partial<ReviewContext> & { text?: string } = {}): Re
     places: labelPlaces(label, knowledgeBase),
     rules: [],
     kb: knowledgeBase,
+    hasPhoto: true,
     linkRead: null,
     today: '2026-11-24',
     ...rest,
@@ -332,6 +333,21 @@ describe('when no rule is drafted', () => {
     expect(checkOf(review, 'evidence')).toEqual([
       'warn: This is only what the shopper wrote, with nothing from the maker to check it against.',
     ]);
+  });
+
+  it('a note alone, whatever Claude takes it for', () => {
+    const ctx = context({ hasPhoto: false });
+    const noteOnly = reviewSuggestion(reading({ facts: enzymes(ctx) }), ctx);
+    expect(noteOnly.rules).toEqual([]);
+    expect(noteOnly.action).toBe('ask_for_evidence');
+    const unopened = reviewSuggestion(reading({ facts: enzymes(ctx) }), {
+      ...ctx,
+      linkRead: false,
+    });
+    expect(unopened.rules).toEqual([]);
+    expect(checkOf(unopened, 'link')).toHaveLength(1);
+    const opened = reviewSuggestion(reading({ facts: enzymes(ctx) }), { ...ctx, linkRead: true });
+    expect(opened.rules).toHaveLength(1);
   });
 
   it('evidence about another product, or none it names', () => {

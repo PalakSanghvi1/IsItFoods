@@ -37,6 +37,7 @@ function fakeDeps(overrides: Partial<Deps> = {}) {
   const stored: StoreArgs[] = [];
   const uploaded: { path: string; bytes: number; mediaType: string }[] = [];
   const removed: string[] = [];
+  const preChecked: string[] = [];
   const deps: Deps = {
     // The fake checks the token like Supabase Auth would: only a signed-in shopper's token.
     verifyShopper: vi.fn(async (req: Request) =>
@@ -56,9 +57,12 @@ function fakeDeps(overrides: Partial<Deps> = {}) {
       stored.push(args);
       return { ok: true, result: { ...STORED, direction: args.direction } };
     }),
+    startPreCheck: vi.fn((submissionId: string) => {
+      preChecked.push(submissionId);
+    }),
     ...overrides,
   };
-  return { deps, stored, uploaded, removed };
+  return { deps, stored, uploaded, removed, preChecked };
 }
 
 type Fields = Record<string, string | Blob | (string | Blob)[]>;
@@ -184,6 +188,43 @@ describe('handleSubmitCorrection', () => {
     const photo = new Blob([JPEG], { type: 'image/jpeg' });
     const res = await answer(await handleSubmitCorrection(request({ ...BASE, photo }), deps));
     expect(res).toEqual({ status: 400, body: { error: 'needs_note', message: NEEDS_NOTE } });
+  });
+
+  it('starts the pre-check of a stored suggestion, and of a repeat, but nothing else', async () => {
+    const sent = fakeDeps();
+    await handleSubmitCorrection(request(STRICTER), sent.deps);
+    expect(sent.preChecked).toEqual(['sub-1']);
+
+    const repeat = fakeDeps({
+      findStored: async () => ({ submission_id: 'sub-0', status: 'pending', direction: 'safer' }),
+    });
+    await handleSubmitCorrection(request(SAFER), repeat.deps);
+    expect(repeat.preChecked).toEqual(['sub-0']);
+    expect(repeat.deps.useQuota).not.toHaveBeenCalled();
+
+    const refusals: Partial<Deps>[] = [
+      { useQuota: async () => ({ ok: false, response: new Response('{}', { status: 429 }) }) },
+      { storeSubmission: async () => ({ ok: false, code: '22023', message: 'No.' }) },
+      { storeSubmission: async () => Promise.reject(new Error('down')) },
+    ];
+    for (const overrides of refusals) {
+      const refused = fakeDeps(overrides);
+      await handleSubmitCorrection(request(STRICTER), refused.deps);
+      expect(refused.preChecked).toEqual([]);
+    }
+    const needsEvidence = fakeDeps();
+    await handleSubmitCorrection(request(SAFER), needsEvidence.deps);
+    expect(needsEvidence.preChecked).toEqual([]);
+  });
+
+  it('answers the same when the pre-check can’t start', async () => {
+    const { deps } = fakeDeps({
+      startPreCheck: () => {
+        throw new Error('no EdgeRuntime');
+      },
+    });
+    const res = await answer(await handleSubmitCorrection(request(STRICTER), deps));
+    expect(res).toEqual({ status: 200, body: { ...STORED, direction: 'stricter' } });
   });
 
   it('answers a repeat with the first suggestion, without using the quota again', async () => {

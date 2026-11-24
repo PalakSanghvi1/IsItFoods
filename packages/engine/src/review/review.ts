@@ -90,6 +90,7 @@ export interface ReviewContext {
   /** The active rules for the ingredients on the list, whatever their scope. */
   rules: SourceRule[];
   kb: KnowledgeBase;
+  hasPhoto: boolean;
   /** A link the shopper sent: read, or not. Null without one. */
   linkRead: boolean | null;
   /** Today, as YYYY-MM-DD. */
@@ -277,15 +278,20 @@ export function reviewSuggestion(reading: EvidenceReading | null, context: Revie
   const support = supportFor(reading, facts, context);
   const { drafts, outOfReach } = draftRules(facts, context.places);
 
-  // 1. What the evidence is.
+  // 1. What the evidence is. With nothing but the note, it's only ever what the shopper wrote.
+  const readKind = reading?.source.kind ?? 'none';
+  const sourceKind: SourceKind =
+    EVIDENCE_KIND[readKind] && !context.hasPhoto && context.linkRead !== true
+      ? 'shopper_report'
+      : readKind;
+  const kind = EVIDENCE_KIND[sourceKind];
   if (reading) {
-    const { kind, date } = reading.source;
+    const { date } = reading.source;
     const dated = date !== '' && date <= context.today;
     add(
       'evidence',
-      (kind === 'maker_statement' || kind === 'certification' || kind === 'label') &&
-        (dated || kind === 'label'),
-      say.evidence(kind, date, context.today),
+      kind !== undefined && (dated || sourceKind === 'label'),
+      say.evidence(sourceKind, date, context.today),
     );
     if (context.linkRead === false) add('link', false, say.LINK_NOT_READ);
     if (reading.unreadable.length > 0) {
@@ -323,7 +329,6 @@ export function reviewSuggestion(reading: EvidenceReading | null, context: Revie
   // 5. The rules it supports: the narrowest, for this product alone.
   let action: Review['action'] = null;
   const rules: SuggestedRule[] = [];
-  const kind = reading && EVIDENCE_KIND[reading.source.kind];
   if (reading && kind && coversProduct && !listChanged) {
     for (const draft of drafts) {
       if (kind === 'label_qualifier') {

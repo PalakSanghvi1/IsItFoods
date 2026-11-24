@@ -27,6 +27,11 @@
  *
  * It answers { submission_id, status: 'pending', direction, repeat }.
  *
+ * Then, in the background, so the shopper neither waits for Claude nor sees it fail, the
+ * suggestion gets its AI pre-check for the reviewer (../_shared/pre-check.ts, step 5.3). The use of
+ * the quota above pays for it. A repeat asks for it too, in case the first try died before its
+ * check: the database hands a suggestion to one run at a time, twice at most.
+ *
  * Everything that reaches the network comes in through `deps`, so this file runs in Node for the
  * unit tests and in Deno on Supabase (index.ts).
  */
@@ -46,7 +51,6 @@ export const MAX_NOTE_CHARS = 2000;
 export const MAX_LINK_CHARS = 2000;
 /** The whole request: the photo and the text fields, with room for the form's own lines. */
 export const MAX_BODY_BYTES = MAX_PHOTO_BYTES + 64 * 1024;
-export const PHOTO_BUCKET = 'evidence-photos';
 
 const EXTENSIONS = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' } as const;
 type MediaType = keyof typeof EXTENSIONS;
@@ -126,6 +130,8 @@ export interface Deps {
   removePhoto(path: string): Promise<void>;
   /** store_submission, with the service role. Throws only when the database can't be reached. */
   storeSubmission(args: StoreArgs): Promise<RpcResult>;
+  /** Starts a stored suggestion's pre-check, without waiting for it. */
+  startPreCheck(submissionId: string): void;
 }
 
 interface Input {
@@ -164,7 +170,10 @@ export async function handleSubmitCorrection(req: Request, deps: Deps): Promise<
   // so a retry gets the first answer even if the rules have changed since.
   try {
     const stored = await deps.findStored(shopper, input.requestId);
-    if (stored) return json(200, { ...stored, repeat: true });
+    if (stored) {
+      startPreCheck(stored.submission_id, deps);
+      return json(200, { ...stored, repeat: true });
+    }
   } catch (e) {
     console.error('Looking for an earlier copy failed:', e);
     return error(500, 'submit_failed', FAILED);
@@ -243,7 +252,9 @@ export async function handleSubmitCorrection(req: Request, deps: Deps): Promise<
   if (answer.ok) {
     // Another try of the same suggestion got there first, with its own photo or none: nothing
     // points to the one we just put there.
-    if ((answer.result as { repeat?: unknown } | null)?.repeat === true) await removeOurPhoto();
+    const result = answer.result as { submission_id?: unknown; repeat?: unknown } | null;
+    if (result?.repeat === true) await removeOurPhoto();
+    if (typeof result?.submission_id === 'string') startPreCheck(result.submission_id, deps);
     return json(200, answer.result);
   }
 
@@ -254,6 +265,15 @@ export async function handleSubmitCorrection(req: Request, deps: Deps): Promise<
   if (answer.code === '22023') return error(400, 'bad_request', answer.message);
   console.error('Storing the suggestion failed:', answer.code, answer.message);
   return error(500, 'submit_failed', FAILED);
+}
+
+/** Starts the pre-check. The suggestion is stored, so nothing here may change the answer. */
+function startPreCheck(submissionId: string, deps: Deps) {
+  try {
+    deps.startPreCheck(submissionId);
+  } catch (e) {
+    console.error('Starting the pre-check failed:', e);
+  }
 }
 
 /** The form, read with a limit on the body's real size, whatever its Content-Length says. */
