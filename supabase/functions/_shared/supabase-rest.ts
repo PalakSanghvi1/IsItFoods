@@ -69,16 +69,20 @@ export async function verifyShopper(env: SupabaseEnv, req: Request): Promise<str
   return typeof user.id === 'string' ? user.id : null;
 }
 
-/** Records one use of an AI feature as the signed-in shopper (use_ai_quota), so their own limits apply. */
+/**
+ * Records one use of an AI feature as the signed-in shopper (use_ai_quota), so their own limits
+ * apply. With a request id, sending that request again doesn't use it again.
+ */
 export async function useAiQuota(
   env: SupabaseEnv,
   req: Request,
   action: string,
+  requestId?: string,
 ): Promise<QuotaResult> {
   const res = await fetch(`${env.url}/rest/v1/rpc/use_ai_quota`, {
     method: 'POST',
     headers: { ...shopperHeaders(env, req), 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action }),
+    body: JSON.stringify(requestId === undefined ? { action } : { action, request_id: requestId }),
   });
   if (res.ok) return { ok: true, quota: (await res.json()) as Record<string, unknown> };
   // A refusal (HTTP 429 over a limit, 401 without a session) goes back to the app as it is.

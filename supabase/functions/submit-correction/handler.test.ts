@@ -20,6 +20,13 @@ const USER = '00000000-0000-0000-0000-00000000000a';
 const TOKEN = 'signed-in-token';
 const REQUEST = '11111111-2222-4333-8444-555555555555';
 const STORED = { submission_id: 'sub-1', status: 'pending', direction: 'stricter', repeat: false };
+/** A suggestion an earlier try stored, as the app gets it. */
+const FIRST = { submission_id: 'sub-0', status: 'pending', direction: 'stricter', repeat: true };
+/** Where a try puts its photo: under the shopper and the request, named by the try. */
+const photoPath = (extension: string) =>
+  new RegExp(
+    `^${USER}/${REQUEST}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.${extension}$`,
+  );
 
 /** The ingredient's sources and the diets, from the bundled ingredient database. */
 function sourcesOf(id: string, ruleSources: string[][] = []): Sources | null {
@@ -48,14 +55,13 @@ function fakeDeps(overrides: Partial<Deps> = {}) {
     useQuota: vi.fn(async () => ({ ok: true as const, quota: { remaining_this_hour: 9 } })),
     uploadPhoto: vi.fn(async (path: string, bytes: Uint8Array, mediaType: string) => {
       uploaded.push({ path, bytes: bytes.length, mediaType });
-      return 'stored' as const;
     }),
     removePhoto: vi.fn(async (path: string) => {
       removed.push(path);
     }),
     storeSubmission: vi.fn(async (args: StoreArgs): Promise<RpcResult> => {
       stored.push(args);
-      return { ok: true, result: { ...STORED, direction: args.direction } };
+      return { ok: true, result: { ...STORED, direction: args.direction, unused_photos: [] } };
     }),
     startPreCheck: vi.fn((submissionId: string) => {
       preChecked.push(submissionId);
@@ -118,7 +124,9 @@ describe('handleSubmitCorrection', () => {
       },
     ]);
     expect(uploaded).toEqual([]);
+    // One use, for this request.
     expect(deps.useQuota).toHaveBeenCalledOnce();
+    expect(vi.mocked(deps.useQuota).mock.calls[0]![1]).toBe(REQUEST);
   });
 
   it('refuses a claim that could make a verdict less strict without evidence', async () => {
@@ -141,8 +149,8 @@ describe('handleSubmitCorrection', () => {
     expect(res.status).toBe(422);
   });
 
-  it('stores a safer claim with a photo, under the shopper and named by the request', async () => {
-    const { deps, stored, uploaded } = fakeDeps();
+  it('stores a safer claim with a photo, under the shopper and the request', async () => {
+    const { deps, stored, uploaded, removed } = fakeDeps();
     const photo = new Blob([JPEG], { type: 'image/jpeg' });
     const res = await answer(
       await handleSubmitCorrection(
@@ -153,13 +161,18 @@ describe('handleSubmitCorrection', () => {
     expect(res.status).toBe(200);
     expect(res.body.direction).toBe('mixed');
     expect(uploaded).toEqual([
-      { path: `${USER}/${REQUEST}.jpg`, bytes: JPEG.length, mediaType: 'image/jpeg' },
+      {
+        path: expect.stringMatching(photoPath('jpg')),
+        bytes: JPEG.length,
+        mediaType: 'image/jpeg',
+      },
     ]);
+    expect(removed).toEqual([]);
     expect(stored[0]).toMatchObject({
       comes_from: ['fermentation_additive'],
       direction: 'mixed',
       requested_scope: 'brand',
-      file_path: `${USER}/${REQUEST}.jpg`,
+      file_path: uploaded[0]!.path,
       link: 'https://example.com/reply',
       note: null,
     });
@@ -196,7 +209,7 @@ describe('handleSubmitCorrection', () => {
     expect(sent.preChecked).toEqual(['sub-1']);
 
     const repeat = fakeDeps({
-      findStored: async () => ({ submission_id: 'sub-0', status: 'pending', direction: 'safer' }),
+      findStored: async () => ({ ...FIRST, unused_photos: [] }),
     });
     await handleSubmitCorrection(request(SAFER), repeat.deps);
     expect(repeat.preChecked).toEqual(['sub-0']);
@@ -205,6 +218,7 @@ describe('handleSubmitCorrection', () => {
     const refusals: Partial<Deps>[] = [
       { useQuota: async () => ({ ok: false, response: new Response('{}', { status: 429 }) }) },
       { storeSubmission: async () => ({ ok: false, code: '22023', message: 'No.' }) },
+      { storeSubmission: async () => ({ ok: false, code: null, message: 'HTTP 504' }) },
       { storeSubmission: async () => Promise.reject(new Error('down')) },
     ];
     for (const overrides of refusals) {
@@ -228,50 +242,65 @@ describe('handleSubmitCorrection', () => {
   });
 
   it('answers a repeat with the first suggestion, without using the quota again', async () => {
-    const first = { submission_id: 'sub-0', status: 'pending', direction: 'stricter' };
-    const { deps, stored } = fakeDeps({ findStored: async () => first });
+    const { deps, stored } = fakeDeps({
+      findStored: async () => ({ ...FIRST, unused_photos: [] }),
+    });
     const res = await answer(await handleSubmitCorrection(request(STRICTER), deps));
-    expect(res).toEqual({ status: 200, body: { ...first, repeat: true } });
+    expect(res).toEqual({ status: 200, body: FIRST });
     expect(stored).toEqual([]);
     expect(deps.useQuota).not.toHaveBeenCalled();
   });
 
   it('answers a repeat with the first even if the rules have changed since', async () => {
     // Stored without evidence; a rule added since would make the same claim need some.
-    const first = { submission_id: 'sub-0', status: 'pending', direction: 'stricter' };
     const { deps } = fakeDeps({
-      findStored: async () => first,
+      findStored: async () => ({ ...FIRST, unused_photos: [] }),
       loadSources: vi.fn(async (id: string) => sourcesOf(id, [['slaughter']])),
     });
     const res = await answer(await handleSubmitCorrection(request(STRICTER), deps));
-    expect(res).toEqual({ status: 200, body: { ...first, repeat: true } });
+    expect(res).toEqual({ status: 200, body: FIRST });
     expect(deps.loadSources).not.toHaveBeenCalled();
   });
 
-  it('keeps a photo an earlier try put there, and never removes it', async () => {
-    const { deps, stored, removed } = fakeDeps({
-      uploadPhoto: async () => 'exists' as const,
-      storeSubmission: async (args: StoreArgs): Promise<RpcResult> => {
-        stored.push(args);
-        return { ok: false, code: '22023', message: 'Say which products.' };
+  it('removes the photos the database says nothing points to, and keeps them to itself', async () => {
+    const unused = [`${USER}/${REQUEST}/a.jpg`, `${USER}/${REQUEST}/b.png`];
+    // Found before anything else, or by store_submission when another try got there first.
+    const found = fakeDeps({ findStored: async () => ({ ...FIRST, unused_photos: unused }) });
+    const raced = fakeDeps({
+      storeSubmission: async () => ({ ok: true, result: { ...FIRST, unused_photos: unused } }),
+    });
+    const photo = new Blob([PNG], { type: 'image/png' });
+    for (const { deps, removed } of [found, raced]) {
+      const res = await answer(await handleSubmitCorrection(request({ ...SAFER, photo }), deps));
+      expect(res).toEqual({ status: 200, body: FIRST });
+      expect(removed).toEqual(unused);
+    }
+    expect(found.uploaded).toEqual([]);
+  });
+
+  it('answers the same when an unused photo can’t be removed, and removes the others', async () => {
+    const tried: string[] = [];
+    const { deps } = fakeDeps({
+      findStored: async () => ({ ...FIRST, unused_photos: ['a.jpg', 'b.jpg'] }),
+      removePhoto: async (path) => {
+        tried.push(path);
+        if (path === 'a.jpg') throw new Error('HTTP 500');
       },
+    });
+    const res = await answer(await handleSubmitCorrection(request(STRICTER), deps));
+    expect(res).toEqual({ status: 200, body: FIRST });
+    expect(tried).toEqual(['a.jpg', 'b.jpg']);
+  });
+
+  it('fails without a photo left when the upload fails', async () => {
+    const { deps, stored, removed } = fakeDeps({
+      uploadPhoto: async () => Promise.reject(new Error('HTTP 500')),
     });
     const photo = new Blob([JPEG], { type: 'image/jpeg' });
     const res = await handleSubmitCorrection(request({ ...SAFER, photo }), deps);
-    expect(res.status).toBe(400);
-    expect(stored[0]!.file_path).toBe(`${USER}/${REQUEST}.jpg`);
-    expect(removed).toEqual([]);
-  });
-
-  it('removes its own photo when another try of the same suggestion was stored first', async () => {
-    const first = { submission_id: 'sub-0', status: 'pending', direction: 'mixed', repeat: true };
-    const { deps, removed } = fakeDeps({
-      storeSubmission: async () => ({ ok: true, result: first }),
-    });
-    const photo = new Blob([PNG], { type: 'image/png' });
-    const res = await answer(await handleSubmitCorrection(request({ ...SAFER, photo }), deps));
-    expect(res).toEqual({ status: 200, body: first });
-    expect(removed).toEqual([`${USER}/${REQUEST}.png`]);
+    expect(res.status).toBe(500);
+    expect(stored).toEqual([]);
+    expect(removed).toEqual([expect.stringMatching(photoPath('jpg'))]);
   });
 
   it('returns the quota refusal as it is', async () => {
@@ -299,7 +328,7 @@ describe('handleSubmitCorrection', () => {
   });
 
   it('removes the photo when the database refuses the suggestion', async () => {
-    const { deps, removed } = fakeDeps({
+    const { deps, uploaded, removed } = fakeDeps({
       storeSubmission: async () => ({
         ok: false,
         code: 'P0002',
@@ -312,19 +341,80 @@ describe('handleSubmitCorrection', () => {
       status: 404,
       body: { error: 'unknown_product', message: "We don't have that product." },
     });
-    expect(removed).toEqual([`${USER}/${REQUEST}.png`]);
+    expect(uploaded[0]!.path).toMatch(photoPath('png'));
+    expect(removed).toEqual([uploaded[0]!.path]);
   });
 
-  it('keeps the photo when the database may have stored it', async () => {
-    const { deps, removed } = fakeDeps({
-      storeSubmission: async () => {
-        throw new Error('connection reset');
-      },
-    });
+  it('asks again when it can’t tell, and keeps the photo if it still can’t', async () => {
+    const unknown: (() => Promise<RpcResult>)[] = [
+      async () => Promise.reject(new Error('connection reset')),
+      async () => ({ ok: false, code: null, message: 'HTTP 504' }),
+      async () => ({ ok: false, code: 'PGRST003', message: 'pool' }),
+      async () => ({ ok: false, code: '08006', message: 'lost' }),
+    ];
     const photo = new Blob([JPEG], { type: 'image/jpeg' });
+    for (const storeSubmission of unknown) {
+      const store = vi.fn(storeSubmission);
+      const { deps, removed } = fakeDeps({ storeSubmission: store });
+      const res = await handleSubmitCorrection(request({ ...SAFER, photo }), deps);
+      expect(res.status).toBe(500);
+      expect(store).toHaveBeenCalledTimes(2);
+      // The same suggestion, with the same photo.
+      expect((store.mock.calls as unknown[][])[1]).toEqual((store.mock.calls as unknown[][])[0]);
+      expect(removed).toEqual([]);
+
+      // The second call's answer settles it.
+      const result = { ...FIRST, unused_photos: [] };
+      const then = fakeDeps({
+        storeSubmission: vi
+          .fn<Deps['storeSubmission']>()
+          .mockImplementationOnce(storeSubmission)
+          .mockResolvedValueOnce({ ok: true, result }),
+      });
+      const settled = await answer(
+        await handleSubmitCorrection(request({ ...SAFER, photo }), then.deps),
+      );
+      expect(settled).toEqual({ status: 200, body: FIRST });
+      expect(then.removed).toEqual([]);
+    }
+  });
+
+  it('doesn’t take a later error for what happened to a call it never heard back from', async () => {
+    // The second call waited for the first and gave up: the first may be stored yet.
+    const photo = new Blob([JPEG], { type: 'image/jpeg' });
+    const { deps, removed } = fakeDeps({
+      storeSubmission: vi
+        .fn<Deps['storeSubmission']>()
+        .mockResolvedValueOnce({ ok: false, code: null, message: 'HTTP 504' })
+        .mockResolvedValueOnce({ ok: false, code: '57014', message: 'statement timeout' }),
+    });
+    expect((await handleSubmitCorrection(request({ ...SAFER, photo }), deps)).status).toBe(500);
+    expect(removed).toEqual([]);
+
+    // But store_submission's own refusal is the first call's answer too.
+    const refused = fakeDeps({
+      storeSubmission: vi
+        .fn<Deps['storeSubmission']>()
+        .mockRejectedValueOnce(new Error('connection reset'))
+        .mockResolvedValueOnce({ ok: false, code: '22023', message: 'The list has changed.' }),
+    });
+    const res = await handleSubmitCorrection(request({ ...SAFER, photo }), refused.deps);
+    expect(res.status).toBe(400);
+    expect(refused.removed).toEqual([refused.uploaded[0]!.path]);
+  });
+
+  it('removes the photo, and doesn’t ask again, when the database undid the call', async () => {
+    const photo = new Blob([JPEG], { type: 'image/jpeg' });
+    const store = vi.fn<Deps['storeSubmission']>(async () => ({
+      ok: false,
+      code: '40P01',
+      message: 'deadlock detected',
+    }));
+    const { deps, uploaded, removed } = fakeDeps({ storeSubmission: store });
     const res = await handleSubmitCorrection(request({ ...SAFER, photo }), deps);
     expect(res.status).toBe(500);
-    expect(removed).toEqual([]);
+    expect(store).toHaveBeenCalledOnce();
+    expect(removed).toEqual([uploaded[0]!.path]);
   });
 
   it('shows the database’s own message for a suggestion it refuses', async () => {

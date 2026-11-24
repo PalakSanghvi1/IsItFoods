@@ -76,32 +76,85 @@ describe('uploadPhoto', () => {
       headers = init.headers as Record<string, string>;
       return json({ Key: 'evidence-photos/a/b.jpg' });
     });
-    await expect(supabaseDeps(ENV).uploadPhoto('a/b.jpg', photo, 'image/jpeg')).resolves.toBe(
-      'stored',
-    );
+    await supabaseDeps(ENV).uploadPhoto('a/b.jpg', photo, 'image/jpeg');
     expect(headers['x-upsert']).toBeUndefined();
   });
 
-  it('says when one is already there, in either form Storage uses', async () => {
-    network(() => new Response('{"error":"Duplicate"}', { status: 409 }));
-    await expect(supabaseDeps(ENV).uploadPhoto('a/b.jpg', photo, 'image/jpeg')).resolves.toBe(
-      'exists',
-    );
-    network(
-      () =>
-        new Response('{"statusCode":"409","error":"Duplicate","message":"exists"}', {
-          status: 400,
-        }),
-    );
-    await expect(supabaseDeps(ENV).uploadPhoto('a/b.jpg', photo, 'image/jpeg')).resolves.toBe(
-      'exists',
-    );
+  it('throws on any refusal, like a photo already there', async () => {
+    for (const status of [400, 409, 500]) {
+      network(() => new Response('{"error":"Duplicate"}', { status }));
+      await expect(supabaseDeps(ENV).uploadPhoto('a/b.jpg', photo, 'image/jpeg')).rejects.toThrow(
+        `HTTP ${status}`,
+      );
+    }
+  });
+});
+
+describe('removePhoto', () => {
+  it('does nothing when the photo isn’t there, in either form Storage uses', async () => {
+    network(() => new Response('{"error":"not_found"}', { status: 404 }));
+    await supabaseDeps(ENV).removePhoto('a/b.jpg');
+    network(() => new Response('{"statusCode":"404","error":"not_found"}', { status: 400 }));
+    await supabaseDeps(ENV).removePhoto('a/b.jpg');
   });
 
   it('throws on any other refusal', async () => {
-    network(() => new Response('{"statusCode":"413"}', { status: 400 }));
-    await expect(supabaseDeps(ENV).uploadPhoto('a/b.jpg', photo, 'image/jpeg')).rejects.toThrow(
-      'HTTP 400',
-    );
+    network(() => new Response('{"statusCode":"403"}', { status: 400 }));
+    await expect(supabaseDeps(ENV).removePhoto('a/b.jpg')).rejects.toThrow('HTTP 400');
+  });
+});
+
+describe('findStored', () => {
+  it('asks for the shopper’s suggestion with the request id', async () => {
+    const stored = {
+      submission_id: 'sub-1',
+      status: 'pending',
+      direction: null,
+      repeat: true,
+      unused_photos: ['a/b/c.jpg'],
+    };
+    let body: unknown;
+    const calls = network((_, init) => {
+      body = JSON.parse(init.body as string);
+      return json(stored);
+    });
+    await expect(supabaseDeps(ENV).findStored('shopper', 'request')).resolves.toEqual(stored);
+    expect(calls[0]!.pathname).toBe('/rest/v1/rpc/stored_submission');
+    expect(body).toEqual({ shopper: 'shopper', request_id: 'request' });
+
+    network(() => json(null));
+    await expect(supabaseDeps(ENV).findStored('shopper', 'request')).resolves.toBeNull();
+  });
+
+  it('throws when it can’t tell', async () => {
+    network(() => new Response('{"code":"PGRST002","message":"schema cache"}', { status: 503 }));
+    await expect(supabaseDeps(ENV).findStored('shopper', 'request')).rejects.toThrow('PGRST002');
+  });
+});
+
+describe('useQuota', () => {
+  it('uses the shopper’s quota, with their own session, once for the request', async () => {
+    let sent: RequestInit = {};
+    network((_, init) => {
+      sent = init;
+      return json({ remaining_this_hour: 9 });
+    });
+    const req = new Request('http://localhost/x', { headers: { Authorization: 'Bearer token' } });
+    await expect(supabaseDeps(ENV).useQuota(req, 'request')).resolves.toMatchObject({ ok: true });
+    expect(JSON.parse(sent.body as string)).toEqual({
+      action: 'check_submission',
+      request_id: 'request',
+    });
+    expect((sent.headers as Record<string, string>).Authorization).toBe('Bearer token');
+  });
+
+  it('gives back a refusal as it is', async () => {
+    network(() => new Response('{"message":"limit"}', { status: 429 }));
+    const answer = await supabaseDeps(ENV).useQuota(new Request('http://localhost/x'), 'request');
+    expect(answer.ok).toBe(false);
+    if (!answer.ok) {
+      expect(answer.response.status).toBe(429);
+      expect(await answer.response.text()).toBe('{"message":"limit"}');
+    }
   });
 });
