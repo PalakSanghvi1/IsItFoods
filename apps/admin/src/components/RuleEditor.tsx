@@ -330,8 +330,8 @@ function RuleBox({
       </fieldset>
       {(entry?.mixture || entry?.composite) && (
         <p className="small muted">
-          This can hold several of these at once. Pick them all, unless the evidence says what isn’t
-          in it. “It contains milk” doesn’t say that nothing else is in there.
+          This can hold several of these at once. Tick everything the evidence doesn’t rule out. “It
+          contains milk” doesn’t say that nothing else is in there.
         </p>
       )}
     </div>

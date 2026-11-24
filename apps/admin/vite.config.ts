@@ -29,8 +29,10 @@ export default defineConfig(({ mode }) => {
     envPrefix: 'EXPO_PUBLIC_SUPABASE_',
     // Never as data in the page: the policy above doesn't allow it.
     build: { assetsInlineLimit: 0, sourcemap: false },
-    server: { port: PORT, strictPort: true },
+    // This computer, or this Codespace, only.
+    server: { host: '127.0.0.1', port: PORT, strictPort: true },
     preview: {
+      host: '127.0.0.1',
       port: PORT,
       strictPort: true,
       // A Codespace's forwarded port.
