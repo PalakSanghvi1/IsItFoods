@@ -16,7 +16,8 @@ const REQUEST = '11111111-2222-4333-8444-555555555555';
 function fakeSupabase() {
   const bucket = new Map<string, Uint8Array>();
   const rows: StoreArgs[] = [];
-  const quota = { uses: 0, limit: 10, requests: new Set<string>() };
+  /** The uses so far, and how many more tries each request's covers. */
+  const quota = { uses: 0, limit: 10, requests: new Map<string, number>() };
   const stored = (repeat: boolean) => ({
     submission_id: 'sub-1',
     status: 'pending',
@@ -29,13 +30,15 @@ function fakeSupabase() {
     loadSources: async () => null,
     findStored: async () => (rows[0] ? stored(true) : null),
     useQuota: async (_, requestId) => {
-      if (!quota.requests.has(requestId)) {
+      let covered = quota.requests.get(requestId) ?? 0;
+      if (covered === 0) {
         if (quota.uses >= quota.limit) {
           return { ok: false, response: new Response('{"message":"limit"}', { status: 429 }) };
         }
         quota.uses++;
-        quota.requests.add(requestId);
+        covered = 10;
       }
+      quota.requests.set(requestId, covered - 1);
       return { ok: true, quota: {} };
     },
     uploadPhoto: async (path, bytes) => {
@@ -351,9 +354,9 @@ describe('when one of two tries fails', () => {
     }
   });
 
-  it('stores nothing from a call that arrives after its try gave up', async () => {
+  it('never loses a stored photo when its second call is refused before a late first', async () => {
     const s = fakeSupabase();
-    let late: (() => Promise<RpcResult>) | undefined;
+    let late!: () => Promise<RpcResult>;
     let calls = 0;
     const res = await send({
       ...s.deps,
@@ -363,10 +366,15 @@ describe('when one of two tries fails', () => {
         throw new Error('connection reset');
       },
     });
-    expect(res.status).toBe(400);
-    expect(s.bucket.size).toBe(0);
-    expect(await late!()).toMatchObject({ ok: false, code: '22023' });
-    expect(s.rows).toEqual([]);
+    expect(await bodyOf(res)).toMatchObject({
+      status: 400,
+      body: { message: 'The list has changed.' },
+    });
+    // And then changed back.
+    expect(await late()).toMatchObject({ ok: true });
+    expectEvidence(s);
+    expect((await bodyOf(await send(s.deps))).body).toMatchObject({ repeat: true });
+    expectSettled(s);
   });
 
   it('leaves no photo when every try is refused', async () => {

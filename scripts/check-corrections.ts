@@ -412,9 +412,11 @@ check(true, 'removing a photo that isn’t there does nothing', null);
 // earlier copy before either is stored, and both have put their photo in the bucket before either
 // is stored, which lost the photo and used the quota twice before 20261124192000.
 const c = await signUp();
+/** Everyone who waits goes on once all have arrived, or after a while if one never does. */
 function meeting(size: number) {
   let open!: () => void;
   const all = new Promise<void>((r) => (open = r));
+  setTimeout(open, 20_000).unref();
   return async () => {
     if (--size === 0) open();
     await all;

@@ -229,7 +229,7 @@ export async function handleSubmitCorrection(req: Request, deps: Deps): Promise<
     }
   }
 
-  const answer = await store(
+  const { answer, unheard } = await store(
     {
       shopper,
       request_id: input.requestId,
@@ -247,46 +247,41 @@ export async function handleSubmitCorrection(req: Request, deps: Deps): Promise<
     },
     deps,
   );
-  // The database may have stored it, so the photo stays. If it didn't, the try that's stored in the
-  // end removes it.
-  if (answer === null) return error(500, 'submit_failed', FAILED);
-  if (answer.ok) return answerStored(answer.result as Stored, deps);
+  if (answer?.ok) return answerStored(answer.result as Stored, deps);
 
-  // The database refused it, so nothing will point to this try's photo.
-  await removePhotos(ours, deps);
+  // Nothing will point to this try's photo, unless a call we never heard back from is stored yet.
+  // Then the photo stays, and the try that's stored in the end removes it if it's unused.
+  if (!unheard) await removePhotos(ours, deps);
   // P0002: a product we don't have. 22023: something else wrong, with a message the app can show.
-  if (answer.code === 'P0002') return error(404, 'unknown_product', answer.message);
-  if (answer.code === '22023') return error(400, 'bad_request', answer.message);
+  if (answer?.code === 'P0002') return error(404, 'unknown_product', answer.message);
+  if (answer?.code === '22023') return error(400, 'bad_request', answer.message);
   return error(500, 'submit_failed', FAILED);
 }
 
 /**
  * Stores the suggestion. When the answer to the call never came back (the connection broke, or a
  * gateway answered instead), the database may have stored it all the same, so this calls once more.
- * store_submission takes one call of a request at a time, so the second answer comes after the
- * first call is done, and settles it. Null when it's still unknown.
+ * store_submission takes one call of a request at a time, so that usually says what became of the
+ * first. If it's stored, that settles it. If it's refused, `unheard` still says that the first call
+ * may have been late, and be stored after it.
  */
-async function store(args: StoreArgs, deps: Deps): Promise<RpcResult | null> {
+async function store(
+  args: StoreArgs,
+  deps: Deps,
+): Promise<{ answer: RpcResult | null; unheard: boolean }> {
   let unheard = false;
   for (let call = 1; call <= 2; call++) {
     try {
       const answer = await deps.storeSubmission(args);
-      if (answer.ok) return answer;
+      if (answer.ok) return { answer, unheard };
       console.error('Storing the suggestion failed:', answer.code, answer.message);
-      // After an unheard call, only store_submission's own refusal settles it. Any other error, like
-      // one for waiting too long for the first call, only says what happened to the second.
-      if (unheard ? isRefusal(answer.code) : isDatabaseError(answer.code)) return answer;
+      if (isDatabaseError(answer.code)) return { answer, unheard };
     } catch (e) {
       console.error('Storing the suggestion failed:', e);
     }
     unheard = true;
   }
-  return null;
-}
-
-/** store_submission's own refusals, and the tables' constraints: the first call got it too. */
-function isRefusal(code: string | null): boolean {
-  return code !== null && /^(P0002|22023|23[0-9A-Z]{3})$/.test(code);
+  return { answer: null, unheard };
 }
 
 /**

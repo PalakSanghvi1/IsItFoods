@@ -183,7 +183,7 @@ select throws_ok(
       '00000000-0000-0000-0000-00000000000a/50000000-0000-0000-0000-000000000004/60000000-0000-4000-8000-000000000009.jpg',
       null, null, 'print-1')$$,
   '22023', 'Your photo didn''t arrive. Send it again.',
-  'a photo must be in the bucket, so a call after its try gave up and removed it stores nothing');
+  'a photo must be in the bucket');
 select throws_ok(
   $$select public.store_submission('00000000-0000-0000-0000-00000000000a',
       '50000000-0000-0000-0000-000000000004', '00012345678905', 'whey', '{rennet_byproduct}',

@@ -380,7 +380,8 @@ describe('handleSubmitCorrection', () => {
   });
 
   it('doesn’t take a later error for what happened to a call it never heard back from', async () => {
-    // The second call waited for the first and gave up: the first may be stored yet.
+    // The second call waited for the first and gave up, or the first was late and it was refused
+    // before it: the first may be stored yet.
     const photo = new Blob([JPEG], { type: 'image/jpeg' });
     const { deps, removed } = fakeDeps({
       storeSubmission: vi
@@ -391,7 +392,6 @@ describe('handleSubmitCorrection', () => {
     expect((await handleSubmitCorrection(request({ ...SAFER, photo }), deps)).status).toBe(500);
     expect(removed).toEqual([]);
 
-    // But store_submission's own refusal is the first call's answer too.
     const refused = fakeDeps({
       storeSubmission: vi
         .fn<Deps['storeSubmission']>()
@@ -400,7 +400,7 @@ describe('handleSubmitCorrection', () => {
     });
     const res = await handleSubmitCorrection(request({ ...SAFER, photo }), refused.deps);
     expect(res.status).toBe(400);
-    expect(refused.removed).toEqual([refused.uploaded[0]!.path]);
+    expect(refused.removed).toEqual([]);
   });
 
   it('removes the photo, and doesn’t ask again, when the database undid the call', async () => {

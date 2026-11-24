@@ -206,9 +206,8 @@ begin
       message = 'Send the fingerprint of the ingredient list the shopper was shown.';
   end if;
 
-  -- One answer per request, even when the same one arrives twice at once. The function counts on
-  -- this lock: when a call's answer never came back, it calls again, and this waits until the
-  -- first call is done.
+  -- One answer per request, even when the same one arrives twice at once. When a call's answer
+  -- never came back, the function calls again, and this waits for the first call, if it has begun.
   perform pg_advisory_xact_lock(
     hashtextextended('submission:' || shopper::text || ':' || store_submission.request_id::text, 0));
   existing := public.stored_submission(shopper, store_submission.request_id);
@@ -276,8 +275,7 @@ begin
       || '(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})?\.(jpg|png|webp)$') then
       raise exception using errcode = '22023', message = 'That photo isn''t this suggestion''s.';
     end if;
-    -- And is still there, so a call that arrives after its try gave up and removed the photo
-    -- stores nothing.
+    -- And is there: a suggestion is never stored without its evidence.
     if not exists (
       select from storage.objects o
       where o.bucket_id = 'evidence-photos' and o.name = store_submission.file_path
