@@ -1,2 +1,4 @@
-/** The app's working name (the owner's, 2026-11-24), until step 7.1 decides it. Also in index.html. */
-export const APP_NAME = 'Is It? Foods';
+import appName from '../../../app-name.json' with { type: 'json' };
+
+/** The app's name, from app-name.json at the root of the repo. */
+export const APP_NAME = appName.name;

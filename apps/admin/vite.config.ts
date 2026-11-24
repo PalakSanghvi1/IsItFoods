@@ -1,5 +1,10 @@
 import { defineConfig, loadEnv } from 'vite';
+import appName from '../../app-name.json' with { type: 'json' };
 import { settingsProblem } from './src/env.ts';
+
+function escapeHtml(text: string): string {
+  return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;');
+}
 
 /** The page's port. The admin-review function answers pages on this port only. */
 const PORT = 5190;
@@ -45,6 +50,11 @@ export default defineConfig(({ mode }) => {
       },
     },
     plugins: [
+      {
+        name: 'app-name',
+        // A title is text, so nothing in the name can be markup.
+        transformIndexHtml: (html) => html.replace('{app}', () => escapeHtml(appName.name)),
+      },
       {
         name: 'content-security-policy',
         apply: 'build',
