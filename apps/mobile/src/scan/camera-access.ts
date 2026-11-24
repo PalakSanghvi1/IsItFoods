@@ -33,6 +33,7 @@ export function cameraAccess(
 export function cameraBlockCopy(
   reason: CameraBlock,
   mode: CameraMode,
+  appName: string,
 ): { message: string; button: string } {
   switch (reason) {
     case 'ask':
@@ -45,8 +46,8 @@ export function cameraBlockCopy(
       return {
         message:
           mode === 'label'
-            ? 'Camera access is off for [App name]. Turn it on in Settings to photograph labels, or type the list below.'
-            : 'Camera access is off for [App name]. Turn it on in Settings to scan barcodes, or type the product’s name below.',
+            ? `Camera access is off for ${appName}. Turn it on in Settings to photograph labels, or type the list below.`
+            : `Camera access is off for ${appName}. Turn it on in Settings to scan barcodes, or type the product’s name below.`,
         button: 'Open Settings',
       };
     case 'failed':

@@ -1,4 +1,4 @@
-# [App name]
+# IsItFoods
 
 An iOS app (React Native + Expo) that checks packaged foods against vegetarian, vegan, and Jain diets, and tells the shopper honestly when it can't be sure.
 

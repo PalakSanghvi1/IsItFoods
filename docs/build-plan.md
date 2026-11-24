@@ -366,7 +366,7 @@ Steps 4.8b to 4.8e come from comparing the app with two similar apps on 2026-11-
 
 ## Still open
 
-- The app's name
+- The app's final name (the working one is in `app-name.json`)
 - Which OCR library
 - The admin app's web framework
 - Which crash reporting and usage-count tools to use

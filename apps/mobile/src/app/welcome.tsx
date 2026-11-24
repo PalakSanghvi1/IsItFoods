@@ -1,6 +1,7 @@
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { APP_NAME } from '../app-name';
 import { AppText } from '../components/AppText';
 import { PrimaryButton } from '../components/controls';
 import { MyDiets } from '../components/my-diets/MyDiets';
@@ -24,7 +25,7 @@ export default function WelcomeScreen() {
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.intro}>
           <AppText variant="screenTitle" accessibilityRole="header">
-            [App name]
+            {APP_NAME}
           </AppText>
           <AppText variant="body" color={colors.textBody}>
             Scan a packaged food to see whether it fits your diet. When an ingredient could come

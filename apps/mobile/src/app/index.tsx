@@ -5,6 +5,7 @@ import { useCallback, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { APP_NAME } from '../app-name';
 import { AppText } from '../components/AppText';
 import { SegmentedControl } from '../components/controls';
 import { Icon } from '../components/Icon';
@@ -139,7 +140,7 @@ export default function ScanScreen() {
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
       <View style={styles.header}>
         <AppText variant="screenTitle" accessibilityRole="header">
-          [App name]
+          {APP_NAME}
         </AppText>
         <Pressable
           onPress={() => router.push('/diets')}

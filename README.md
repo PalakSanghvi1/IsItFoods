@@ -1,4 +1,4 @@
-# [App name]
+# IsItFoods
 
 Scan a packaged food and find out whether it fits a vegetarian, vegan, or Jain diet. The app highlights the ingredients that are a problem. When an ingredient could come from a plant or an animal and nothing settles it, the app says **Can't confirm** instead of guessing. Verified facts about brands and products, backed by evidence from shoppers and reviewed by an admin, settle those cases over time.
 

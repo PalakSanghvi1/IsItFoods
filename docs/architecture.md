@@ -1,4 +1,4 @@
-# [App name]: architecture and decisions (v0.1, 2026-10-24)
+# Architecture and decisions (v0.1, 2026-10-24)
 
 What we've decided so far about how the app works and how it will be built. The diet rules are in [diet-definitions.md](diet-definitions.md), and the starter ingredient list is in [ingredients-starter.csv](../data/ingredients-starter.csv).
 
@@ -466,7 +466,7 @@ The detailed, step-by-step plan is in [build-plan.md](build-plan.md). In short:
 
 ## Still open
 
-- The app's name
+- The app's final name (the working one is in `app-name.json`)
 - Which OCR library works with Expo
 - The freshness threshold (6 months is a starting point)
 - What the paid tier includes
