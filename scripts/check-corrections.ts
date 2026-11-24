@@ -418,7 +418,7 @@ check(
 const photoCheck = await checkOf(withPhoto);
 const suggested = photoCheck.ai_check?.review.rules[0];
 check(
-  photoCheck.ai_check?.version === 1 &&
+  photoCheck.ai_check?.version === 2 &&
     photoCheck.ai_check.checkedWith.model === HAIKU &&
     photoCheck.ai_check.checkedWith.list.fingerprint === SHOWN &&
     photoCheck.ai_check.review.support === 'supported' &&
