@@ -131,7 +131,8 @@ function matchesOf(
   ]);
 }
 
-function sameSpot(a: SourceRule, b: SourceRule): boolean {
+/** Whether two rules are for exactly the same spot, so only one can be active. */
+export function sameSpot(a: SourceRule, b: SourceRule): boolean {
   return (
     a.scope === b.scope &&
     a.scopeId === b.scopeId &&

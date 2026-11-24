@@ -98,6 +98,50 @@ export function openPlaces(places: readonly LabelPlace[], claimed: string | null
   return places.filter((p) => !p.settledByList || p.ingredient === claimed);
 }
 
+/** A place as a check records it, to tell later whether its number still means the same one. */
+export type PlaceRef = Pick<LabelPlace, 'number' | 'ingredient' | 'path'>;
+
+export function placeRefs(places: readonly LabelPlace[]): PlaceRef[] {
+  return places.map(({ number, ingredient, path }) => ({ number, ingredient, path }));
+}
+
+/**
+ * Whether a stored reading of some evidence can be checked again against these places. Its facts
+ * point at places by number, and a changed list or ingredient database can give a number to another
+ * ingredient. A check that didn't record its places (before version 3) only counts for the same list
+ * and the same release.
+ */
+export function readingFits(
+  check: {
+    reading: { facts: readonly { place: number }[] } | null;
+    places?: readonly PlaceRef[];
+    checkedWith: { release: string; list: { fingerprint: string } };
+  },
+  places: readonly LabelPlace[],
+  list: { fingerprint: string },
+  release: string,
+): boolean {
+  const facts = check.reading?.facts ?? [];
+  if (facts.length === 0) return true;
+  const { places: recorded } = check;
+  if (!recorded) {
+    return (
+      check.checkedWith.release === release &&
+      check.checkedWith.list.fingerprint === list.fingerprint
+    );
+  }
+  return facts.every(({ place }) => {
+    const then = recorded.find((p) => p.number === place);
+    const now = places.find((p) => p.number === place);
+    return (
+      then !== undefined &&
+      now !== undefined &&
+      then.ingredient === now.ingredient &&
+      then.path.join('\n') === now.path.join('\n')
+    );
+  });
+}
+
 /** The places a rule for this ingredient, limited to `within`, reaches, as the judge applies it. */
 export function placesReached(
   places: readonly LabelPlace[],

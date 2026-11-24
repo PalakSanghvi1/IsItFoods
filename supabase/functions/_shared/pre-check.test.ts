@@ -185,8 +185,14 @@ describe('runPreCheck', () => {
           }),
       });
       expect(await runPreCheck('sub-1', deps)).toBe('checked');
-      const { version, reading, review } = stored[0]!.result!;
-      expect(version).toBe(2);
+      const { version, reading, places: recorded, review } = stored[0]!.result!;
+      expect(version).toBe(3);
+      const sauce = places.find((p) => p.ingredient === 'sauce')!;
+      expect(recorded).toContainEqual({
+        number: sauce.number,
+        ingredient: 'sauce',
+        path: sauce.path,
+      });
       expect(reading!.facts[0]!.says).toBe(says);
       expect(review).toMatchObject({ support: 'partly', rules: [], title: 'No rule suggested' });
       expect(review.checks.filter((c) => c.id === 'includes')).toHaveLength(1);

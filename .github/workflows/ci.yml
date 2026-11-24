@@ -42,6 +42,7 @@ jobs:
         run: |
           deno check --config supabase/functions/read-label/deno.json supabase/functions/read-label/index.ts
           deno check --config supabase/functions/submit-correction/deno.json supabase/functions/submit-correction/index.ts
+          deno check --config supabase/functions/admin-review/deno.json supabase/functions/admin-review/index.ts
 
       # Metro, not TypeScript, decides what the phone runs: this bundles the app the way Expo Go
       # loads it, including the engine and its ingredient data from the workspace.
