@@ -34,7 +34,7 @@ const MEDIA_TYPES: Record<string, LabelPhoto['mediaType']> = {
   webp: 'image/webp',
 };
 
-interface RuleRow {
+export interface RuleRow {
   id: string;
   scope: RuleScope;
   scope_id: string;
@@ -47,13 +47,39 @@ interface RuleRow {
   rule_labels: { barcode: string; fingerprint: string }[];
 }
 
+export const RULE_COLUMNS =
+  'id,scope,scope_id,market,ingredient_id,within_ingredient_id,comes_from,evidence_kind,' +
+  'evidence_date,rule_labels(barcode,fingerprint)';
+
+/** A rule as the engine judges with it. */
+export function sourceRule(r: RuleRow): SourceRule {
+  return {
+    id: r.id,
+    scope: r.scope,
+    scopeId: r.scope_id,
+    market: r.market,
+    ingredient: r.ingredient_id,
+    ...(r.within_ingredient_id !== null && { within: r.within_ingredient_id }),
+    comesFrom: r.comes_from,
+    verifiedLabels: r.rule_labels.map((l) => ({ product: l.barcode, fingerprint: l.fingerprint })),
+    evidence: { kind: r.evidence_kind, date: r.evidence_date },
+  };
+}
+
+/**
+ * `again` is the owner checking a suggestion again (step 5.4), through functions of its own, which
+ * check that they are the owner.
+ */
 export function preCheckRest(
   env: SupabaseEnv,
+  again?: { reviewer: string },
 ): Pick<PreCheckDeps, 'claim' | 'loadRelease' | 'loadRules' | 'loadPhoto' | 'store'> {
+  const claimWith = again ? 'claim_submission_recheck' : 'claim_submission_check';
+  const storeWith = again ? 'store_submission_recheck' : 'store_submission_check';
   return {
     async claim(submissionId) {
-      const answer = await serviceRpc(env, 'claim_submission_check', { submission: submissionId });
-      if (!answer.ok) throw new Error(`claim_submission_check: ${answer.code ?? answer.message}`);
+      const answer = await serviceRpc(env, claimWith, { submission: submissionId, ...again });
+      if (!answer.ok) throw new Error(`${claimWith}: ${answer.code ?? answer.message}`);
       return answer.result as ClaimedSubmission | null;
     },
 
@@ -73,24 +99,9 @@ export function preCheckRest(
       const ids = ingredients.map(encodeURIComponent).join(',');
       const rows = await serviceGetAll<RuleRow>(
         env,
-        `/rest/v1/rules?ingredient_id=in.(${ids})&status=eq.active&order=id&select=id,scope,` +
-          'scope_id,market,ingredient_id,within_ingredient_id,comes_from,evidence_kind,' +
-          'evidence_date,rule_labels(barcode,fingerprint)',
+        `/rest/v1/rules?ingredient_id=in.(${ids})&status=eq.active&order=id&select=${RULE_COLUMNS}`,
       );
-      return rows.map((r) => ({
-        id: r.id,
-        scope: r.scope,
-        scopeId: r.scope_id,
-        market: r.market,
-        ingredient: r.ingredient_id,
-        ...(r.within_ingredient_id !== null && { within: r.within_ingredient_id }),
-        comesFrom: r.comes_from,
-        verifiedLabels: r.rule_labels.map((l) => ({
-          product: l.barcode,
-          fingerprint: l.fingerprint,
-        })),
-        evidence: { kind: r.evidence_kind, date: r.evidence_date },
-      }));
+      return rows.map(sourceRule);
     },
 
     async loadPhoto(path): Promise<LabelPhoto> {
@@ -104,13 +115,13 @@ export function preCheckRest(
     },
 
     async store(submissionId, attempt, result, error) {
-      const answer = await serviceRpc(env, 'store_submission_check', {
+      const answer = await serviceRpc(env, storeWith, {
         submission: submissionId,
         attempt,
         result,
         error,
       });
-      if (!answer.ok) throw new Error(`store_submission_check: ${answer.code ?? answer.message}`);
+      if (!answer.ok) throw new Error(`${storeWith}: ${answer.code ?? answer.message}`);
       return answer.result === true;
     },
   };

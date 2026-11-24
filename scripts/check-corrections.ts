@@ -28,6 +28,7 @@ import { runPreCheck, type PreCheck } from '../supabase/functions/_shared/pre-ch
 import { handleSubmitCorrection } from '../supabase/functions/submit-correction/handler.ts';
 import { supabaseDeps } from '../supabase/functions/submit-correction/supabase-rest.ts';
 import { TINY_JPEG as JPEG } from '../supabase/functions/submit-correction/test-images.ts';
+import { databaseClient } from './database';
 
 const api = process.env.API_URL;
 const publicKey = process.env.ANON_KEY ?? process.env.PUBLISHABLE_KEY;
@@ -589,7 +590,7 @@ check(
 const photoCheck = await checkOf(withPhoto);
 const suggested = photoCheck.ai_check?.review.rules[0];
 check(
-  photoCheck.ai_check?.version === 2 &&
+  photoCheck.ai_check?.version === 3 &&
     photoCheck.ai_check.checkedWith.model === HAIKU &&
     photoCheck.ai_check.checkedWith.list.fingerprint === SHOWN &&
     photoCheck.ai_check.review.support === 'supported' &&
@@ -618,25 +619,21 @@ check(
 );
 
 // An active rule that disagrees is found, and a check that’s done isn’t run again.
-const rule = await service('/rest/v1/rules?select=id', {
-  method: 'POST',
-  headers: { Prefer: 'return=representation' },
-  body: JSON.stringify({
-    scope: 'product',
-    scope_id: STORED_BARCODE,
-    ingredient_id: 'whey',
-    comes_from: ['rennet_byproduct'],
-    evidence_kind: 'manufacturer_statement',
-    evidence_date: '2026-03-12',
-    status: 'active',
-    verified_at: new Date().toISOString(),
-  }),
-});
-const ruleId = (rule.body as { id: string }[])[0]!.id;
-await service('/rest/v1/rule_labels', {
-  method: 'POST',
-  body: JSON.stringify({ rule_id: ruleId, barcode: STORED_BARCODE, fingerprint: SHOWN }),
-});
+const db = databaseClient();
+await db.connect();
+const { rows: rules } = await db.query<{ id: string }>(
+  `insert into public.rules
+     (scope, scope_id, ingredient_id, comes_from, evidence_kind, evidence_date, status, verified_at)
+   values ('product', $1, 'whey', '{rennet_byproduct}', 'manufacturer_statement', '2026-03-12',
+     'active', now())
+   returning id`,
+  [STORED_BARCODE],
+);
+const ruleId = rules[0]!.id;
+await db.query(
+  'insert into public.rule_labels (rule_id, barcode, fingerprint) values ($1, $2, $3)',
+  [ruleId, STORED_BARCODE, SHOWN],
+);
 await service(`/rest/v1/submissions?id=eq.${photoCheck.id}`, {
   method: 'PATCH',
   body: JSON.stringify({ ai_check_claimed_at: '2026-01-01T00:00:00Z' }),
@@ -661,7 +658,8 @@ check(
   'a conflicting active rule is found',
   withRule.ai_check?.review,
 );
-await service(`/rest/v1/rules?id=eq.${ruleId}`, { method: 'DELETE' });
+await db.query('delete from public.rules where id = $1', [ruleId]);
+await db.end();
 
 const readCheck = await asShopper(a.token, '/rest/v1/submissions?select=id,ai_check');
 check(

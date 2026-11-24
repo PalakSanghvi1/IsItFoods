@@ -317,8 +317,43 @@ function whereIn(place: LabelPlace, names: Names): string {
   return around === undefined ? name : `${name} in the ${names.inSentence(around)}`;
 }
 
+/** Where a rule counts: "enzymes in the cheese", or "whey". */
+export function spot(rule: { ingredient: string; within: string | null }, names: Names): string {
+  const name = names.inSentence(rule.ingredient);
+  return rule.within === null ? name : `${name} in the ${names.inSentence(rule.within)}`;
+}
+
+/**
+ * What a rule says, for the owner to confirm: where the ingredient comes from, what that leaves
+ * out, and every place on the list it counts for. A rule replaces the whole list of places the
+ * ingredient can come from, so for a mixture it says that nothing else is in it.
+ */
+export function ruleStatement(
+  rule: { ingredient: string; within: string | null },
+  comesFrom: readonly string[],
+  ruledOut: readonly string[],
+  reached: readonly LabelPlace[],
+  /** It can hold several sources at once, and (contained) the rule only says one is in there. */
+  { several, contained }: { several: boolean; contained: boolean },
+  names: Names,
+): string {
+  const name = names.inSentence(rule.ingredient);
+  const start = upperFirst(`the ${spot(rule, names)}`);
+  const places = [...new Set(reached.map(placeName))];
+  const at = places.length > 0 ? ` On the list: ${joinAnd(places)}.` : '';
+  if (contained) {
+    return `${start} ${include(name)} ${names.sources(comesFrom)}, whatever else is in there.${at}`;
+  }
+  const only = several ? 'from nothing but' : 'only from';
+  const not =
+    ruledOut.length === 0
+      ? ''
+      : ` ${several ? 'None of it is' : 'Not'} from ${names.sources(ruledOut)}.`;
+  return `${start} ${come(name)} ${only} ${names.sources(comesFrom)}.${not}${at}`;
+}
+
 /** As printed: "enzymes in cheddar cheese". */
-function placeName(place: LabelPlace): string {
+export function placeName(place: LabelPlace): string {
   return `“${[...place.path].reverse().join('” in “')}”`;
 }
 
@@ -355,6 +390,10 @@ export function clean(text: string, max: number): string {
     .replace(/\s+/g, ' ')
     .trim();
   return line.length > max ? `${line.slice(0, max - 1).trimEnd()}…` : line;
+}
+
+function upperFirst(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 function lowerFirst(text: string): string {

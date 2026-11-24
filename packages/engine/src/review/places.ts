@@ -98,6 +98,50 @@ export function openPlaces(places: readonly LabelPlace[], claimed: string | null
   return places.filter((p) => !p.settledByList || p.ingredient === claimed);
 }
 
+/** A place as a check records it, to tell later whether its number still means the same one. */
+export type PlaceRef = Pick<LabelPlace, 'number' | 'ingredient' | 'path'>;
+
+export function placeRefs(places: readonly LabelPlace[]): PlaceRef[] {
+  return places.map(({ number, ingredient, path }) => ({ number, ingredient, path }));
+}
+
+/**
+ * Whether a stored reading of some evidence can be checked again today. Its facts point at places by
+ * number, and a changed list or ingredient database can give a number to another ingredient, or to
+ * the same one printed somewhere else. So it has to be the same list, with the same places to point
+ * at (`open`, as the check offered them). A check that didn't record its places (before version 3)
+ * only counts for the same release too.
+ */
+export function readingFits(
+  check: {
+    reading: { facts: readonly { place: number }[] } | null;
+    places?: readonly PlaceRef[];
+    checkedWith: { release: string; list: { fingerprint: string } };
+  },
+  open: readonly LabelPlace[],
+  list: { fingerprint: string },
+  release: string,
+): boolean {
+  if ((check.reading?.facts ?? []).length === 0) return true;
+  if (check.checkedWith.list.fingerprint !== list.fingerprint) return false;
+  if (!check.places) return check.checkedWith.release === release;
+  return samePlaces(check.places, placeRefs(open));
+}
+
+function samePlaces(a: readonly PlaceRef[], b: readonly PlaceRef[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every((place, i) => {
+      const other = b[i]!;
+      return (
+        place.number === other.number &&
+        place.ingredient === other.ingredient &&
+        place.path.join('\n') === other.path.join('\n')
+      );
+    })
+  );
+}
+
 /** The places a rule for this ingredient, limited to `within`, reaches, as the judge applies it. */
 export function placesReached(
   places: readonly LabelPlace[],

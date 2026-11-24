@@ -40,6 +40,9 @@ const client = databaseClient();
 await client.connect();
 try {
   await client.query('begin');
+  // The admin app's approvals and retirements hold this lock too, so none can commit between
+  // reading the rules and storing the release, or be judged with a release this is replacing.
+  await client.query("select pg_advisory_xact_lock(hashtextextended('rules', 0))");
   const changes = await syncTables(client, knowledgeBase);
 
   const rules = await activeRules(client);

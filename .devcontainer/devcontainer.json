@@ -1,0 +1,22 @@
+// The owner's Codespace, which runs the admin web app (build plan step 5.4). Port 5190 stays private:
+// only the GitHub account that started the Codespace can open it.
+{
+  "name": "Admin",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:24",
+  "hostRequirements": { "cpus": 2 },
+  "secrets": {
+    "EXPO_PUBLIC_SUPABASE_URL": {
+      "description": "The Supabase project's URL. Public: the same value as in apps/mobile/.env."
+    },
+    "EXPO_PUBLIC_SUPABASE_KEY": {
+      "description": "The Supabase publishable key. Public: the same value as in apps/mobile/.env. Never a secret key."
+    }
+  },
+  "postCreateCommand": "npm ci",
+  "postAttachCommand": "npm run admin",
+  "forwardPorts": [5190],
+  "portsAttributes": {
+    "5190": { "label": "Admin", "onAutoForward": "openBrowserOnce", "requireLocalPort": true }
+  },
+  "otherPortsAttributes": { "onAutoForward": "ignore" }
+}

@@ -95,6 +95,17 @@ export async function useAiQuota(
   };
 }
 
+/** Calls a database function without arguments as the caller, with their session and their rights. */
+export async function rpcAsCaller(env: SupabaseEnv, req: Request, name: string): Promise<unknown> {
+  const res = await fetch(`${env.url}/rest/v1/rpc/${name}`, {
+    method: 'POST',
+    headers: { ...shopperHeaders(env, req), 'Content-Type': 'application/json' },
+    body: '{}',
+  });
+  if (!res.ok) throw new Error(`${name}: HTTP ${res.status}`);
+  return (await res.json()) as unknown;
+}
+
 /** Rows read with the service role. `path` starts at /rest/v1/. */
 export async function serviceGet<T>(env: SupabaseEnv, path: string): Promise<T> {
   const res = await fetch(`${env.url}${path}`, { headers: serviceHeaders(env.serviceKey) });
