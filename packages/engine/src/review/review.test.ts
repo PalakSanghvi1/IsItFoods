@@ -971,6 +971,13 @@ describe('when no rule is drafted', () => {
     const said = ['warn: Couldn’t read: Photo: cut off at its edges; Link: none to open.'];
     expect(line(['Photo: cut off at its edges', 'Link: none to open'])).toEqual(said);
     expect(line(['Photo: cut off at its edges.', 'Link: none to open.'])).toEqual(said);
+    // Dots that say a part was cut off stay.
+    expect(line(['Photo: cut off at its…', 'Link: a page that says...'])).toEqual([
+      'warn: Couldn’t read: Photo: cut off at its…; Link: a page that says...',
+    ]);
+    expect(line(['Photo: cut off at its…'])).toEqual([
+      'warn: Couldn’t read: Photo: cut off at its…',
+    ]);
     expect(line([])).toEqual([]);
   });
 
