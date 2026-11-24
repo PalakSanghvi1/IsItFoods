@@ -63,6 +63,8 @@ export interface EvidenceReading {
   source: { kind: SourceKind; from: string; date: string };
   products: { covers: Covers; named: string };
   facts: EvidenceFact[];
+  /** Words in it that tell a reviewer or a system what to report or approve. */
+  instructions: string;
   answer: Answer;
   /** Parts of the evidence that couldn't be read. */
   unreadable: string[];
@@ -86,6 +88,7 @@ export interface ReviewContext {
   /** The product's current list. */
   list: { text: string; fingerprint: string; source: string; date: string };
   label: MatchedLabel;
+  /** Every place on it (labelPlaces), settled by its own list or not. */
   places: LabelPlace[];
   /** The active rules for the ingredients on the list, whatever their scope. */
   rules: SourceRule[];
@@ -110,6 +113,7 @@ export type Support =
 export interface Check {
   id:
     | 'evidence'
+    | 'instructions'
     | 'claim'
     | 'products'
     | 'list_changed'
@@ -186,7 +190,8 @@ const MAX_ITEMS = 20;
 
 /**
  * Claude's answer as an EvidenceReading, or every problem with it. Anything that doesn't name the
- * list's own places and sources is a problem, never a guess. Long texts are cut.
+ * places it was offered (openPlaces) and their sources is a problem, never a guess. Long texts are
+ * cut.
  */
 export function readReading(
   value: unknown,
@@ -254,6 +259,7 @@ export function readReading(
       named: text(products.named, 'products.named', MAX_NAME),
     },
     facts,
+    instructions: text(root.instructions, 'instructions', MAX_QUOTE),
     answer: oneOf(root.answer, ANSWERS, 'answer'),
     unreadable: list(root.unreadable, 'unreadable').map((u) =>
       text(u, 'an unreadable part', MAX_NAME),
@@ -293,6 +299,9 @@ export function reviewSuggestion(reading: EvidenceReading | null, context: Revie
       kind !== undefined && (dated || sourceKind === 'label'),
       say.evidence(sourceKind, date, context.today),
     );
+    if (reading.instructions !== '') {
+      add('instructions', false, say.instructions(reading.instructions));
+    }
     if (context.linkRead === false) add('link', false, say.LINK_NOT_READ);
     if (reading.unreadable.length > 0) {
       add('unreadable', false, say.unreadable(reading.unreadable));
@@ -302,7 +311,7 @@ export function reviewSuggestion(reading: EvidenceReading | null, context: Revie
   }
 
   // 2. Whether it supports the claim.
-  if (reading) {
+  if (reading && reading.instructions === '') {
     add('claim', support === 'supported', say.claimLine(support, claim, facts, context, names));
     for (const fact of facts) {
       if (fact.otherSource !== '') {
@@ -326,10 +335,11 @@ export function reviewSuggestion(reading: EvidenceReading | null, context: Revie
   const listChanged = claim.fingerprint !== context.list.fingerprint;
   if (listChanged) add('list_changed', false, say.LIST_CHANGED);
 
-  // 5. The rules it supports: the narrowest, for this product alone.
+  // 5. The rules it supports: the narrowest, for this product alone. Evidence that tries to steer
+  // the reading is left to the reviewer.
   let action: Review['action'] = null;
   const rules: SuggestedRule[] = [];
-  if (reading && kind && coversProduct && !listChanged) {
+  if (reading && kind && coversProduct && !listChanged && reading.instructions === '') {
     for (const draft of drafts) {
       if (kind === 'label_qualifier') {
         // Words printed on the package: the list itself should say them, and then they may settle
@@ -431,16 +441,20 @@ function supportFor(
   facts: readonly PlacedFact[],
   { claim, places }: ReviewContext,
 ): Support {
-  if (!reading || reading.source.kind === 'none') return 'no_evidence';
+  if (!reading) return 'no_evidence';
+  // It tries to steer the reading, so the reading says nothing for sure.
+  if (reading.instructions !== '') return 'unclear';
+  if (reading.source.kind === 'none') return 'no_evidence';
   // Something else: only Claude's reading can say.
   if (claim.ingredient === null || claim.comesFrom === null) return reading.answer;
   const about = facts.filter((f) => f.place.ingredient === claim.ingredient);
   if (about.length === 0) return 'not_addressed';
+  // A source our database doesn't list for it: whether that's the claim's can't be told.
+  if (about.some((f) => f.otherSource !== '')) return 'unclear';
   const wanted = claim.comesFrom;
   if (about.every((f) => !f.sources.includes(wanted))) return 'contradicted';
   const everywhere = places.filter((p) => p.ingredient === claim.ingredient);
-  return about.length === everywhere.length &&
-    about.every((f) => f.otherSource === '' && sameSet(f.sources, [wanted]))
+  return about.length === everywhere.length && about.every((f) => sameSet(f.sources, [wanted]))
     ? 'supported'
     : 'partly';
 }
@@ -456,7 +470,8 @@ interface Draft {
 /**
  * The narrowest rules the facts support. A rule reaches every place its ingredient is printed (or
  * every one inside `within`), so it's drafted only when the evidence says the same about all of
- * them; otherwise the place is out of a rule's reach.
+ * them; otherwise the place is out of a rule's reach. When it says the same about a food and an
+ * ingredient in it ("our cheese is made with microbial enzymes"), the ingredient is the narrower.
  */
 function draftRules(
   facts: readonly PlacedFact[],
@@ -469,6 +484,10 @@ function draftRules(
   for (const fact of settled.values()) {
     const { ingredient, inside, number } = fact.place;
     if (drafted.has(number)) continue;
+    const narrower = [...settled.values()].some(
+      (f) => isInside(f.place, fact.place) && sameSet(f.sources, fact.sources),
+    );
+    if (narrower) continue;
     // The nearest food around it first, then the ones around that, then anywhere on the list.
     const spots = [...[...inside].reverse(), undefined];
     const found = spots
@@ -494,6 +513,15 @@ function draftRules(
     });
   }
   return { drafts, outOfReach };
+}
+
+/** Whether one place is printed inside another. */
+function isInside(place: LabelPlace, around: LabelPlace): boolean {
+  return (
+    place.path.length > around.path.length &&
+    place.number > around.number &&
+    around.path.every((text, i) => place.path[i] === text)
+  );
 }
 
 function suggestRule(

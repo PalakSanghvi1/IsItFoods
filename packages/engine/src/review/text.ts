@@ -67,6 +67,10 @@ export function evidence(kind: SourceKind, date: string, today: string): string 
   }
 }
 
+export function instructions(words: string): string {
+  return `Part of it tells the reviewer or the AI what to do, so no rule is drafted. Read it yourself: “${words}”.`;
+}
+
 export function unreadable(parts: readonly string[]): string {
   return `Couldn’t read: ${parts.join('; ')}.`;
 }
@@ -99,9 +103,9 @@ export function claimLine(
     case 'supported':
       return `It says what the claim says: the ${name} ${come(name)} from ${said}.`;
     case 'contradicted':
-      return said === ''
-        ? `It gives another source for the ${name} than the claim does.`
-        : `It says the ${name} ${come(name)} from ${said}, not ${names.sources([comesFrom])} as the claim says.`;
+      return `It says the ${name} ${come(name)} from ${said}, not ${names.sources([comesFrom])} as the claim says.`;
+    case 'unclear':
+      return `It gives a source for the ${name} that our database doesn’t list, so whether it supports the claim can’t be told.`;
     case 'partly': {
       const everywhere = context.places.filter((p) => p.ingredient === ingredient);
       const missing = everywhere.filter((p) => !about.some((f) => f.place.number === p.number));

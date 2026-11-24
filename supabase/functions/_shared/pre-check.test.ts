@@ -64,6 +64,7 @@ const READING: EvidenceReading = {
       quote: 'the cheese is made with microbial enzymes',
     },
   ],
+  instructions: '',
   answer: 'not_addressed',
   unreadable: [],
 };

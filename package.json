@@ -25,6 +25,7 @@
     "usda:import": "tsx --env-file=.env scripts/usda-import.ts",
     "off:import": "tsx --env-file=.env scripts/off-import.ts",
     "label:test": "tsx --env-file=.env scripts/label-reading-test.ts",
+    "precheck:test": "tsx --env-file=.env scripts/pre-check-test.ts",
     "kb:publish": "tsx --env-file=.env scripts/publish-knowledge-base.ts",
     "mobile": "npm run start --workspace apps/mobile --"
   },

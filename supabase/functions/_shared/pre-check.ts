@@ -20,7 +20,7 @@ import {
 } from '../../../packages/engine/src/matcher/match-label.ts';
 import { parseLabel } from '../../../packages/engine/src/parser/parse-label.ts';
 import type { KnowledgeBaseRelease } from '../../../packages/engine/src/release/release.ts';
-import { labelPlaces } from '../../../packages/engine/src/review/places.ts';
+import { labelPlaces, openPlaces } from '../../../packages/engine/src/review/places.ts';
 import {
   readReading,
   reviewSuggestion,
@@ -157,6 +157,7 @@ async function preCheck(claimed: ClaimedSubmission, deps: PreCheckDeps): Promise
   const list = lookup?.ingredients ?? { text: '', source: '', source_date: '', fingerprint: '' };
   const label = matchLabel(parseLabel(list.text), kb);
   const places = labelPlaces(label, kb);
+  const open = openPlaces(places, claimed.ingredient_id);
   const rules = await deps.loadRules(ingredientsOf(label.ingredients));
 
   // Only a link the web fetch tool may open is shown to Claude as one.
@@ -200,7 +201,7 @@ async function preCheck(claimed: ClaimedSubmission, deps: PreCheckDeps): Promise
       productName: context.productName,
       brandName: context.brandName,
       listText: list.text,
-      places,
+      places: open,
       claim: context.claim,
       hasPhoto: photo !== null,
       link,
@@ -212,7 +213,7 @@ async function preCheck(claimed: ClaimedSubmission, deps: PreCheckDeps): Promise
         break;
       }
       const attempt = await deps.read(tried, request, photo, release);
-      const read = checkAnswer(attempt, request, context);
+      const read = checkAnswer(attempt, request);
       attempts.push({
         model: tried,
         ...(read.error !== undefined && { error: read.error }),
@@ -256,10 +257,9 @@ async function preCheck(claimed: ClaimedSubmission, deps: PreCheckDeps): Promise
 function checkAnswer(
   attempt: EvidenceAttempt,
   request: EvidenceRequest,
-  context: ReviewContext,
 ): { reading: EvidenceReading; error?: undefined } | { reading?: undefined; error: string } {
   if (attempt.error !== undefined) return { error: attempt.error };
-  const { reading, problems } = readReading(attempt.answer, context.places);
+  const { reading, problems } = readReading(attempt.answer, request.places);
   if (!reading) return { error: problems.slice(0, 3).join('; ') };
   // With a photo, the words may be in it, and nothing here can read it. A PDF has no text here.
   const checkable = !request.hasPhoto && (!attempt.linkRead || attempt.pageText !== null);

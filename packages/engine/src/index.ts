@@ -56,7 +56,7 @@ export {
   validateRules,
 } from './rules/rules';
 export type { EvidenceKind, Product, ProductRules, RuleScope, SourceRule } from './rules/rules';
-export { labelPlaces } from './review/places';
+export { labelPlaces, openPlaces } from './review/places';
 export type { LabelPlace } from './review/places';
 export { readReading, reviewSuggestion } from './review/review';
 export type {
