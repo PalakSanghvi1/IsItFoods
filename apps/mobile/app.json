@@ -1,6 +1,5 @@
 {
   "expo": {
-    "name": "[App name]",
     "slug": "isitfoods",
     "version": "0.1.0",
     "scheme": "isitfoods",
@@ -16,7 +15,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "[App name] uses the camera to scan barcodes and ingredient labels.",
+          "cameraPermission": "{app} uses the camera to scan barcodes and ingredient labels.",
           "microphonePermission": false,
           "recordAudioAndroid": false
         }
@@ -25,8 +24,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "[App name] lets you add a screenshot or photo as evidence when you suggest a correction.",
-          "cameraPermission": "[App name] uses the camera to scan barcodes and ingredient labels.",
+          "photosPermission": "{app} lets you add a screenshot or photo as evidence when you suggest a correction.",
+          "cameraPermission": "{app} uses the camera to scan barcodes and ingredient labels.",
           "microphonePermission": false
         }
       ]

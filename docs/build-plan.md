@@ -367,7 +367,7 @@ Steps 4.8b to 4.8e come from comparing the app with two similar apps on 2026-11-
 
 ## Still open
 
-- The app's name
+- The app's final name (the working one is in `app-name.json`)
 - Which OCR library
 - Which crash reporting and usage-count tools to use
 - The freshness threshold for "Check the label" (6 months is a starting point)
