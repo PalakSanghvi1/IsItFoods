@@ -14,7 +14,10 @@
     {
       "id": "dairy",
       "label": "Milk & dairy",
-      "asSource": "Milk"
+      "asSource": "Milk",
+      "without": {
+        "cultured": ["milk"]
+      }
     },
     {
       "id": "butter",
@@ -66,9 +69,10 @@
     {
       "id": "anantkay_dried",
       "label": "Dried ginger, turmeric & other dried root spices",
-      "asSource": "Dried roots, like ginger or turmeric",
+      "asSource": "Dried root spices, like ginger or turmeric",
       "notIn": {
-        "plant": ["dried roots"]
+        "plant": ["dried root spices"],
+        "anantkay": ["dried ginger", "turmeric"]
       }
     },
     {
@@ -110,7 +114,7 @@
     {
       "id": "cultured",
       "label": "Made with added cultures (yogurt, cheese)",
-      "asSource": "Added cultures, like in yogurt or cheese",
+      "asSource": "Added cultures, like cultured dextrose",
       "notIn": {
         "dairy": ["yogurt", "cheese"]
       }

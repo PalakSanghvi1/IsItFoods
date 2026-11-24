@@ -29,6 +29,21 @@ describe('sourceAnswers', () => {
       'Plants, but not roots, bulbs, tubers or sprouts',
       'Roots, bulbs, tubers or sprouts, like onion, garlic or potato',
     ]);
+    // Onion powder is a dried root too, but not one of the dried root spices.
+    expect(answers('natural_color').slice(0, 3)).toEqual([
+      'Only plants, but not roots, bulbs, tubers, sprouts or dried root spices',
+      'Only roots, bulbs, tubers or sprouts, like onion, garlic or potato, but not dried ginger or turmeric',
+      'Only dried root spices, like ginger or turmeric',
+    ]);
+    // Cheese and yogurt are cultured, and milk as well.
+    for (const id of ['sauce', 'base', 'filled_pasta']) {
+      expect(answers(id)).toContain(
+        'Only added cultures, like cultured dextrose / With no milk or long fermentation',
+      );
+    }
+    expect(answers('coating')).toContain(
+      'Only added cultures, like cultured dextrose / With no milk',
+    );
     expect(answers('vitamin_d2')).toEqual(['Yeast', 'Mushrooms or other fungi, but not yeast']);
     expect(answers('amino_acids')[1]).toBe('Made in a lab, or from minerals, but not by microbes');
     // "Vegan" or "non-animal" enzymes can still be microbial.
