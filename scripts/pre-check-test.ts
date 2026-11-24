@@ -215,8 +215,10 @@ function compare(c: Case, { check, error }: Result): string[] {
       .find((p) => p.number === f.place)!
       .path.join(' > ')
       .toLowerCase();
-    factsRead.set(path, [...new Set([...(factsRead.get(path) ?? []), ...f.sources])]);
     saysRead.set(path, [...new Set([...(saysRead.get(path) ?? []), f.says ?? ''])]);
+    // What's ruled out isn't a source.
+    if (f.says === 'rules_out') continue;
+    factsRead.set(path, [...new Set([...(factsRead.get(path) ?? []), ...f.sources])]);
   }
   const sorted = (entries: [string, string[]][]) =>
     entries.sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => [k, [...v].sort()]);

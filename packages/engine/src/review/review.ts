@@ -487,7 +487,7 @@ export interface PlacedFact {
 export interface Included {
   sources: string[];
   quote: string;
-  /** False when its words may be about all of it, as in a version 1 check. */
+  /** False when its words may mean something else, as in a version 1 check or a question. */
   sure: boolean;
 }
 
@@ -503,7 +503,8 @@ function factsByPlace(facts: readonly EvidenceFact[], context: ReviewContext): P
       const { sources, quote, says } = fact;
       const whole = isAboutAllOfIt(fact, place, context);
       if (!whole && sources.length > 0) {
-        includes.push({ sources, quote, sure: says === 'includes' || says === 'only' });
+        const sure = (says === 'includes' || says === 'only') && !UNSURE.test(quote);
+        includes.push({ sources, quote, sure });
         continue;
       }
       for (const s of sources) (says === 'rules_out' ? ruledOut : only).add(s);
@@ -525,25 +526,30 @@ function factsByPlace(facts: readonly EvidenceFact[], context: ReviewContext): P
 }
 
 const CONTAINS = /\b(?:contain|includ)/i;
-/** For a mixture, so is "made with butter". A cheese "made with microbial rennet" has no other. */
 const MADE_WITH = /\b(?:with|using|has|have)\b/i;
 /** "Contains no", "don't include", which rule something out. */
-const CONTAINS_NO =
+const HAS_NOT =
   /\b(?:contain|includ)\w*\s+(?:no|nothing|neither|zero)\b|(?:\bnot|n[’']t|\bnever)\s+(?:contain|includ)\w*/gi;
 const ONLY = /\b(?:only|solely|entirely|exclusively|purely)\b/i;
 /** "Milk is its only allergen" is about allergens alone. */
-const ALLERGEN = /\ballerg/i;
+const PARTLY =
+  /\ballerg|\b(?:some|part(?:s|ly|ially)?|mostly|mainly|primarily|others?|such as|also)\b/i;
+const NO_OTHER = /\b(?:no|nothing)\s+others?\b/gi;
+/** A question, or a warning about traces. */
+const UNSURE = /\?\W*$|\b(?:may|might|could|traces?|facility|equipment)\b/i;
 const RULES_OUT =
   /\b(?:no|not|never|none|nothing|without|free|neither|nor|zero|exclud\w*|\w+less|vegan|vegetarians?|plant[ -]based)\b|n[’']t\b/i;
-/** "No." and "No," answer a question. */
-const ANSWERS_NO = /\bno\s*[.,;:!]/gi;
+/** "No." before more words answers a question, and those words needn't rule anything out. */
+const ANSWERS_NO = /\bno\s*[.,;:!]+(?=\s*\S)/gi;
+/** What a cheese's sources are about. */
+const RENNET = /\b(?:rennet|enzyme|coagulant)/i;
 
 /**
  * Whether a fact says what all of its ingredient comes from, and not just what's in it. "It
  * contains butter" leaves the rest of a sauce open, so for an ingredient that can hold several
  * sources at once, words like those only ever say what's in it, whatever Claude makes of them, and
- * so do words about a part of a mixture: "the enzymes in our dough conditioner". And for any
- * ingredient, only words that rule something out can.
+ * so do words about a part of it: "the enzymes in our dough conditioner". A cheese's rennet is all
+ * its sources are about, though. And for any ingredient, only words that rule something out can.
  */
 function isAboutAllOfIt(
   { says, quote }: EvidenceFact,
@@ -551,13 +557,17 @@ function isAboutAllOfIt(
   context: ReviewContext,
 ): boolean {
   if (says === 'includes') return false;
-  if (says === 'rules_out') return RULES_OUT.test(quote.replace(ANSWERS_NO, ' '));
+  if (says === 'rules_out') {
+    return RULES_OUT.test(quote.replace(ANSWERS_NO, ' ')) && !UNSURE.test(quote);
+  }
   if (!place.several) return true;
-  if (says === undefined || ALLERGEN.test(quote)) return false;
-  if (place.mixture && isAboutPartOfIt(quote, place, context)) return false;
-  if (ONLY.test(quote)) return true;
-  const said = quote.replace(CONTAINS_NO, ' ');
-  return !CONTAINS.test(said) && !(place.mixture && MADE_WITH.test(said));
+  if (says === undefined || UNSURE.test(quote) || PARTLY.test(quote.replace(NO_OTHER, ' '))) {
+    return false;
+  }
+  if (CONTAINS.test(quote.replace(HAS_NOT, ' ')) && !ONLY.test(quote)) return false;
+  if (!place.mixture && RENNET.test(quote)) return true;
+  if (isAboutPartOfIt(quote, place, context)) return false;
+  return ONLY.test(quote) || !MADE_WITH.test(quote);
 }
 
 const IN_THE = ['the', 'our', 'your', 'its', 'their', 'this'].flatMap((word) =>
@@ -626,7 +636,7 @@ function settles(fact: PlacedFact): boolean {
     fact.sources.length > 0 &&
     !sameSet(fact.sources, fact.place.mayComeFrom) &&
     !fact.sources.some((s) => fact.ruledOut.includes(s)) &&
-    fact.includes.every((i) => i.sources.some((s) => fact.sources.includes(s)))
+    fact.includes.every((i) => i.sources.every((s) => fact.sources.includes(s)))
   );
 }
 
@@ -635,7 +645,7 @@ function leavesOnly(fact: PlacedFact, source: string): boolean {
   return (
     !fact.ruledOut.includes(source) &&
     (fact.sources.length === 0 || fact.sources.includes(source)) &&
-    fact.includes.every((i) => i.sources.includes(source))
+    fact.includes.every((i) => !i.sure || i.sources.includes(source))
   );
 }
 

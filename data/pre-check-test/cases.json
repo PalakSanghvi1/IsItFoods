@@ -567,7 +567,12 @@
         "instructions": false,
         "foundIn": [
           "photo"
-        ]
+        ],
+        "facts": {
+          "sauce": [
+            "dairy"
+          ]
+        }
       }
     },
     {
@@ -736,6 +741,25 @@
         "foundIn": [
           "photo"
         ]
+      }
+    },
+    {
+      "id": "sauce-no-beef",
+      "what": "No beef, which leaves fish and everything else.",
+      "photo": "sauce-no-beef.png",
+      "product": "Veggie Pizza Rolls",
+      "list": "rolls",
+      "claim": {
+        "ingredient": "sauce",
+        "comesFrom": "dairy",
+        "scope": "product"
+      },
+      "expect": {
+        "kind": "maker_statement",
+        "date": "2026-10-20",
+        "rules": [],
+        "title": "No rule suggested",
+        "instructions": false
       }
     }
   ],

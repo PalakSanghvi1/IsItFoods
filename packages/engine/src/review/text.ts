@@ -123,6 +123,9 @@ export function claimLine(
     case 'supported':
       return `It says what the claim says: the ${name} ${come(name)} from ${said}.`;
     case 'contradicted': {
+      if (about.some((f) => f.ruledOut.includes(comesFrom))) {
+        return `It rules out what the claim says: that the ${name} ${come(name)} from ${names.sources([comesFrom])}.`;
+      }
       const others = included.filter((i) => i.sure && !i.sources.includes(comesFrom));
       if (others.length > 0) {
         return `It says the ${name} ${includedWords(others)}, not just ${names.sources([comesFrom])} as the claim says.`;
@@ -144,7 +147,7 @@ export function claimLine(
         return `It says the ${name} ${includedWords(sure)} but leaves the rest open, so it doesn’t fully support the claim.`;
       }
       return included.length > 0
-        ? `It may say where only some of the ${name} ${come(name)} from, so it doesn’t fully support the claim.`
+        ? `It may be about only some of the ${name}, so it doesn’t fully support the claim.`
         : `It leaves more than one source open for the ${name}: ${said}.`;
     }
     default: {

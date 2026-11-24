@@ -24,7 +24,7 @@ export interface LabelPlace {
   mayComeFrom: string[];
   /** It can hold several of those at once, like a sauce: one of them in it isn't all of it. */
   several: boolean;
-  /** Any part of it can be from anywhere, like a sauce, and unlike a cheese, which has one rennet. */
+  /** Each of its parts can be from anywhere, like a sauce's. A cheese's sources are its rennet's. */
   mixture: boolean;
   /** What the label's own words leave of that: just plants for "soy lecithin". */
   labelSources: string[];

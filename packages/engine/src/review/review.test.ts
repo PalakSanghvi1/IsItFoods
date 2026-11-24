@@ -433,6 +433,9 @@ describe('what an ingredient includes isn’t all it comes from', () => {
       'The sauce is made with milk.',
       'Our sauce has real milk in it.',
       'The cheese in our sauce is from milk.',
+      'Our sauce is from milk and other ingredients.',
+      'The sauce contains milk only in some places.',
+      'Some of the sauce is from milk.',
     ];
     for (const quote of words) {
       const review = read([about('only', ['dairy'], quote)], sauce);
@@ -468,6 +471,7 @@ describe('what an ingredient includes isn’t all it comes from', () => {
       'The sauce contains only milk.',
       'The sauce contains nothing but milk.',
       'The sauce is from milk.',
+      'The sauce is made from milk and no other ingredients.',
     ];
     for (const quote of only) {
       const review = read([about('only', ['dairy'], quote)], sauce);
@@ -499,16 +503,23 @@ describe('what an ingredient includes isn’t all it comes from', () => {
     expect(each.rules.map((r) => r.rule.comesFrom)).toEqual([left]);
     const claimed = read([about('rules_out', ['dairy'], 'It has no milk.')], sauce);
     expect(claimed.support).toBe('contradicted');
-    expect(checkOf(claimed, 'claim')[0]).toContain(', not milk & dairy as the claim says.');
+    expect(checkOf(claimed, 'claim')).toEqual([
+      'warn: It rules out what the claim says: that the sauce comes from milk & dairy.',
+    ]);
   });
 
   it('but only words that rule something out do', () => {
     const ctx = listed('Water, enzymes.', 'enzymes', 'plant');
     for (const quote of ['The enzymes are from pigs.', 'No. The enzymes are from pigs.']) {
       const review = read([about('rules_out', ['slaughter'], quote, ctx)], ctx);
-      expect([quote, review.support, review.rules]).toEqual([quote, 'contradicted', []]);
+      expect([quote, review.support, review.rules]).toEqual([quote, 'partly', []]);
     }
-    for (const quote of ['Never from animals.', 'The enzymes are animal-free.', 'Vegan enzymes']) {
+    for (const quote of [
+      'Never from animals.',
+      'The enzymes are animal-free.',
+      'Vegan enzymes',
+      'Are the enzymes from animals? No.',
+    ]) {
       const review = read([about('rules_out', ['slaughter'], quote, ctx)], ctx);
       const left = ['fermentation_additive', 'plant'];
       expect(review.rules.map((r) => r.rule.comesFrom)).toEqual([left]);
@@ -537,6 +548,44 @@ describe('what an ingredient includes isn’t all it comes from', () => {
     const { mayComeFrom } = sauce.places.find((p) => p.ingredient === 'sauce')!;
     const nothing = read([about('rules_out', mayComeFrom, 'none of these')], sauce);
     expect([nothing.support, nothing.rules]).toEqual(['contradicted', []]);
+  });
+
+  it('a question, or a warning about traces, says nothing for sure', () => {
+    for (const quote of [
+      'Is the sauce made with milk?',
+      'The sauce may contain milk.',
+      'Is it made without milk?',
+    ]) {
+      for (const says of ['only', 'includes', 'rules_out'] as const) {
+        const review = read([about(says, ['dairy'], quote)], sauce);
+        expect([quote, says, review.support, review.rules]).toEqual([quote, says, 'partly', []]);
+        expect(checkOf(review, 'includes')[0]).toContain('may be about only some of the sauce');
+        const plants = { ...sauce, claim: { ...sauce.claim, comesFrom: 'plant' } };
+        expect(read([about(says, ['dairy'], quote)], plants).support).toBe('partly');
+      }
+    }
+  });
+
+  it('something in it that’s ruled out too settles nothing', () => {
+    const review = read(
+      [
+        about('includes', ['dairy', 'egg'], 'contains milk and eggs'),
+        about('rules_out', ['egg'], 'no eggs'),
+      ],
+      sauce,
+    );
+    expect(review.rules).toEqual([]);
+  });
+
+  it('a part of any food isn’t all of it, but for a cheese’s rennet', () => {
+    const worcestershire = listed('Water, worcestershire sauce.', 'worcestershire', 'slaughter');
+    const slaughter = fact(
+      worcestershire.places.find((p) => p.ingredient === 'worcestershire')!.number,
+      ['slaughter'],
+      'Our worcestershire sauce is made with anchovies.',
+    );
+    const review = read([slaughter], worcestershire);
+    expect([review.support, review.rules]).toEqual(['partly', []]);
   });
 
   it('a cheese made with one rennet has no other', () => {
@@ -614,16 +663,13 @@ describe('what an ingredient includes isn’t all it comes from', () => {
       const review = stored(['dairy'], 'The sauce is made with milk.', sauce);
       expect([review.support, review.rules]).toEqual(['partly', []]);
       expect(checkOf(review, 'claim')).toEqual([
-        'warn: It may say where only some of the sauce comes from, so it doesn’t fully support the claim.',
+        'warn: It may be about only some of the sauce, so it doesn’t fully support the claim.',
       ]);
       expect(checkOf(review, 'includes')).toEqual([
         'warn: “The sauce is made with milk.” may be about only some of the sauce, so no rule is drafted from it.',
       ]);
-      // Whichever it was, it isn't just from plants.
       const plants = { ...sauce, claim: { ...sauce.claim, comesFrom: 'plant' } };
-      expect(stored(['dairy'], 'The sauce is made with milk.', plants).support).toBe(
-        'contradicted',
-      );
+      expect(stored(['dairy'], 'The sauce is made with milk.', plants).support).toBe('partly');
     });
 
     it('and any other is, as before', () => {
