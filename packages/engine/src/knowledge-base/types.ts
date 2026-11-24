@@ -2,6 +2,18 @@
 export interface Category {
   id: string;
   label: string;
+  /**
+   * In a shopper's words, as an answer to "Where does this ingredient come from?" (sourceAnswers).
+   * Optional, like the two below, so the app still reads releases published before it.
+   */
+  asSource?: string;
+  /**
+   * What it takes out of a broader answer offered beside it, by that answer's category: roots aren't
+   * the category `plant`, so beside them "Plants" reads "Plants, but not roots, bulbs or sprouts".
+   */
+  notIn?: Partial<Record<string, string[]>>;
+  /** The same for how something is made: "With no alcohol". */
+  without?: Partial<Record<string, string[]>>;
 }
 
 export interface DietSetting {
@@ -54,6 +66,11 @@ export interface Ingredient {
    * sub-ingredients, they settle where it may come from. What it always contains still counts.
    */
   composite?: boolean;
+  /**
+   * Its own answers to "Where does this ingredient come from?", by category, where the category's
+   * words would read wrong or say too little: "Made with microbial rennet" for cheese.
+   */
+  sourceAnswers?: Partial<Record<string, string>>;
 }
 
 /** Words on a label that settle where an ingredient comes from, like "soy" in "soy lecithin". */

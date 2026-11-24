@@ -12,6 +12,16 @@ export function validateKnowledgeBase(kb: KnowledgeBase): string[] {
     }
   };
 
+  for (const c of kb.categories) {
+    const where = `category ${c.id}`;
+    checkText(where, c.asSource === undefined ? [] : [c.asSource], problems);
+    for (const exceptions of [c.notIn ?? {}, c.without ?? {}]) {
+      checkCategories(where, Object.keys(exceptions));
+      if (c.id in exceptions) problems.push(`${where}: takes something out of itself`);
+      for (const texts of Object.values(exceptions)) checkText(where, texts ?? [], problems);
+    }
+  }
+
   uniqueIds(kb.diets, 'diet', problems);
   for (const diet of kb.diets) {
     if (diet.presets.length === 0) problems.push(`diet ${diet.id}: no presets`);
@@ -65,6 +75,11 @@ export function validateKnowledgeBase(kb: KnowledgeBase): string[] {
       problems.push(`${where}: a single "may come from" category should be "always contains"`);
     if (may.length > 0 && !ing.concern)
       problems.push(`${where}: ambiguous but has no concern level`);
+    for (const [category, text] of Object.entries(ing.sourceAnswers ?? {})) {
+      if (!may.includes(category))
+        problems.push(`${where}: an answer for "${category}", which it can't come from`);
+      checkText(where, [text ?? ''], problems);
+    }
     if (may.length > 0 && !ing.howToResolve)
       problems.push(`${where}: ambiguous but has no "how to resolve"`);
   }
@@ -120,4 +135,11 @@ function uniqueIds(
     ids.add(id);
   }
   return ids;
+}
+
+/** Words a shopper reads are there, and tidily spaced. */
+function checkText(where: string, texts: readonly string[], problems: string[]): void {
+  for (const text of texts) {
+    if (text === '' || text !== text.trim()) problems.push(`${where}: badly spaced text "${text}"`);
+  }
 }
