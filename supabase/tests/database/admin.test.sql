@@ -5,7 +5,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(369);
+select plan(382);
 
 -- The owner, someone else with a real account, an anonymous shopper, and an anonymous account that
 -- is in admins by mistake.
@@ -103,6 +103,7 @@ insert into calls values
   ($$select public.admin_rules()$$),
   ($$select public.admin_label_changes()$$),
   ($$select public.admin_lists()$$),
+  ($$select public.admin_brand_products('Test brand')$$),
   ($$select public.admin_decide('50000000-0000-0000-0000-000000000001', 'rejected', 'No.')$$),
   ($$select public.admin_reopen('50000000-0000-0000-0000-000000000003')$$),
   ($$select public.admin_retire_rule('30000000-0000-0000-0000-000000000001', 'Wrong.')$$),
@@ -1193,9 +1194,67 @@ select is(
    from public.knowledge_base_releases),
   row(20, 1, true, false)::text, 'and only the 20 newest are kept, with other formats’ left alone');
 
+-- 9. A brand's products, for using one rule's evidence for more of them
+
+insert into public.products (id, barcode, name, brand_name, size) values
+  ('10000000-0000-0000-0000-000000000011', '00012345678912', 'Crackers, large', ' TEST BRAND ', '2 lb'),
+  ('10000000-0000-0000-0000-000000000012', '00012345678929', 'Like Test Brand crackers', 'Other', null),
+  ('10000000-0000-0000-0000-000000000013', '00012345678936', 'Test brand snack', null, null);
+update public.products set brand_owner = 'Test brand' where barcode = '00012345678936';
+insert into public.product_claims (barcode, claims) values ('00012345678912', '{gluten_free}');
+insert into public.off_products
+  (barcode, code, name, brands, ingredients_text, fingerprint, last_modified)
+values
+  ('00012345678943', '012345678943', 'Dip', 'Someone, Test Brand', 'Tomatoes, whey', 'off-9', now()),
+  ('00012345678950', '012345678950', 'Dip', 'Test Brand Foods', 'Tomatoes', 'off-10', now()),
+  ('00012345678912', '012345678912', 'Crackers', 'Test brand', 'Wheat', 'off-11', now());
+
 set local role authenticated;
 set local request.jwt.claims to
   '{"sub": "00000000-0000-0000-0000-000000000001", "role": "authenticated", "is_anonymous": false}';
+insert into answers values ('brand', public.admin_brand_products(' test Brand '));
+select is(
+  (select jsonb_agg(p -> 'barcode' order by p ->> 'barcode')
+   from answers, jsonb_array_elements(answer -> 'products') p where name = 'brand'),
+  '["00012345678905", "00012345678912", "00012345678936", "00012345678943"]'::jsonb,
+  'a brand''s products are those of exactly that brand, from both tables, each once');
+select is((select answer -> 'more' from answers where name = 'brand'), 'false'::jsonb,
+  'and it says when that''s all of them');
+select is(
+  (select jsonb_agg(p #> '{product}' order by p ->> 'barcode')
+   from answers, jsonb_array_elements(answer -> 'products') p where name = 'brand'),
+  (select jsonb_agg((public.lookup_product(b) -> 'product') - 'brand_owner' order by b)
+   from unnest('{00012345678905,00012345678912,00012345678936,00012345678943}'::text[]) b),
+  'each is named as a lookup names it, with its size and claims');
+select is(
+  (select jsonb_agg((p -> 'ingredients') order by p ->> 'barcode')
+   from answers, jsonb_array_elements(answer -> 'products') p where name = 'brand'),
+  (select jsonb_agg(
+     case jsonb_typeof(public.lookup_product(b) -> 'ingredients') when 'object' then
+       (select jsonb_object_agg(k, v)
+        from jsonb_each(public.lookup_product(b) -> 'ingredients') e(k, v)
+        where k in ('text', 'source', 'source_date', 'fingerprint'))
+     else 'null' end order by b)
+   from unnest('{00012345678905,00012345678912,00012345678936,00012345678943}'::text[]) b),
+  'and has the list a lookup has, or none');
+select is(
+  (select p -> 'ingredients' ->> 'fingerprint'
+   from answers, jsonb_array_elements(answer -> 'products') p
+   where name = 'brand' and p ->> 'barcode' = '00012345678943'), 'off-9',
+  'Open Food Facts'' included');
+select is(public.admin_brand_products('nobody''s'), '{"products": [], "more": false}'::jsonb,
+  'a brand we don''t have has none');
+select throws_ok(format('select public.admin_brand_products(%L)', brand), '22023', 'Say which brand.',
+  'it has to say which: ' || coalesce(brand, 'none'))
+from unnest('{NULL," ",the}'::text[]) brand;
+reset role;
+insert into public.products (barcode, name, brand_name)
+select '7' || lpad(n::text, 13, '0'), 'Thing ' || n, 'Big brand' from generate_series(1, 501) n;
+set local role authenticated;
+select is(
+  (select row(jsonb_array_length(b -> 'products'), b -> 'more')::text
+   from public.admin_brand_products('Big brand') b),
+  row(500, 'true'::jsonb)::text, 'a very big one is cut off, and says so');
 
 -- Words the ingredient database doesn't have, once the owner has looked at them
 

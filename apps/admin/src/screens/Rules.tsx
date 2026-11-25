@@ -5,8 +5,10 @@ import type { RuleRow } from '../api/types.ts';
 import type { AdminData } from '../App.tsx';
 import { Facts, NoteForm, Photo, Pill, ShopperLink } from '../components/pieces.tsx';
 import { dayMonthYear } from '../model/format.ts';
+import { reusableEvidence } from '../model/more.ts';
 import { publication } from '../model/publication.ts';
 import { productTitle } from '../model/queue.ts';
+import { MoreProducts } from './MoreProducts.tsx';
 import { NewRule } from './NewRule.tsx';
 import { Publish } from './Publish.tsx';
 
@@ -99,6 +101,7 @@ export function Rules({ data, reload }: { data: AdminData; reload: () => Promise
           rule={rule}
           data={data}
           unpublished={toAdd.includes(rule.id) || toChange.includes(rule.id)}
+          stored={(text) => setNotice({ text, done: true })}
           reload={reload}
         />
       ))}
@@ -110,14 +113,18 @@ function RuleCard({
   rule,
   data,
   unpublished,
+  stored,
   reload,
 }: {
   rule: RuleRow;
   data: AdminData;
   unpublished: boolean;
+  stored: (notice: string) => void;
   reload: () => Promise<void>;
 }) {
-  const [retiring, setRetiring] = useState(false);
+  const [doing, setDoing] = useState<'retire' | 'more' | null>(null);
+  const retiring = doing === 'retire';
+  const reusable = reusableEvidence(rule);
   const names = namesFrom(data.release.knowledgeBase);
   const within =
     rule.within_ingredient_id === null
@@ -190,16 +197,37 @@ function RuleCard({
         {rule.submission_id !== null && (
           <a href={`#queue/${rule.submission_id}`}>The suggestion it came from</a>
         )}
-        {rule.status === 'active' && !retiring && (
-          <button
-            type="button"
-            className="button button-small button-danger"
-            onClick={() => setRetiring(true)}
-          >
-            Retire
-          </button>
+        {rule.status === 'active' && doing === null && (
+          <>
+            {typeof reusable !== 'string' && (
+              <button
+                type="button"
+                className="button button-small"
+                onClick={() => setDoing('more')}
+              >
+                Use it for more products
+              </button>
+            )}
+            <button
+              type="button"
+              className="button button-small button-danger"
+              onClick={() => setDoing('retire')}
+            >
+              Retire
+            </button>
+          </>
         )}
       </div>
+      {doing === 'more' && typeof reusable !== 'string' && (
+        <MoreProducts
+          rule={rule}
+          evidence={reusable}
+          data={data}
+          close={() => setDoing(null)}
+          stored={stored}
+          reload={reload}
+        />
+      )}
       {retiring && (
         <NoteForm
           label="Why it’s retired"
@@ -209,9 +237,9 @@ function RuleCard({
           run={async (note) => {
             await retireRule(rule.id, note);
             await reload();
-            setRetiring(false);
+            setDoing(null);
           }}
-          cancel={() => setRetiring(false)}
+          cancel={() => setDoing(null)}
         />
       )}
     </section>
