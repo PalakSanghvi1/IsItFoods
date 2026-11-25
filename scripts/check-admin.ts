@@ -253,6 +253,9 @@ const calls: [string, Record<string, unknown>][] = [
   ['admin_retire_rule', { rule: first, note: 'No.' }],
   ['admin_publish_label', { read_id: first, beside_fingerprint: null }],
   ['admin_dismiss_label', { read_id: first, note: 'No.' }],
+  ['admin_review_word', { word_key: 'zorblin', word: 'Zorblin', note: null }],
+  ['admin_unreview_word', { review: first }],
+  ['admin_reviewed_words', {}],
 ];
 const { rows: photos } = await db.query<{ file_path: string }>(
   `select e.file_path from public.submissions s join public.evidence e on e.id = s.evidence_id
@@ -727,7 +730,35 @@ check(
   bypass.status,
 );
 
-// 9. Everything is in the log, which the backend's own key can't change
+// 9. A word the ingredient database doesn't have, reviewed and put back
+
+const marked = await rpc(owner.token, 'admin_review_word', {
+  word_key: 'zorblin',
+  word: 'Zorblin',
+  note: null,
+});
+const words = (await rpc(owner.token, 'admin_reviewed_words')).body as {
+  id: string;
+  word_key: string;
+}[];
+check(
+  marked.status === 204 && words.length === 1 && words[0]!.word_key === 'zorblin',
+  'the owner marks a word reviewed',
+  [marked, words],
+);
+const repeated = await rpc(owner.token, 'admin_review_word', {
+  word_key: 'zorblin',
+  word: 'Zorblin',
+});
+check(repeated.status === 409, 'once', repeated);
+const putBack = await rpc(owner.token, 'admin_unreview_word', { review: words[0]!.id });
+const stillReviewed = await rpc(owner.token, 'admin_reviewed_words');
+check(putBack.status === 204 && isDeepStrictEqual(stillReviewed.body, []), 'and puts it back', [
+  putBack,
+  stillReviewed,
+]);
+
+// 10. Everything is in the log, which the backend's own key can't change
 
 const { rows: log } = await db.query<{ action: string; count: string }>(
   `select action, count(*) from public.admin_actions where admin_id = $1 group by 1 order by 1`,
@@ -741,6 +772,8 @@ check(
     recheck_rule: 1,
     reject: 1,
     reopen: 2,
+    review_word: 1,
+    unreview_word: 1,
   }),
   'every action is in the log once',
   log,
