@@ -750,11 +750,14 @@ select throws_ok(
   '42501', 'Only the owner can do this.', 'a good rule isn''t stored for anyone else');
 select throws_ok($$select pg_temp.add(reviewer => null)$$, '42501', 'Only the owner can do this.',
   'or for nobody');
-select throws_ok($$select pg_temp.add(checked => '{"fingerprint": "print-1"}')$$, 'PT409', null,
+select throws_ok($$select pg_temp.add(checked => '{"fingerprint": "print-1"}')$$, 'PT409',
+  'The product''s ingredient list has changed since you opened this. Look at it again.',
   'writing a rule refuses when the list has changed since');
-select throws_ok($$select pg_temp.add(checked => '{"release": "release-0"}')$$, 'PT409', null,
+select throws_ok($$select pg_temp.add(checked => '{"release": "release-0"}')$$, 'PT409',
+  'The ingredient database was published again since you opened this. Look at it again.',
   'or the ingredient database was published again');
-select throws_ok($$select pg_temp.add(checked => '{"rules_state": "x"}')$$, 'PT409', null,
+select throws_ok($$select pg_temp.add(checked => '{"rules_state": "x"}')$$, 'PT409',
+  'A rule for this product has changed since you opened this. Look at it again.',
   'or a rule has changed');
 select throws_ok($$select pg_temp.add(checked => '{"fingerprint": null}')$$, 'PT409', null,
   'or it doesn''t say which list');

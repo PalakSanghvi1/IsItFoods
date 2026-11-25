@@ -800,9 +800,13 @@ check(
 );
 const written = await prepared([FLAVORS], { barcode: UNASKED, own: site });
 const notTicked = await addWith(UNASKED, { ...written, confirmed: [] });
-check(notTicked.status === 422, 'and its statement confirmed', notTicked);
+check(notTicked.body.error === 'not_confirmed', 'and its statement confirmed', notTicked);
 const notOpened = await addWith(UNASKED, { ...written, opened: false });
-check(notOpened.status === 422, 'and the evidence opened, when it could be less strict', notOpened);
+check(
+  notOpened.body.error === 'not_confirmed',
+  'and the evidence opened, when it could be less strict',
+  notOpened,
+);
 const lookalike = await addWith(LOOKALIKE, written);
 check(
   lookalike.status === 409,

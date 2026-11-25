@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
-import { namesFrom } from '@isitfoods/engine';
-import { addRule, lookUp, searchProducts } from '../api/client.ts';
+import { namesFrom, type ApprovalRule } from '@isitfoods/engine';
+import { addRule, lookUp, searchProducts, type SentApproval } from '../api/client.ts';
 import type { FoundProduct, Lookup } from '../api/types.ts';
 import type { AdminData } from '../App.tsx';
 import { CurrentList, Facts, Problem, useAction } from '../components/pieces.tsx';
@@ -11,7 +11,6 @@ import {
   blankRules,
   claimTags,
   foundOnce,
-  fromOpenFoodFacts,
   readSearch,
   waitingFor,
 } from '../model/products.ts';
@@ -36,7 +35,10 @@ export function NewRule({
   // Each time it's looked up, so a form that was open starts again.
   const [look, setLook] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
-  const { busy, error, go } = useAction();
+  // Until it's known how storing went, nothing here can be closed or pointed at another product.
+  const [storing, setStoring] = useState(false);
+  const { busy: looking, error, go } = useAction();
+  const busy = looking || storing;
 
   const open = async (barcode: string) => {
     const answer = await lookUp(barcode);
@@ -94,7 +96,7 @@ export function NewRule({
           onChange={(event) => setTyped(event.target.value)}
         />
         <button type="submit" className="button button-primary" disabled={busy}>
-          {busy ? 'Looking…' : 'Find it'}
+          {looking ? 'Looking…' : 'Find it'}
         </button>
       </form>
       <Problem text={error} />
@@ -120,7 +122,15 @@ export function NewRule({
           key={`${lookup.barcode}/${look}`}
           lookup={lookup}
           data={data}
-          stored={stored}
+          store={async (rules, sent) => {
+            setStoring(true);
+            try {
+              await addRule(lookup.barcode, rules, sent);
+            } finally {
+              setStoring(false);
+            }
+            await stored();
+          }}
           cancel={(changed) => {
             setLookup(null);
             setNotice(changed);
@@ -168,18 +178,16 @@ function Results({
           </span>
         </button>
       ))}
-      {found.some(fromOpenFoodFacts) && (
-        <p className="small muted">
-          Contains data from Open Food Facts, available under the Open Database License.{' '}
-          <a
-            href="https://opendatacommons.org/licenses/odbl/1.0/"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            License
-          </a>
-        </p>
-      )}
+      <p className="small muted">
+        Includes data from Open Food Facts, available under the Open Database License.{' '}
+        <a
+          href="https://opendatacommons.org/licenses/odbl/1.0/"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          License
+        </a>
+      </p>
     </div>
   );
 }
@@ -188,12 +196,12 @@ function Results({
 function Chosen({
   lookup,
   data,
-  stored,
+  store,
   cancel,
 }: {
   lookup: Lookup;
   data: AdminData;
-  stored: () => Promise<void>;
+  store: (rules: ApprovalRule[], sent: SentApproval) => Promise<void>;
   cancel: (changed: string | null) => void;
 }) {
   const { release } = data;
@@ -266,10 +274,7 @@ function Chosen({
           start={{ rules: blankRules(product), kind: null, date: '' }}
           action="Store the rule"
           today={todayUtc(new Date())}
-          submit={async (rules, sent) => {
-            await addRule(lookup.barcode, rules, sent);
-            await stored();
-          }}
+          submit={store}
           cancel={cancel}
         />
       )}

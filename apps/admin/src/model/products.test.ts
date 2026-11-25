@@ -15,7 +15,6 @@ import {
   blankRules,
   claimTags,
   foundOnce,
-  fromOpenFoodFacts,
   readSearch,
   waitingFor,
 } from './products.ts';
@@ -122,13 +121,6 @@ describe('what a search finds', () => {
       [OTHER, 'Cheddar Crackers'],
     ]);
     expect(foundOnce([])).toEqual([]);
-  });
-
-  it('credits Open Food Facts for its lists and its claims', () => {
-    expect(fromOpenFoodFacts(found())).toBe(false);
-    expect(fromOpenFoodFacts(found({ claims: [] }))).toBe(false);
-    expect(fromOpenFoodFacts(found({ source: 'open_food_facts' }))).toBe(true);
-    expect(fromOpenFoodFacts(found({ claims: ['organic'] }))).toBe(true);
   });
 
   it('says what tells look-alikes apart', () => {

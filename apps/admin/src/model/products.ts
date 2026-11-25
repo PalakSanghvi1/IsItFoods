@@ -37,11 +37,6 @@ export function foundOnce(rows: readonly FoundProduct[]): FoundProduct[] {
   return [...first.values()];
 }
 
-/** Whether a result shows data from Open Food Facts, whose license asks for the credit. */
-export function fromOpenFoodFacts(found: FoundProduct): boolean {
-  return found.source === 'open_food_facts' || (found.claims?.length ?? 0) > 0;
-}
-
 /** A package's claims, as tags: "gluten_free" is "Gluten free". */
 export function claimTags(claims: readonly string[] | null): string[] {
   return (claims ?? []).map((c) => {

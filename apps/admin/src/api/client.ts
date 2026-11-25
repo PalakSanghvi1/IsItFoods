@@ -181,6 +181,8 @@ async function review<T>(body: Record<string, unknown>): Promise<T> {
   } catch {
     // A gateway's error page: said by its status.
   }
+  // Without its answer, whether it was done isn't known. Sending it again tells.
+  if (res.ok && answer === null) throw new ApiError(NO_ANSWER);
   if (res.ok) return answer as T;
   if (res.status === 401) throw new ApiError('Sign in again.', { signedOut: true });
   if (res.status === 404 && (answer as { error?: unknown } | null)?.error === undefined) {

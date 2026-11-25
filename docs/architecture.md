@@ -404,7 +404,7 @@ Nothing else writes rules with the service role: its rights to write `rules` and
 
 - The `admin-review` function's `add_rule` action goes through the same `checkApproval`, key and ticks as an approval, with no shopper's evidence to fall back on. Its key also has the barcode, so a tick for one product can't count for another with the same list.
 - `add_rule` in the database stores them, with `store_rules`, which `approve_submission` uses too, so both have the same locks, checks and refusals. Nothing but those two may run `store_rules`. It settles no suggestion, so the rule's `submission_id` is empty; it's followed back through its evidence and its line in the log, which lists every rule the request made (`details.rule_ids`).
-- A request sent again answers the first result, but only with the same product, rules, evidence and note. If the owner changed something after an answer was lost, it's refused as stored already, and the page shows what was.
+- A request sent again answers the first result, but only with the same product, rules, evidence and note. If the owner changed something after an answer was lost, it's refused as stored already, and the page looks the product up again, with the rules it has now.
 
 **A rule checked again** (`recheck_rule`, for a rule whose product's list changed) goes through the same checks against the new list, and needs new evidence: the old is about the old recipe. Only a rule for one product: a broader one's evidence is about more than the product whose list changed. The list a rule was checked against is kept with its label (`rule_labels.list_text`), so the owner sees both.
 
