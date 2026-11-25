@@ -269,14 +269,14 @@ The tests in `knowledge-base.test.ts` ("decided ingredient facts") pin all three
 
 ## Starter ingredient list
 
-[ingredients-starter.csv](../data/ingredients-starter.csv) has 193 entries covering 2,336 label spellings. 73 are ambiguous. The rest are definite: the everyday ingredients most US labels use (water, salt, flours, oils, vitamins, meat and fish), hidden animal ingredients, Jain roots, and a few "sounds animal, isn't" entries that prevent false alarms.
+[ingredients-starter.csv](../data/ingredients-starter.csv) has 194 entries covering 2,338 label spellings. 74 are ambiguous. The rest are definite: the everyday ingredients most US labels use (water, salt, flours, oils, vitamins, meat and fish), hidden animal ingredients, Jain roots, and a few "sounds animal, isn't" entries that prevent false alarms.
 
 The everyday entries were picked from real labels:
 
 - `npm run usda:sample` pulls a random sample of US products from USDA FoodData Central into `data/usda-sample.json`. It needs `USDA_FDC_API_KEY` in `.env`.
 - `npm run coverage:ingredients` runs the sample through the parser and matcher, and ranks what's still unrecognized in `data/ingredient-coverage.csv`.
 
-On the 4,837-product sample from 2026-10-29, 67.8% of products have every ingredient recognized (2.2% before step 1.3b, and 64.7% after it), and so are 95.6% of all ingredient mentions. The rest is a long tail. A sauce, base, bread, coating or filled pasta whose label doesn't list its sub-ingredients is Can't confirm, not Incomplete.
+On the 4,837-product sample from 2026-10-29, 68.8% of products have every ingredient recognized (2.2% before step 1.3b, and 64.7% after it), and so are 95.8% of all ingredient mentions. The rest is a long tail. A sauce, base, bread, coating or filled pasta whose label doesn't list its sub-ingredients is Can't confirm, not Incomplete.
 
 The words common on Indian packs (build plan step 4.8e) were picked the same way, from the 7,257 distinct English ingredient lists of products sold in India in Open Food Facts' export of 2026-11-17: oils (palmolein, vanaspati), pulses and flours (besan, gram, dal, atta, jowar, ragi), spices and roots by their Hindi names (jeera, haldi, kalonji, lahsun), label terms ("edible", "toned milk", "class II preservatives", "spices & condiments") and the INS numbers missing from the database. Every ingredient is now recognized in 45.5% of those lists (17.7% before), and so are 83.0% of all mentions (69.3% before). The rest is mostly cosmetics, nutrition panels and footnotes that Open Food Facts stored as ingredients.
 
@@ -306,14 +306,14 @@ They change no verdict. An answer still claims the category, and a suggestion is
 | `vegetarian`, `vegan`, `jain_standard`, `jain_strict` | Results under the default settings. These are computed from the categories, not entered by hand. |
 | `changes_with_settings` | Which settings would change the result |
 
-Results under the default settings across all 193 entries:
+Results under the default settings across all 194 entries:
 
 | | OK | Can't confirm | No |
 |---|---|---|---|
-| Vegetarian | 135 | 45 | 13 |
-| Vegan | 122 | 45 | 26 |
-| Jain (Standard) | 95 | 64 | 34 |
-| Jain (Strict) | 76 | 66 | 51 |
+| Vegetarian | 135 | 46 | 13 |
+| Vegan | 122 | 45 | 27 |
+| Jain (Standard) | 95 | 65 | 34 |
+| Jain (Strict) | 76 | 67 | 51 |
 
 ## Sources
 
@@ -329,4 +329,5 @@ Results under the default settings across all 193 entries:
 - [Snopes: Parmesan and calf rennet](https://www.snopes.com/fact-check/parmesan-cheese-stomach-lining-calves/)
 - [FSSAI: standards for salt, spices, condiments and related products, including dehydrated onion and garlic](https://www.fssai.gov.in/upload/uploadfiles/files/Chapter%202_9_Salt_Spices_Condiments%20and%20related%20products.pdf)
 - [FSSAI: food additives (Appendix A), for the INS numbers and preservatives on Indian labels](https://www.fssai.gov.in/upload/uploadfiles/files/appendix_a_and_b_revised(30-12-2011).pdf)
+- [ADPI: dairy permeate standard, which labels call dairy product solids, from milk or whey](https://adpi.org/ingredient-resources/dairy-whey-permeate/)
 - [Open Food Facts: data export](https://world.openfoodfacts.org/data)

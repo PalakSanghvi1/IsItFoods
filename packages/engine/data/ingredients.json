@@ -595,6 +595,23 @@
       }
     },
     {
+      "id": "dairy_product_solids",
+      "name": "Dairy product solids (permeate)",
+      "group": "dairy",
+      "aliases": ["dairy product solids"],
+      "alwaysContains": ["dairy"],
+      "mayComeFrom": ["rennet_byproduct", "fermentation_additive", "dairy"],
+      "typicalSourceUs": "What's left of milk or whey once the protein is filtered out, mostly lactose. From whey, it depends on the cheese",
+      "concern": "Medium",
+      "howToResolve": "Manufacturer statement about the source and the rennet; vegetarian certification",
+      "commonIn": "Macaroni and cheese, seasonings, ice cream, baked goods",
+      "sourceAnswers": {
+        "rennet_byproduct": "Whey from cheese made with animal rennet",
+        "fermentation_additive": "Whey from cheese made without animal rennet",
+        "dairy": "Milk, not whey"
+      }
+    },
+    {
       "id": "casein",
       "name": "Casein / caseinates",
       "group": "dairy",
@@ -4091,7 +4108,7 @@
       "group": "flavors_seasonings",
       "mixture": true,
       "composite": true,
-      "aliases": ["sauce"],
+      "aliases": ["sauce", "sauce mix"],
       "mayComeFrom": [
         "plant",
         "anantkay",
