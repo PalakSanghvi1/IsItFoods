@@ -11,6 +11,7 @@ import {
 } from '@isitfoods/engine';
 import { createClient, type Session } from '@supabase/supabase-js';
 import type {
+  BrandProducts,
   FoundProduct,
   LabelChanges,
   ListRow,
@@ -38,14 +39,20 @@ const supabase = createClient(url, key, {
 /** A refusal or failure, with a message to show. `changed` means: look at it again. */
 export class ApiError extends Error {
   readonly changed: boolean;
+  /** What was asked was refused and nothing was done. Anything else may have been. */
+  readonly refused: boolean;
   readonly signedOut: boolean;
   /** The database doesn't have the function: the page is newer than it. */
   readonly missing: boolean;
 
-  constructor(message: string, { changed = false, signedOut = false, missing = false } = {}) {
+  constructor(
+    message: string,
+    { changed = false, refused = false, signedOut = false, missing = false } = {},
+  ) {
     super(message);
     this.name = 'ApiError';
     this.changed = changed;
+    this.refused = refused;
     this.signedOut = signedOut;
     this.missing = missing;
   }
@@ -128,6 +135,10 @@ export const lookUp = (barcode: string) => rpc<Lookup>('lookup_product', { barco
 export const searchProducts = (search: string) =>
   rpc<FoundProduct[]>('search_products', { search, max_results: 20 });
 
+/** The products of exactly this brand, with their lists. */
+export const brandProducts = (brand: string) =>
+  rpc<BrandProducts>('admin_brand_products', { brand });
+
 export const decide = (id: string, decision: 'rejected' | 'needs_info' | 'done', note: string) =>
   rpc<null>('admin_decide', { submission: id, decision, note });
 export const reopen = (id: string) =>
@@ -191,7 +202,7 @@ async function review<T>(body: Record<string, unknown>): Promise<T> {
   const message = (answer as { message?: unknown } | null)?.message;
   throw new ApiError(
     typeof message === 'string' ? message : `That didn’t work (HTTP ${res.status}). Try again.`,
-    { changed: res.status === 409 },
+    { changed: res.status === 409, refused: res.status === 409 || res.status === 422 },
   );
 }
 

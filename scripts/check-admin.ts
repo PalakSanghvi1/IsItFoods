@@ -5,7 +5,7 @@
 // on a quota of their own, approving a rule the engine has checked, the same approval sent twice, two
 // approvals for one spot at the same moment, a list or a release that changes meanwhile, undoing,
 // label photos, a rule checked again after its label changed, rules written without a suggestion
-// (step 5.1), and rules published to phones. It runs the admin-review function's handler in Node rather than the deployed function.
+// (step 5.1) and then used for more of the brand's products, and rules published to phones. It runs the admin-review function's handler in Node rather than the deployed function.
 // CI runs it after check-corrections.ts.
 //
 // Usage:
@@ -29,7 +29,8 @@ import {
   type EvidenceReading,
   type SourceRule,
 } from '../packages/engine/src/index.ts';
-import type { RuleRow } from '../apps/admin/src/api/types.ts';
+import type { BrandProducts, RuleRow } from '../apps/admin/src/api/types.ts';
+import { candidates, reusableEvidence } from '../apps/admin/src/model/more.ts';
 import { nextRelease } from '../apps/admin/src/model/publication.ts';
 import { preCheckRest } from '../supabase/functions/_shared/pre-check-rest.ts';
 import { runPreCheck } from '../supabase/functions/_shared/pre-check.ts';
@@ -258,6 +259,7 @@ const calls: [string, Record<string, unknown>][] = [
   ['admin_rules', {}],
   ['admin_label_changes', {}],
   ['admin_lists', {}],
+  ['admin_brand_products', { brand: 'Test brand' }],
   ['admin_decide', { submission: first, decision: 'rejected', note: 'No.' }],
   ['admin_reopen', { submission: first }],
   ['admin_retire_rule', { rule: first, note: 'No.' }],
@@ -910,6 +912,47 @@ check(
   unpublished,
 );
 
+// The same evidence for another of the brand's products, as the page sends it.
+const brand = (await rpc(owner.token, 'admin_brand_products', { brand: 'test brand' }))
+  .body as BrandProducts;
+check(
+  [STORED, UNASKED, LOOKALIKE].every((b) => brand.products.some((p) => p.barcode === b)),
+  'the owner lists a brand’s products',
+  brand.products.map((p) => p.barcode),
+);
+const allRules = (await rpc(owner.token, 'admin_rules')).body as RuleRow[];
+const reused = allRules.find((r) => r.id === addedId)!;
+const reusedEvidence = reusableEvidence(reused);
+if (typeof reusedEvidence === 'string') throw new Error(reusedEvidence);
+const more = candidates(
+  reused,
+  reusedEvidence,
+  brand.products,
+  allRules,
+  release,
+  new Date().toISOString().slice(0, 10),
+);
+const lookalikeToo = more.find((c) => c.barcode === LOOKALIKE);
+const usedAgain =
+  lookalikeToo &&
+  (await addWith(
+    LOOKALIKE,
+    {
+      request_id: crypto.randomUUID(),
+      evidence: reusedEvidence,
+      confirmed: lookalikeToo.check.rules.map((r) => r.statement),
+      opened: lookalikeToo.check.needsConfirmedEvidence,
+      key: lookalikeToo.key,
+      note: 'Same evidence.',
+    },
+    lookalikeToo.check.rules.map((r) => r.rule),
+  ));
+check(
+  lookalikeToo?.state === 'ready' && usedAgain?.status === 200,
+  'and uses a rule’s evidence for another of them',
+  { state: lookalikeToo?.state, reason: lookalikeToo?.reason, usedAgain },
+);
+
 // 10. A word the ingredient database doesn't have, reviewed and put back
 
 const marked = await rpc(owner.token, 'admin_review_word', {
@@ -1051,7 +1094,7 @@ const { rows: log } = await db.query<{ action: string; count: string }>(
 );
 check(
   isDeepStrictEqual(Object.fromEntries(log.map((l) => [l.action, Number(l.count)])), {
-    add_rule: 3,
+    add_rule: 4,
     approve: 3,
     check_again: 2,
     publish_label: 1,

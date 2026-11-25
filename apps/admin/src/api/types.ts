@@ -45,6 +45,12 @@ export interface FoundProduct extends ProductNames {
   claims: string[] | null;
 }
 
+/** admin_brand_products' answer: a brand's products, and whether there are more than it lists. */
+export interface BrandProducts {
+  products: Lookup[];
+  more: boolean;
+}
+
 export interface QueueItem {
   id: string;
   status: Status;
