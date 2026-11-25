@@ -50,7 +50,10 @@ export type Card =
   | { kind: 'suggestion'; key: string; item: QueueItem }
   | { kind: 'new'; key: string; item: UnknownIngredient };
 
-/** The cards a filter shows: suggestions first, newest first, then new ingredients. */
+/**
+ * The cards a filter shows: suggestions first, newest first, then new ingredients. A word the owner
+ * has reviewed is with what's decided.
+ */
 export function cardsFor(
   filter: Filter,
   decided: boolean,
@@ -70,7 +73,10 @@ export function cardsFor(
         return false;
     }
   });
-  const added = decided || (filter !== 'all' && filter !== 'new') ? [] : unknown;
+  const added =
+    filter !== 'all' && filter !== 'new'
+      ? []
+      : unknown.filter((u) => (u.review !== null) === decided);
   return [
     ...shown.map((item): Card => ({ kind: 'suggestion', key: item.id, item })),
     ...added.map((item): Card => ({ kind: 'new', key: `new-${item.key}`, item })),

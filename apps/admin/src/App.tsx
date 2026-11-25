@@ -1,6 +1,6 @@
 import type { Session } from '@supabase/supabase-js';
 import type { KnowledgeBaseRelease } from '@isitfoods/engine';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ApiError,
   isAdmin,
@@ -8,11 +8,12 @@ import {
   loadLists,
   loadQueue,
   loadRelease,
+  loadReviewedWords,
   loadRules,
   onSession,
   signOut,
 } from './api/client.ts';
-import type { LabelChanges, ListRow, QueueItem, RuleRow } from './api/types.ts';
+import type { LabelChanges, ListRow, QueueItem, ReviewedWord, RuleRow } from './api/types.ts';
 import { messageOf, Problem } from './components/pieces.tsx';
 import { APP_NAME } from './name.ts';
 import { publication, publicationNote } from './model/publication.ts';
@@ -31,6 +32,8 @@ export interface AdminData {
   rules: RuleRow[];
   changes: LabelChanges;
   lists: ListRow[];
+  /** Null when the database doesn't have reviews yet. */
+  reviewed: ReviewedWord[] | null;
 }
 
 export function App() {
@@ -47,20 +50,24 @@ function SignedIn({ email }: { email: string }) {
   const [data, setData] = useState<AdminData | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // An answer that arrives after a newer one was asked for would show what's already changed.
+  const asked = useRef(0);
   const load = useCallback(async () => {
+    const mine = ++asked.current;
     setError(null);
     try {
       const owner = await isAdmin();
       setAdmin(owner);
       if (!owner) return;
-      const [release, queue, rules, changes, lists] = await Promise.all([
+      const [release, queue, rules, changes, lists, reviewed] = await Promise.all([
         loadRelease(),
         loadQueue(),
         loadRules(),
         loadLabelChanges(),
         loadLists(),
+        loadReviewedWords(),
       ]);
-      setData({ release, queue, rules, changes, lists });
+      if (mine === asked.current) setData({ release, queue, rules, changes, lists, reviewed });
     } catch (e) {
       if (e instanceof ApiError && e.signedOut) await signOut();
       setError(messageOf(e));
@@ -114,13 +121,13 @@ function Frame({
 }) {
   const { section, item } = useAddress();
   const unknown = useMemo(
-    () => unknownIngredients(data.lists, data.release.knowledgeBase),
-    [data.lists, data.release],
+    () => unknownIngredients(data.lists, data.release.knowledgeBase, data.reviewed ?? []),
+    [data.lists, data.release, data.reviewed],
   );
   const note = publicationNote(publication(data.rules, data.release.rules));
   const counts: Record<string, number> = {
     queue: data.queue.filter((s) => isOpen(s.status)).length,
-    ingredients: unknown.length,
+    ingredients: unknown.filter((u) => u.review === null).length,
     changes: data.changes.rechecks.length + data.changes.photos.length,
   };
 
@@ -179,7 +186,7 @@ function Section({
     case 'rules':
       return <Rules data={data} reload={reload} />;
     case 'ingredients':
-      return <Ingredients unknown={unknown} kb={data.release.knowledgeBase} />;
+      return <Ingredients unknown={unknown} data={data} reload={reload} />;
     case 'changes':
       return <LabelChangesScreen data={data} reload={reload} />;
     default:

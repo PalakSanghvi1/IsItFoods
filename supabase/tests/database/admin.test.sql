@@ -5,7 +5,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(193);
+select plan(222);
 
 -- The owner, someone else with a real account, an anonymous shopper, and an anonymous account that
 -- is in admins by mistake.
@@ -107,7 +107,10 @@ insert into calls values
   ($$select public.admin_reopen('50000000-0000-0000-0000-000000000003')$$),
   ($$select public.admin_retire_rule('30000000-0000-0000-0000-000000000001', 'Wrong.')$$),
   ($$select public.admin_publish_label('20000000-0000-0000-0000-000000000001', 'print-1')$$),
-  ($$select public.admin_dismiss_label('20000000-0000-0000-0000-000000000001', 'Blurred.')$$);
+  ($$select public.admin_dismiss_label('20000000-0000-0000-0000-000000000001', 'Blurred.')$$),
+  ($$select public.admin_review_word('zorblin', 'Zorblin', 'A misread.')$$),
+  ($$select public.admin_unreview_word('70000000-0000-0000-0000-000000000001')$$),
+  ($$select public.admin_reviewed_words()$$);
 grant select on table calls to anon, authenticated, service_role;
 
 -- And what only the Edge Function may call.
@@ -152,6 +155,8 @@ select throws_ok(
   $$insert into public.admins (user_id) values ('00000000-0000-0000-0000-00000000000a')$$,
   '42501', null, 'a shopper can''t make themselves an admin');
 select throws_ok('select * from public.admin_actions', '42501', null, 'a shopper can''t read the log');
+select throws_ok('select * from public.reviewed_words', '42501', null,
+  'a shopper can''t read the owner''s notes on words');
 select is((select count(*) from storage.objects), 0::bigint,
   'a shopper sees no photo in either bucket, their own evidence included');
 select throws_ok('select ai_check from public.submissions', '42501', null,
@@ -195,6 +200,10 @@ select throws_ok($$update public.admin_actions set note = ''$$, '42501', null, '
 select throws_ok('delete from public.admin_actions', '42501', null, 'or delete from it');
 select throws_ok('select public.admin_queue()', '42501', 'Only the owner can do this.',
   'the service role isn''t the owner');
+select throws_ok($$select public.admin_review_word('zorblin', 'Zorblin')$$, '42501',
+  'Only the owner can do this.', 'nor can it review a word');
+select throws_ok('select * from public.reviewed_words', '42501', null, 'or read the reviews');
+select throws_ok('delete from public.reviewed_words', '42501', null, 'or remove one');
 
 -- With the service role, a reviewer who isn't an admin can't act.
 select throws_ok(
@@ -673,14 +682,60 @@ select lives_ok(
 select throws_ok(
   $$select public.admin_retire_rule('30000000-0000-0000-0000-000000000009', 'Gone.')$$,
   'PT409', null, 'one that isn''t active can''t');
+
+-- Words the ingredient database doesn't have, once the owner has looked at them
+
+select throws_ok('select * from public.reviewed_words', '42501', null,
+  'the owner''s session reads reviews only through the function');
+select is(public.admin_reviewed_words(), '[]'::jsonb, 'no word is reviewed at first');
+select throws_ok($$select public.admin_review_word(' ', 'Zorblin')$$, '22023', 'Say which word.',
+  'a review says which word');
+select throws_ok($$select public.admin_review_word('zorblin', null)$$, '22023', 'Say which word.',
+  'as printed too');
+select throws_ok($$select public.admin_review_word(repeat('a', 501), 'a')$$, '22023',
+  'That''s too long to be one ingredient.', 'a whole list isn''t a word');
+select throws_ok($$select public.admin_review_word('zorblin', 'Zorblin', repeat('a', 2001))$$, '22023',
+  'Keep the note to 2000 characters.', 'the note is kept short');
+select lives_ok($$select public.admin_review_word('zorblin', 'Zorblin', ' A misread. ')$$,
+  'a word can be reviewed');
+select lives_ok($$select public.admin_review_word(repeat(chr(233), 500), repeat(chr(233), 500))$$,
+  'without a note, and as long as the limit lets through');
+select throws_ok($$select public.admin_review_word('zorblin', 'Zorblin', 'Again.')$$, 'PT409', null,
+  'once');
+select is(
+  (select jsonb_agg(w - '{id,reviewed_at}'::text[])
+   from jsonb_array_elements(public.admin_reviewed_words()) w where w ->> 'word_key' = 'zorblin'),
+  '[{"word_key": "zorblin", "word": "Zorblin", "note": "A misread."}]'::jsonb,
+  'and is listed with its note');
+insert into answers values ('review', public.admin_reviewed_words());
+select lives_ok(
+  $$select public.admin_unreview_word((select (w ->> 'id')::uuid
+    from answers, jsonb_array_elements(answer) w where name = 'review' and w ->> 'word_key' = 'zorblin'))$$,
+  'it can be put back');
+select is(
+  (select count(*) from jsonb_array_elements(public.admin_reviewed_words()) w
+   where w ->> 'word_key' = 'zorblin'), 0::bigint, 'and then isn''t reviewed');
+select lives_ok($$select public.admin_review_word('zorblin', 'Zorblin')$$, 'and reviewed again');
+select throws_ok(
+  $$select public.admin_unreview_word((select (w ->> 'id')::uuid
+    from answers, jsonb_array_elements(answer) w where name = 'review' and w ->> 'word_key' = 'zorblin'))$$,
+  'PT409', null, 'which undoing the earlier review leaves alone');
 reset role;
 
 select results_eq(
   'select action, count(*) from public.admin_actions group by action order by action',
   $$values ('approve', 2::bigint), ('ask_for_info', 1), ('check_again', 4), ('close', 1),
     ('dismiss_label', 2), ('publish_label', 1), ('recheck_rule', 1), ('reject', 1), ('reopen', 2),
-    ('retire_rule', 1)$$,
+    ('retire_rule', 1), ('review_word', 3), ('unreview_word', 1)$$,
   'every action is in the log');
+select is(
+  (select row(note, details ->> 'key', details ->> 'word')::text from public.admin_actions
+   where action = 'review_word' and note is not null),
+  row('A misread.'::text, 'zorblin'::text, 'Zorblin'::text)::text, 'with the word and the note');
+select is(
+  (select row(details ->> 'key', details ->> 'note')::text from public.admin_actions
+   where action = 'unreview_word'),
+  row('zorblin'::text, 'A misread.'::text)::text, 'and what was undone');
 
 -- An account that's no longer an admin's can do nothing, at once.
 delete from public.admins where user_id = '00000000-0000-0000-0000-000000000001';

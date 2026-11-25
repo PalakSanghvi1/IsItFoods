@@ -157,6 +157,15 @@ export interface LabelChanges {
   photos: LabelPhotoWaiting[];
 }
 
+/** A word the owner has looked at. `word_key` is the matcher's spelling of it. */
+export interface ReviewedWord {
+  id: string;
+  word_key: string;
+  word: string;
+  note: string | null;
+  reviewed_at: string;
+}
+
 export interface ListRow {
   from: 'label_photo' | 'suggestion';
   barcode: string;

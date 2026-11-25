@@ -5,7 +5,14 @@
  */
 import { readRelease, RELEASE_FORMAT, type KnowledgeBaseRelease } from '@isitfoods/engine';
 import { createClient, type Session } from '@supabase/supabase-js';
-import type { LabelChanges, ListRow, QueueItem, RuleRow, Suggestion } from './types.ts';
+import type {
+  LabelChanges,
+  ListRow,
+  QueueItem,
+  ReviewedWord,
+  RuleRow,
+  Suggestion,
+} from './types.ts';
 
 const url = import.meta.env.EXPO_PUBLIC_SUPABASE_URL.replace(/\/$/, '');
 const key = import.meta.env.EXPO_PUBLIC_SUPABASE_KEY;
@@ -25,12 +32,15 @@ const supabase = createClient(url, key, {
 export class ApiError extends Error {
   readonly changed: boolean;
   readonly signedOut: boolean;
+  /** The database doesn't have the function: the page is newer than it. */
+  readonly missing: boolean;
 
-  constructor(message: string, { changed = false, signedOut = false } = {}) {
+  constructor(message: string, { changed = false, signedOut = false, missing = false } = {}) {
     super(message);
     this.name = 'ApiError';
     this.changed = changed;
     this.signedOut = signedOut;
+    this.missing = missing;
   }
 }
 
@@ -71,7 +81,9 @@ async function rpc<T>(name: string, args: Record<string, unknown> = {}): Promise
     throw new ApiError(error.message, { changed: error.code === 'PT409' });
   }
   console.error(name, error.code, error.message);
-  throw new ApiError(`That didn’t work (${error.code || status}). Try again in a moment.`);
+  throw new ApiError(`That didn’t work (${error.code || status}). Try again in a moment.`, {
+    missing: error.code === 'PGRST202',
+  });
 }
 
 export const loadQueue = () => rpc<QueueItem[]>('admin_queue');
@@ -80,6 +92,16 @@ export const loadSuggestion = (id: string) =>
 export const loadRules = () => rpc<RuleRow[]>('admin_rules');
 export const loadLabelChanges = () => rpc<LabelChanges>('admin_label_changes');
 export const loadLists = () => rpc<ListRow[]>('admin_lists');
+
+/** The words the owner has looked at, or null before the database has them: npm run db:push. */
+export async function loadReviewedWords(): Promise<ReviewedWord[] | null> {
+  try {
+    return await rpc<ReviewedWord[]>('admin_reviewed_words');
+  } catch (e) {
+    if (e instanceof ApiError && e.missing) return null;
+    throw e;
+  }
+}
 
 /** The published ingredient database and rules, checked as the app checks them. */
 export async function loadRelease(): Promise<KnowledgeBaseRelease> {
@@ -107,6 +129,9 @@ export const publishLabel = (id: string, besideFingerprint: string | null) =>
   });
 export const dismissLabel = (id: string, note: string) =>
   rpc<null>('admin_dismiss_label', { read_id: id, note });
+export const reviewWord = (key: string, word: string, note: string) =>
+  rpc<null>('admin_review_word', { word_key: key, word, note: note === '' ? null : note });
+export const unreviewWord = (review: string) => rpc<null>('admin_unreview_word', { review });
 
 // The admin-review function
 

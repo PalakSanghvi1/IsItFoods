@@ -14,7 +14,7 @@ import {
   type Filter,
 } from '../model/queue.ts';
 import { productsWith, type UnknownIngredient } from '../model/unrecognized.ts';
-import { UnknownDetail } from './Ingredients.tsx';
+import { UnknownDetail, WordPill } from './Ingredients.tsx';
 import { SuggestionDetail } from './Suggestion.tsx';
 
 export function Queue({
@@ -102,7 +102,7 @@ export function Queue({
         )}
         {open?.kind === 'new' && (
           <section className="card split-detail">
-            <UnknownDetail unknown={open.item} />
+            <UnknownDetail unknown={open.item} data={data} reload={reload} />
           </section>
         )}
       </div>
@@ -137,7 +137,7 @@ function QueueCard({
             : `${products} products`}
         </span>
         <span className="row">
-          <Pill tone="new">New ingredient</Pill>
+          <WordPill unknown={card.item} />
         </span>
       </button>
     );

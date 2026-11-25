@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { knowledgeBase as kb, type SourceRule } from '@isitfoods/engine';
-import type { ListRow, QueueItem, RuleRow } from '../api/types.ts';
+import type { ListRow, QueueItem, ReviewedWord, RuleRow } from '../api/types.ts';
 import { settingsProblem } from '../env.ts';
 import { diffWords } from './diff.ts';
 import { dayMonthYear, longAge, modelName, shortAge, shownLink, todayUtc } from './format.ts';
@@ -31,6 +31,15 @@ const list = (overrides: Partial<ListRow>): ListRow => ({
   ...overrides,
 });
 
+const word = (overrides: Partial<ReviewedWord>): ReviewedWord => ({
+  id: 'review',
+  word_key: 'zorblin',
+  word: 'Zorblin',
+  note: null,
+  reviewed_at: '2026-11-25T04:00:00Z',
+  ...overrides,
+});
+
 describe('the queue', () => {
   const queue = [
     item({ id: 'safer' }),
@@ -51,6 +60,20 @@ describe('the queue', () => {
     expect(keys('new', false)).toEqual(['new-zorblin']);
     expect(keys('all', true)).toEqual(['old', 'closed']);
     expect(keys('new', true)).toEqual([]);
+  });
+
+  it('keeps a word the owner has reviewed with what’s decided', () => {
+    const reviewed = unknownIngredients([list({ text: 'Zorblin, quixel, salt.' })], kb, [
+      word({ note: 'A misread.' }),
+      // Not on any list now.
+      word({ id: 'gone', word_key: 'gone' }),
+    ]);
+    const shown = (filter: Parameters<typeof cardsFor>[0], decided: boolean) =>
+      cardsFor(filter, decided, queue, reviewed).map((c) => c.key);
+    expect(shown('new', false)).toEqual(['new-quixel']);
+    expect(shown('new', true)).toEqual(['new-zorblin']);
+    expect(shown('all', true)).toEqual(['old', 'closed', 'new-zorblin']);
+    expect(shown('safer', true)).toEqual(['old', 'closed']);
   });
 
   it('says what each is about, and what it would do', () => {
@@ -80,6 +103,18 @@ describe('unknownIngredients', () => {
     expect(found[0]).toMatchObject({ key: 'zorblin', kind: 'whole' });
     expect(found[0]!.foundIn.map((f) => f.date)).toEqual(['2026-11-22', '2026-11-20']);
     expect(productsWith(found[0]!)).toBe(2);
+  });
+
+  it('says which the owner has reviewed, however they’re printed, and lists them still', () => {
+    const lists = [list({ text: 'ZORBLIN, salt.' }), list({ text: 'Zorblin, quixel.' })];
+    const found = unknownIngredients(lists, kb, [word({})]);
+    expect(found.map((u) => [u.key, u.review?.id ?? null])).toEqual([
+      ['quixel', null],
+      ['zorblin', 'review'],
+    ]);
+    expect(found.map((u) => u.foundIn)).toEqual(
+      unknownIngredients(lists, kb).map((u) => u.foundIn),
+    );
   });
 
   it('finds those inside other ingredients, and not what’s settled by what’s in it', () => {
