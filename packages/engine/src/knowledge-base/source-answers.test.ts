@@ -154,6 +154,11 @@ describe('sourceAnswers', () => {
       'Cheese made with animal rennet',
       'Milk, with no animal rennet used',
     ]);
+    expect(answers('dairy_product_solids')).toEqual([
+      'Whey from cheese made with animal rennet',
+      'Whey from cheese made without animal rennet',
+      'Milk, not whey',
+    ]);
     // "Cane sugar" says nothing about how it was filtered.
     expect(answers('sugar')).toEqual([
       'Sugar cane, processed without bone char',

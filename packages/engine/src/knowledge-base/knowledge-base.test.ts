@@ -21,11 +21,11 @@ describe('bundled knowledge base', () => {
   it('has the starter contents', () => {
     expect(knowledgeBase.categories).toHaveLength(23);
     expect(knowledgeBase.diets.map((d) => d.id)).toEqual(['vegetarian', 'vegan', 'jain']);
-    expect(knowledgeBase.ingredients).toHaveLength(193);
+    expect(knowledgeBase.ingredients).toHaveLength(194);
     const aliases = new Set(
       knowledgeBase.ingredients.flatMap((i) => i.aliases.map((a) => a.toLowerCase())),
     );
-    expect(aliases.size).toBe(2336);
+    expect(aliases.size).toBe(2338);
     expect(knowledgeBase.qualifiers).toHaveLength(12);
     expect(knowledgeBase.ingredients.filter((i) => i.composite)).toHaveLength(35);
     expect(knowledgeBase.ingredients.filter((i) => i.mixture).map((i) => i.id)).toEqual([
@@ -127,6 +127,13 @@ describe('decided ingredient facts', () => {
     expect(ingredient('cheese').alwaysContains).toEqual(['dairy', 'cultured']);
     expect(ingredient('vinegar').alwaysContains).toEqual(['fermented']);
     expect(ingredient('sourdough').alwaysContains).toEqual(['fermented', 'yeast']);
+  });
+
+  it('dairy product solids are dairy, from milk or from whey', () => {
+    // ADPI's standard: the name suits what's filtered from either.
+    const { alwaysContains, mayComeFrom } = ingredient('dairy_product_solids');
+    expect(alwaysContains).toEqual(['dairy']);
+    expect(mayComeFrom).toEqual([...ingredient('whey').mayComeFrom!, 'dairy']);
   });
 
   it('cheese molds are fungi, and leeks and chives are alliums', () => {
