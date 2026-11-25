@@ -1,8 +1,8 @@
 /**
  * The admin function's calls to Supabase, over its REST APIs:
  * - is_admin() and the quota as the caller, with their own session
- * - the suggestion, the product, the rules and the release, and the two functions that make a rule
- *   count, with the service role
+ * - the suggestion, the product, the rules and the release, and the functions that make a rule count,
+ *   with the service role
  *
  * Plain fetch, so it runs in Node (scripts/check-admin.ts runs it against a local Supabase in CI)
  * and in Deno.
@@ -57,6 +57,7 @@ export function supabaseDeps(env: SupabaseEnv): Omit<Deps, 'checkAgain' | 'now'>
     loadRules,
     rulesState: (ingredients) => call<string>('rules_state', { ingredients }),
     approve: (args) => serviceRpc(env, 'approve_submission', args),
+    addRule: (args) => serviceRpc(env, 'add_rule', args),
     recheckRule: (args) => serviceRpc(env, 'recheck_rule', args),
 
     async findDone(requestId): Promise<DoneRequest | null> {

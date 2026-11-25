@@ -40,6 +40,7 @@ export function RuleEditor({
   photoShown,
   listChanged,
   existing,
+  withoutSuggestion = false,
   start,
   action,
   today,
@@ -54,6 +55,8 @@ export function RuleEditor({
   listChanged: boolean;
   /** The rule that's being checked again. */
   existing: SourceRule | null;
+  /** There's no shopper's evidence, and only the barcode says which product it's for. */
+  withoutSuggestion?: boolean;
   start: { rules: ApprovalRule[]; kind: EvidenceKind | null; date: string };
   action: string;
   today: string;
@@ -101,6 +104,7 @@ export function RuleEditor({
     release.version,
     evidence,
     existing ? null : shopperEvidence,
+    withoutSuggestion ? product.product.barcode : null,
   );
   const ticked = (statement: string) => confirmed.has(`${key}${statement}`);
   const opened = openedFor === key;
@@ -145,7 +149,13 @@ export function RuleEditor({
         if (ready && !busy) void send();
       }}
     >
-      <h3>{existing ? 'Check the rule against the new list' : 'What you’re approving'}</h3>
+      <h3>
+        {existing
+          ? 'Check the rule against the new list'
+          : withoutSuggestion
+            ? 'What the rule says'
+            : 'What you’re approving'}
+      </h3>
 
       {rules.map((rule, i) => (
         <RuleBox
@@ -185,6 +195,7 @@ export function RuleEditor({
         date={date}
         setDate={setDate}
         today={today}
+        choice={!withoutSuggestion}
         theirs={theirs}
         useOwn={useOwn}
         setUseOwn={setUseOwn}
@@ -361,6 +372,7 @@ function EvidenceFields({
   date,
   setDate,
   today,
+  choice,
   theirs,
   useOwn,
   setUseOwn,
@@ -372,6 +384,8 @@ function EvidenceFields({
   date: string;
   setDate: (date: string) => void;
   today: string;
+  /** It's about a suggestion, so a shopper may have sent something. */
+  choice: boolean;
   theirs: boolean;
   useOwn: boolean;
   setUseOwn: (own: boolean) => void;
@@ -380,23 +394,27 @@ function EvidenceFields({
 }) {
   return (
     <div className="rule-box">
-      <fieldset>
-        <legend>What it rests on</legend>
-        <label className="option">
-          <input
-            type="radio"
-            name="evidence"
-            checked={!useOwn}
-            disabled={!theirs}
-            onChange={() => setUseOwn(false)}
-          />
-          <span>What the shopper sent</span>
-        </label>
-        <label className="option">
-          <input type="radio" name="evidence" checked={useOwn} onChange={() => setUseOwn(true)} />
-          <span>Something you found</span>
-        </label>
-      </fieldset>
+      {choice ? (
+        <fieldset>
+          <legend>What it rests on</legend>
+          <label className="option">
+            <input
+              type="radio"
+              name="evidence"
+              checked={!useOwn}
+              disabled={!theirs}
+              onChange={() => setUseOwn(false)}
+            />
+            <span>What the shopper sent</span>
+          </label>
+          <label className="option">
+            <input type="radio" name="evidence" checked={useOwn} onChange={() => setUseOwn(true)} />
+            <span>Something you found</span>
+          </label>
+        </fieldset>
+      ) : (
+        <h3>What it rests on</h3>
+      )}
       {useOwn && (
         <div className="tiles">
           <label className="field">

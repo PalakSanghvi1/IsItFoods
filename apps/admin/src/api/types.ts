@@ -1,5 +1,6 @@
 /**
- * What the database functions in supabase/migrations/20261125030000_admin.sql answer.
+ * What the database's admin_* functions answer (supabase/migrations, from 20261125030000_admin.sql),
+ * and the product lookup and search that the app calls too.
  */
 import type {
   Direction,
@@ -23,6 +24,9 @@ export interface Lookup {
   found: boolean;
   product:
     | (ProductNames & {
+        size: string | null;
+        /** Open Food Facts' labels that usually mean another recipe, like "gluten_free". */
+        claims: string[] | null;
         brand_id: string | null;
         product_line_id: string | null;
         manufacturer_id: string | null;
@@ -30,6 +34,15 @@ export interface Lookup {
     | null;
   ingredients: { text: string; source: string; source_date: string; fingerprint: string } | null;
   attribution: { text: string; url: string; license_url: string } | null;
+}
+
+/** search_products' rows, as far as the page uses them. */
+export interface FoundProduct extends ProductNames {
+  barcode: string;
+  size: string | null;
+  source: string | null;
+  source_date: string | null;
+  claims: string[] | null;
 }
 
 export interface QueueItem {

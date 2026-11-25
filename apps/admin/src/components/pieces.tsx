@@ -161,11 +161,16 @@ export function ShopperLink({ link }: { link: string }) {
 /** A product's current list, with where it's from and the credit its license asks for. */
 export function CurrentList({ lookup, children }: { lookup: Lookup; children?: ReactNode }) {
   const { ingredients, attribution } = lookup;
-  if (!ingredients) return <p className="muted">We don’t have this product’s ingredient list.</p>;
   return (
     <div className="stack">
-      <span className="label">{listOrigin(ingredients.source, ingredients.source_date)}</span>
-      <p className="list-text">{children ?? ingredients.text}</p>
+      {ingredients ? (
+        <>
+          <span className="label">{listOrigin(ingredients.source, ingredients.source_date)}</span>
+          <p className="list-text">{children ?? ingredients.text}</p>
+        </>
+      ) : (
+        <p className="muted">We don’t have this product’s ingredient list.</p>
+      )}
       {attribution && (
         <p className="small muted">
           {attribution.text}{' '}

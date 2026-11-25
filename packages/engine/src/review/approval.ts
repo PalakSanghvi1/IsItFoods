@@ -5,8 +5,9 @@
  * stored. Whether the evidence really says it is the owner's to judge (no AI's reading counts
  * here), so each rule is put in one sentence, which the owner confirms word for word.
  *
- * Also for a rule that has to be checked again because a product's list changed: the same checks,
- * against the new list, with new evidence.
+ * Also for a rule that has to be checked again because a product's list changed, with the same checks
+ * against the new list and new evidence, and for one the owner writes without a suggestion, on
+ * evidence of their own.
  *
  * Pure, like the rest of the engine.
  */
@@ -211,7 +212,8 @@ export interface ShopperEvidence {
 /**
  * What the owner was looking at, as text: what they confirm, on what evidence, what it would do, and
  * what it was judged with. The function works it out again and refuses when it isn't the same any
- * more.
+ * more. `barcode` is for a rule without a suggestion, where nothing else says which product it's for:
+ * two can have the same list.
  */
 export function approvalKey(
   check: ApprovalCheck,
@@ -219,6 +221,7 @@ export function approvalKey(
   release: string,
   { kind, date, own }: Pick<ApprovalEvidence, 'kind' | 'date' | 'own'>,
   theirs: ShopperEvidence | null,
+  barcode: string | null = null,
 ): string {
   return JSON.stringify([
     list.fingerprint,
@@ -227,6 +230,7 @@ export function approvalKey(
     theirs && [theirs.id, theirs.file_path, theirs.link, theirs.note],
     check.rules.map((r) => [r.rule, r.statement, r.direction, r.related.map((o) => o.ruleId)]),
     check.effects.map((e) => [e.diet, e.preset, e.before, e.after]),
+    ...(barcode === null ? [] : [barcode]),
   ]);
 }
 

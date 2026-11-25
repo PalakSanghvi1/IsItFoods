@@ -63,10 +63,12 @@ function deps(overrides: Partial<Deps> = {}) {
     verifyCaller: vi.fn<Deps['verifyCaller']>(async () => OWNER),
     isAdmin: vi.fn<Deps['isAdmin']>(async () => true),
     loadSubmission: vi.fn<Deps['loadSubmission']>(async () => submission()),
+    loadProduct: vi.fn<Deps['loadProduct']>(async () => lookup()),
     loadRule: vi.fn<Deps['loadRule']>(async () => null),
     loadRules: vi.fn<Deps['loadRules']>(async () => []),
     rulesState: vi.fn<Deps['rulesState']>(async () => 'state-1'),
     approve: write(),
+    addRule: write(),
     recheckRule: write(),
     findDone: vi.fn<Deps['findDone']>(async () => null),
     useQuota: vi.fn<Deps['useQuota']>(async () => ({
@@ -77,7 +79,6 @@ function deps(overrides: Partial<Deps> = {}) {
   };
   const all: Deps = {
     ...spies,
-    loadProduct: async () => lookup(),
     loadRelease: async () => RELEASE,
     now: () => new Date('2026-11-24T12:00:00Z'),
     ...overrides,
@@ -91,6 +92,7 @@ function seen(
   evidence: ApprovalEvidence = { ...EMAIL, photo: true, link: false, note: false },
   overrides: Partial<ApprovalContext> = {},
   theirs: ShopperEvidence | null = overrides.existing ? null : SENT_PHOTO,
+  barcode: string | null = null,
 ) {
   const label = matchLabel(parseLabel(LIST), knowledgeBase);
   const list = { text: LIST, fingerprint: PRINT };
@@ -108,7 +110,7 @@ function seen(
   });
   return {
     confirmed: check.rules.map((r) => r.statement),
-    key: approvalKey(check, list, RELEASE.version, evidence, theirs),
+    key: approvalKey(check, list, RELEASE.version, evidence, theirs, barcode),
   };
 }
 
@@ -145,6 +147,7 @@ async function send(body: unknown, using: Deps, init: RequestInit = {}) {
 /** Nothing that writes, or costs anything, was called. */
 function expectNothingDone({ spies }: ReturnType<typeof deps>) {
   expect(spies.approve).not.toHaveBeenCalled();
+  expect(spies.addRule).not.toHaveBeenCalled();
   expect(spies.recheckRule).not.toHaveBeenCalled();
   expect(spies.useQuota).not.toHaveBeenCalled();
   expect(spies.checkAgain).not.toHaveBeenCalled();
@@ -155,6 +158,7 @@ afterEach(() => void vi.restoreAllMocks());
 describe('who may ask', () => {
   const bodies = [
     approval(),
+    { action: 'add_rule', barcode: BARCODE, rules: [ENZYMES] },
     { action: 'recheck_rule', rule_id: RULE, barcode: BARCODE },
     { action: 'check_again', submission_id: SUBMISSION },
   ];
@@ -176,6 +180,7 @@ describe('who may ask', () => {
       expect(status).toBe(403);
       expect(answer).toMatchObject({ error: 'not_admin' });
       expect(d.spies.loadSubmission).not.toHaveBeenCalled();
+      expect(d.spies.loadProduct).not.toHaveBeenCalled();
       expect(d.spies.loadRule).not.toHaveBeenCalled();
       expect(d.spies.findDone).not.toHaveBeenCalled();
       expectNothingDone(d);
@@ -447,6 +452,243 @@ describe('approving', () => {
     const failed = await refusal(null, 'a secret');
     expect(failed.status).toBe(500);
     expect(JSON.stringify(failed.body)).not.toContain('secret');
+  });
+});
+
+describe('a rule without a suggestion', () => {
+  const evidence = { ...EMAIL, own: { link: 'https://example.com/faq', note: 'Their site.' } };
+  const none = { photo: false, link: false, note: false };
+  const own = (
+    rules = [ENZYMES],
+    of: typeof EMAIL | typeof evidence = evidence,
+    barcode = BARCODE,
+  ) => seen(rules, { ...of, ...none }, {}, null, barcode);
+  const body = (overrides: Record<string, unknown> = {}) => ({
+    action: 'add_rule',
+    barcode: BARCODE,
+    request_id: REQUEST,
+    rules: [ENZYMES],
+    evidence,
+    ...own(),
+    opened: true,
+    note: null,
+    ...overrides,
+  });
+
+  it('stores what the engine checked, on the owner’s evidence, with what it was judged with', async () => {
+    const d = deps();
+    const { status, body: answer } = await send(body({ note: 'Read it.' }), d.all);
+    expect(answer).toEqual({ status: 'done' });
+    expect(status).toBe(200);
+    expect(d.spies.loadProduct).toHaveBeenCalledWith(BARCODE);
+    expect(d.spies.addRule).toHaveBeenCalledTimes(1);
+    const args = d.spies.addRule.mock.calls[0]![0];
+    expect(args).toMatchObject({
+      reviewer: OWNER,
+      barcode: BARCODE,
+      request_id: REQUEST,
+      approved: [
+        { ingredient: 'enzymes', within: 'cheese', comes_from: ['fermentation_additive'] },
+      ],
+      evidence,
+      checked: {
+        fingerprint: PRINT,
+        format: 1,
+        release: RELEASE.version,
+        rules_state: 'state-1',
+      },
+      note: 'Read it.',
+      details: { statements: own().confirmed, opened_evidence: true, active_rules: [] },
+    });
+    const { ingredients } = args.checked as { ingredients: string[] };
+    expect(ingredients).toEqual(expect.arrayContaining(['enzymes', 'whey']));
+    expect(d.spies.rulesState.mock.invocationCallOrder[0]!).toBeLessThan(
+      d.spies.loadRules.mock.invocationCallOrder[0]!,
+    );
+    expect(d.spies.approve).not.toHaveBeenCalled();
+    expect(d.spies.loadSubmission).not.toHaveBeenCalled();
+  });
+
+  const newList = LIST.replace('whey', 'gelatin');
+  it.each<[string, Partial<Deps>]>([
+    [
+      'the list changed',
+      {
+        loadProduct: async () => ({
+          ...lookup(),
+          ingredients: {
+            ...lookup().ingredients,
+            text: newList,
+            fingerprint: labelFingerprint(newList),
+          },
+        }),
+      },
+    ],
+    [
+      'the ingredient database was published again',
+      { loadRelease: async () => ({ ...RELEASE, version: 'another' }) },
+    ],
+    [
+      'a rule was made for the spot',
+      {
+        loadRules: async () => [
+          {
+            id: RULE,
+            scope: 'product',
+            scopeId: BARCODE,
+            market: 'US',
+            ingredient: 'enzymes',
+            within: 'cheese',
+            comesFrom: ['slaughter'],
+            verifiedLabels: [{ product: BARCODE, fingerprint: PRINT }],
+            evidence: { kind: 'manufacturer_statement', date: '2026-01-01' },
+          },
+        ],
+      },
+    ],
+  ])('refuses when %s since the owner looked', async (_, overrides) => {
+    const d = deps(overrides);
+    const { status, body: answer } = await send(body(), d.all);
+    expect(status).toBe(409);
+    expect(answer).toMatchObject({ error: 'changed' });
+    expectNothingDone(d);
+  });
+
+  it('refuses another product’s ticks, even with the same list', async () => {
+    const d = deps();
+    const other = '00098765432109';
+    for (const overrides of [
+      { key: own([ENZYMES], evidence, other).key },
+      // A suggestion's, or an earlier rule's.
+      { key: seen([ENZYMES], { ...evidence, ...none }, {}, null).key },
+    ]) {
+      expect((await send(body(overrides), d.all)).status).toBe(409);
+    }
+    expectNothingDone(d);
+  });
+
+  it('refuses evidence or a rule the owner didn’t look at', async () => {
+    const d = deps();
+    for (const overrides of [
+      { evidence: { ...evidence, date: '2026-10-21' } },
+      { evidence: { ...evidence, kind: 'certification' } },
+      { evidence: { ...evidence, own: { link: 'https://example.com/other', note: '' } } },
+      { rules: [{ ...ENZYMES, comesFrom: ['plant'] }] },
+      { rules: [{ ...ENZYMES, within: null }] },
+    ]) {
+      expect((await send(body(overrides), d.all)).status, JSON.stringify(overrides)).toBe(409);
+    }
+    expectNothingDone(d);
+  });
+
+  it('needs the owner’s own evidence: there’s no shopper’s', async () => {
+    const d = deps();
+    const { status, body: answer } = await send(
+      body({ evidence: EMAIL, ...own([ENZYMES], EMAIL) }),
+      d.all,
+    );
+    expect(status).toBe(422);
+    expect(answer!.message).toMatch(/No evidence/);
+    const empty = { ...EMAIL, own: { link: ' ', note: '' } };
+    expect((await send(body({ evidence: empty, ...own([ENZYMES], empty) }), d.all)).status).toBe(
+      422,
+    );
+    expectNothingDone(d);
+  });
+
+  it('refuses a safer rule on a shopper’s word', async () => {
+    const d = deps();
+    const word = { ...evidence, kind: 'community_report' as const };
+    const { status, body: answer } = await send(
+      body({ evidence: word, ...seen([ENZYMES], { ...word, ...none }, {}, null, BARCODE) }),
+      d.all,
+    );
+    expect(status).toBe(422);
+    expect(answer!.message).toMatch(/more than a shopper’s word/);
+    expectNothingDone(d);
+  });
+
+  it('refuses what the engine says can’t be, whatever the page says', async () => {
+    const rules = [{ ...ENZYMES, comesFrom: ['dairy'] }];
+    const d = deps();
+    expect((await send(body({ rules, ...own(rules) }), d.all)).status).toBe(422);
+    expectNothingDone(d);
+  });
+
+  it('refuses a rule whose statement wasn’t confirmed, or evidence that wasn’t opened', async () => {
+    const d = deps();
+    for (const overrides of [{ confirmed: [] }, { confirmed: ['Yes.'] }, { opened: false }]) {
+      const { body: answer } = await send(body(overrides), d.all);
+      expect(answer).toMatchObject({ error: 'not_confirmed' });
+    }
+    expectNothingDone(d);
+  });
+
+  it('has nothing to check without a list', async () => {
+    for (const product of [null, { ...lookup(), ingredients: null }]) {
+      const d = deps({ loadProduct: async () => product });
+      expect((await send(body(), d.all)).status).toBe(422);
+      expectNothingDone(d);
+    }
+  });
+
+  it('refuses a request that isn’t whole', async () => {
+    const d = deps();
+    for (const overrides of [
+      { barcode: undefined },
+      { barcode: '012345678905' },
+      { barcode: `${BARCODE}&x=1` },
+      { request_id: 'x' },
+      { key: undefined },
+      { rules: [] },
+      { rules: [{ ...ENZYMES, within: 'cheese,id.gt.0' }] },
+      { evidence: null },
+      { evidence: { ...evidence, own: {} } },
+    ]) {
+      expect((await send(body(overrides), d.all)).status, JSON.stringify(overrides)).toBe(400);
+    }
+    expect(d.spies.loadProduct).not.toHaveBeenCalled();
+    expectNothingDone(d);
+  });
+
+  const done = { action: 'add_rule', submission_id: null, rule_id: RULE, rule_ids: [RULE] };
+  const repeated = {
+    reviewer: OWNER,
+    barcode: BARCODE,
+    request_id: REQUEST,
+    approved: [{ ingredient: 'enzymes', within: 'cheese', comes_from: ['fermentation_additive'] }],
+    evidence,
+    // Nothing the database could take for a list it was checked against.
+    checked: {},
+    note: null,
+    details: {},
+  };
+
+  it('leaves a request that’s sent again to the database, without judging again', async () => {
+    const d = deps({ findDone: async () => done });
+    expect((await send(body(), d.all)).status).toBe(200);
+    expect(d.spies.loadProduct).not.toHaveBeenCalled();
+    expect(d.spies.addRule.mock.calls).toEqual([[repeated]]);
+  });
+
+  it('and one whose other try was stored while this one was judged', async () => {
+    const findDone = vi.fn<Deps['findDone']>(async () => done).mockResolvedValueOnce(null);
+    const d = deps({ findDone, loadRelease: async () => ({ ...RELEASE, version: 'another' }) });
+    expect((await send(body(), d.all)).status).toBe(200);
+    expect(findDone).toHaveBeenCalledTimes(2);
+    expect(d.spies.addRule.mock.calls).toEqual([[repeated]]);
+  });
+
+  it('passes on the database’s refusal', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const refusal = (code: string, message: string) =>
+      send(body(), deps({ addRule: async () => ({ ok: false, code, message }) }).all);
+    expect(await refusal('PT409', 'Stored already.')).toMatchObject({
+      status: 409,
+      body: { error: 'changed', message: 'Stored already.' },
+    });
+    expect((await refusal('22023', 'Bad.')).status).toBe(422);
+    expect((await refusal('42501', 'Not you.')).status).toBe(403);
   });
 });
 
