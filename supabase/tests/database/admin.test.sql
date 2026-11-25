@@ -5,7 +5,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(222);
+select plan(315);
 
 -- The owner, someone else with a real account, an anonymous shopper, and an anonymous account that
 -- is in admins by mistake.
@@ -125,19 +125,25 @@ insert into service_calls values
   ($$select public.recheck_rule('00000000-0000-0000-0000-000000000001',
      '30000000-0000-0000-0000-000000000001', '00012345678905', gen_random_uuid(), '{}', '{}', null,
      '{}')$$),
+  ($$select public.add_rule('00000000-0000-0000-0000-000000000001', '00012345678905',
+     gen_random_uuid(), '[]', '{}', '{}', null, '{}')$$),
+  ($$select public.store_rules('00000000-0000-0000-0000-000000000001', '00012345678905', null,
+     '[{"ingredient": "whey", "within": null, "comes_from": ["fermentation_additive"]}]',
+     '{"kind": "manufacturer_statement", "date": "2026-10-20"}', null, 'print-1', 'Wheat flour, whey')$$),
   ($$select public.is_admin_user('00000000-0000-0000-0000-000000000001')$$),
   ($$select public.require_admin()$$),
   ($$select * from public.unchanged_list('00012345678905', '{}')$$),
   ($$select public.reviewed_evidence('00000000-0000-0000-0000-000000000001', null, '{}')$$),
   ($$select public.admin_note('a', 'b')$$),
   ($$select public.product_names('00012345678905')$$);
-grant select on table service_calls to anon, authenticated;
+grant select on table service_calls to anon, authenticated, service_role;
 
 -- 1. Nobody else
 
 -- Without a session.
 set local role anon;
 select throws_ok(call, '42501', null, 'without a session: ' || call) from calls;
+select throws_ok(call, '42501', null, 'without a session: ' || call) from service_calls;
 select throws_ok('select public.is_admin()', '42501', null, 'without a session, nobody is an admin');
 select throws_ok('select * from public.admins', '42501', null, 'without a session: the admins');
 select throws_ok('select * from public.admin_actions', '42501', null, 'without a session: the log');
@@ -167,6 +173,7 @@ set local request.jwt.claims to
   '{"sub": "00000000-0000-0000-0000-000000000002", "role": "authenticated", "is_anonymous": false, "aal": "aal2"}';
 select is(public.is_admin(), false, 'a real account that isn''t in admins isn''t an admin');
 select throws_ok(call, '42501', 'Only the owner can do this.', 'another account: ' || call) from calls;
+select throws_ok(call, '42501', null, 'another account: ' || call) from service_calls;
 select is((select count(*) from storage.objects), 0::bigint, 'another account sees no photo');
 
 -- An anonymous account in admins, whatever its session says.
@@ -223,7 +230,25 @@ select throws_ok(
     '30000000-0000-0000-0000-000000000001', '00012345678905', gen_random_uuid(), '{}', '{}', null,
     '{}')$$,
   '42501', 'Only the owner can do this.', 'nobody else checks a rule again');
+select throws_ok(
+  $$select public.add_rule('00000000-0000-0000-0000-000000000002', '00012345678905',
+    gen_random_uuid(), '[]', '{}', '{}', null, '{}')$$,
+  '42501', 'Only the owner can do this.', 'nobody else writes one');
+select throws_ok(
+  $$select public.add_rule('00000000-0000-0000-0000-00000000000b', '00012345678905',
+    gen_random_uuid(), '[]', '{}', '{}', null, '{}')$$,
+  '42501', 'Only the owner can do this.', 'an anonymous account in admins included');
+select throws_ok(
+  $$select public.add_rule(null, '00012345678905', gen_random_uuid(), '[]', '{}', '{}', null, '{}')$$,
+  '42501', 'Only the owner can do this.', 'or nobody');
+select throws_ok(call, '42501', null, 'the service role can''t skip those checks: ' || call)
+  from service_calls where call like '%store_rules%';
 reset role;
+select is(
+  has_function_privilege(role,
+    'public.store_rules(uuid, text, uuid, jsonb, jsonb, uuid, text, text)', 'execute'),
+  false, 'nor can ' || role || ' run what they share, whatever it can write')
+  from unnest('{anon,authenticated,service_role}'::text[]) role;
 
 -- 2. The owner reads
 
@@ -247,7 +272,8 @@ select throws_ok(
       'manufacturer_statement', '2026-10-20', 'active', now())$$,
   '42501', null, 'or write a rule');
 select throws_ok(call, '42501', null, 'the owner''s session can''t run what the engine checks first: ' || call)
-  from service_calls where call like '%approve_submission%' or call like '%recheck%';
+  from service_calls where call like '%approve_submission%' or call like '%recheck%'
+    or call like '%add_rule%' or call like '%store_rules%';
 select results_eq('select bucket_id from storage.objects order by 1',
   array['evidence-photos', 'label-photos'], 'the owner sees evidence and label photos, and no others');
 select throws_ok(
@@ -682,6 +708,248 @@ select lives_ok(
 select throws_ok(
   $$select public.admin_retire_rule('30000000-0000-0000-0000-000000000009', 'Gone.')$$,
   'PT409', null, 'one that isn''t active can''t');
+reset role;
+
+-- 7. A rule without a suggestion. The product's list is the label photo's now.
+
+set local role service_role;
+set local request.jwt.claims to '{"role": "service_role"}';
+
+-- The arguments of a good one, changed one at a time.
+create function pg_temp.add(
+  barcode text default '00012345678905',
+  request uuid default '60000000-0000-0000-0000-000000000021',
+  approved jsonb default '[{"ingredient": "whey", "within": null, "comes_from": ["fermentation_additive"]}]',
+  evidence jsonb default '{"kind": "manufacturer_statement", "date": "2026-10-20",
+    "own": {"link": "https://example.com/faq", "note": " Their site says so. "}}',
+  checked jsonb default '{}',
+  note text default ' Read their page. ',
+  reviewer uuid default '00000000-0000-0000-0000-000000000001')
+returns jsonb language sql as $$
+  select public.add_rule(reviewer, barcode, request, approved, evidence,
+    jsonb_build_object('fingerprint', 'print-2', 'format', 1, 'release', 'release-1',
+      'ingredients', '["whey", "enzymes"]'::jsonb,
+      'rules_state', public.rules_state('{whey,enzymes}')) || checked,
+    note, '{"statements": ["The whey comes only from fermentation."]}');
+$$;
+
+-- What writing a rule must leave alone when it refuses.
+create function pg_temp.everything() returns jsonb language sql as $$
+  select jsonb_build_object(
+    'rules', (select count(*) from public.rules),
+    'labels', (select count(*) from public.rule_labels),
+    'evidence', (select count(*) from public.evidence),
+    'actions', (select count(*) from public.admin_actions),
+    'submissions', (select jsonb_agg(jsonb_build_array(s.id, s.status, s.reviewed_by, s.decision_notes)
+      order by s.id) from public.submissions s));
+$$;
+insert into answers values ('before', pg_temp.everything());
+
+select throws_ok(
+  $$select pg_temp.add(reviewer => '00000000-0000-0000-0000-000000000002')$$,
+  '42501', 'Only the owner can do this.', 'a good rule isn''t stored for anyone else');
+select throws_ok($$select pg_temp.add(reviewer => null)$$, '42501', 'Only the owner can do this.',
+  'or for nobody');
+select throws_ok($$select pg_temp.add(checked => '{"fingerprint": "print-1"}')$$, 'PT409', null,
+  'writing a rule refuses when the list has changed since');
+select throws_ok($$select pg_temp.add(checked => '{"release": "release-0"}')$$, 'PT409', null,
+  'or the ingredient database was published again');
+select throws_ok($$select pg_temp.add(checked => '{"rules_state": "x"}')$$, 'PT409', null,
+  'or a rule has changed');
+select throws_ok($$select pg_temp.add(checked => '{"fingerprint": null}')$$, 'PT409', null,
+  'or it doesn''t say which list');
+select throws_ok($$select pg_temp.add('00011111111119')$$, 'PT409', null,
+  'or the product has no list');
+select throws_ok($$select pg_temp.add('00011111111119', checked => '{"fingerprint": null}')$$, 'PT409',
+  null, 'whatever it says');
+select throws_ok($$select pg_temp.add('00098765432109')$$, 'PT409', null,
+  'or the list is another product''s');
+select throws_ok($$select pg_temp.add('12345678905')$$, '22023', 'Say which product.',
+  'it needs a product''s barcode');
+select throws_ok($$select pg_temp.add(null)$$, '22023', 'Say which product.', 'not none');
+select throws_ok($$select pg_temp.add(request => null)$$, '22023', null, 'it needs a request id');
+select throws_ok($$select pg_temp.add(approved => '[]')$$, '22023', null, 'and a rule');
+select throws_ok($$select pg_temp.add(approved => '{}')$$, '22023', null, 'not something else');
+select throws_ok($$select pg_temp.add(approved => null)$$, '22023', null, 'nor nothing');
+select throws_ok(
+  $$select pg_temp.add(approved => (select jsonb_agg(
+      '{"ingredient": "whey", "within": null, "comes_from": ["dairy"]}'::jsonb) from generate_series(1, 11)))$$,
+  '22023', 'Approve one rule or a few.', 'nor eleven');
+select throws_ok(
+  $$select pg_temp.add(approved => '[{"ingredient": "gold", "comes_from": ["dairy"]}]')$$,
+  '22023', null, 'for an ingredient we have');
+select throws_ok(
+  $$select pg_temp.add(approved => '[{"ingredient": "whey", "comes_from": ["dairy"]}]')$$,
+  '22023', null, 'from a place it can come from');
+select throws_ok(
+  $$select pg_temp.add(approved => '[{"ingredient": "whey", "comes_from": []}]')$$,
+  '22023', null, 'and at least one');
+select throws_ok(
+  $$select pg_temp.add(approved => '[{"ingredient": "whey", "within": "gold", "comes_from": ["fermentation_additive"]}]')$$,
+  '23503', null, 'inside something we have');
+select throws_ok(
+  $$select pg_temp.add(evidence => '{"kind": "manufacturer_statement", "date": "2026-10-20", "own": null}')$$,
+  '22023', 'A rule needs evidence. Add what you found.', 'it needs the owner''s own evidence');
+select throws_ok(
+  $$select pg_temp.add(evidence => '{"kind": "manufacturer_statement", "date": "2026-10-20",
+      "own": {"link": " ", "note": ""}}')$$,
+  '22023', 'A rule needs evidence. Add what you found.', 'with something in it');
+select throws_ok(
+  $$select pg_temp.add(evidence => '{"kind": "manufacturer_statement", "date": "2026-10-20",
+      "own": {"link": "javascript:alert(1)", "note": ""}}')$$,
+  '23514', null, 'a link has to be a web address');
+select throws_ok(
+  $$select pg_temp.add(evidence => '{"kind": "manufacturer_statement", "date": null, "own": {"note": "Asked."}}')$$,
+  '22023', null, 'the evidence needs a date');
+select throws_ok(
+  $$select pg_temp.add(evidence => jsonb_build_object('kind', 'manufacturer_statement',
+      'date', current_date + 1, 'own', '{"note": "Asked."}'::jsonb))$$,
+  '22023', null, 'one that isn''t in the future');
+select throws_ok(
+  $$select pg_temp.add(evidence => '{"date": "2026-10-20", "own": {"note": "Asked."}}')$$,
+  '22023', null, 'and a kind');
+select throws_ok(
+  $$select pg_temp.add(evidence => '{"kind": "rumor", "date": "2026-10-20", "own": {"note": "Asked."}}')$$,
+  '23514', null, 'that we know');
+select throws_ok(
+  $$select pg_temp.add(approved => '[{"ingredient": "enzymes", "within": null, "comes_from": ["rennet_byproduct"]},
+      {"ingredient": "enzymes", "within": null, "comes_from": ["fermentation_additive"]}]')$$,
+  'PT409', 'There''s already an active rule for that ingredient in this product. Retire it first.',
+  'two in one request can''t be for one spot');
+select is(pg_temp.everything(), (select answer from answers where name = 'before'),
+  'none of those left a rule, a label, evidence or a line in the log');
+
+insert into answers values ('added', pg_temp.add());
+select is((select answer - 'rule_ids' from answers where name = 'added'),
+  '{"status": "active", "repeat": false}'::jsonb, 'a good one is stored');
+select is(
+  (select (to_jsonb(r) - '{id,created_at,updated_at,verified_at,evidence_id}'::text[])
+   from public.rules r, answers a where a.name = 'added' and a.answer -> 'rule_ids' ? r.id::text),
+  '{"scope": "product", "scope_id": "00012345678905", "market": "US", "ingredient_id": "whey",
+    "within_ingredient_id": null, "comes_from": ["fermentation_additive"],
+    "evidence_kind": "manufacturer_statement", "evidence_date": "2026-10-20", "status": "active",
+    "verified_by": "00000000-0000-0000-0000-000000000001", "submission_id": null}'::jsonb,
+  'active, for this product alone, with its reviewer and no suggestion');
+select is(
+  (select row(l.barcode, l.fingerprint, l.list_text)::text
+   from public.rule_labels l, answers a
+   where a.name = 'added' and a.answer -> 'rule_ids' ? l.rule_id::text),
+  row('00012345678905'::text, 'print-2'::text, 'Wheat flour, whey, salt'::text)::text,
+  'checked against the list it was written for, which is kept');
+select is(
+  (select row(e.kind, e.link, e.note, e.file_path, e.evidence_date, e.submitted_by)::text
+   from public.evidence e join public.rules r on r.evidence_id = e.id, answers a
+   where a.name = 'added' and a.answer -> 'rule_ids' ? r.id::text),
+  row('manufacturer_statement'::text, 'https://example.com/faq'::text, 'Their site says so.'::text,
+    null::text, '2026-10-20'::date, '00000000-0000-0000-0000-000000000001'::uuid)::text,
+  'on the owner''s own evidence');
+select is(
+  (select row(l.admin_id, l.submission_id, l.note, l.details -> 'statements',
+     l.details #>> '{list,text}', l.details #>> '{list,source}', l.details #>> '{checked,release}',
+     l.details #>> '{product,name}', (l.details #>> '{evidence,id}')::uuid = r.evidence_id)::text
+   from public.admin_actions l join public.rules r on r.id = l.rule_id where l.action = 'add_rule'),
+  row('00000000-0000-0000-0000-000000000001'::uuid, null::uuid, 'Read their page.'::text,
+    '["The whey comes only from fermentation."]'::jsonb, 'Wheat flour, whey, salt'::text,
+    'label_photo'::text, 'release-1'::text, 'Crackers'::text, true)::text,
+  'the log has who, why, what was confirmed, the product, the list, the evidence and the release');
+select is(pg_temp.everything() -> 'submissions',
+  (select answer -> 'submissions' from answers where name = 'before'),
+  'and no suggestion is settled by it');
+
+-- The same request again.
+select is(pg_temp.add() - 'rule_ids', '{"status": "active", "repeat": true}'::jsonb,
+  'the same request again does nothing');
+select is(pg_temp.add(checked => '{"fingerprint": "print-1", "release": "x"}') -> 'rule_ids',
+  (select answer -> 'rule_ids' from answers where name = 'added'),
+  'and answers the same, whatever has changed since');
+select throws_ok(
+  $$select pg_temp.add(approved => '[{"ingredient": "whey", "within": null, "comes_from": ["rennet_byproduct"]}]')$$,
+  'PT409', 'This was stored already, before you changed it. Look at it again.',
+  'with another rule it isn''t the same');
+select throws_ok(
+  $$select pg_temp.add(evidence => '{"kind": "manufacturer_statement", "date": "2026-10-21",
+      "own": {"link": "https://example.com/faq", "note": " Their site says so. "}}')$$,
+  'PT409', 'This was stored already, before you changed it. Look at it again.', 'nor with other evidence');
+select throws_ok($$select pg_temp.add(note => 'Another note.')$$, 'PT409',
+  'This was stored already, before you changed it. Look at it again.', 'nor with another note');
+select throws_ok($$select pg_temp.add('00098765432109')$$, '22023',
+  'That request was for something else.', 'nor for another product');
+select throws_ok($$select pg_temp.add(reviewer => '00000000-0000-0000-0000-000000000002')$$, '42501',
+  'Only the owner can do this.', 'and nobody else hears what it made');
+select throws_ok($$select pg_temp.add(request => '60000000-0000-0000-0000-000000000001')$$, '22023',
+  'That request was for something else.', 'an approval''s request id counts for that alone');
+select throws_ok(
+  $$select pg_temp.approve('50000000-0000-0000-0000-000000000002',
+      '60000000-0000-0000-0000-000000000021')$$,
+  '22023', 'That request was for something else.', 'as this one''s does');
+select throws_ok(
+  $$select pg_temp.add(request => '60000000-0000-0000-0000-000000000022')$$,
+  'PT409', 'There''s already an active rule for that ingredient in this product. Retire it first.',
+  'a second rule for the spot isn''t stored');
+select throws_ok(
+  $$select pg_temp.add(request => '60000000-0000-0000-0000-000000000022',
+      approved => '[{"ingredient": "enzymes", "within": null, "comes_from": ["rennet_byproduct"]},
+        {"ingredient": "whey", "within": null, "comes_from": ["fermentation_additive"]}]')$$,
+  'PT409', null, 'nor anything else in its request');
+select is(
+  pg_temp.everything() - 'submissions',
+  (select jsonb_object_agg(k, v::int + 1) from answers, jsonb_each_text(answer - 'submissions') e(k, v)
+   where name = 'before'),
+  'one rule, one label, one piece of evidence and one line in the log, however often');
+
+insert into answers values ('several', pg_temp.add(
+  request => '60000000-0000-0000-0000-000000000023',
+  approved => '[{"ingredient": "whey", "within": "cheese", "comes_from": ["rennet_byproduct"]},
+    {"ingredient": "enzymes", "within": null, "comes_from": ["rennet_byproduct"]}]',
+  evidence => '{"kind": "community_report", "date": "2026-10-20", "own": {"note": "Asked them."}}',
+  note => ''));
+select is(
+  (select row(count(*), count(distinct r.evidence_id), count(l.rule_id))::text
+   from public.rules r left join public.rule_labels l on l.rule_id = r.id, answers a
+   where a.name = 'several' and a.answer -> 'rule_ids' ? r.id::text),
+  row(2::bigint, 1::bigint, 2::bigint)::text,
+  'several in one request rest on one piece of evidence, each with its label');
+select is(
+  (select jsonb_agg((select jsonb_agg(row(l.action, l.note)::text) from public.admin_actions l
+     where l.details -> 'rule_ids' ? made))
+   from answers, jsonb_array_elements_text(answer -> 'rule_ids') made where name = 'several'),
+  '[["(add_rule,)"], ["(add_rule,)"]]'::jsonb, 'and each is found in the log');
+select lives_ok(
+  $$select pg_temp.add('00098765432109', '60000000-0000-0000-0000-000000000024',
+      checked => '{"fingerprint": "off-1"}')$$,
+  'a product only Open Food Facts has can have one too');
+reset role;
+
+set local role authenticated;
+set local request.jwt.claims to
+  '{"sub": "00000000-0000-0000-0000-000000000001", "role": "authenticated", "is_anonymous": false}';
+select is(
+  (select row(r #>> '{product,name}', r -> 'submission_id', r #>> '{evidence,link}',
+     r #>> '{labels,0,current_fingerprint}')::text
+   from jsonb_array_elements(public.admin_rules()) r, answers a
+   where a.name = 'added' and a.answer -> 'rule_ids' ? (r ->> 'id')),
+  row('Crackers'::text, 'null'::jsonb, 'https://example.com/faq'::text, 'print-2'::text)::text,
+  'the owner sees it with the others');
+select lives_ok(
+  $$select public.admin_retire_rule((select (answer #>> '{rule_ids,0}')::uuid from answers
+    where name = 'added'), 'The wrong package.')$$,
+  'and can retire it');
+
+reset role;
+set local role service_role;
+set local request.jwt.claims to '{"role": "service_role"}';
+select is(pg_temp.add() -> 'rule_ids', (select answer -> 'rule_ids' from answers where name = 'added'),
+  'which its request doesn''t undo');
+select is(
+  (select r.status from public.rules r, answers a
+   where a.name = 'added' and a.answer -> 'rule_ids' ? r.id::text), 'retired', 'it stays retired');
+select is(pg_temp.add(request => '60000000-0000-0000-0000-000000000025') -> 'repeat', 'false'::jsonb,
+  'but another one can be written');
+reset role;
+
+set local role authenticated;
+set local request.jwt.claims to
+  '{"sub": "00000000-0000-0000-0000-000000000001", "role": "authenticated", "is_anonymous": false}';
 
 -- Words the ingredient database doesn't have, once the owner has looked at them
 
@@ -724,9 +992,9 @@ reset role;
 
 select results_eq(
   'select action, count(*) from public.admin_actions group by action order by action',
-  $$values ('approve', 2::bigint), ('ask_for_info', 1), ('check_again', 4), ('close', 1),
-    ('dismiss_label', 2), ('publish_label', 1), ('recheck_rule', 1), ('reject', 1), ('reopen', 2),
-    ('retire_rule', 1), ('review_word', 3), ('unreview_word', 1)$$,
+  $$values ('add_rule', 4::bigint), ('approve', 2), ('ask_for_info', 1), ('check_again', 4),
+    ('close', 1), ('dismiss_label', 2), ('publish_label', 1), ('recheck_rule', 1), ('reject', 1),
+    ('reopen', 2), ('retire_rule', 2), ('review_word', 3), ('unreview_word', 1)$$,
   'every action is in the log');
 select is(
   (select row(note, details ->> 'key', details ->> 'word')::text from public.admin_actions
@@ -743,6 +1011,11 @@ set local role authenticated;
 select throws_ok('select public.admin_queue()', '42501', 'Only the owner can do this.',
   'without their row in admins, the owner''s session does nothing');
 select is((select count(*) from storage.objects), 0::bigint, 'and sees no photo');
+reset role;
+set local role service_role;
+select throws_ok(
+  $$select pg_temp.add(request => '60000000-0000-0000-0000-000000000026')$$,
+  '42501', 'Only the owner can do this.', 'and no rule is written in their name');
 reset role;
 
 select * from finish();
