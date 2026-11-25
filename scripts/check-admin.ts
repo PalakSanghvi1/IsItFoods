@@ -4,8 +4,9 @@
 // the private bucket with their own session, checking a suggestion again (with a stand-in for Claude)
 // on a quota of their own, approving a rule the engine has checked, the same approval sent twice, two
 // approvals for one spot at the same moment, a list or a release that changes meanwhile, undoing,
-// label photos, and a rule checked again after its label changed. It runs the admin-review function's
-// handler in Node rather than the deployed function. CI runs it after check-corrections.ts.
+// label photos, a rule checked again after its label changed, and rules written without a suggestion
+// (step 5.1). It runs the admin-review function's handler in Node rather than the deployed function.
+// CI runs it after check-corrections.ts.
 //
 // Usage:
 //   npx supabase status -o env > supabase.env
@@ -62,21 +63,28 @@ const env = { url: api, serviceKey, anonKey: publicKey };
 const db = databaseClient();
 await db.connect();
 
-// Two products no other check uses: the same list, so two suggestions can be about one spot.
+// Products no other check uses. Two suggestions are about the first, so about one spot.
 const BARCODE = '041303006023';
 const STORED = '00041303006023';
 const LIST = 'Wheat flour, cheese (milk, cultures, salt, enzymes), whey, natural flavors.';
 const SHOWN = labelFingerprint(LIST);
-const { rows: products } = await db.query<{ id: string }>(
-  `insert into public.products (barcode, name, brand_name) values ($1, 'Test crackers', 'Test brand')
-   returning id`,
-  [STORED],
-);
-await db.query(
-  `insert into public.ingredient_snapshots (product_id, source, source_date, raw_text, fingerprint)
-   values ($1, 'usda', '2026-04-01', $2, $3)`,
-  [products[0]!.id, LIST, SHOWN],
-);
+// And two with that list that nobody has suggested anything about.
+const UNASKED = '00041303006030';
+const LOOKALIKE = '00041303006047';
+for (const [barcode, name] of [
+  [STORED, 'Test crackers'],
+  [UNASKED, 'Unasked test biscuits'],
+  [LOOKALIKE, 'Unasked test biscuits, large'],
+]) {
+  await db.query(
+    `with added as (
+       insert into public.products (barcode, name, brand_name) values ($1, $2, 'Test brand')
+       returning id)
+     insert into public.ingredient_snapshots (product_id, source, source_date, raw_text, fingerprint)
+     select id, 'usda', '2026-04-01', $3, $4 from added`,
+    [barcode, name, LIST, SHOWN],
+  );
+}
 
 // Who's who
 
@@ -285,6 +293,16 @@ for (const [who, token] of [
       note: null,
       details: {},
     }),
+    rpc(token, 'add_rule', {
+      reviewer: owner.id,
+      barcode: UNASKED,
+      request_id: crypto.randomUUID(),
+      approved: [],
+      evidence: {},
+      checked: {},
+      note: null,
+      details: {},
+    }),
     rpc(token, 'claim_submission_recheck', { submission: first, reviewer: owner.id }),
     rpc(token, 'rules_state', { ingredients: [] }),
   ]);
@@ -294,8 +312,8 @@ for (const [who, token] of [
     service,
   );
   const functions = await Promise.all(
-    ['approve', 'recheck_rule', 'check_again'].map((action) =>
-      call(token, { action, submission_id: first }),
+    ['approve', 'add_rule', 'recheck_rule', 'check_again'].map((action) =>
+      call(token, { action, submission_id: first, barcode: UNASKED }),
     ),
   );
   check(
@@ -322,6 +340,17 @@ const asOwnerDirect = await rpc(owner.token, 'approve_submission', {
   details: {},
 });
 check(asOwnerDirect.status === 403, 'the owner can’t approve without the function', asOwnerDirect);
+const addDirect = await rpc(owner.token, 'add_rule', {
+  reviewer: owner.id,
+  barcode: UNASKED,
+  request_id: crypto.randomUUID(),
+  approved: [],
+  evidence: {},
+  checked: {},
+  note: null,
+  details: {},
+});
+check(addDirect.status === 403, 'or write a rule without it', addDirect);
 
 // 2. The queue and the photo
 
@@ -407,6 +436,7 @@ interface RuleAnswer {
   evidence_date: string;
   submission_id: string | null;
   labels: { barcode: string; fingerprint: string }[];
+  evidence: { link: string | null; note: string | null } | null;
 }
 const ownerRules = async () => (await rpc(owner.token, 'admin_rules')).body as RuleAnswer[];
 const asRule = (r: RuleAnswer): SourceRule => ({
@@ -429,23 +459,27 @@ async function prepared(
     text = LIST,
     existing = null,
     own = null,
+    barcode = null,
   }: {
     /** The suggestion. */
     about?: string;
     text?: string;
     existing?: SourceRule | null;
     own?: ApprovalEvidence['own'];
+    /** The product, for a rule without a suggestion. */
+    barcode?: string | null;
   } = {},
 ) {
+  const suggested = existing === null && barcode === null;
   const label = matchLabel(parseLabel(text), kb);
   const list = { text, fingerprint: labelFingerprint(text) };
   const evidence = { kind: 'manufacturer_statement' as const, date: '2026-10-20', own };
   const active = (await ownerRules()).filter((r) => r.status === 'active').map(asRule);
   const result = checkApproval(
     rules,
-    { ...evidence, photo: existing === null, link: false, note: false },
+    { ...evidence, photo: suggested, link: false, note: false },
     {
-      product: { barcode: STORED },
+      product: { barcode: barcode ?? STORED },
       list,
       label,
       places: labelPlaces(label, kb),
@@ -468,7 +502,8 @@ async function prepared(
       list,
       release!.version,
       evidence,
-      existing === null ? await sentEvidence(about) : null,
+      suggested ? await sentEvidence(about) : null,
+      barcode,
     ),
     note: 'Checked the email.',
   };
@@ -730,7 +765,137 @@ check(
   bypass.status,
 );
 
-// 9. A word the ingredient database doesn't have, reviewed and put back
+// 9. A rule without a suggestion
+
+const asked = async () =>
+  ((await rpc(owner.token, 'admin_queue')).body as { id: string; status: string }[]).map((q) => [
+    q.id,
+    q.status,
+  ]);
+const queueBefore = await asked();
+const foundByName = await rpc(owner.token, 'search_products', { search: 'unasked test biscuits' });
+check(
+  isDeepStrictEqual((foundByName.body as { barcode: string }[]).map((f) => f.barcode).sort(), [
+    UNASKED,
+    LOOKALIKE,
+  ]),
+  'the owner finds products by name',
+  foundByName,
+);
+const lookedUp = await rpc(owner.token, 'lookup_product', { barcode: UNASKED });
+check(
+  (lookedUp.body as { ingredients: { text: string } | null }).ingredients?.text === LIST,
+  'and one by its barcode, with its list',
+  lookedUp,
+);
+
+const addWith = (barcode: string, what: Record<string, unknown>, rules = [FLAVORS]) =>
+  call(owner.token, { action: 'add_rule', barcode, rules, ...what });
+const site = { link: 'https://example.com/faq', note: 'Under “Our flavors”.' };
+const noEvidence = await addWith(UNASKED, await prepared([FLAVORS], { barcode: UNASKED }));
+check(
+  noEvidence.status === 422 && String(noEvidence.body.message).includes('No evidence'),
+  'a rule without a suggestion needs the owner’s own evidence',
+  noEvidence,
+);
+const written = await prepared([FLAVORS], { barcode: UNASKED, own: site });
+const notTicked = await addWith(UNASKED, { ...written, confirmed: [] });
+check(notTicked.status === 422, 'and its statement confirmed', notTicked);
+const notOpened = await addWith(UNASKED, { ...written, opened: false });
+check(notOpened.status === 422, 'and the evidence opened, when it could be less strict', notOpened);
+const lookalike = await addWith(LOOKALIKE, written);
+check(
+  lookalike.status === 409,
+  'and isn’t stored for another product with the same list',
+  lookalike,
+);
+const otherRule = await addWith(UNASKED, written, [{ ...FLAVORS, comesFrom: ['dairy'] }]);
+check(otherRule.status === 409, 'or when the rule was changed on the way', otherRule);
+
+const added = await addWith(UNASKED, written);
+const addedId = (added.body.rule_ids as string[] | undefined)?.[0];
+const addedRule = (await ownerRules()).find((r) => r.id === addedId);
+check(
+  added.status === 200 &&
+    added.body.repeat === false &&
+    addedRule?.status === 'active' &&
+    addedRule.scope === 'product' &&
+    addedRule.scope_id === UNASKED &&
+    addedRule.submission_id === null &&
+    isDeepStrictEqual(addedRule.comes_from, ['plant']) &&
+    addedRule.labels[0]?.fingerprint === SHOWN &&
+    addedRule.evidence?.link === site.link &&
+    addedRule.evidence.note === site.note,
+  'then it’s active, for that product and its list, on that evidence',
+  { added, addedRule },
+);
+const addedTwice = await addWith(UNASKED, written);
+check(
+  addedTwice.status === 200 &&
+    addedTwice.body.repeat === true &&
+    isDeepStrictEqual(addedTwice.body.rule_ids, [addedId]),
+  'the same one sent again answers the same, and makes nothing',
+  addedTwice,
+);
+const edited = await addWith(UNASKED, { ...written, note: 'Something else.' });
+check(
+  edited.status === 409 && String(edited.body.message).includes('stored already'),
+  'and one that was changed since says that it’s stored',
+  edited,
+);
+const spotTaken = await addWith(
+  UNASKED,
+  await prepared([FLAVORS], { barcode: UNASKED, own: site }),
+);
+check(
+  spotTaken.status === 422 && String(spotTaken.body.message).includes('already an active rule'),
+  'a second rule for the spot isn’t stored',
+  spotTaken,
+);
+
+const sameTwice = await prepared([ENZYMES], { barcode: UNASKED, own: site });
+const sameAtOnce = await Promise.all([1, 2].map(() => addWith(UNASKED, sameTwice, [ENZYMES])));
+check(
+  sameAtOnce.every((r) => r.status === 200) &&
+    isDeepStrictEqual(sameAtOnce[0]!.body.rule_ids, sameAtOnce[1]!.body.rule_ids) &&
+    sameAtOnce.filter((r) => r.body.repeat === false).length === 1,
+  'one request sent twice at the same moment is stored once, and both hear of it',
+  sameAtOnce,
+);
+const twoTabs = await Promise.all(
+  [1, 2].map(() => prepared([ENZYMES], { barcode: LOOKALIKE, own: site })),
+);
+const bothTabs = await Promise.all(twoTabs.map((t) => addWith(LOOKALIKE, t, [ENZYMES])));
+check(
+  bothTabs.filter((r) => r.status === 200).length === 1 &&
+    bothTabs.filter((r) => [409, 422].includes(r.status)).length === 1 &&
+    (await ownerRules()).filter((r) => r.scope_id === LOOKALIKE).length === 1,
+  'of two for one spot at the same moment, one is',
+  bothTabs,
+);
+const { rows: trace } = await db.query<{ link: string; text: string; name: string }>(
+  `select e.link, a.details #>> '{list,text}' as text, a.details #>> '{product,name}' as name
+   from public.admin_actions a join public.evidence e on e.id::text = a.details #>> '{evidence,id}'
+   where a.details -> 'rule_ids' ? $1`,
+  [addedId],
+);
+check(
+  isDeepStrictEqual(trace, [{ link: site.link, text: LIST, name: 'Unasked test biscuits' }]),
+  'it’s followed back to its evidence, its list and its product in the log',
+  trace,
+);
+check(isDeepStrictEqual(await asked(), queueBefore), 'no suggestion changes', queueBefore);
+const { body: unpublished } = await rpc(owner.token, 'knowledge_base_update', {
+  have: release.version,
+  supported_format: RELEASE_FORMAT,
+});
+check(
+  (unpublished as { changed: boolean }).changed === false,
+  'and phones have what they had, until it’s published',
+  unpublished,
+);
+
+// 10. A word the ingredient database doesn't have, reviewed and put back
 
 const marked = await rpc(owner.token, 'admin_review_word', {
   word_key: 'zorblin',
@@ -758,7 +923,7 @@ check(putBack.status === 204 && isDeepStrictEqual(stillReviewed.body, []), 'and 
   stillReviewed,
 ]);
 
-// 10. Everything is in the log, which the backend's own key can't change
+// 11. Everything is in the log, which the backend's own key can't change
 
 const { rows: log } = await db.query<{ action: string; count: string }>(
   `select action, count(*) from public.admin_actions where admin_id = $1 group by 1 order by 1`,
@@ -766,6 +931,7 @@ const { rows: log } = await db.query<{ action: string; count: string }>(
 );
 check(
   isDeepStrictEqual(Object.fromEntries(log.map((l) => [l.action, Number(l.count)])), {
+    add_rule: 3,
     approve: 3,
     check_again: 2,
     publish_label: 1,
@@ -785,7 +951,9 @@ const tamper = await fetch(`${api}/rest/v1/admin_actions?admin_id=eq.${owner.id}
 check(tamper.status === 401 || tamper.status === 403, 'which nothing can delete', tamper.status);
 
 // So the fingerprint check that follows finds only its own rules.
-await db.query('delete from public.rules where scope_id = $1', [STORED]);
+await db.query('delete from public.rules where scope_id = any ($1)', [
+  [STORED, UNASKED, LOOKALIKE],
+]);
 await db.end();
 
 if (failures > 0) {
