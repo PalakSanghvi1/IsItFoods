@@ -7,6 +7,8 @@
  * - { action: 'add_rule', barcode, request_id, rules, evidence, confirmed, opened, key, note }: rules
  *   for a product without a suggestion, on the owner's own evidence
  * - { action: 'recheck_rule', rule_id, barcode, request_id, evidence, confirmed, opened, key, note }
+ * - { action: 'publish_rules', request_id, based_on, version }: sends phones the rules that are active
+ *   now, on the ingredient database they have
  * - { action: 'check_again', submission_id }: runs the suggestion's AI pre-check again (step 5.3)
  *
  * Approving makes a rule live, so nothing the page says is taken on trust. The function reads the
@@ -35,6 +37,8 @@ import { matchLabel } from '../../../packages/engine/src/matcher/match-label.ts'
 import { parseLabel } from '../../../packages/engine/src/parser/parse-label.ts';
 import { labelPlaces } from '../../../packages/engine/src/review/places.ts';
 import {
+  buildRelease,
+  readRelease,
   RELEASE_FORMAT,
   type KnowledgeBaseRelease,
 } from '../../../packages/engine/src/release/release.ts';
@@ -49,6 +53,7 @@ import type { QuotaResult, RpcResult } from '../_shared/supabase-rest.ts';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BARCODE = /^\d{14}$/;
 const DATA_ID = /^[a-z0-9_]{1,64}$/;
+const VERSION = /^[0-9a-f]{16}$/;
 const MAX_BODY = 100_000;
 const MAX_NOTE = 2000;
 const FAILED = 'That didn’t work. Try again in a moment.';
@@ -98,10 +103,13 @@ export interface Deps {
   loadRules(ingredients: string[]): Promise<SourceRule[]>;
   /** rules_state: one value for those rules, that changes when any of them does. */
   rulesState(ingredients: string[]): Promise<string>;
-  /** approve_submission, add_rule and recheck_rule, with the service role. */
+  /** Every active rule there is. */
+  loadActiveRules(): Promise<SourceRule[]>;
+  /** approve_submission, add_rule, recheck_rule and publish_rules, with the service role. */
   approve(args: Record<string, unknown>): Promise<RpcResult>;
   addRule(args: Record<string, unknown>): Promise<RpcResult>;
   recheckRule(args: Record<string, unknown>): Promise<RpcResult>;
+  publishRules(args: Record<string, unknown>): Promise<RpcResult>;
   /** What this request already did, when it's sent again after a lost answer. */
   findDone(requestId: string): Promise<DoneRequest | null>;
   /** Uses one of the owner's repeat checks (use_ai_quota), or the refusal to return as it is. */
@@ -158,6 +166,8 @@ async function handle(req: Request, deps: Deps): Promise<Response> {
         return await addRule(body, reviewer, deps);
       case 'recheck_rule':
         return await recheckRule(body, reviewer, deps);
+      case 'publish_rules':
+        return await publishRules(body, reviewer, deps);
       case 'check_again':
         return await checkAgain(body, reviewer, req, deps);
       default:
@@ -279,6 +289,45 @@ async function addRule(body: Body, reviewer: string, deps: Deps): Promise<Respon
       judged.details,
     ),
   );
+}
+
+/**
+ * A new release: the rules that are active now, on the newest release's ingredient database. Its
+ * version, a fingerprint of all of it, has to be what the page worked out from the rules it showed.
+ */
+async function publishRules(body: Body, reviewer: string, deps: Deps): Promise<Response> {
+  const { request_id: id, based_on: basedOn, version } = body;
+  if (typeof id !== 'string' || !UUID.test(id)) return bad('Send a request_id.');
+  if (typeof basedOn !== 'string' || typeof version !== 'string' || !VERSION.test(version)) {
+    return bad('Say what you were looking at.');
+  }
+  const requestId = id.toLowerCase();
+  const publish = (rules: SourceRule[]) =>
+    deps.publishRules({
+      reviewer,
+      request_id: requestId,
+      based_on: basedOn,
+      release_format: RELEASE_FORMAT,
+      new_version: version,
+      checked_rules: rules,
+    });
+
+  // For a request that's done: the database says whether it's the same one, and what it published,
+  // before it compares anything.
+  const again = async () => answer(await publish([]));
+  if (await deps.findDone(requestId)) return again();
+
+  const [release, rules] = await Promise.all([deps.loadRelease(), deps.loadActiveRules()]);
+  const next = buildRelease(release.knowledgeBase, rules);
+  if (release.version !== basedOn || next.version !== version) {
+    // Another try of this request can have published it just now.
+    return (await deps.findDone(requestId)) ? again() : error(409, 'changed', CHANGED);
+  }
+  const { problems } = readRelease(next);
+  if (problems.length > 0) {
+    return error(422, 'cannot_publish', `The rules don’t fit together: ${problems.join('; ')}.`);
+  }
+  return answer(await publish(next.rules));
 }
 
 async function recheckRule(body: Body, reviewer: string, deps: Deps): Promise<Response> {

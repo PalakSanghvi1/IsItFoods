@@ -5,7 +5,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(315);
+select plan(369);
 
 -- The owner, someone else with a real account, an anonymous shopper, and an anonymous account that
 -- is in admins by mistake.
@@ -130,6 +130,9 @@ insert into service_calls values
   ($$select public.store_rules('00000000-0000-0000-0000-000000000001', '00012345678905', null,
      '[{"ingredient": "whey", "within": null, "comes_from": ["fermentation_additive"]}]',
      '{"kind": "manufacturer_statement", "date": "2026-10-20"}', null, 'print-1', 'Wheat flour, whey')$$),
+  ($$select public.publish_rules('00000000-0000-0000-0000-000000000001', gen_random_uuid(),
+     'release-1', 1, 'aaaaaaaaaaaaaaaa', '[]')$$),
+  ($$select public.release_rules()$$),
   ($$select public.is_admin_user('00000000-0000-0000-0000-000000000001')$$),
   ($$select public.require_admin()$$),
   ($$select * from public.unchanged_list('00012345678905', '{}')$$),
@@ -211,6 +214,15 @@ select throws_ok($$select public.admin_review_word('zorblin', 'Zorblin')$$, '425
   'Only the owner can do this.', 'nor can it review a word');
 select throws_ok('select * from public.reviewed_words', '42501', null, 'or read the reviews');
 select throws_ok('delete from public.reviewed_words', '42501', null, 'or remove one');
+select throws_ok(
+  $$insert into public.knowledge_base_releases (version, format, release, ingredients, rules)
+    values ('mine', 1, '{}', 0, 0)$$,
+  '42501', null, 'the service role can''t publish a release by itself');
+select throws_ok($$update public.knowledge_base_releases set release = '{}'$$, '42501', null,
+  'or change one');
+select throws_ok('delete from public.knowledge_base_releases', '42501', null, 'or remove one');
+select throws_ok('truncate public.knowledge_base_releases', '42501', null, 'or all of them');
+select lives_ok('select release from public.knowledge_base_releases', 'it can read them');
 
 -- With the service role, a reviewer who isn't an admin can't act.
 select throws_ok(
@@ -273,7 +285,8 @@ select throws_ok(
   '42501', null, 'or write a rule');
 select throws_ok(call, '42501', null, 'the owner''s session can''t run what the engine checks first: ' || call)
   from service_calls where call like '%approve_submission%' or call like '%recheck%'
-    or call like '%add_rule%' or call like '%store_rules%';
+    or call like '%add_rule%' or call like '%store_rules%' or call like '%publish_rules%'
+    or call like '%release_rules%';
 select results_eq('select bucket_id from storage.objects order by 1',
   array['evidence-photos', 'label-photos'], 'the owner sees evidence and label photos, and no others');
 select throws_ok(
@@ -954,6 +967,236 @@ set local role authenticated;
 set local request.jwt.claims to
   '{"sub": "00000000-0000-0000-0000-000000000001", "role": "authenticated", "is_anonymous": false}';
 
+reset role;
+
+-- 8. Publishing rules, on the ingredient database that's published
+
+update public.knowledge_base_releases
+set release = '{"format": 1, "version": "release-1", "rules": [],
+  "knowledgeBase": {"ingredients": [{"id": "whey"}]}}'
+where version = 'release-1';
+insert into public.knowledge_base_releases
+  (version, format, release, ingredients, rules, published_at)
+values ('release-2', 2, '{"format": 2, "rules": []}', 3, 0, now() + interval '1 day');
+
+select is(
+  (select jsonb_agg(r -> 'id') from jsonb_array_elements(public.release_rules()) r),
+  (select jsonb_agg(r.id order by r.id::text collate "C") from public.rules r
+   where r.status = 'active'),
+  'a release has every active rule, by id');
+select is(
+  (select r - 'id' from jsonb_array_elements(public.release_rules()) r where r ->> 'within' = 'cheese'),
+  '{"scope": "product", "scopeId": "00012345678905", "market": "US", "ingredient": "whey",
+    "within": "cheese", "comesFrom": ["rennet_byproduct"],
+    "verifiedLabels": [{"product": "00012345678905", "fingerprint": "print-2"}],
+    "evidence": {"kind": "community_report", "date": "2026-10-20"}}'::jsonb,
+  'as the engine has them');
+select is(
+  (select count(*) from jsonb_array_elements(public.release_rules()) r where r ? 'within'), 1::bigint,
+  'and "within" only where a rule says one');
+
+insert into answers values ('active', public.release_rules());
+-- A good one, changed one thing at a time. What the engine checked is what was active at the start.
+create function pg_temp.publish(
+  request uuid default '60000000-0000-0000-0000-000000000031',
+  based_on text default 'release-1',
+  version text default 'aaaaaaaaaaaaaaaa',
+  rules jsonb default null,
+  release_format integer default 1,
+  reviewer uuid default '00000000-0000-0000-0000-000000000001')
+returns jsonb language sql as $$
+  select public.publish_rules(reviewer, request, based_on, release_format, version,
+    coalesce(rules, (select answer from answers where name = 'active')));
+$$;
+create function pg_temp.published() returns jsonb language sql as $$
+  select jsonb_build_object(
+    'newest', (select r.version from public.knowledge_base_releases r where r.format = 1
+      order by r.published_at desc limit 1),
+    'releases', (select count(*) from public.knowledge_base_releases),
+    'actions', (select count(*) from public.admin_actions));
+$$;
+insert into answers values ('before publishing', pg_temp.published());
+
+set local role service_role;
+set local request.jwt.claims to '{"role": "service_role"}';
+select throws_ok(
+  $$select pg_temp.publish(reviewer => '00000000-0000-0000-0000-000000000002')$$,
+  '42501', 'Only the owner can do this.', 'nobody else publishes');
+select throws_ok(
+  $$select pg_temp.publish(reviewer => '00000000-0000-0000-0000-00000000000b')$$,
+  '42501', 'Only the owner can do this.', 'an anonymous account in admins included');
+select throws_ok($$select pg_temp.publish(reviewer => null)$$, '42501', 'Only the owner can do this.',
+  'or nobody');
+select throws_ok($$select pg_temp.publish(request => null)$$, '22023',
+  'Send a request_id with each publish.', 'publishing has a request id');
+select throws_ok(
+  format('select pg_temp.publish(version => %L)', version), '22023', 'Say which version.',
+  'and a version: ' || coalesce(version, 'none'))
+from unnest('{NULL,newest,AAAAAAAAAAAAAAAA,aaaaaaaaaaaaaaaa0}'::text[]) version;
+select throws_ok($$select pg_temp.publish(based_on => 'release-0')$$, 'PT409',
+  'Something was published since you opened this. Look at it again.',
+  'it refuses when another release has been published since');
+select throws_ok($$select pg_temp.publish(based_on => null)$$, 'PT409', null, 'or it doesn''t say');
+select throws_ok($$select pg_temp.publish(based_on => 'release-2')$$, 'PT409', null,
+  'a newer release in another format isn''t the one');
+select throws_ok($$select pg_temp.publish(release_format => 3)$$, '22023',
+  'Nothing has been published yet. Run npm run kb:publish first.',
+  'there has to be one to build on');
+select throws_ok($$select pg_temp.publish(rules => '[]')$$, 'PT409',
+  'A rule has changed since you opened this. Look at it again.',
+  'it refuses when the engine checked other rules');
+select throws_ok(
+  $$select pg_temp.publish(rules =>
+    (select jsonb_agg(r || '{"comesFrom": ["fermentation_additive"]}') from answers,
+      jsonb_array_elements(answer) r where name = 'active'))$$,
+  'PT409', 'A rule has changed since you opened this. Look at it again.', 'or the same ones otherwise');
+select throws_ok($$select pg_temp.publish(request => '60000000-0000-0000-0000-000000000021')$$,
+  '22023', 'That request was for something else.', 'a rule''s request id counts for that alone');
+reset role;
+select is(pg_temp.published(), (select answer from answers where name = 'before publishing'),
+  'none of which published anything');
+
+set local role service_role;
+select is(
+  pg_temp.publish(),
+  (select jsonb_build_object('status', 'published', 'version', 'aaaaaaaaaaaaaaaa',
+     'rules', jsonb_array_length(answer), 'repeat', false) from answers where name = 'active'),
+  'the owner publishes the active rules');
+select is(
+  pg_temp.publish() - 'repeat',
+  (select jsonb_build_object('status', 'published', 'version', 'aaaaaaaaaaaaaaaa',
+     'rules', jsonb_array_length(answer)) from answers where name = 'active'),
+  'the same request again answers the same');
+select is(pg_temp.publish(rules => '[]', based_on => 'x') -> 'repeat', 'true'::jsonb,
+  'whatever has changed since');
+select throws_ok($$select pg_temp.publish(version => 'bbbbbbbbbbbbbbbb')$$, '22023',
+  'That request was for something else.', 'but not with another version');
+select throws_ok($$select pg_temp.publish(reviewer => '00000000-0000-0000-0000-000000000002')$$,
+  '42501', null, 'or for anyone else');
+reset role;
+insert into public.admins (user_id) values ('00000000-0000-0000-0000-000000000002');
+set local role service_role;
+select throws_ok($$select pg_temp.publish(reviewer => '00000000-0000-0000-0000-000000000002')$$,
+  '22023', 'That request was for something else.', 'another admin included');
+reset role;
+delete from public.admins where user_id = '00000000-0000-0000-0000-000000000002';
+set local role service_role;
+select throws_ok(
+  $$select pg_temp.add(request => '60000000-0000-0000-0000-000000000031')$$,
+  '22023', 'That request was for something else.', 'and it counts for publishing alone');
+select throws_ok(
+  $$select pg_temp.publish(request => '60000000-0000-0000-0000-000000000032')$$, 'PT409',
+  'Something was published since you opened this. Look at it again.',
+  'a second one that started from the same release is refused');
+select throws_ok(
+  $$select pg_temp.publish(request => '60000000-0000-0000-0000-000000000032',
+      based_on => 'aaaaaaaaaaaaaaaa')$$,
+  'PT409', 'Phones already have every rule as it is.', 'and there''s nothing more to publish');
+reset role;
+select is(
+  (select row(r.format, r.ingredients, r.rules, r.release = jsonb_build_object('format', 1,
+     'version', 'aaaaaaaaaaaaaaaa', 'rules', answer,
+     'knowledgeBase', '{"ingredients": [{"id": "whey"}]}'::jsonb))::text
+   from public.knowledge_base_releases r, answers
+   where r.version = 'aaaaaaaaaaaaaaaa' and name = 'active'),
+  (select row(1, 3, jsonb_array_length(answer), true)::text from answers where name = 'active'),
+  'the release has those rules, and the ingredient database that was published');
+select is(
+  pg_temp.published(),
+  (select answer || jsonb_build_object('newest', 'aaaaaaaaaaaaaaaa',
+     'releases', (answer ->> 'releases')::int + 1, 'actions', (answer ->> 'actions')::int + 1)
+   from answers where name = 'before publishing'),
+  'one release and one line in the log, however often');
+select is(
+  (select row(a.admin_id, a.details ->> 'version', a.details ->> 'based_on',
+     a.details -> 'added' = (select jsonb_agg(r -> 'id') from jsonb_array_elements(answer) r),
+     a.details -> 'changed', a.details -> 'removed')::text
+   from public.admin_actions a, answers where a.action = 'publish_rules' and name = 'active'),
+  row('00000000-0000-0000-0000-000000000001'::uuid, 'aaaaaaaaaaaaaaaa'::text, 'release-1'::text,
+    true, '[]'::jsonb, '[]'::jsonb)::text,
+  'the log says which rules it added');
+
+set local role authenticated;
+set local request.jwt.claims to
+  '{"sub": "00000000-0000-0000-0000-00000000000a", "role": "authenticated", "is_anonymous": true}';
+select is(
+  public.knowledge_base_update('release-1', 1) -> 'release' -> 'rules',
+  (select answer from answers where name = 'active'), 'a phone with the one before gets it');
+select is(public.knowledge_base_update('aaaaaaaaaaaaaaaa', 1) -> 'changed', 'false'::jsonb,
+  'and a phone that has it has the newest');
+reset role;
+
+-- A rule retired and another checked against a new list, as the owner's own functions do.
+update public.rules set status = 'retired' where within_ingredient_id = 'cheese' and status = 'active';
+update public.rule_labels set fingerprint = 'off-4' where barcode = '00098765432109';
+insert into answers values ('later', public.release_rules());
+set local role service_role;
+select lives_ok(
+  $$select pg_temp.publish(request => '60000000-0000-0000-0000-000000000033',
+      based_on => 'aaaaaaaaaaaaaaaa', version => 'bbbbbbbbbbbbbbbb',
+      rules => (select answer from answers where name = 'later'))$$,
+  'a retired rule and a changed label can be published');
+reset role;
+select is(
+  (select row(jsonb_array_length(a.details -> 'added'),
+     a.details -> 'changed' = (select jsonb_agg(r.id) from public.rules r
+       join public.rule_labels l on l.rule_id = r.id
+       where r.status = 'active' and l.barcode = '00098765432109'),
+     a.details -> 'removed' = (select jsonb_agg(r -> 'id') from answers,
+       jsonb_array_elements(answer) r where name = 'active' and r ->> 'within' = 'cheese'))::text
+   from public.admin_actions a where a.details ->> 'version' = 'bbbbbbbbbbbbbbbb'),
+  row(0, true, true)::text, 'the log says which it changed and took away');
+
+-- Back to how it was, which is the version there already was.
+update public.rules set status = 'active' where within_ingredient_id = 'cheese' and status = 'retired'
+  and id::text in (select r ->> 'id' from answers, jsonb_array_elements(answer) r where name = 'active');
+set local role service_role;
+select throws_ok(
+  $$select pg_temp.publish(request => '60000000-0000-0000-0000-000000000034',
+      based_on => 'bbbbbbbbbbbbbbbb', version => 'aaaaaaaaaaaaaaaa',
+      rules => (select jsonb_agg(r order by r ->> 'id') from (
+        select r from answers, jsonb_array_elements(answer) r where name = 'later'
+        union all
+        select r from answers, jsonb_array_elements(answer) r
+        where name = 'active' and r ->> 'within' = 'cheese') rules))$$,
+  '22023', 'That version is another release.', 'a version already used for something else is refused');
+reset role;
+update public.rule_labels set fingerprint = 'off-1' where barcode = '00098765432109';
+set local role service_role;
+select is(
+  pg_temp.publish(request => '60000000-0000-0000-0000-000000000034',
+    based_on => 'bbbbbbbbbbbbbbbb') ->> 'version', 'aaaaaaaaaaaaaaaa', 'the same content is the same version');
+reset role;
+select is(
+  pg_temp.published() - 'actions',
+  (select answer - 'actions' || jsonb_build_object('newest', 'aaaaaaaaaaaaaaaa',
+     'releases', (answer ->> 'releases')::int + 2) from answers where name = 'before publishing'),
+  'and is the newest again, once');
+
+-- The 20 newest are kept, in this format.
+insert into public.knowledge_base_releases
+  (version, format, release, ingredients, rules, published_at)
+select 'old-' || n, 1, '{"rules": []}', 3, 0, now() - n * interval '1 day'
+from generate_series(1, 25) n;
+update public.rules set status = 'retired' where within_ingredient_id = 'cheese' and status = 'active';
+insert into answers values ('fewer', public.release_rules());
+set local role service_role;
+select lives_ok(
+  $$select pg_temp.publish(request => '60000000-0000-0000-0000-000000000035',
+      based_on => 'aaaaaaaaaaaaaaaa', version => 'cccccccccccccccc',
+      rules => (select answer from answers where name = 'fewer'))$$,
+  'another one can be published');
+reset role;
+select is(
+  (select row(count(*) filter (where format = 1), count(*) filter (where format = 2),
+     bool_or(version = 'cccccccccccccccc'), bool_or(version = 'old-25'))::text
+   from public.knowledge_base_releases),
+  row(20, 1, true, false)::text, 'and only the 20 newest are kept, with other formats’ left alone');
+
+set local role authenticated;
+set local request.jwt.claims to
+  '{"sub": "00000000-0000-0000-0000-000000000001", "role": "authenticated", "is_anonymous": false}';
+
 -- Words the ingredient database doesn't have, once the owner has looked at them
 
 select throws_ok('select * from public.reviewed_words', '42501', null,
@@ -996,8 +1239,9 @@ reset role;
 select results_eq(
   'select action, count(*) from public.admin_actions group by action order by action',
   $$values ('add_rule', 4::bigint), ('approve', 2), ('ask_for_info', 1), ('check_again', 4),
-    ('close', 1), ('dismiss_label', 2), ('publish_label', 1), ('recheck_rule', 1), ('reject', 1),
-    ('reopen', 2), ('retire_rule', 2), ('review_word', 3), ('unreview_word', 1)$$,
+    ('close', 1), ('dismiss_label', 2), ('publish_label', 1), ('publish_rules', 4),
+    ('recheck_rule', 1), ('reject', 1), ('reopen', 2), ('retire_rule', 2), ('review_word', 3),
+    ('unreview_word', 1)$$,
   'every action is in the log');
 select is(
   (select row(note, details ->> 'key', details ->> 'word')::text from public.admin_actions
@@ -1019,6 +1263,9 @@ set local role service_role;
 select throws_ok(
   $$select pg_temp.add(request => '60000000-0000-0000-0000-000000000026')$$,
   '42501', 'Only the owner can do this.', 'and no rule is written in their name');
+select throws_ok(
+  $$select pg_temp.publish(request => '60000000-0000-0000-0000-000000000036')$$,
+  '42501', 'Only the owner can do this.', 'or published');
 reset role;
 
 select * from finish();

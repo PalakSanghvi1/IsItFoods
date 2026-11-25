@@ -4,8 +4,8 @@
 // the private bucket with their own session, checking a suggestion again (with a stand-in for Claude)
 // on a quota of their own, approving a rule the engine has checked, the same approval sent twice, two
 // approvals for one spot at the same moment, a list or a release that changes meanwhile, undoing,
-// label photos, a rule checked again after its label changed, and rules written without a suggestion
-// (step 5.1). It runs the admin-review function's handler in Node rather than the deployed function.
+// label photos, a rule checked again after its label changed, rules written without a suggestion
+// (step 5.1), and rules published to phones. It runs the admin-review function's handler in Node rather than the deployed function.
 // CI runs it after check-corrections.ts.
 //
 // Usage:
@@ -29,6 +29,8 @@ import {
   type EvidenceReading,
   type SourceRule,
 } from '../packages/engine/src/index.ts';
+import type { RuleRow } from '../apps/admin/src/api/types.ts';
+import { nextRelease } from '../apps/admin/src/model/publication.ts';
 import { preCheckRest } from '../supabase/functions/_shared/pre-check-rest.ts';
 import { runPreCheck } from '../supabase/functions/_shared/pre-check.ts';
 import { handleAdminReview, type Deps } from '../supabase/functions/admin-review/handler.ts';
@@ -303,6 +305,15 @@ for (const [who, token] of [
       note: null,
       details: {},
     }),
+    rpc(token, 'publish_rules', {
+      reviewer: owner.id,
+      request_id: crypto.randomUUID(),
+      based_on: 'x',
+      release_format: RELEASE_FORMAT,
+      new_version: 'aaaaaaaaaaaaaaaa',
+      checked_rules: [],
+    }),
+    rpc(token, 'release_rules'),
     rpc(token, 'claim_submission_recheck', { submission: first, reviewer: owner.id }),
     rpc(token, 'rules_state', { ingredients: [] }),
   ]);
@@ -312,7 +323,7 @@ for (const [who, token] of [
     service,
   );
   const functions = await Promise.all(
-    ['approve', 'add_rule', 'recheck_rule', 'check_again'].map((action) =>
+    ['approve', 'add_rule', 'recheck_rule', 'publish_rules', 'check_again'].map((action) =>
       call(token, { action, submission_id: first, barcode: UNASKED }),
     ),
   );
@@ -927,7 +938,112 @@ check(putBack.status === 204 && isDeepStrictEqual(stillReviewed.body, []), 'and 
   stillReviewed,
 ]);
 
-// 11. Everything is in the log, which the backend's own key can't change
+// 11. Publishing rules, as the page sends them
+
+const phone = async (have: string) =>
+  (
+    await rpc(shopper.token, 'knowledge_base_update', {
+      have,
+      supported_format: RELEASE_FORMAT,
+    })
+  ).body as { version: string; changed: boolean; release?: unknown };
+const rulesNow = async () => (await rpc(owner.token, 'admin_rules')).body as RuleRow[];
+const onScreen = async (from: typeof release) => ({
+  action: 'publish_rules',
+  request_id: crypto.randomUUID(),
+  based_on: from.version,
+  version: nextRelease(await rulesNow(), from).version,
+});
+
+const toPublish = await onScreen(release);
+for (const [what, wrong] of [
+  ['another release', { based_on: 'ffffffffffffffff' }],
+  ['other rules', { version: 'ffffffffffffffff' }],
+] as const) {
+  const refused = await call(owner.token, {
+    ...toPublish,
+    ...wrong,
+    request_id: crypto.randomUUID(),
+  });
+  check(
+    refused.status === 409 && (await phone(release.version)).changed === false,
+    `rules aren’t published from ${what} than on screen`,
+    refused,
+  );
+}
+const publishDirect = await rpc(owner.token, 'publish_rules', {
+  reviewer: owner.id,
+  request_id: crypto.randomUUID(),
+  based_on: release.version,
+  release_format: RELEASE_FORMAT,
+  new_version: toPublish.version,
+  checked_rules: [],
+});
+check(publishDirect.status === 403, 'the owner can’t publish without the function', publishDirect);
+
+const sentTwice = await Promise.all([1, 2].map(() => call(owner.token, toPublish)));
+check(
+  sentTwice.every((r) => r.status === 200 && r.body.version === toPublish.version) &&
+    sentTwice.filter((r) => r.body.repeat === false).length === 1,
+  'the owner publishes the active rules, once, though it’s sent twice at the same moment',
+  sentTwice,
+);
+const downloaded = readRelease((await phone(release.version)).release);
+const activeIds = (await rulesNow())
+  .filter((r) => r.status === 'active')
+  .map((r) => r.id)
+  .sort();
+check(
+  downloaded.release?.version === toPublish.version &&
+    isDeepStrictEqual(
+      downloaded.release.rules.map((r) => r.id),
+      activeIds,
+    ) &&
+    activeIds.includes(addedId!) &&
+    isDeepStrictEqual(downloaded.release.knowledgeBase, release.knowledgeBase),
+  'a phone downloads them, and reads them, on the ingredient database it had',
+  { problems: downloaded.problems, activeIds },
+);
+const onPhones = downloaded.release ?? release;
+const nothingNew = await call(owner.token, await onScreen(onPhones));
+check(
+  nothingNew.status === 409 && String(nothingNew.body.message).includes('already have'),
+  'then there’s nothing more to publish',
+  nothingNew,
+);
+await rpc(owner.token, 'admin_retire_rule', { rule: addedId, note: 'The wrong package.' });
+const inTwoTabs = await Promise.all([1, 2].map(() => onScreen(onPhones)));
+const raced = await Promise.all(inTwoTabs.map((t) => call(owner.token, t)));
+const without = readRelease((await phone(onPhones.version)).release);
+check(
+  raced
+    .map((r) => r.status)
+    .sort()
+    .join() === '200,409' &&
+    without.release !== null &&
+    without.release.rules.length === activeIds.length - 1 &&
+    !without.release.rules.some((r) => r.id === addedId),
+  'of two at the same moment one publishes, and a retired rule is gone from phones',
+  { raced, problems: without.problems },
+);
+const forged = await fetch(`${api}/rest/v1/knowledge_base_releases`, {
+  method: 'POST',
+  headers: { ...serviceAuth, 'Content-Type': 'application/json' },
+  body: JSON.stringify({
+    version: 'forged',
+    format: RELEASE_FORMAT,
+    release: {},
+    ingredients: 0,
+    rules: 0,
+  }),
+});
+check(
+  forged.status === 401 || forged.status === 403,
+  'the backend’s own key can’t publish a release by itself',
+  forged.status,
+);
+
+// 12. Everything is in the log, which the backend's own key can't change
 
 const { rows: log } = await db.query<{ action: string; count: string }>(
   `select action, count(*) from public.admin_actions where admin_id = $1 group by 1 order by 1`,
@@ -939,9 +1055,11 @@ check(
     approve: 3,
     check_again: 2,
     publish_label: 1,
+    publish_rules: 2,
     recheck_rule: 1,
     reject: 1,
     reopen: 2,
+    retire_rule: 1,
     review_word: 1,
     unreview_word: 1,
   }),

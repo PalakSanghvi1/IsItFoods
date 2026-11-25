@@ -70,6 +70,8 @@ function deps(overrides: Partial<Deps> = {}) {
     approve: write(),
     addRule: write(),
     recheckRule: write(),
+    publishRules: write(),
+    loadActiveRules: vi.fn<Deps['loadActiveRules']>(async () => []),
     findDone: vi.fn<Deps['findDone']>(async () => null),
     useQuota: vi.fn<Deps['useQuota']>(async () => ({
       ok: true,
@@ -149,6 +151,7 @@ function expectNothingDone({ spies }: ReturnType<typeof deps>) {
   expect(spies.approve).not.toHaveBeenCalled();
   expect(spies.addRule).not.toHaveBeenCalled();
   expect(spies.recheckRule).not.toHaveBeenCalled();
+  expect(spies.publishRules).not.toHaveBeenCalled();
   expect(spies.useQuota).not.toHaveBeenCalled();
   expect(spies.checkAgain).not.toHaveBeenCalled();
 }
@@ -160,6 +163,7 @@ describe('who may ask', () => {
     approval(),
     { action: 'add_rule', barcode: BARCODE, rules: [ENZYMES] },
     { action: 'recheck_rule', rule_id: RULE, barcode: BARCODE },
+    { action: 'publish_rules', request_id: REQUEST, based_on: 'x', version: 'a'.repeat(16) },
     { action: 'check_again', submission_id: SUBMISSION },
   ];
 
@@ -794,5 +798,140 @@ describe('checking a suggestion again', () => {
     const other = deps();
     expect((await send({ ...body, submission_id: 'x' }, other.all)).status).toBe(400);
     expectNothingDone(other);
+  });
+});
+
+describe('publishing rules', () => {
+  const ACTIVE: SourceRule = {
+    id: RULE,
+    scope: 'product',
+    scopeId: BARCODE,
+    market: 'US',
+    ingredient: 'enzymes',
+    within: 'cheese',
+    comesFrom: ['fermentation_additive'],
+    verifiedLabels: [{ product: BARCODE, fingerprint: PRINT }],
+    evidence: { kind: 'manufacturer_statement', date: '2026-10-20' },
+  };
+  const NEXT = buildRelease(knowledgeBase, [ACTIVE]);
+  const publish = (overrides: Record<string, unknown> = {}) => ({
+    action: 'publish_rules',
+    request_id: REQUEST,
+    based_on: RELEASE.version,
+    version: NEXT.version,
+    ...overrides,
+  });
+  const withRule = (overrides: Partial<Deps> = {}) =>
+    deps({ loadActiveRules: async () => [ACTIVE], ...overrides });
+
+  it('sends the database the rules the engine checked, and the version of exactly that', async () => {
+    const { all, spies } = withRule();
+    const res = await send(publish(), all);
+    expect(res.status).toBe(200);
+    expect(spies.publishRules).toHaveBeenCalledExactlyOnceWith({
+      reviewer: OWNER,
+      request_id: REQUEST,
+      based_on: RELEASE.version,
+      release_format: 1,
+      new_version: NEXT.version,
+      checked_rules: [ACTIVE],
+    });
+  });
+
+  it('puts the rules and their labels in the order the database has them', async () => {
+    const other: SourceRule = { ...ACTIVE, id: '20000000-0000-0000-0000-000000000001' };
+    const labels = [
+      { product: '00098765432109', fingerprint: 'x' },
+      { product: BARCODE, fingerprint: PRINT },
+    ];
+    const brand: SourceRule = { ...ACTIVE, scope: 'brand', scopeId: 'b', verifiedLabels: labels };
+    delete other.within;
+    const { all, spies } = withRule({ loadActiveRules: async () => [brand, other] });
+    const version = buildRelease(knowledgeBase, [other, brand]).version;
+    expect((await send(publish({ version }), all)).status).toBe(200);
+    const [{ checked_rules }] = spies.publishRules.mock.calls[0] as [
+      { checked_rules: SourceRule[] },
+    ];
+    expect(checked_rules.map((r) => r.id)).toEqual([other.id, RULE]);
+    expect(checked_rules[1]!.verifiedLabels.map((l) => l.product)).toEqual([
+      BARCODE,
+      '00098765432109',
+    ]);
+  });
+
+  it('publishes nothing when the release or a rule isn’t what was on screen', async () => {
+    for (const wrong of [{ based_on: 'ffffffffffffffff' }, { version: 'ffffffffffffffff' }]) {
+      const { all, spies } = withRule();
+      const res = await send(publish(wrong), all);
+      expect([res.status, (res.body as { error: string }).error]).toEqual([409, 'changed']);
+      expect(spies.publishRules).not.toHaveBeenCalled();
+    }
+    const { all, spies } = withRule({ loadActiveRules: async () => [] });
+    expect((await send(publish(), all)).status).toBe(409);
+    expect(spies.publishRules).not.toHaveBeenCalled();
+  });
+
+  it('publishes nothing that a phone would refuse, and says why', async () => {
+    const unknown = { ...ACTIVE, ingredient: 'zorblin' };
+    const { all, spies } = withRule({ loadActiveRules: async () => [unknown] });
+    const version = buildRelease(knowledgeBase, [unknown]).version;
+    const res = await send(publish({ version }), all);
+    expect(res.status).toBe(422);
+    expect(res.body).toMatchObject({
+      error: 'cannot_publish',
+      message: expect.stringContaining('zorblin'),
+    });
+    expect(spies.publishRules).not.toHaveBeenCalled();
+  });
+
+  it('needs a request id, and what was on screen', async () => {
+    for (const wrong of [
+      { request_id: 'x' },
+      { request_id: undefined },
+      { based_on: 1 },
+      { version: undefined },
+      { version: 'newest' },
+    ]) {
+      const { all, spies } = withRule();
+      expect((await send(publish(wrong), all)).status, JSON.stringify(wrong)).toBe(400);
+      expect(spies.publishRules).not.toHaveBeenCalled();
+    }
+  });
+
+  it('lets the database answer a request that’s done, whatever has been published since', async () => {
+    const done = { action: 'publish_rules', submission_id: null, rule_id: null, rule_ids: [] };
+    const { all, spies } = withRule({
+      findDone: async () => done,
+      loadRelease: async () => {
+        throw new Error('not needed');
+      },
+    });
+    expect((await send(publish({ request_id: REQUEST.toUpperCase() }), all)).status).toBe(200);
+    expect(spies.publishRules.mock.calls[0]![0]).toMatchObject({
+      request_id: REQUEST,
+      new_version: NEXT.version,
+      checked_rules: [],
+    });
+
+    // And one that another try of it publishes just now.
+    const findDone = vi.fn<Deps['findDone']>().mockResolvedValueOnce(null).mockResolvedValue(done);
+    const late = withRule({ findDone, loadRelease: async () => NEXT });
+    expect((await send(publish(), late.all)).status).toBe(200);
+    expect(late.spies.publishRules).toHaveBeenCalledOnce();
+  });
+
+  it('passes on what the database refuses', async () => {
+    const { all } = withRule({
+      publishRules: async () => ({
+        ok: false,
+        code: 'PT409',
+        message: 'Phones already have every rule as it is.',
+      }),
+    });
+    const res = await send(publish(), all);
+    expect([res.status, res.body]).toEqual([
+      409,
+      { error: 'changed', message: 'Phones already have every rule as it is.' },
+    ]);
   });
 });

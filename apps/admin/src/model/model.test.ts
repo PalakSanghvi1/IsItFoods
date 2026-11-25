@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { knowledgeBase as kb, type SourceRule } from '@isitfoods/engine';
+import { buildRelease, knowledgeBase as kb, type SourceRule } from '@isitfoods/engine';
 import type { ListRow, QueueItem, ReviewedWord, RuleRow } from '../api/types.ts';
 import { settingsProblem } from '../env.ts';
 import { diffWords } from './diff.ts';
 import { dayMonthYear, longAge, modelName, shortAge, shownLink, todayUtc } from './format.ts';
-import { publication, publicationNote } from './publication.ts';
+import { nextRelease, publication, publicationNote } from './publication.ts';
 import { cardsFor, directionPill, productTitle, suggestionTitle } from './queue.ts';
 import { sourceRule } from './review.ts';
 import { productsWith, unknownIngredients } from './unrecognized.ts';
@@ -161,7 +161,7 @@ describe('publication', () => {
       JSON.stringify(Object.fromEntries(Object.entries(sourceRule(row('a'))).reverse())),
     ) as SourceRule;
     const result = publication([row('a'), row('b', { status: 'retired' })], [released]);
-    expect(result).toEqual({ toPublish: [], toRemove: [] });
+    expect(result).toEqual({ toAdd: [], toChange: [], toRemove: [] });
     expect(publicationNote(result)).toBeNull();
   });
 
@@ -174,9 +174,29 @@ describe('publication', () => {
       ],
       [sourceRule(row('again')), sourceRule(row('gone'))],
     );
-    expect(result).toEqual({ toPublish: ['new', 'again'], toRemove: ['gone'] });
+    expect(result).toEqual({ toAdd: ['new'], toChange: ['again'], toRemove: ['gone'] });
     expect(publicationNote(result)).toBe(
-      'Phones don’t have your latest decisions yet: 2 rules to publish and 1 rule to take away. Run npm run kb:publish.',
+      'Phones don’t have your latest decisions yet: 2 rules to publish and 1 rule to take away.',
+    );
+  });
+
+  it('works out the release that publishing would send, as the function does', () => {
+    const release = buildRelease(kb, []);
+    const a = row('a');
+    const labels = [
+      { ...a.labels[0]!, barcode: '00098765432109' },
+      { ...a.labels[0]!, barcode: '00012345678905' },
+    ];
+    const b = row('b', { scope_id: '00098765432109', labels: [labels[0]!] });
+    const brand = row('c', { scope: 'brand', scope_id: 'x', labels });
+    const next = nextRelease([brand, b, a, row('d', { status: 'retired' })], release);
+    expect(next).toEqual({
+      version: buildRelease(kb, [a, b, brand].map(sourceRule)).version,
+      problems: [],
+    });
+    expect(nextRelease([], release).version).toBe(release.version);
+    expect(nextRelease([row('a', { ingredient_id: 'zorblin' })], release).problems[0]).toContain(
+      'zorblin',
     );
   });
 });

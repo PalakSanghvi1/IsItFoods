@@ -140,7 +140,7 @@ function RecheckCard({
           submit={async (_, sent) => {
             await recheckRule(rule.id, recheck.barcode, sent);
             await done(
-              'Checked. Phones hear that it holds again once you publish: npm run kb:publish.',
+              'Checked. Phones hear that it holds again once you publish, in Brand & product rules.',
             );
           }}
           cancel={(changed) => {

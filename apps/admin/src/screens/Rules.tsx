@@ -8,6 +8,7 @@ import { dayMonthYear } from '../model/format.ts';
 import { publication } from '../model/publication.ts';
 import { productTitle } from '../model/queue.ts';
 import { NewRule } from './NewRule.tsx';
+import { Publish } from './Publish.tsx';
 
 const SCOPES: Record<RuleScope, string> = {
   product: 'Product',
@@ -26,8 +27,8 @@ const KINDS: Record<EvidenceKind, string> = {
 export function Rules({ data, reload }: { data: AdminData; reload: () => Promise<void> }) {
   const [retired, setRetired] = useState(false);
   const [writing, setWriting] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
-  const { toPublish } = publication(data.rules, data.release.rules);
+  const [notice, setNotice] = useState<{ text: string; done: boolean } | null>(null);
+  const { toAdd, toChange } = publication(data.rules, data.release.rules);
   const shown = data.rules.filter((r) => (r.status === 'retired') === retired);
   return (
     <>
@@ -71,8 +72,8 @@ export function Rules({ data, reload }: { data: AdminData; reload: () => Promise
         )}
       </div>
       {notice !== null && (
-        <p role="status" className="banner banner-ok">
-          {notice}
+        <p role="status" className={notice.done ? 'banner banner-ok' : 'banner'}>
+          {notice.text}
         </p>
       )}
       {writing && (
@@ -83,11 +84,12 @@ export function Rules({ data, reload }: { data: AdminData; reload: () => Promise
           stored={async () => {
             setWriting(false);
             setRetired(false);
-            setNotice('Stored. Phones get it once you publish: npm run kb:publish.');
+            setNotice({ text: 'Stored. Phones get it once you publish it.', done: true });
             await reload();
           }}
         />
       )}
+      <Publish data={data} say={(text, done) => setNotice({ text, done })} reload={reload} />
       {shown.length === 0 && (
         <p className="empty">{retired ? 'No rule has been retired.' : 'No rules yet.'}</p>
       )}
@@ -96,7 +98,7 @@ export function Rules({ data, reload }: { data: AdminData; reload: () => Promise
           key={rule.id}
           rule={rule}
           data={data}
-          unpublished={toPublish.includes(rule.id)}
+          unpublished={toAdd.includes(rule.id) || toChange.includes(rule.id)}
           reload={reload}
         />
       ))}
@@ -201,7 +203,7 @@ function RuleCard({
       {retiring && (
         <NoteForm
           label="Why it’s retired"
-          hint="It stops counting on phones once you publish: npm run kb:publish."
+          hint="It stops counting on phones once you publish."
           action="Retire the rule"
           danger
           run={async (note) => {
