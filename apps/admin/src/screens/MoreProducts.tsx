@@ -327,7 +327,7 @@ export function MoreProducts({
         </div>
       )}
       <Problem text={problem} />
-      {chosen.length > 0 && (
+      {(chosen.length > 0 || progress !== null) && (
         <div className="row">
           <button
             type="button"
