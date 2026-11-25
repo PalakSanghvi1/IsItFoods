@@ -64,7 +64,11 @@ export function UnknownDetail({ unknown }: { unknown: UnknownIngredient }) {
         ))}
       </ul>
       {foundIn.length > 5 && <p className="small muted">And {foundIn.length - 5} more lists.</p>}
-      <p className="small muted">Check the photo or the package first: it can be a misread.</p>
+      <p className="small muted">
+        There’s nothing to decide here. Check the photo or the package first: it can be a misread.
+        Once the published ingredient database has the word, reloading the page takes it off this
+        list.
+      </p>
     </>
   );
 }
