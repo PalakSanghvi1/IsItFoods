@@ -202,6 +202,10 @@ export const approve = (id: string, rules: ApprovalRule[], sent: SentApproval) =
 export const addRule = (barcode: string, rules: ApprovalRule[], sent: SentApproval) =>
   review<{ rule_ids: string[] }>({ action: 'add_rule', barcode, rules, ...sent });
 
+/** Sends phones the rules that are active now. Refused when they, or the release, aren't these. */
+export const publishRules = (sent: { request_id: string; based_on: string; version: string }) =>
+  review<{ status: string; version: string; rules: number }>({ action: 'publish_rules', ...sent });
+
 export const recheckRule = (id: string, barcode: string, sent: SentApproval) =>
   review<{ status: string }>({ action: 'recheck_rule', rule_id: id, barcode, ...sent });
 

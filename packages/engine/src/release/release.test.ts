@@ -55,6 +55,27 @@ describe('buildRelease', () => {
     expect(fromDatabase.release?.version).toBe(a.version);
   });
 
+  it('puts a rule’s labels in order, and reads an older release as it was stored', () => {
+    const labels = [
+      { product: '00012345678912', fingerprint: 'x' },
+      { product: '00012345678905', fingerprint: 'abc' },
+    ];
+    const brand = (verifiedLabels: SourceRule['verifiedLabels']) =>
+      rule('r1', { scope: 'brand', scopeId: 'brand-1', verifiedLabels });
+    const a = buildRelease(knowledgeBase, [brand(labels)]);
+    const b = buildRelease(knowledgeBase, [brand([...labels].reverse())]);
+    expect(a).toEqual(b);
+    expect(a.rules[0]!.verifiedLabels.map((l) => l.product)).toEqual([
+      '00012345678905',
+      '00012345678912',
+    ]);
+    // Its version is of the content as stored, so labels out of order are another release's.
+    expect(readRelease({ ...a, rules: [brand(labels)] }).problems).toEqual([
+      "the content doesn't match its version",
+    ]);
+    expect(readRelease(a).problems).toEqual([]);
+  });
+
   it('changes the version when a spelling, a descriptor or a rule changes', () => {
     const base = buildRelease(knowledgeBase, []).version;
     const spelling = clone(knowledgeBase);

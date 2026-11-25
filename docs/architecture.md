@@ -285,7 +285,16 @@ The whole thing is about 120 KB.
 3. It reads the active rules and checks them against the JSON.
 4. It stores a new release in `knowledge_base_releases`, unless the newest one already has that version, and keeps the 20 newest.
 
-Run it after merging changes to the ingredient data, and after rules change. `-- --dry-run` shows what it would change. In CI, `scripts/check-knowledge-base.ts` publishes to a local Supabase and downloads the release as a shopper would. It checks that publishing again changes nothing, and that a newly approved rule makes the app hear the release changed.
+Run it after merging changes to the ingredient data. `-- --dry-run` shows what it would change. In CI, `scripts/check-knowledge-base.ts` publishes to a local Supabase and downloads the release as a shopper would. It checks that publishing again changes nothing, and that a newly approved rule makes the app hear the release changed.
+
+**Publishing rules alone.** The owner can send phones the active rules from the admin app, with "Publish to phones" on Brand & product rules. It makes a new release from them and the ingredient database that's published already, so it can't publish ingredient data that's only in the code.
+
+1. The page lists each rule that phones would gain, lose or have otherwise, with what's different, and sends the release it's looking at and the version the engine gives the new one (`nextRelease`).
+2. The `admin-review` function reads the newest release and every active rule itself, builds the new release, and checks it with `readRelease`, as a phone would. Another release or another version than the page's is refused (409), so nothing is published that wasn't on screen.
+3. `publish_rules` takes the lock that `kb:publish` and the admin app's rule changes take, and refuses if the newest release, or any active rule or label, isn't what the engine checked. It puts the release together in the database, from the newest one and its own active rules (`release_rules`): only the version comes from outside, and phones check it against the content. It keeps the 20 newest, and logs which rules it added, changed and removed.
+4. The same request sent again answers the same. Its release is always later than the one it's based on, so it's the newest, whatever the clock says.
+
+The service role can't write `knowledge_base_releases` any more: only these two ways can.
 
 ## Corrections and review
 
@@ -370,7 +379,7 @@ For the reviewer, and nobody else: it never changes a verdict, a rule or a sugge
 
 ## The admin app (step 5.4)
 
-A web page for the owner alone, in `apps/admin` (React and Vite). It shows the review queue from the mockup, the rules, the ingredients our database doesn't have, and what changed on labels. Nothing in it changes a verdict by itself: an approved rule reaches phones with the next `npm run kb:publish`, and the page says when that's due.
+A web page for the owner alone, in `apps/admin` (React and Vite). It shows the review queue from the mockup, the rules, the ingredients our database doesn't have, and what changed on labels. A rule changes verdicts on phones only once it's published, which the page says is due, and does when the owner presses "Publish to phones" (see "Publishing the ingredient database").
 
 **Who can use it.** The owner's choices (2026-11-24): an email and password for now, without an authenticator app, and GitHub Codespaces rather than their PC.
 
@@ -398,7 +407,7 @@ A web page for the owner alone, in `apps/admin` (React and Vite). It shows the r
 4. The page sends what was on screen (`approvalKey`: the list, the release, the rules, the statements, the evidence, and every verdict before and after). If the engine doesn't get exactly the same now, the function answers 409, and the page loads it all again.
 5. `approve_submission` writes the rule, its label and its evidence, and decides the suggestion, in one transaction. It holds one lock for all rule changes (`kb:publish` takes it too) and the product's label lock, and refuses if the list, the release, the evidence, or any active rule for an ingredient on the list has changed since the engine read them, or the evidence photo is gone. It reads the list once, so a rule keeps the fingerprint of the very list it was judged with: if an import commits another at that moment, the rule is stale rather than wrong. A unique index allows one active rule for each spot. Sending the same request again answers the first result.
 
-Nothing else writes rules with the service role: its rights to write `rules` and `rule_labels`, and to run `approve_label_read`, are taken away, so no other function can make a rule count by mistake. It can still call `approve_submission` or `add_rule` with the owner's id, so a leaked service key could forge one, as it could anything else.
+Nothing else writes rules with the service role: its rights to write `rules` and `rule_labels`, and to run `approve_label_read`, are taken away, so no other function can make a rule count by mistake. It can still call `approve_submission`, `add_rule` or `publish_rules` with the owner's id, so a leaked service key could forge one, as it could anything else.
 
 **A rule without a suggestion** (step 5.1). Under "Brand & product rules", the owner finds a product by its barcode (`lookup_product`) or its name (`search_products`), as the app does, sees its current list, and writes rules for it in the same editor, on evidence of their own: a link, a note, or both, with its kind and date. A name search never picks a product by itself, and the page shows what tells look-alikes apart: the size, the barcode as printed, the package's claims, and where the list is from. It also shows the rules the product has, and links to any suggestion about it that's waiting, which is approved in the queue instead.
 

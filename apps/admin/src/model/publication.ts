@@ -1,15 +1,25 @@
 /**
  * What phones have, next to what's decided here. A rule reaches phones only with the next published
- * release (`npm run kb:publish`), so an approval or a retirement isn't there yet until then. Plain
- * and tested.
+ * release, so an approval or a retirement isn't there yet until then. Plain and tested.
  */
-import type { SourceRule } from '@isitfoods/engine';
+import {
+  buildRelease,
+  namesFrom,
+  printedBarcode,
+  readRelease,
+  type KnowledgeBase,
+  type KnowledgeBaseRelease,
+  type SourceRule,
+} from '@isitfoods/engine';
 import type { RuleRow } from '../api/types.ts';
+import { dayMonthYear } from './format.ts';
 import { sourceRule } from './review.ts';
 
 export interface Publication {
-  /** Active here, and not in the release, or not as it is there. */
-  toPublish: string[];
+  /** Active here, and not in the release. */
+  toAdd: string[];
+  /** In the release, but not as it is here: checked again since. */
+  toChange: string[];
   /** In the release, and not active here any more. */
   toRemove: string[];
 }
@@ -23,23 +33,78 @@ export function publication(
   );
   const published = new Map(released.map((r) => [r.id, content(r)]));
   return {
-    toPublish: [...active].filter(([id, said]) => published.get(id) !== said).map(([id]) => id),
+    toAdd: [...active.keys()].filter((id) => !published.has(id)),
+    toChange: [...active]
+      .filter(([id, said]) => published.has(id) && published.get(id) !== said)
+      .map(([id]) => id),
     toRemove: [...published.keys()].filter((id) => !active.has(id)),
   };
 }
 
 /** The sentence about it, or null when phones have everything. */
-export function publicationNote({ toPublish, toRemove }: Publication): string | null {
+export function publicationNote({ toAdd, toChange, toRemove }: Publication): string | null {
+  const toPublish = toAdd.length + toChange.length;
   const parts = [
-    toPublish.length > 0 && `${rules(toPublish.length)} to publish`,
+    toPublish > 0 && `${rules(toPublish)} to publish`,
     toRemove.length > 0 && `${rules(toRemove.length)} to take away`,
   ].filter(Boolean);
   if (parts.length === 0) return null;
-  return `Phones don’t have your latest decisions yet: ${parts.join(' and ')}. Run npm run kb:publish.`;
+  return `Phones don’t have your latest decisions yet: ${parts.join(' and ')}.`;
+}
+
+/**
+ * What publishing would send: the active rules, on the ingredient database that's published. The
+ * admin-review function works it out again and refuses another version. `problems` is why a phone
+ * would refuse it.
+ */
+export function nextRelease(
+  rows: readonly RuleRow[],
+  release: KnowledgeBaseRelease,
+): { version: string; problems: string[] } {
+  const active = rows.filter((r) => r.status === 'active').map(sourceRule);
+  const next = buildRelease(release.knowledgeBase, active);
+  return { version: next.version, problems: readRelease(next).problems };
 }
 
 function rules(count: number): string {
   return count === 1 ? '1 rule' : `${count} rules`;
+}
+
+/**
+ * How a rule that phones have is different here, in words: after it was checked again, usually the
+ * list it's checked against and its evidence.
+ */
+export function whatChanged(row: RuleRow, released: SourceRule, kb: KnowledgeBase): string[] {
+  const now = sourceRule(row);
+  const changed: string[] = [];
+  const spot = (r: SourceRule) =>
+    JSON.stringify([r.scope, r.scopeId, r.market, r.ingredient, r.within ?? null]);
+  if (spot(now) !== spot(released)) changed.push('It’s for something else than on phones.');
+  if (now.comesFrom.join() !== released.comesFrom.join()) {
+    changed.push(`On phones it comes from ${namesFrom(kb).sources(released.comesFrom)}.`);
+  }
+  const had = new Map(released.verifiedLabels.map((l) => [l.product, l.fingerprint]));
+  const has = new Map(now.verifiedLabels.map((l) => [l.product, l.fingerprint]));
+  const name = (barcode: string) =>
+    row.scope === 'product' ? '' : ` of ${printedBarcode(barcode)}`;
+  for (const [barcode, fingerprint] of has) {
+    if (!had.has(barcode)) changed.push(`It’s checked against the list${name(barcode)} now too.`);
+    else if (had.get(barcode) !== fingerprint) {
+      changed.push(`It’s checked against another list${name(barcode)} than on phones.`);
+    }
+  }
+  for (const barcode of had.keys()) {
+    if (!has.has(barcode))
+      changed.push(`It isn’t checked against the list${name(barcode)} any more.`);
+  }
+  if (now.evidence.date !== released.evidence.date) {
+    const [date, before] = [now.evidence.date, released.evidence.date].map(dayMonthYear);
+    changed.push(`Its evidence is from ${date}. On phones it’s from ${before}.`);
+  }
+  if (now.evidence.kind !== released.evidence.kind) {
+    changed.push('Its evidence is of another kind than on phones.');
+  }
+  return changed;
 }
 
 /** A rule's content as text, whatever order its keys and labels come in. */

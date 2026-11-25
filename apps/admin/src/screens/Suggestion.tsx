@@ -271,7 +271,7 @@ function Loaded({
           submit={async (rules, sent) => {
             await approve(suggestion.id, rules, sent);
             await done(
-              'Approved. The rule is stored. Phones get it once you publish: npm run kb:publish.',
+              'Approved. The rule is stored. Phones get it once you publish, in Brand & product rules.',
             );
           }}
           cancel={(changed) => {
@@ -532,7 +532,7 @@ function Decided({ suggestion, refresh }: { suggestion: Suggestion; refresh: Ref
                 text:
                   retired.length === 0
                     ? 'Undone. It’s waiting for review again.'
-                    : 'Undone. Its rules are retired, which phones hear about once you publish: npm run kb:publish.',
+                    : 'Undone. Its rules are retired, which phones hear about once you publish, in Brand & product rules.',
                 ok: true,
               });
             })

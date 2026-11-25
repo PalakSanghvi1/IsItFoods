@@ -5,9 +5,10 @@ import { validateRules, type SourceRule } from '../rules/rules.ts';
 /**
  * The ingredient database as the app downloads it (build plan step 3.7): the knowledge base from
  * packages/engine/data and the verified brand and product rules, with a version that changes
- * whenever either does. `scripts/publish-knowledge-base.ts` publishes it; the app keeps the newest
- * release it has (at first, the one built from the copy it ships with), and asks the backend for a
- * newer one by sending its version.
+ * whenever either does. `scripts/publish-knowledge-base.ts` publishes it, and the admin app publishes
+ * new rules on the ingredient database that's published already; the app keeps the newest release it
+ * has (at first, the one built from the copy it ships with), and asks the backend for a newer one by
+ * sending its version.
  */
 
 /**
@@ -28,12 +29,20 @@ export interface KnowledgeBaseRelease {
 export type ReadResult =
   { release: KnowledgeBaseRelease; problems: [] } | { release: null; problems: string[] };
 
-/** A release of this knowledge base and these rules. It doesn't check them: readRelease does. */
+/**
+ * A release of this knowledge base and these rules, in whatever order the rules and their labels
+ * were read. It doesn't check them: readRelease does.
+ */
 export function buildRelease(
   kb: KnowledgeBase,
   rules: readonly SourceRule[],
 ): KnowledgeBaseRelease {
-  const sorted = [...rules].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const sorted = rules
+    .map((rule) => ({
+      ...rule,
+      verifiedLabels: [...rule.verifiedLabels].sort((a, b) => inOrder(a.product, b.product)),
+    }))
+    .sort((a, b) => inOrder(a.id, b.id));
   return {
     format: RELEASE_FORMAT,
     version: releaseVersion(kb, sorted),
@@ -83,6 +92,10 @@ export function readRelease(value: unknown): ReadResult {
     release: { format: RELEASE_FORMAT, version: value.version, knowledgeBase, rules },
     problems: [],
   };
+}
+
+function inOrder(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
 }
 
 function releaseVersion(kb: KnowledgeBase, rules: readonly SourceRule[]): string {

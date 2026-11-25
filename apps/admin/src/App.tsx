@@ -148,7 +148,12 @@ function Frame({
         </div>
       </nav>
       <main className="main">
-        {note !== null && <p className="banner">{note}</p>}
+        {/* The rules page has the button itself. */}
+        {note !== null && section !== 'rules' && (
+          <p className="banner">
+            {note} <a href="#rules">Publish them</a>
+          </p>
+        )}
         <Problem text={error} />
         <Section section={section} item={item} data={data} unknown={unknown} reload={reload} />
       </main>

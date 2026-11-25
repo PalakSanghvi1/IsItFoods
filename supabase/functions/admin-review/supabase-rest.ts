@@ -1,8 +1,8 @@
 /**
  * The admin function's calls to Supabase, over its REST APIs:
  * - is_admin() and the quota as the caller, with their own session
- * - the suggestion, the product, the rules and the release, and the functions that make a rule count,
- *   with the service role
+ * - the suggestion, the product, the rules and the release, and the functions that make a rule count
+ *   and send rules to phones, with the service role
  *
  * Plain fetch, so it runs in Node (scripts/check-admin.ts runs it against a local Supabase in CI)
  * and in Deno.
@@ -11,6 +11,7 @@ import { preCheckRest, RULE_COLUMNS, sourceRule, type RuleRow } from '../_shared
 import {
   rpcAsCaller,
   serviceGet,
+  serviceGetAll,
   serviceRpc,
   useAiQuota,
   verifyShopper,
@@ -56,9 +57,19 @@ export function supabaseDeps(env: SupabaseEnv): Omit<Deps, 'checkAgain' | 'now'>
     loadRelease,
     loadRules,
     rulesState: (ingredients) => call<string>('rules_state', { ingredients }),
+
+    async loadActiveRules() {
+      const rows = await serviceGetAll<RuleRow>(
+        env,
+        `/rest/v1/rules?status=eq.active&order=id&select=${RULE_COLUMNS}`,
+      );
+      return rows.map(sourceRule);
+    },
+
     approve: (args) => serviceRpc(env, 'approve_submission', args),
     addRule: (args) => serviceRpc(env, 'add_rule', args),
     recheckRule: (args) => serviceRpc(env, 'recheck_rule', args),
+    publishRules: (args) => serviceRpc(env, 'publish_rules', args),
 
     async findDone(requestId): Promise<DoneRequest | null> {
       const rows = await serviceGet<

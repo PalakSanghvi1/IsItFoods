@@ -279,7 +279,7 @@ Steps 4.8b to 4.8e come from comparing the app with two similar apps on 2026-11-
 
 - [ ] **5.1 Seed brand rules** (You, with Claude's help)
   - Enter verified facts for the products you and your testers buy most. Spice blends and sugar sources first, since they affect the most Jain results.
-  - Use the admin app: Brand & product rules, then Write a rule. Find the product by its barcode or name, say where an ingredient comes from, and add your evidence (a link or a note, what it is, and its date). Rules reach phones with the next `npm run kb:publish`.
+  - Use the admin app: Brand & product rules, then Write a rule. Find the product by its barcode or name, say where an ingredient comes from, and add your evidence (a link or a note, what it is, and its date). Rules reach phones when you press Publish to phones there.
   - *Done when:* at least 20 rules are entered, each with evidence.
   - *Status:* the admin app can write them (Claude). The owner wrote and published the first one on 2026-11-25, and has a checklist of 24 more products whose makers say where an ingredient comes from.
 - [x] **5.2 Suggest a correction** (Claude)

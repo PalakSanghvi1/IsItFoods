@@ -13,7 +13,8 @@
 //   npm run kb:publish
 //   npm run kb:publish -- --dry-run      show what would change, and change nothing
 //
-// Run it after merging changes to packages/engine/data, and after rules change. It connects like
+// Run it after merging changes to packages/engine/data. It publishes the rules too, which the admin
+// app can do by itself on the ingredient database that's published already. It connects like
 // the imports do (scripts/database.ts): DATABASE_URL or DB_URL, or the linked project with
 // SUPABASE_DB_PASSWORD from .env.
 import process from 'node:process';
@@ -59,11 +60,15 @@ try {
   );
   const unchanged = newest.rows[0]?.version === release.version;
   if (!unchanged) {
-    // Republishing an older version makes it the newest again.
+    // Republishing an older version makes it the newest again. Later than the newest there is, whatever
+    // the clock says, and not now(): the admin app can have published while this waited for the lock.
     await client.query(
-      `insert into public.knowledge_base_releases (version, format, release, ingredients, rules)
-       values ($1, $2, $3, $4, $5)
-       on conflict (version) do update set published_at = now()`,
+      `insert into public.knowledge_base_releases
+         (version, format, release, ingredients, rules, published_at)
+       values ($1, $2, $3, $4, $5, greatest(clock_timestamp(),
+         (select max(r.published_at) + interval '1 microsecond'
+          from public.knowledge_base_releases r where r.format = $2)))
+       on conflict (version) do update set published_at = excluded.published_at`,
       [
         release.version,
         release.format,
