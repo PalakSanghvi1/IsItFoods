@@ -294,7 +294,7 @@ Run it after merging changes to the ingredient data, and after rules change. `--
 3. **An admin decides:** approve, edit, reject, or ask for more information.
    - Stricter changes get lighter review.
    - Safer changes need real evidence.
-4. **On approval,** the rule goes live and every affected product is re-scored.
+4. **On approval,** the rule is active, and it reaches phones with the next published release. No verdict is stored, so every product it affects is judged with it from then on, recent scans included.
 5. **"Ask the brand":** the app drafts an email to the manufacturer, and the reply becomes evidence.
 
 ### Suggesting a correction (step 5.2)
