@@ -20,6 +20,44 @@ function flagged(items: IngredientVerdict[]): string[] {
   return items.filter((i) => i.verdict !== 'yes').map((i) => `${i.text}: ${i.verdict}`);
 }
 
+describe('judgeLabel: a macaroni and cheese label, with its sauce mix', () => {
+  // Read from a package on 2026-11-22.
+  const macaroni =
+    'Enriched macaroni (wheat flour, niacin, ferrous sulfate, thiamine mononitrate, riboflavin, ' +
+    'folic acid), cheese sauce mix (whey, dairy product solids, enriched wheat flour [wheat flour, ' +
+    'niacin, reduced iron, thiamine mononitrate, riboflavin, folic acid], salt, food ' +
+    'starch-modified, natural flavors, contains 2% or less of: annatto extract [color], soybean ' +
+    'oil, dehydrated cheddar cheese [pasteurized milk, cheese culture, salt, enzymes], silicon ' +
+    'dioxide, sodium phosphate). Contains milk and wheat.';
+
+  it('is never Incomplete, and never Yes', () => {
+    expect(verdict(macaroni, VEGETARIAN)).toBe('cant_confirm');
+    expect(verdict(macaroni, VEGAN)).toBe('no');
+    expect(verdict(macaroni, JAIN_STANDARD)).toBe('cant_confirm');
+    expect(verdict(macaroni, JAIN_STRICT)).toBe('cant_confirm');
+  });
+
+  it('reads a sauce mix without its list as a sauce of no stated type', () => {
+    expect(verdict('Cheese sauce mix', VEGETARIAN)).toBe('cant_confirm');
+    expect(verdict('Cheese sauce mix', VEGAN)).toBe('no');
+    expect(verdict('Sauce mix', JAIN_STANDARD)).toBe(verdict('Sauce', JAIN_STANDARD));
+    expect(verdict('Nut mix', VEGAN)).toBe('incomplete');
+  });
+
+  it('asks where dairy product solids come from, unless rennet by-products are allowed', () => {
+    expect(verdict('Dairy product solids', VEGETARIAN)).toBe('cant_confirm');
+    expect(
+      verdict('Dairy product solids', {
+        diet: 'vegetarian',
+        settings: { veg_avoid_rennet_byproducts: false },
+      }),
+    ).toBe('yes');
+    expect(verdict('Dairy product solids', VEGAN)).toBe('no');
+    expect(verdict('Dairy product solids', JAIN_STANDARD)).toBe('cant_confirm');
+    expect(verdict('Dairy product solids (milk)', JAIN_STRICT)).toBe('cant_confirm');
+  });
+});
+
 describe('judgeLabel: the Cheddar Crackers example from the mockup', () => {
   const crackers =
     'Enriched wheat flour (wheat flour, niacin, reduced iron, thiamine mononitrate, riboflavin, ' +

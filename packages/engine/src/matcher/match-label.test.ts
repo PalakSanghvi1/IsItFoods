@@ -414,6 +414,23 @@ describe('matchLabel: section headers', () => {
   });
 });
 
+describe('matchLabel: dairy product solids, and a sauce mix', () => {
+  it('knows both names, with what is around them', () => {
+    expect(ids(first('Dairy Product Solids'))).toEqual(['dairy_product_solids']);
+    expect(first('Dairy Product Solids').status).toBe('matched');
+    expect(ids(first('Sauce Mix'))).toEqual(['sauce']);
+    expect(first('Cheese Sauce Mix')).toMatchObject({ status: 'matched' });
+    expect(ids(first('Cheese Sauce Mix'))).toEqual(['cheese', 'sauce']);
+    expect(first('Cheese Sauce Mix (Whey, Salt)').status).toBe('matched');
+  });
+
+  it('doesn’t take "mix" for nothing on other names', () => {
+    expect(first('Nut Mix').status).toBe('partial');
+    expect(first('Mix').status).toBe('unknown');
+    expect(first('Zorblin Sauce Mix').status).toBe('partial');
+  });
+});
+
 describe('matchLabel: a whole label', () => {
   it('matches the Cheddar Crackers example from the mockup', () => {
     const label = matchLabel(
