@@ -1,4 +1,4 @@
-import { normalizeBarcode } from '@isitfoods/engine';
+import { normalizeBarcode, printedBarcode } from '@isitfoods/engine';
 import type { CameraView } from 'expo-camera';
 import { Link, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
@@ -17,7 +17,7 @@ import { useKnowledge } from '../knowledge/KnowledgeProvider';
 import { keepPhoto } from '../label/photo-store';
 import { takeLabelPhoto } from '../label/take-photo';
 import { isNoConnection, lookupErrorMessage } from '../scan/messages';
-import { printedBarcode, productName } from '../scan/product';
+import { productName } from '../scan/product';
 import { useScans } from '../scan/ScansProvider';
 import { colors, minTouchTarget, radii, spacing } from '../theme/tokens';
 

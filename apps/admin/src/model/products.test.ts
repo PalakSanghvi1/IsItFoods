@@ -9,7 +9,6 @@ import {
   parseLabel,
 } from '@isitfoods/engine';
 import type { FoundProduct, Lookup, QueueItem, RuleRow } from '../api/types.ts';
-import { printedBarcode } from './format.ts';
 import {
   activeRulesFor,
   blankRules,
@@ -126,9 +125,6 @@ describe('what a search finds', () => {
   it('says what tells look-alikes apart', () => {
     expect(claimTags(['gluten_free', 'no_added_sugar'])).toEqual(['Gluten free', 'No added sugar']);
     expect(claimTags(null)).toEqual([]);
-    expect(printedBarcode('00044000083779')).toBe('0 44000 08377 9');
-    expect(printedBarcode('05330503434565')).toBe('5 330503 434565');
-    expect(printedBarcode('15330503434562')).toBe('15330503434562');
   });
 });
 

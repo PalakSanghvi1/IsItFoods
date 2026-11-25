@@ -17,6 +17,24 @@ export function normalizeBarcode(raw: string): string | undefined {
   return isValid(gtin) ? gtin : undefined;
 }
 
+/**
+ * A stored 14-digit barcode as it's printed under the bars, so it can be matched against the package:
+ * a UPC-A as "0 44000 08377 9", an EAN-13 as "5 330503 434565", an EAN-8 as "9638 5074". A UPC-E is
+ * stored as its UPC-A, so it shows in that longer form. So do the few EAN-8s whose digits also read
+ * as a UPC-E, which would find the other product when typed.
+ */
+export function printedBarcode(barcode: string): string {
+  const digits = barcode.replace(/\D/g, '');
+  if (digits.length !== 14) return digits;
+  // GS1 keeps the codes that start like this for EAN-8s.
+  if (digits.startsWith('000000') && normalizeBarcode(digits.slice(6)) === digits) {
+    return `${digits.slice(6, 10)} ${digits.slice(10)}`;
+  }
+  if (digits.startsWith('00')) return digits.slice(2).replace(/^(.)(.{5})(.{5})/, '$1 $2 $3 ');
+  if (digits.startsWith('0')) return digits.slice(1).replace(/^(.)(.{6})/, '$1 $2 ');
+  return digits;
+}
+
 /** The GS1 check digit for the digits before it. */
 export function checkDigit(body: string): number {
   let sum = 0;

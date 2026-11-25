@@ -220,6 +220,7 @@ export function NoteForm({
           className="input"
           value={note}
           maxLength={2000}
+          disabled={busy}
           aria-describedby={hint === undefined ? undefined : hintId}
           onChange={(event) => setNote(event.target.value)}
         />

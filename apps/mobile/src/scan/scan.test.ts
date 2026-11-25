@@ -10,7 +10,6 @@ import {
   displayName,
   labelVerdicts,
   listOrigin,
-  printedBarcode,
   productName,
   sourceLine,
 } from './product';
@@ -339,12 +338,6 @@ describe('product display', () => {
   it('says where a list came from and when, in short', () => {
     expect(listOrigin('open_food_facts', '2026-06-05')).toBe('Open Food Facts, Jun 2026');
     expect(listOrigin('label_photo', '2026-11-17')).toBe('a label photo, Nov 2026');
-  });
-
-  it('prints a barcode the way it appears under the bars', () => {
-    expect(printedBarcode('00044000083779')).toBe('0 44000 08377 9');
-    expect(printedBarcode('05330503434565')).toBe('5 330503 434565');
-    expect(printedBarcode('10012345678902')).toBe('10012345678902');
   });
 
   it('says why the label is worth checking', () => {

@@ -157,103 +157,107 @@ export function RuleEditor({
             : 'What you’re approving'}
       </h3>
 
-      {rules.map((rule, i) => (
-        <RuleBox
-          key={i}
-          rule={rule}
-          spots={spots}
-          release={release}
-          fixed={existing !== null}
-          change={(next) => setRules(rules.map((r, j) => (j === i ? next : r)))}
-          remove={rules.length > 1 ? () => setRules(rules.filter((_, j) => j !== i)) : null}
+      {/* Until it's known how storing went, so nothing typed meanwhile is lost with the form. */}
+      <fieldset className="panel-fields" disabled={busy}>
+        {rules.map((rule, i) => (
+          <RuleBox
+            key={i}
+            rule={rule}
+            spots={spots}
+            release={release}
+            fixed={existing !== null}
+            change={(next) => setRules(rules.map((r, j) => (j === i ? next : r)))}
+            remove={rules.length > 1 ? () => setRules(rules.filter((_, j) => j !== i)) : null}
+          />
+        ))}
+        {existing === null && spots.length > 0 && (
+          <div>
+            <button
+              type="button"
+              className="button button-small"
+              onClick={() => {
+                const free =
+                  spots.find(
+                    (s) =>
+                      !rules.some((r) => r.ingredient === s.ingredient && r.within === s.within),
+                  ) ?? spots[0]!;
+                setRules([
+                  ...rules,
+                  { ingredient: free.ingredient, within: free.within, comesFrom: [] },
+                ]);
+              }}
+            >
+              Add another rule
+            </button>
+          </div>
+        )}
+
+        <EvidenceFields
+          kind={kind}
+          setKind={setKind}
+          date={date}
+          setDate={setDate}
+          today={today}
+          choice={!withoutSuggestion}
+          theirs={theirs}
+          useOwn={useOwn}
+          setUseOwn={setUseOwn}
+          own={own}
+          setOwn={setOwn}
         />
-      ))}
-      {existing === null && spots.length > 0 && (
-        <div>
-          <button
-            type="button"
-            className="button button-small"
-            onClick={() => {
-              const free =
-                spots.find(
-                  (s) => !rules.some((r) => r.ingredient === s.ingredient && r.within === s.within),
-                ) ?? spots[0]!;
-              setRules([
-                ...rules,
-                { ingredient: free.ingredient, within: free.within, comesFrom: [] },
-              ]);
-            }}
-          >
-            Add another rule
-          </button>
-        </div>
-      )}
 
-      <EvidenceFields
-        kind={kind}
-        setKind={setKind}
-        date={date}
-        setDate={setDate}
-        today={today}
-        choice={!withoutSuggestion}
-        theirs={theirs}
-        useOwn={useOwn}
-        setUseOwn={setUseOwn}
-        own={own}
-        setOwn={setOwn}
-      />
+        <Effects check={check} release={release} />
 
-      <Effects check={check} release={release} />
-
-      {check.rules.map((r, i) => (
-        <div className="stack" key={i}>
-          <label className="option statement">
+        {check.rules.map((r, i) => (
+          <div className="stack" key={i}>
+            <label className="option statement">
+              <input
+                type="checkbox"
+                checked={ticked(r.statement)}
+                onChange={(event) => {
+                  const next = new Set(confirmed);
+                  if (event.target.checked) next.add(`${key}${r.statement}`);
+                  else next.delete(`${key}${r.statement}`);
+                  setConfirmed(next);
+                }}
+              />
+              <span>
+                <strong>The evidence says this about this product, for every place named:</strong>
+                <br />
+                {r.statement}
+              </span>
+            </label>
+            {r.related.map((other) => (
+              <p key={other.ruleId} className="small muted">
+                {other.text}
+              </p>
+            ))}
+          </div>
+        ))}
+        {check.needsConfirmedEvidence && (
+          <label className="option">
             <input
               type="checkbox"
-              checked={ticked(r.statement)}
-              onChange={(event) => {
-                const next = new Set(confirmed);
-                if (event.target.checked) next.add(`${key}${r.statement}`);
-                else next.delete(`${key}${r.statement}`);
-                setConfirmed(next);
-              }}
+              checked={opened}
+              onChange={(event) => setOpenedFor(event.target.checked ? key : null)}
             />
             <span>
-              <strong>The evidence says this about this product, for every place named:</strong>
-              <br />
-              {r.statement}
+              It could make a verdict less strict. I opened the evidence, and it really is from who
+              it says it’s from.
             </span>
           </label>
-          {r.related.map((other) => (
-            <p key={other.ruleId} className="small muted">
-              {other.text}
-            </p>
-          ))}
-        </div>
-      ))}
-      {check.needsConfirmedEvidence && (
-        <label className="option">
-          <input
-            type="checkbox"
-            checked={opened}
-            onChange={(event) => setOpenedFor(event.target.checked ? key : null)}
-          />
-          <span>
-            It could make a verdict less strict. I opened the evidence, and it really is from who it
-            says it’s from.
-          </span>
-        </label>
-      )}
+        )}
 
-      <label className="field">
-        <span>Note for yourself (optional)</span>
-        <textarea
-          className="input"
-          value={note}
-          maxLength={2000}
-          onChange={(event) => setNote(event.target.value)}
-        />
-      </label>
+        <label className="field">
+          <span>Note for yourself (optional)</span>
+          <textarea
+            className="input"
+            value={note}
+            maxLength={2000}
+            onChange={(event) => setNote(event.target.value)}
+          />
+        </label>
+      </fieldset>
 
       {problems.length > 0 && (
         <ul className="stack" aria-label="What’s missing">

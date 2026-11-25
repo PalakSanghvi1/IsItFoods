@@ -1,3 +1,4 @@
+import { printedBarcode } from '@isitfoods/engine';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect } from 'react';
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -16,7 +17,7 @@ import { CHECK_PACKAGE_NOTE } from '../../../result/check-package';
 import type { ProductLookup } from '../../../scan/lookup';
 import { isNoConnection, lookupErrorMessage, savedCopyNote } from '../../../scan/messages';
 import { photoCredit, PHOTO_LICENSE_URL } from '../../../scan/photo';
-import { displayName, printedBarcode, productName, ruleProduct } from '../../../scan/product';
+import { displayName, productName, ruleProduct } from '../../../scan/product';
 import { useScans } from '../../../scan/ScansProvider';
 import { colors, minTouchTarget, spacing } from '../../../theme/tokens';
 

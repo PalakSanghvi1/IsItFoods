@@ -1,5 +1,5 @@
 /** The sections of the result screen, from the mockup, top to bottom. */
-import type { Verdict } from '@isitfoods/engine';
+import { printedBarcode, type Verdict } from '@isitfoods/engine';
 import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -14,13 +14,7 @@ import {
 } from '../../result/explain';
 import type { ProductLookup } from '../../scan/lookup';
 import { claimLabels } from '../../scan/claims';
-import {
-  checkLabelNote,
-  displayName,
-  printedBarcode,
-  productName,
-  sourceLine,
-} from '../../scan/product';
+import { checkLabelNote, displayName, productName, sourceLine } from '../../scan/product';
 import {
   colors,
   fonts,
