@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { printedBarcode } from '@isitfoods/engine';
 import { addRule, ApiError, brandProducts } from '../api/client.ts';
 import type { BrandProducts, RuleRow } from '../api/types.ts';
@@ -32,19 +32,27 @@ export function MoreProducts({
   reload: () => Promise<void>;
 }) {
   const [brand, setBrand] = useState(rule.product?.brand ?? '');
-  const [found, setFound] = useState<BrandProducts | null>(null);
+  const [found, setFound] = useState<(BrandProducts & { brand: string }) | null>(null);
   const [typed, setTyped] = useState('');
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   // What's confirmed, for exactly this selection (selectionKey).
   const [saidFor, setSaidFor] = useState<string | null>(null);
   const [openedFor, setOpenedFor] = useState<string | null>(null);
   const [progress, setProgress] = useState<{ done: number; of: number } | null>(null);
-  const [refused, setRefused] = useState<{ title: string; why: string }[]>([]);
+  const [refused, setRefused] = useState<{ barcode: string; title: string; why: string }[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
   // One id for each product, so sending it again after a lost answer stores it once.
   const [requestIds] = useState(() => new Map<string, string>());
   const { busy: looking, error, go } = useAction();
   const busy = looking || progress !== null;
+  // Leaving this screen stops the run after the product it's on, since nothing would show the rest.
+  const left = useRef(false);
+  useEffect(() => {
+    left.current = false;
+    return () => {
+      left.current = true;
+    };
+  }, []);
 
   const all = useMemo(
     () =>
@@ -72,7 +80,8 @@ export function MoreProducts({
   const look = async () => {
     setTicked(new Set());
     setRefused([]);
-    setFound(await brandProducts(brand));
+    setProblem(null);
+    setFound({ ...(await brandProducts(brand)), brand });
   };
   const tick = (these: readonly Candidate[], on: boolean) => {
     const next = new Set(ticked);
@@ -86,12 +95,13 @@ export function MoreProducts({
   const store = async () => {
     const of = chosen.length;
     let done = 0;
-    const not: { title: string; why: string }[] = [];
+    const not: { barcode: string; title: string; why: string }[] = [];
     setProblem(null);
     setRefused([]);
     setProgress({ done, of });
     try {
       for (const c of chosen) {
+        if (left.current) break;
         const id = requestIds.get(c.barcode) ?? crypto.randomUUID();
         requestIds.set(c.barcode, id);
         try {
@@ -113,7 +123,7 @@ export function MoreProducts({
           if (!(e instanceof ApiError && e.refused)) throw e;
           // This product's own refusal, like a list that has changed: another try is another request.
           requestIds.delete(c.barcode);
-          not.push({ title: c.title, why: e.message });
+          not.push({ barcode: c.barcode, title: c.title, why: e.message });
         }
         setProgress({ done: done + not.length, of });
       }
@@ -123,7 +133,19 @@ export function MoreProducts({
       );
     }
     setRefused(not);
+    // What was refused is looked at again, with its list as it is now, and confirmed again.
+    setSaidFor(null);
+    setOpenedFor(null);
+    if (not.length > 0 && found !== null) {
+      const gone = new Set(not.map((n) => n.barcode));
+      setTicked(new Set([...ticked].filter((b) => !gone.has(b))));
+      await brandProducts(found.brand).then(
+        (again) => setFound({ ...again, brand: found.brand }),
+        () => setFound(null),
+      );
+    }
     await reload();
+    if (left.current) return;
     setProgress(null);
     if (done > 0)
       stored(
@@ -251,33 +273,29 @@ export function MoreProducts({
                 What you’ve ticked:{' '}
                 {chosen.length === 1 ? '1 product' : `${chosen.length} products`}
               </h3>
-              <ul className="small">
-                {chosen.map((c) => (
-                  <li key={c.barcode}>
-                    {[c.title, c.lookup.product?.size, printedBarcode(c.barcode)]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </li>
-                ))}
-              </ul>
+              {statements(chosen).map((said) => (
+                <div key={said.text} className="stack">
+                  <p>{said.text}</p>
+                  <ul className="small">
+                    {said.of.map((c) => (
+                      <li key={c.barcode}>
+                        {[c.title, c.lookup.product?.size, printedBarcode(c.barcode)]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
               <label className="option statement">
                 <input
                   type="checkbox"
                   checked={saidFor === key}
                   onChange={(event) => setSaidFor(event.target.checked ? key : null)}
                 />
-                <span>
-                  <strong>
-                    The evidence says this about every one of these, for every place named:
-                  </strong>
-                  {statements(chosen).map((s) => (
-                    <span key={s.text}>
-                      <br />
-                      {s.text}
-                      {chosen.length > 1 && ` (${s.count})`}
-                    </span>
-                  ))}
-                </span>
+                <strong>
+                  The evidence says this about every one of these products, for every place named.
+                </strong>
               </label>
               {needsOpened && (
                 <label className="option">
@@ -301,7 +319,7 @@ export function MoreProducts({
           <span className="label">Not stored</span>
           <ul className="stack">
             {refused.map((r) => (
-              <li key={r.title} className="banner">
+              <li key={r.barcode} className="banner">
                 {r.title}: {r.why}
               </li>
             ))}
@@ -321,6 +339,9 @@ export function MoreProducts({
               ? `Store ${chosen.length === 1 ? 'the rule' : `${chosen.length} rules`}`
               : `Storing ${progress.done} of ${progress.of}…`}
           </button>
+          {progress !== null && (
+            <span className="small muted">Stay on this page until it’s done.</span>
+          )}
         </div>
       )}
     </div>

@@ -24,10 +24,14 @@ export interface ReusedEvidence {
 
 /**
  * The evidence of a rule that can be used for more products, or why it can't: what's printed on one
- * package is about that package, and a shopper's photo stays with their suggestion.
+ * package is about that package, a shopper's photo stays with their suggestion, and after the rule's
+ * own list has changed, its evidence may be about the old recipe.
  */
 export function reusableEvidence(rule: RuleRow): ReusedEvidence | string {
   if (rule.status !== 'active' || rule.scope !== 'product') return 'Only an active product’s rule.';
+  if (rule.labels.some((l) => l.current_fingerprint !== l.fingerprint)) {
+    return 'Its own product’s list has changed. Check it again first.';
+  }
   if (rule.evidence_kind === 'label_qualifier') {
     return 'It rests on wording printed on this one package.';
   }
@@ -123,17 +127,16 @@ export function matching<T extends Candidate>(all: readonly T[], typed: string):
   });
 }
 
-/** What the owner confirms for all of them: each different statement, with how many it's for. */
-export function statements(chosen: readonly Candidate[]): { text: string; count: number }[] {
-  const counts = new Map<string, number>();
+/** What the owner confirms: each different statement, with the products it's about. */
+export function statements<T extends Candidate>(chosen: readonly T[]): { text: string; of: T[] }[] {
+  const said = new Map<string, T[]>();
   for (const c of chosen) {
-    for (const { statement } of c.check.rules) {
-      counts.set(statement, (counts.get(statement) ?? 0) + 1);
-    }
+    const text = c.check.rules.map((r) => r.statement).join(' ');
+    said.set(text, [...(said.get(text) ?? []), c]);
   }
-  return [...counts]
-    .map(([text, count]) => ({ text, count }))
-    .sort((a, b) => b.count - a.count || a.text.localeCompare(b.text));
+  return [...said]
+    .map(([text, of]) => ({ text, of }))
+    .sort((a, b) => b.of.length - a.of.length || a.text.localeCompare(b.text));
 }
 
 /** The selection as it is, so a tick for one doesn't count for another. */

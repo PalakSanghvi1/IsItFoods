@@ -88,6 +88,8 @@ describe('evidence for more products', () => {
       { evidence: null },
       { status: 'retired' as const },
       { scope: 'brand' as const },
+      // Its own list has changed, so the evidence may be about the old recipe.
+      { labels: [{ ...rule().labels[0]!, current_fingerprint: 'v2:other' }] },
     ]) {
       expect(reusableEvidence(rule(not)), JSON.stringify(not)).toBeTypeOf('string');
     }
@@ -216,14 +218,22 @@ describe('a selection', () => {
     expect(titles('smooth')).toEqual([]);
   });
 
-  it('is confirmed as each different statement, and as exactly these products', () => {
+  it('is confirmed as each different statement with its products, and as exactly these', () => {
     const [one] = all;
-    expect(statements([one!, { ...one!, barcode: 'x' }])).toEqual([
-      {
-        text: 'The sugar comes only from other plants. Not from sugar refined from beets or animal-derived processing aids. On the list: “sugar”.',
-        count: 2,
-      },
+    const twice = among([
+      lookup('00098765432109', 'Creamy'),
+      lookup('00012345678912', 'Swirl', 'Roasted peanuts, sugar, jam (berries, sugar), salt.'),
+      lookup('00012345678929', 'Crunchy'),
     ]);
+    const said = statements(twice);
+    expect(said.map((s) => s.of.map((c) => c.lookup.product?.name))).toEqual([
+      ['Creamy', 'Crunchy'],
+      ['Swirl'],
+    ]);
+    expect(said[0]!.text).toBe(
+      'The sugar comes only from other plants. Not from sugar refined from beets or animal-derived processing aids. On the list: “sugar”.',
+    );
+    expect(said[1]!.text).not.toBe(said[0]!.text);
     expect(selectionKey(all)).not.toBe(selectionKey([one!]));
     expect(selectionKey([one!])).not.toBe(selectionKey([{ ...one!, key: 'changed' }]));
   });

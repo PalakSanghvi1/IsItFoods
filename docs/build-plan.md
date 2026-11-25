@@ -281,7 +281,7 @@ Steps 4.8b to 4.8e come from comparing the app with two similar apps on 2026-11-
   - Enter verified facts for the products you and your testers buy most. Spice blends and sugar sources first, since they affect the most Jain results.
   - Use the admin app: Brand & product rules, then Write a rule. Find the product by its barcode or name, say where an ingredient comes from, and add your evidence (a link or a note, what it is, and its date). Rules reach phones when you press Publish to phones there. For other sizes and flavors that the same evidence is about, press Use it for more products on the rule.
   - *Done when:* at least 20 rules are entered, each with evidence.
-  - *Status:* the admin app can write them (Claude). The owner wrote and published the first one on 2026-11-25, and has a checklist of 24 more products whose makers say where an ingredient comes from.
+  - *Status:* the admin app can write them (Claude). The owner wrote and published the first one on 2026-11-25, and the 24 others on the checklist, whose makers say where an ingredient comes from, the same day: 25 in all, each with evidence. Trying them, the owner found that one jar size had its rule and another size of the same thing didn’t, so a rule’s evidence can now be used for more of the brand’s products (Claude).
 - [x] **5.2 Suggest a correction** (Claude)
   - The in-app form from the mockup: claim, which products, and evidence (photo, link or note).
   - It refuses a "safer" claim without evidence.

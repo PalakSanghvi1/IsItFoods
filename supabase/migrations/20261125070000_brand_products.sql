@@ -4,7 +4,8 @@
 
 -- {"products": [...], "more": whether there are others past the limit}. Each is as lookup_product
 -- answers, as far as the page uses it: its names, size, claims and current list. Those of exactly
--- this brand, whatever its case, from both tables. Open Food Facts can name several brands.
+-- this brand, whatever its case, from both tables. Open Food Facts can name several brands, and its
+-- counts only where we don't have one of our own.
 create function public.admin_brand_products(brand text)
 returns jsonb
 language plpgsql
@@ -34,6 +35,9 @@ begin
       where to_tsvector('english', coalesce(o.brands, '') || ' ' || coalesce(o.name, '')) @@ terms
         and exists (
           select from unnest(string_to_array(lower(o.brands), ',')) one where btrim(one) = wanted)
+        and not exists (
+          select from public.products p
+          where p.barcode = o.barcode and coalesce(p.brand_name, p.brand_owner) is not null)
     ),
     shown as (select f.barcode from found f order by f.barcode limit most)
     select jsonb_build_object(

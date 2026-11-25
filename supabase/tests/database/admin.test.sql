@@ -1207,7 +1207,12 @@ insert into public.off_products
 values
   ('00012345678943', '012345678943', 'Dip', 'Someone, Test Brand', 'Tomatoes, whey', 'off-9', now()),
   ('00012345678950', '012345678950', 'Dip', 'Test Brand Foods', 'Tomatoes', 'off-10', now()),
-  ('00012345678912', '012345678912', 'Crackers', 'Test brand', 'Wheat', 'off-11', now());
+  ('00012345678912', '012345678912', 'Crackers', 'Test brand', 'Wheat', 'off-11', now()),
+  -- Ours says it's another brand's, and one we have only from a label photo has no brand but this.
+  ('00012345678929', '012345678929', 'Crackers', 'Test brand', 'Wheat', 'off-12', now()),
+  ('00012345678967', '012345678967', 'Test brand bites', 'Test brand', 'Wheat', 'off-13', now());
+insert into public.products (id, barcode) values
+  ('10000000-0000-0000-0000-000000000014', '00012345678967');
 
 set local role authenticated;
 set local request.jwt.claims to
@@ -1216,7 +1221,7 @@ insert into answers values ('brand', public.admin_brand_products(' test Brand ')
 select is(
   (select jsonb_agg(p -> 'barcode' order by p ->> 'barcode')
    from answers, jsonb_array_elements(answer -> 'products') p where name = 'brand'),
-  '["00012345678905", "00012345678912", "00012345678936", "00012345678943"]'::jsonb,
+  '["00012345678905", "00012345678912", "00012345678936", "00012345678943", "00012345678967"]'::jsonb,
   'a brand''s products are those of exactly that brand, from both tables, each once');
 select is((select answer -> 'more' from answers where name = 'brand'), 'false'::jsonb,
   'and it says when that''s all of them');
@@ -1224,7 +1229,7 @@ select is(
   (select jsonb_agg(p #> '{product}' order by p ->> 'barcode')
    from answers, jsonb_array_elements(answer -> 'products') p where name = 'brand'),
   (select jsonb_agg((public.lookup_product(b) -> 'product') - 'brand_owner' order by b)
-   from unnest('{00012345678905,00012345678912,00012345678936,00012345678943}'::text[]) b),
+   from unnest('{00012345678905,00012345678912,00012345678936,00012345678943,00012345678967}'::text[]) b),
   'each is named as a lookup names it, with its size and claims');
 select is(
   (select jsonb_agg((p -> 'ingredients') order by p ->> 'barcode')
@@ -1235,7 +1240,7 @@ select is(
         from jsonb_each(public.lookup_product(b) -> 'ingredients') e(k, v)
         where k in ('text', 'source', 'source_date', 'fingerprint'))
      else 'null' end order by b)
-   from unnest('{00012345678905,00012345678912,00012345678936,00012345678943}'::text[]) b),
+   from unnest('{00012345678905,00012345678912,00012345678936,00012345678943,00012345678967}'::text[]) b),
   'and has the list a lookup has, or none');
 select is(
   (select p -> 'ingredients' ->> 'fingerprint'

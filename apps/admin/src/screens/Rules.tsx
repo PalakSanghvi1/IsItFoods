@@ -122,9 +122,10 @@ function RuleCard({
   stored: (notice: string) => void;
   reload: () => Promise<void>;
 }) {
-  const [doing, setDoing] = useState<'retire' | 'more' | null>(null);
-  const retiring = doing === 'retire';
+  const [asked, setDoing] = useState<'retire' | 'more' | null>(null);
   const reusable = reusableEvidence(rule);
+  const doing = asked === 'more' && typeof reusable === 'string' ? null : asked;
+  const retiring = doing === 'retire';
   const names = namesFrom(data.release.knowledgeBase);
   const within =
     rule.within_ingredient_id === null
