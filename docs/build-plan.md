@@ -281,7 +281,7 @@ Steps 4.8b to 4.8e come from comparing the app with two similar apps on 2026-11-
   - Enter verified facts for the products you and your testers buy most. Spice blends and sugar sources first, since they affect the most Jain results.
   - Use the admin app: Brand & product rules, then Write a rule. Find the product by its barcode or name, say where an ingredient comes from, and add your evidence (a link or a note, what it is, and its date). Rules reach phones with the next `npm run kb:publish`.
   - *Done when:* at least 20 rules are entered, each with evidence.
-  - *Status:* the admin app can write them (Claude). Entering them is next.
+  - *Status:* the admin app can write them (Claude). The owner wrote and published the first one on 2026-11-25, and has a checklist of 24 more products whose makers say where an ingredient comes from.
 - [x] **5.2 Suggest a correction** (Claude)
   - The in-app form from the mockup: claim, which products, and evidence (photo, link or note).
   - It refuses a "safer" claim without evidence.
@@ -302,9 +302,10 @@ Steps 4.8b to 4.8e come from comparing the app with two similar apps on 2026-11-
   - Only you can sign in.
   - *Done when:* it matches the mockup and uses real data.
   - *Status:* rolled out on 2026-11-24, and the owner has signed in. `apps/admin` is a React and Vite page that the owner opens from a GitHub Codespace and signs in to with an email and password (the owner's choices, 2026-11-24: no authenticator app for now, and GitHub rather than their PC). It has the mockup's queue with its filters, evidence, pre-check and suggested rule; approve, edit, reject, ask for more info, close without a rule and undo; "Check again"; the rules, with what phones don't have yet; the ingredients we don't have; and label changes: rules to check again, and label photos waiting. The database decides who the owner is and checks every action, and `admin-review` has the rules engine check a rule before it counts: the owner confirms each rule's statement, and nothing may have changed since they looked. Everything is logged. The mockup's Products section has no screen, so it's left out. Codex reviewed the plan and the diff; its findings are in the PR. Tested in a browser against the real migrations and function with a read-only copy of the hosted rows (the three test suggestions and the waiting label photo), and in CI against a local Supabase. They closed their three test suggestions with it that day; nothing has been approved or published yet. After the owner's first look, a word we don't have can be marked reviewed, which takes it off the queue.
-- [ ] **5.5 Re-scoring** (Claude)
+- [x] **5.5 Re-scoring** (Claude)
   - Approving a rule or ingredient re-scores the products it affects.
   - *Done when:* a verdict on the phone changes after an approval.
+  - *Status:* done on 2026-11-25. The owner wrote their first rule in the admin app, for the mono- and diglycerides in a can of potato crisps, and it was published with `npm run kb:publish`. On their iPhone the can went from Can't confirm to Yes for vegetarian. Nothing had to be built: no verdict is stored, so the phone works each one out with the newest rules it has, for old scans too. It asks for a newer release when it opens, when it comes back to the front (at most every 5 minutes) and every half hour while it's open.
 
 ## Phase 6: Beta
 
