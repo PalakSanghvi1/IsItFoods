@@ -134,7 +134,7 @@ function Frame({
           </a>
         ))}
         <div className="nav-foot">
-          <span>{email}</span>
+          <EmailLine email={email} />
           <button type="button" className="link-button" onClick={() => void signOut()}>
             Sign out
           </button>
@@ -146,6 +146,19 @@ function Frame({
         <Section section={section} item={item} data={data} unknown={unknown} reload={reload} />
       </main>
     </div>
+  );
+}
+
+/** An address too long for its line breaks before the @ first. */
+function EmailLine({ email }: { email: string }) {
+  const at = email.lastIndexOf('@');
+  if (at < 1) return <span>{email}</span>;
+  return (
+    <span>
+      {email.slice(0, at)}
+      <wbr />
+      {email.slice(at)}
+    </span>
   );
 }
 
