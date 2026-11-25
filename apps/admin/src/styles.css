@@ -561,6 +561,9 @@ textarea.input {
   border-radius: 12px;
   background: var(--background);
 }
+.panel-fields {
+  gap: 16px;
+}
 .rule-box {
   display: flex;
   flex-direction: column;

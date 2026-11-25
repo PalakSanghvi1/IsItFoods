@@ -1,3 +1,4 @@
+import { printedBarcode } from '@isitfoods/engine';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -22,7 +23,7 @@ import { ToneChip } from '../components/ToneChip';
 import { claimLabels } from '../scan/claims';
 import { isNoConnection, lookupErrorMessage, searchErrorMessage } from '../scan/messages';
 import { photoCredit, PHOTO_LICENSE_URL } from '../scan/photo';
-import { displayName, listOrigin, printedBarcode, productName } from '../scan/product';
+import { displayName, listOrigin, productName } from '../scan/product';
 import {
   fromOpenFoodFacts,
   MIN_SEARCH_LENGTH,

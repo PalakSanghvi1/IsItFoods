@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
-import { namesFrom, type ApprovalRule } from '@isitfoods/engine';
+import { namesFrom, printedBarcode, type ApprovalRule } from '@isitfoods/engine';
 import { addRule, lookUp, searchProducts, type SentApproval } from '../api/client.ts';
 import type { FoundProduct, Lookup } from '../api/types.ts';
 import type { AdminData } from '../App.tsx';
 import { CurrentList, Facts, Problem, useAction } from '../components/pieces.tsx';
 import { RuleEditor } from '../components/RuleEditor.tsx';
-import { listOrigin, printedBarcode, todayUtc } from '../model/format.ts';
+import { listOrigin, todayUtc } from '../model/format.ts';
 import {
   activeRulesFor,
   blankRules,
