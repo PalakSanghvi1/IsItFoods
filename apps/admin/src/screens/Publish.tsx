@@ -4,7 +4,7 @@ import { ApiError, publishRules } from '../api/client.ts';
 import type { RuleRow } from '../api/types.ts';
 import type { AdminData } from '../App.tsx';
 import { Pill, Problem, useAction } from '../components/pieces.tsx';
-import { nextRelease, publication } from '../model/publication.ts';
+import { nextRelease, publication, whatChanged } from '../model/publication.ts';
 import { productTitle } from '../model/queue.ts';
 
 /** The rules phones don't have as they are here, and the button that sends them. */
@@ -30,6 +30,10 @@ export function Publish({
     const old = release.rules.find((r) => r.id === id);
     return { text: old ? releasedText(old, kb) : 'A rule that isn’t here any more', stale: false };
   };
+  const changes = (id: string) => {
+    const [row, old] = [rows.get(id), release.rules.find((r) => r.id === id)];
+    return row && old ? whatChanged(row, old, kb) : [];
+  };
   return (
     <section className="card">
       <h2>Not on phones yet</h2>
@@ -38,7 +42,7 @@ export function Publish({
           <Line key={id} label="Add" {...line(id)} />
         ))}
         {toChange.map((id) => (
-          <Line key={id} label="Change" {...line(id)} />
+          <Line key={id} label="Change" {...line(id)} changed={changes(id)} />
         ))}
         {toRemove.map((id) => (
           <Line key={id} label="Take away" text={line(id).text} stale={false} />
@@ -107,17 +111,29 @@ function Send({
   );
 }
 
-function Line({ label, text, stale }: { label: string; text: string; stale: boolean }) {
+function Line({
+  label,
+  text,
+  stale,
+  changed = [],
+}: {
+  label: string;
+  text: string;
+  stale: boolean;
+  changed?: string[];
+}) {
+  const notes = [
+    ...changed,
+    ...(stale
+      ? [
+          'A list it was checked against has changed. It doesn’t count there until it’s checked again.',
+        ]
+      : []),
+  ];
   return (
     <li className="wrap">
       <Pill tone="neutral">{label}</Pill> {text}
-      {stale && (
-        <span className="small muted">
-          {' '}
-          A list it was checked against has changed. It doesn’t count there until it’s checked
-          again.
-        </span>
-      )}
+      {notes.length > 0 && <span className="small muted"> {notes.join(' ')}</span>}
     </li>
   );
 }

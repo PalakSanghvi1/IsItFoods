@@ -4,11 +4,15 @@
  */
 import {
   buildRelease,
+  namesFrom,
+  printedBarcode,
   readRelease,
+  type KnowledgeBase,
   type KnowledgeBaseRelease,
   type SourceRule,
 } from '@isitfoods/engine';
 import type { RuleRow } from '../api/types.ts';
+import { dayMonthYear } from './format.ts';
 import { sourceRule } from './review.ts';
 
 export interface Publication {
@@ -64,6 +68,43 @@ export function nextRelease(
 
 function rules(count: number): string {
   return count === 1 ? '1 rule' : `${count} rules`;
+}
+
+/**
+ * How a rule that phones have is different here, in words: after it was checked again, usually the
+ * list it's checked against and its evidence.
+ */
+export function whatChanged(row: RuleRow, released: SourceRule, kb: KnowledgeBase): string[] {
+  const now = sourceRule(row);
+  const changed: string[] = [];
+  const spot = (r: SourceRule) =>
+    JSON.stringify([r.scope, r.scopeId, r.market, r.ingredient, r.within ?? null]);
+  if (spot(now) !== spot(released)) changed.push('It’s for something else than on phones.');
+  if (now.comesFrom.join() !== released.comesFrom.join()) {
+    changed.push(`On phones it comes from ${namesFrom(kb).sources(released.comesFrom)}.`);
+  }
+  const had = new Map(released.verifiedLabels.map((l) => [l.product, l.fingerprint]));
+  const has = new Map(now.verifiedLabels.map((l) => [l.product, l.fingerprint]));
+  const name = (barcode: string) =>
+    row.scope === 'product' ? '' : ` of ${printedBarcode(barcode)}`;
+  for (const [barcode, fingerprint] of has) {
+    if (!had.has(barcode)) changed.push(`It’s checked against the list${name(barcode)} now too.`);
+    else if (had.get(barcode) !== fingerprint) {
+      changed.push(`It’s checked against another list${name(barcode)} than on phones.`);
+    }
+  }
+  for (const barcode of had.keys()) {
+    if (!has.has(barcode))
+      changed.push(`It isn’t checked against the list${name(barcode)} any more.`);
+  }
+  if (now.evidence.date !== released.evidence.date) {
+    const [date, before] = [now.evidence.date, released.evidence.date].map(dayMonthYear);
+    changed.push(`Its evidence is from ${date}. On phones it’s from ${before}.`);
+  }
+  if (now.evidence.kind !== released.evidence.kind) {
+    changed.push('Its evidence is of another kind than on phones.');
+  }
+  return changed;
 }
 
 /** A rule's content as text, whatever order its keys and labels come in. */

@@ -4,7 +4,7 @@ import type { ListRow, QueueItem, ReviewedWord, RuleRow } from '../api/types.ts'
 import { settingsProblem } from '../env.ts';
 import { diffWords } from './diff.ts';
 import { dayMonthYear, longAge, modelName, shortAge, shownLink, todayUtc } from './format.ts';
-import { nextRelease, publication, publicationNote } from './publication.ts';
+import { nextRelease, publication, publicationNote, whatChanged } from './publication.ts';
 import { cardsFor, directionPill, productTitle, suggestionTitle } from './queue.ts';
 import { sourceRule } from './review.ts';
 import { productsWith, unknownIngredients } from './unrecognized.ts';
@@ -178,6 +178,45 @@ describe('publication', () => {
     expect(publicationNote(result)).toBe(
       'Phones don’t have your latest decisions yet: 2 rules to publish and 1 rule to take away.',
     );
+  });
+
+  it('says how a rule is different from the one phones have', () => {
+    const a = row('a');
+    const released = sourceRule(a);
+    expect(whatChanged(a, released, kb)).toEqual([]);
+    const again = row('a', {
+      labels: [{ ...a.labels[0]!, fingerprint: 'v2:b' }],
+      evidence_date: '2026-11-21',
+    });
+    expect(whatChanged(again, released, kb)).toEqual([
+      'It’s checked against another list than on phones.',
+      'Its evidence is from Nov 21, 2026. On phones it’s from Oct 20, 2026.',
+    ]);
+    expect(whatChanged(row('a', { evidence_kind: 'certification' }), released, kb)).toEqual([
+      'Its evidence is of another kind than on phones.',
+    ]);
+    expect(whatChanged(row('a', { scope_id: 'x' }), released, kb)).toEqual([
+      'It’s for something else than on phones.',
+    ]);
+    expect(whatChanged(a, { ...released, comesFrom: ['dairy'] }, kb)).toEqual([
+      'On phones it comes from milk & dairy.',
+    ]);
+    const brand = (barcodes: string[]) =>
+      row('b', {
+        scope: 'brand',
+        scope_id: 'x',
+        labels: barcodes.map((barcode) => ({ ...a.labels[0]!, barcode })),
+      });
+    expect(
+      whatChanged(
+        brand(['00012345678905', '00096385074000']),
+        sourceRule(brand(['00012345678905', '00044000083779'])),
+        kb,
+      ),
+    ).toEqual([
+      'It’s checked against the list of 0 96385 07400 0 now too.',
+      'It isn’t checked against the list of 0 44000 08377 9 any more.',
+    ]);
   });
 
   it('works out the release that publishing would send, as the function does', () => {

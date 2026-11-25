@@ -289,9 +289,9 @@ Run it after merging changes to the ingredient data. `-- --dry-run` shows what i
 
 **Publishing rules alone.** The owner can send phones the active rules from the admin app, with "Publish to phones" on Brand & product rules. It makes a new release from them and the ingredient database that's published already, so it can't publish ingredient data that's only in the code.
 
-1. The page lists each rule that phones would gain, lose or have otherwise, and sends the release it's looking at and the version the engine gives the new one (`nextRelease`).
+1. The page lists each rule that phones would gain, lose or have otherwise, with what's different, and sends the release it's looking at and the version the engine gives the new one (`nextRelease`).
 2. The `admin-review` function reads the newest release and every active rule itself, builds the new release, and checks it with `readRelease`, as a phone would. Another release or another version than the page's is refused (409), so nothing is published that wasn't on screen.
-3. `publish_rules` takes the lock that `kb:publish` and every rule change take, and refuses if the newest release, or any active rule or label, isn't what the engine checked. It puts the release together in the database, from the newest one and its own active rules (`release_rules`): only the version comes from outside, and phones check it against the content. It keeps the 20 newest, and logs which rules it added, changed and removed.
+3. `publish_rules` takes the lock that `kb:publish` and the admin app's rule changes take, and refuses if the newest release, or any active rule or label, isn't what the engine checked. It puts the release together in the database, from the newest one and its own active rules (`release_rules`): only the version comes from outside, and phones check it against the content. It keeps the 20 newest, and logs which rules it added, changed and removed.
 4. The same request sent again answers the same. Its release is always later than the one it's based on, so it's the newest, whatever the clock says.
 
 The service role can't write `knowledge_base_releases` any more: only these two ways can.
