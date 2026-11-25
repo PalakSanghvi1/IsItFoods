@@ -38,6 +38,8 @@ function lookup(text = LIST): Lookup {
     product: {
       name: 'Cheddar Crackers',
       brand: '[Brand]',
+      size: '8 oz',
+      claims: null,
       brand_id: 'brand-1',
       product_line_id: null,
       manufacturer_id: null,

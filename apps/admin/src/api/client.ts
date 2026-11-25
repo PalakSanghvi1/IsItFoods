@@ -3,11 +3,18 @@
  * function and the photos, all with the publishable key and the owner's own session. What the owner
  * may do is decided by the database and the function, never here.
  */
-import { readRelease, RELEASE_FORMAT, type KnowledgeBaseRelease } from '@isitfoods/engine';
+import {
+  readRelease,
+  RELEASE_FORMAT,
+  type ApprovalRule,
+  type KnowledgeBaseRelease,
+} from '@isitfoods/engine';
 import { createClient, type Session } from '@supabase/supabase-js';
 import type {
+  FoundProduct,
   LabelChanges,
   ListRow,
+  Lookup,
   QueueItem,
   ReviewedWord,
   RuleRow,
@@ -116,6 +123,11 @@ export async function loadRelease(): Promise<KnowledgeBaseRelease> {
   return release;
 }
 
+export const lookUp = (barcode: string) => rpc<Lookup>('lookup_product', { barcode });
+/** Products whose name or brand matches, best first. */
+export const searchProducts = (search: string) =>
+  rpc<FoundProduct[]>('search_products', { search, max_results: 20 });
+
 export const decide = (id: string, decision: 'rejected' | 'needs_info' | 'done', note: string) =>
   rpc<null>('admin_decide', { submission: id, decision, note });
 export const reopen = (id: string) =>
@@ -135,7 +147,7 @@ export const unreviewWord = (review: string) => rpc<null>('admin_unreview_word',
 
 // The admin-review function
 
-/** What both ways to make a rule count send, besides the rule. */
+/** What each way to make a rule count sends, besides the rule. */
 export interface SentApproval {
   request_id: string;
   evidence: { kind: string | null; date: string; own: { link: string; note: string } | null };
@@ -181,11 +193,12 @@ async function review<T>(body: Record<string, unknown>): Promise<T> {
   );
 }
 
-export const approve = (
-  id: string,
-  rules: { ingredient: string; within: string | null; comesFrom: string[] }[],
-  sent: SentApproval,
-) => review<{ rule_ids: string[] }>({ action: 'approve', submission_id: id, rules, ...sent });
+export const approve = (id: string, rules: ApprovalRule[], sent: SentApproval) =>
+  review<{ rule_ids: string[] }>({ action: 'approve', submission_id: id, rules, ...sent });
+
+/** Rules for a product without a suggestion. */
+export const addRule = (barcode: string, rules: ApprovalRule[], sent: SentApproval) =>
+  review<{ rule_ids: string[] }>({ action: 'add_rule', barcode, rules, ...sent });
 
 export const recheckRule = (id: string, barcode: string, sent: SentApproval) =>
   review<{ status: string }>({ action: 'recheck_rule', rule_id: id, barcode, ...sent });

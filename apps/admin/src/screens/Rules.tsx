@@ -7,6 +7,7 @@ import { Facts, NoteForm, Photo, Pill, ShopperLink } from '../components/pieces.
 import { dayMonthYear } from '../model/format.ts';
 import { publication } from '../model/publication.ts';
 import { productTitle } from '../model/queue.ts';
+import { NewRule } from './NewRule.tsx';
 
 const SCOPES: Record<RuleScope, string> = {
   product: 'Product',
@@ -24,6 +25,8 @@ const KINDS: Record<EvidenceKind, string> = {
 
 export function Rules({ data, reload }: { data: AdminData; reload: () => Promise<void> }) {
   const [retired, setRetired] = useState(false);
+  const [writing, setWriting] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const { toPublish } = publication(data.rules, data.release.rules);
   const shown = data.rules.filter((r) => (r.status === 'retired') === retired);
   return (
@@ -35,24 +38,56 @@ export function Rules({ data, reload }: { data: AdminData; reload: () => Promise
           means.
         </p>
       </div>
-      <div className="row">
-        <button
-          type="button"
-          className="filter"
-          aria-pressed={!retired}
-          onClick={() => setRetired(false)}
-        >
-          Active
-        </button>
-        <button
-          type="button"
-          className="filter"
-          aria-pressed={retired}
-          onClick={() => setRetired(true)}
-        >
-          Retired
-        </button>
+      <div className="between">
+        <div className="row">
+          <button
+            type="button"
+            className="filter"
+            aria-pressed={!retired}
+            onClick={() => setRetired(false)}
+          >
+            Active
+          </button>
+          <button
+            type="button"
+            className="filter"
+            aria-pressed={retired}
+            onClick={() => setRetired(true)}
+          >
+            Retired
+          </button>
+        </div>
+        {!writing && (
+          <button
+            type="button"
+            className="button"
+            onClick={() => {
+              setNotice(null);
+              setWriting(true);
+            }}
+          >
+            Write a rule
+          </button>
+        )}
       </div>
+      {notice !== null && (
+        <p role="status" className="banner banner-ok">
+          {notice}
+        </p>
+      )}
+      {writing && (
+        <NewRule
+          data={data}
+          reload={reload}
+          close={() => setWriting(false)}
+          stored={async () => {
+            setWriting(false);
+            setRetired(false);
+            setNotice('Stored. Phones get it once you publish: npm run kb:publish.');
+            await reload();
+          }}
+        />
+      )}
       {shown.length === 0 && (
         <p className="empty">{retired ? 'No rule has been retired.' : 'No rules yet.'}</p>
       )}

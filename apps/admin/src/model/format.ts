@@ -42,6 +42,16 @@ export function listOrigin(source: string, date: string): string {
   return `${LISTS[source] ?? 'List'} from ${dayMonthYear(date)}`;
 }
 
+/**
+ * A stored 14-digit barcode as it's usually printed under the bars, as the app shows it: a UPC-A as
+ * "0 44000 08377 9", an EAN-13 as "5 330503 434565". A UPC-E is stored as its UPC-A.
+ */
+export function printedBarcode(barcode: string): string {
+  if (barcode.startsWith('00')) return barcode.slice(2).replace(/^(.)(.{5})(.{5})/, '$1 $2 $3 ');
+  if (barcode.startsWith('0')) return barcode.slice(1).replace(/^(.)(.{6})/, '$1 $2 ');
+  return barcode;
+}
+
 /** The model as people say it: "Claude Haiku 5.5". */
 export function modelName(model: string): string {
   const [, name, ...version] = model.split('-');
