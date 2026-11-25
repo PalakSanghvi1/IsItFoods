@@ -4,6 +4,8 @@
  *
  * The request is JSON, with the owner's session:
  * - { action: 'approve', submission_id, request_id, rules, evidence, confirmed, opened, key, note }
+ * - { action: 'add_rule', barcode, request_id, rules, evidence, confirmed, opened, key, note }: rules
+ *   for a product without a suggestion, on the owner's own evidence
  * - { action: 'recheck_rule', rule_id, barcode, request_id, evidence, confirmed, opened, key, note }
  * - { action: 'check_again', submission_id }: runs the suggestion's AI pre-check again (step 5.3)
  *
@@ -12,7 +14,7 @@
  * itself, and has the engine check the rules (checkApproval). `key` is what the owner was looking at
  * (approvalKey) and `confirmed` the statements they ticked, and both must be exactly what the engine
  * says now. The database then checks, in the same transaction that writes the rule, that none of it
- * has changed since (approve_submission).
+ * has changed since (approve_submission, add_rule and recheck_rule).
  *
  * Who is asking is checked twice, with Supabase Auth (the session is still good) and with the
  * database's is_admin() as the caller, before anything is read. The database functions it calls
@@ -96,8 +98,9 @@ export interface Deps {
   loadRules(ingredients: string[]): Promise<SourceRule[]>;
   /** rules_state: one value for those rules, that changes when any of them does. */
   rulesState(ingredients: string[]): Promise<string>;
-  /** approve_submission and recheck_rule, with the service role. */
+  /** approve_submission, add_rule and recheck_rule, with the service role. */
   approve(args: Record<string, unknown>): Promise<RpcResult>;
+  addRule(args: Record<string, unknown>): Promise<RpcResult>;
   recheckRule(args: Record<string, unknown>): Promise<RpcResult>;
   /** What this request already did, when it's sent again after a lost answer. */
   findDone(requestId: string): Promise<DoneRequest | null>;
@@ -151,6 +154,8 @@ async function handle(req: Request, deps: Deps): Promise<Response> {
     switch (body.action) {
       case 'approve':
         return await approve(body, reviewer, deps);
+      case 'add_rule':
+        return await addRule(body, reviewer, deps);
       case 'recheck_rule':
         return await recheckRule(body, reviewer, deps);
       case 'check_again':
@@ -219,16 +224,60 @@ async function approve(body: Body, reviewer: string, deps: Deps): Promise<Respon
       reviewer,
       submission: id,
       request_id: sent.requestId,
-      approved: judged.check.rules.map(({ rule }) => ({
-        ingredient: rule.ingredient,
-        within: rule.within,
-        comes_from: rule.comesFrom,
-      })),
+      approved: asStored(judged.check.rules.map((r) => r.rule)),
       evidence: { kind: sent.evidence.kind, date: sent.evidence.date, own: sent.evidence.own },
       checked: { ...judged.checked, evidence_id: submission.evidence_id, evidence },
       note: sent.note,
       details: judged.details,
     }),
+  );
+}
+
+async function addRule(body: Body, reviewer: string, deps: Deps): Promise<Response> {
+  const { barcode } = body;
+  if (typeof barcode !== 'string' || !BARCODE.test(barcode)) return bad('Say which product.');
+  const sent = readSent(body);
+  if (sent instanceof Response) return sent;
+  const rules = readRules(body.rules);
+  if (!rules) return bad('Say which rules.');
+
+  const store = (approved: ApprovalRule[], checked: unknown, details: unknown) =>
+    deps.addRule({
+      reviewer,
+      barcode,
+      request_id: sent.requestId,
+      approved: asStored(approved),
+      evidence: sent.evidence,
+      checked,
+      note: sent.note,
+      details,
+    });
+
+  // For a request that's done: the database says whether it's the same one, and what it made. With no
+  // list to compare with, it can't store another.
+  const again = async () => answer(await store(rules, {}, {}));
+  if (await deps.findDone(sent.requestId)) return again();
+
+  const judged = await judge(
+    rules,
+    { ...sent.evidence, photo: false, link: false, note: false },
+    null,
+    await deps.loadProduct(barcode),
+    { listChanged: false, existing: null },
+    sent,
+    deps,
+    barcode,
+  );
+  if (judged instanceof Response) {
+    // Refused because of the very rule another try of this request has just made.
+    return (await deps.findDone(sent.requestId)) ? again() : judged;
+  }
+  return answer(
+    await store(
+      judged.check.rules.map((r) => r.rule),
+      judged.checked,
+      judged.details,
+    ),
   );
 }
 
@@ -288,6 +337,8 @@ async function judge(
   { listChanged, existing }: Pick<ApprovalContext, 'listChanged' | 'existing'>,
   sent: Sent,
   deps: Deps,
+  /** The product's, when there's no suggestion or earlier rule to say which. */
+  barcode: string | null = null,
 ) {
   const list = lookup?.ingredients;
   if (!lookup || !list) {
@@ -318,7 +369,7 @@ async function judge(
     existing,
   });
   // What they saw comes first: a problem they couldn't have seen is news, not a mistake.
-  if (sent.key !== approvalKey(check, list, release.version, evidence, theirs)) {
+  if (sent.key !== approvalKey(check, list, release.version, evidence, theirs, barcode)) {
     return error(409, 'changed', CHANGED);
   }
   if (check.problems.length > 0) return error(422, 'cannot_approve', check.problems.join(' '));
@@ -371,7 +422,7 @@ async function checkAgain(
   return json(200, { outcome, quota: quota.quota });
 }
 
-/** What both ways to make a rule count send, besides the rule. */
+/** What each way to make a rule count sends, besides the rule. */
 interface Sent {
   requestId: string;
   evidence: Pick<ApprovalEvidence, 'kind' | 'date' | 'own'>;
@@ -429,6 +480,15 @@ function readRules(value: unknown): ApprovalRule[] | null {
     rules.push({ ingredient, within, comesFrom });
   }
   return rules;
+}
+
+/** Rules as the database functions take them. */
+function asStored(rules: readonly ApprovalRule[]) {
+  return rules.map(({ ingredient, within, comesFrom }) => ({
+    ingredient,
+    within,
+    comes_from: comesFrom,
+  }));
 }
 
 /** A database function's answer. Its own refusals have a message the page can show. */

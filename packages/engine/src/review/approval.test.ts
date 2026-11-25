@@ -408,4 +408,17 @@ describe('approvalKey', () => {
     expect(new Set(keys).size).toBe(keys.length);
     expect(on({})).toBe(on({}));
   });
+
+  it('changes with the product, when only the barcode says which', () => {
+    const ctx = context();
+    const own = { ...EMAIL, photo: false, own: { link: '', note: 'Their site says so.' } };
+    const check = checkApproval([CHEESE_ENZYMES], own, ctx);
+    const of = (barcode: string | null) => approvalKey(check, ctx.list, 'r1', own, null, barcode);
+    expect(check.problems).toEqual([]);
+    expect(of(BARCODE)).toBe(of(BARCODE));
+    expect(of(BARCODE)).not.toBe(of('00098765432109'));
+    expect(of(BARCODE)).not.toBe(of(null));
+    // As before there was a way without one, so a page and a function of different ages agree.
+    expect(of(null)).toBe(approvalKey(check, ctx.list, 'r1', own, null));
+  });
 });
