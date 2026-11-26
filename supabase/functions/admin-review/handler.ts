@@ -44,7 +44,9 @@ import {
 } from '../../../packages/engine/src/release/release.ts';
 import {
   EVIDENCE_KINDS,
+  rulesForProduct,
   type EvidenceKind,
+  type Product,
   type SourceRule,
 } from '../../../packages/engine/src/rules/rules.ts';
 import { ingredientsOf, type ClaimedSubmission } from '../_shared/pre-check.ts';
@@ -401,13 +403,14 @@ async function judge(
   const rulesState = await deps.rulesState(ingredients);
   const active = await deps.loadRules(ingredients);
 
+  const product: Product = {
+    barcode: lookup.barcode,
+    ...(lookup.product?.product_line_id && { productLine: lookup.product.product_line_id }),
+    ...(lookup.product?.brand_id && { brand: lookup.product.brand_id }),
+    ...(lookup.product?.manufacturer_id && { manufacturer: lookup.product.manufacturer_id }),
+  };
   const check = checkApproval(rules, evidence, {
-    product: {
-      barcode: lookup.barcode,
-      ...(lookup.product?.product_line_id && { productLine: lookup.product.product_line_id }),
-      ...(lookup.product?.brand_id && { brand: lookup.product.brand_id }),
-      ...(lookup.product?.manufacturer_id && { manufacturer: lookup.product.manufacturer_id }),
-    },
+    product,
     list: { text: list.text, fingerprint: list.fingerprint },
     label,
     places: labelPlaces(label, kb),
@@ -449,8 +452,56 @@ async function judge(
       effects: check.effects,
       opened_evidence: sent.opened,
       // What the effects were worked out from, beside the list and the release.
-      active_rules: active,
+      rules_seen: rulesSeen(active, product, list.fingerprint, existing),
     },
+  };
+}
+
+/**
+ * The active rules the engine judged with, for the log, without copying every rule for these
+ * ingredients each time: that grew with every rule made. In full, those for this product's scopes,
+ * the only ones that can change its verdicts or be a second rule for the same spot; the stale among
+ * them are named. Of the rest, only what the check read: where they say each ingredient comes from.
+ * `checked.rules_state` fingerprints them all.
+ */
+export function rulesSeen(
+  active: readonly SourceRule[],
+  product: Product,
+  fingerprint: string,
+  existing: SourceRule | null,
+): {
+  count: number;
+  covering: SourceRule[];
+  stale: string[];
+  sources: Record<string, string[][]>;
+} {
+  const scopeIds: Record<SourceRule['scope'], string | undefined> = {
+    product: product.barcode,
+    product_line: product.productLine,
+    brand: product.brand,
+    manufacturer: product.manufacturer,
+  };
+  // Whatever the market, so a rule for the same spot in another one is kept too.
+  const covering = active.filter((r) => scopeIds[r.scope] === r.scopeId);
+  const stale = rulesForProduct(covering, product, fingerprint).stale.map((r) => r.id);
+  // As the check compares a claim with the other rules: without the one being checked again.
+  const sources = new Map<string, Map<string, string[]>>();
+  for (const rule of active) {
+    if (covering.includes(rule) || rule.id === existing?.id) continue;
+    const said = [...rule.comesFrom].sort();
+    const seen = sources.get(rule.ingredient) ?? new Map<string, string[]>();
+    seen.set(said.join(), said);
+    sources.set(rule.ingredient, seen);
+  }
+  return {
+    count: active.length,
+    covering,
+    stale,
+    sources: Object.fromEntries(
+      [...sources]
+        .sort(([a], [b]) => (a < b ? -1 : 1))
+        .map(([ingredient, seen]) => [ingredient, [...seen.values()].sort()]),
+    ),
   };
 }
 
