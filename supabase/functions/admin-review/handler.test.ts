@@ -14,7 +14,7 @@ import {
   type ShopperEvidence,
   type SourceRule,
 } from '../../../packages/engine/src/index.ts';
-import { handleAdminReview, type Deps, type SubmissionFacts } from './handler.ts';
+import { handleAdminReview, rulesSeen, type Deps, type SubmissionFacts } from './handler.ts';
 
 const OWNER = '00000000-0000-0000-0000-000000000001';
 const SUBMISSION = '50000000-0000-0000-0000-000000000001';
@@ -269,7 +269,7 @@ describe('approving', () => {
       details: {
         statements: seen([ENZYMES]).confirmed,
         opened_evidence: true,
-        active_rules: [],
+        rules_seen: { count: 0, covering: [], stale: [], sources: {} },
       },
     });
     const { ingredients } = args.checked as { ingredients: string[] };
@@ -502,7 +502,11 @@ describe('a rule without a suggestion', () => {
         rules_state: 'state-1',
       },
       note: 'Read it.',
-      details: { statements: own().confirmed, opened_evidence: true, active_rules: [] },
+      details: {
+        statements: own().confirmed,
+        opened_evidence: true,
+        rules_seen: { count: 0, covering: [], stale: [], sources: {} },
+      },
     });
     const { ingredients } = args.checked as { ingredients: string[] };
     expect(ingredients).toEqual(expect.arrayContaining(['enzymes', 'whey']));
@@ -933,5 +937,59 @@ describe('publishing rules', () => {
       409,
       { error: 'changed', message: 'Phones already have every rule as it is.' },
     ]);
+  });
+});
+
+describe('what the log keeps of the rules judged with', () => {
+  const rule = (id: string, overrides: Partial<SourceRule> = {}): SourceRule => ({
+    id,
+    scope: 'product',
+    scopeId: BARCODE,
+    market: 'US',
+    ingredient: 'enzymes',
+    comesFrom: ['fermentation_additive'],
+    verifiedLabels: [{ product: BARCODE, fingerprint: PRINT }],
+    evidence: { kind: 'manufacturer_statement', date: '2026-01-01' },
+    ...overrides,
+  });
+  const product = { barcode: BARCODE, brand: 'brand-1' };
+  const elsewhere = (id: string, i: number, overrides: Partial<SourceRule> = {}) =>
+    rule(id, {
+      scopeId: `0001234567890${i}`,
+      verifiedLabels: [{ product: `0001234567890${i}`, fingerprint: 'v2:other' }],
+      ...overrides,
+    });
+
+  it('is the product’s own rules in full, and of the others only where they say it comes from', () => {
+    const own = rule('own', { ingredient: 'whey', comesFrom: ['dairy'] });
+    const brand = rule('brand', { scope: 'brand', scopeId: 'brand-1', verifiedLabels: [] });
+    const stale = rule('stale', {
+      ingredient: 'cheese',
+      verifiedLabels: [{ product: BARCODE, fingerprint: 'v2:older' }],
+    });
+    const abroad = rule('abroad', { market: 'CA' });
+    const others = [
+      elsewhere('a', 1, { comesFrom: ['fermentation_additive', 'plant'] }),
+      elsewhere('b', 2, { comesFrom: ['plant', 'fermentation_additive'] }),
+      elsewhere('c', 3, { ingredient: 'sugar', comesFrom: ['plant'] }),
+    ];
+    const seen = rulesSeen([own, brand, stale, abroad, ...others], product, PRINT, null);
+    expect(seen.count).toBe(7);
+    expect(seen.covering).toEqual([own, brand, stale, abroad]);
+    expect(seen.stale).toEqual(['stale']);
+    // Another product's rule is read by the check, and so counted, but only what it says is kept.
+    expect(seen.sources).toEqual({
+      enzymes: [['fermentation_additive', 'plant']],
+      sugar: [['plant']],
+    });
+    expect(JSON.stringify(seen)).not.toContain('v2:other');
+  });
+
+  it('leaves out the rule being checked again, as the check does', () => {
+    const other = elsewhere('other', 4);
+    expect(rulesSeen([other], product, PRINT, other).sources).toEqual({});
+    expect(rulesSeen([other], product, PRINT, null).sources).toEqual({
+      enzymes: [['fermentation_additive']],
+    });
   });
 });
