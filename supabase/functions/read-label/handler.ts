@@ -12,6 +12,13 @@
  *    the same list from a different photo. Otherwise it stays pending, for a second photo or the
  *    owner's approval.
  *
+ * A shopper's repeat of a photo or a list they sent before isn't kept again (label_read_repeat says
+ * when): the answer carries the earlier read's read_id, which they confirm as before (step 6.1b).
+ * Each read reserves the most it could cost from the daily AI budget across all shoppers, and
+ * settles it to what it cost once Claude has answered. A photo whose
+ * read couldn't be logged is deleted at once, since nothing would point to it; the daily
+ * photo-cleanup function deletes any left behind, and photos kept past their time.
+ *
  * Haiku reads first. Sonnet reads again when Haiku's read is in doubt: it failed, found no list,
  * said part of it was unreadable, or doesn't match the OCR text (../_shared/label-check.ts). If
  * Sonnet's read is in doubt too, the app asks for a clearer photo, and the read can't be saved.
@@ -74,10 +81,13 @@ export interface LabelReadLog {
   photo_path?: string;
   /** 64 lowercase hex digits. */
   photo_sha256?: string;
+  /** For a repeat photo of a list, the earlier read it repeats; this one keeps no candidate. */
+  repeat_of?: string;
 }
 
+/** The quota's answer: what's left and the use to settle once Claude has answered, or the refusal. */
 export type QuotaResult =
-  { ok: true; quota: Record<string, unknown> } | { ok: false; response: Response };
+  { ok: true; quota: Record<string, unknown>; useId: string } | { ok: false; response: Response };
 
 /** What confirm_label_read answered: its JSON, or the database's error code and message. */
 export type ConfirmResult =
@@ -86,10 +96,22 @@ export type ConfirmResult =
 export interface Deps {
   /** False until the function has a Claude API key. Confirming doesn't need one. */
   ready: boolean;
-  /** Records one label read as the signed-in shopper (use_ai_quota), or the refusal to return as it is. */
+  /**
+   * Records one label read as the signed-in shopper (use_ai_quota) and reserves it from the daily
+   * budget across all shoppers (reserve_ai_budget), or the refusal to return as it is.
+   */
   useQuota(req: Request): Promise<QuotaResult>;
+  /** Records what the reads cost (settle_ai_use), so the budget counts that. Never throws. */
+  settleQuota(useId: string, costUsd: number): Promise<void>;
   read(model: string, photo: LabelPhoto): Promise<ReadAttempt>;
   uploadPhoto(path: string, bytes: Uint8Array, mediaType: string): Promise<void>;
+  /** Removes a photo from the label-photos bucket. */
+  deletePhoto(path: string): Promise<void>;
+  /**
+   * The shopper's earlier read of this barcode that a new photo repeats (label_read_repeat): the
+   * same photo or the same list, still kept and not turned down, and still of use. Or null.
+   */
+  findRepeat(read: RepeatQuery): Promise<string | null>;
   /** Adds the row to label_reads, and returns its id. */
   logRead(row: LabelReadLog): Promise<string>;
   /**
@@ -102,6 +124,14 @@ export interface Deps {
   confirmRead(readId: string, shopper: string): Promise<ConfirmResult>;
   now(): Date;
   newId(): string;
+}
+
+export interface RepeatQuery {
+  user_id: string;
+  barcode: string;
+  fingerprint: string;
+  raw_text: string;
+  photo_sha256: string;
 }
 
 interface Input {
@@ -148,6 +178,8 @@ export async function handleReadLabel(req: Request, deps: Deps): Promise<Respons
     // If Sonnet couldn't be reached, Haiku's read stands, still in doubt.
     if (second.attempt.read || !final.attempt.read) final = second;
   }
+  const costUsd = Number(attempts.reduce((sum, a) => sum + a.attempt.costUsd, 0).toFixed(6));
+  await deps.settleQuota(quota.useId, costUsd);
 
   const read = final.attempt.read;
   const fingerprint = read?.found ? labelFingerprint(read.text) : null;
@@ -158,14 +190,31 @@ export async function handleReadLabel(req: Request, deps: Deps): Promise<Respons
   else outcome = 'read';
 
   // A trusted read with a barcode is kept with its photo, so the shopper can confirm it. It
-  // stays private in the log until confirm_label_read publishes it.
+  // stays private in the log until confirm_label_read publishes it. A repeat of a photo or a list
+  // the shopper sent before keeps no second photo: they confirm the earlier read.
   const savable = outcome === 'read' && input.barcode !== null;
+  const shopper = userIdOf(req);
+  const photoSha256 = savable ? await sha256(input.bytes) : null;
   let candidate: Candidate | null = null;
-  if (savable && read && fingerprint) {
+  let repeatOf: string | null = null;
+  if (savable && read && fingerprint && shopper && input.barcode && photoSha256) {
+    try {
+      repeatOf = await deps.findRepeat({
+        user_id: shopper,
+        barcode: input.barcode,
+        fingerprint,
+        raw_text: read.text,
+        photo_sha256: photoSha256,
+      });
+    } catch (e) {
+      // Not knowing costs a photo too many, which the daily clean-up deletes in time.
+      console.error('Looking for an earlier photo of the list failed:', e);
+    }
+  }
+  if (savable && read && fingerprint && photoSha256 && repeatOf === null) {
     const date = deps.now().toISOString().slice(0, 10);
     const path = `${input.barcode}/${date}-${deps.newId()}.${EXTENSIONS[input.mediaType]}`;
     try {
-      const photoSha256 = await sha256(input.bytes);
       await deps.uploadPhoto(path, input.bytes, input.mediaType);
       candidate = {
         raw_text: read.text,
@@ -178,20 +227,29 @@ export async function handleReadLabel(req: Request, deps: Deps): Promise<Respons
     }
   }
 
-  let readId: string | null = null;
+  let readId: string | null = repeatOf;
   try {
     const id = await deps.logRead({
-      user_id: userIdOf(req),
+      user_id: shopper,
       barcode: input.barcode,
       outcome,
       prompt_version: LABEL_PROMPT_VERSION,
       attempts: attempts.map(logEntry),
-      cost_usd: Number(attempts.reduce((sum, a) => sum + a.attempt.costUsd, 0).toFixed(6)),
+      cost_usd: costUsd,
       ...candidate,
+      ...(repeatOf ? { repeat_of: repeatOf } : {}),
     });
     if (candidate) readId = id;
   } catch (e) {
     console.error('Logging the read failed:', e);
+    // Nothing points to the photo, so nobody could confirm it or ever see it: delete it now.
+    if (candidate) {
+      try {
+        await deps.deletePhoto(candidate.photo_path);
+      } catch (deleting) {
+        console.error('Deleting the photo of an unlogged read failed:', deleting);
+      }
+    }
   }
 
   if (outcome === 'failed') {
@@ -212,6 +270,7 @@ export async function handleReadLabel(req: Request, deps: Deps): Promise<Respons
     fallback: attempts.length > 1 ? { from: HAIKU, doubts: attempts[0]!.check.doubts } : null,
     read_id: readId,
     can_save: readId !== null,
+    ...(repeatOf ? { repeat: true } : {}),
     ...(savable && readId === null
       ? { save_error: "The list was read, but it can't be saved." }
       : {}),

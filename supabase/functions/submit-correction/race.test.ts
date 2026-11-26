@@ -39,7 +39,7 @@ function fakeSupabase() {
         covered = 10;
       }
       quota.requests.set(requestId, covered - 1);
-      return { ok: true, quota: {} };
+      return { ok: true, quota: {}, useId: `use-${requestId}` };
     },
     uploadPhoto: async (path, bytes) => {
       if (bucket.has(path)) throw new Error('HTTP 409');

@@ -133,28 +133,86 @@ describe('findStored', () => {
 });
 
 describe('useQuota', () => {
-  it('uses the shopper’s quota, with their own session, once for the request', async () => {
-    let sent: RequestInit = {};
-    network((_, init) => {
-      sent = init;
-      return json({ remaining_this_hour: 9 });
+  const sent: Record<string, RequestInit> = {};
+  function answers(budget: () => Response) {
+    return network((url, init) => {
+      sent[url.pathname] = init;
+      if (url.pathname.endsWith('/use_ai_quota')) {
+        return json({ remaining_this_hour: 9, use_id: 'use-1' });
+      }
+      return budget();
     });
-    const req = new Request('http://localhost/x', { headers: { Authorization: 'Bearer token' } });
-    await expect(supabaseDeps(ENV).useQuota(req, 'request')).resolves.toMatchObject({ ok: true });
-    expect(JSON.parse(sent.body as string)).toEqual({
+  }
+  const req = () =>
+    new Request('http://localhost/x', { headers: { Authorization: 'Bearer token' } });
+
+  it('uses the shopper’s quota, with their own session, once for the request', async () => {
+    answers(() => json({ ok: true, reserved_usd: 0.2, repeat: false }));
+    await expect(supabaseDeps(ENV).useQuota(req(), 'request')).resolves.toEqual({
+      ok: true,
+      quota: { remaining_this_hour: 9 },
+      useId: 'use-1',
+    });
+    const quota = sent['/rest/v1/rpc/use_ai_quota']!;
+    expect(JSON.parse(quota.body as string)).toEqual({
       action: 'check_submission',
       request_id: 'request',
     });
-    expect((sent.headers as Record<string, string>).Authorization).toBe('Bearer token');
+    expect((quota.headers as Record<string, string>).Authorization).toBe('Bearer token');
   });
 
-  it('gives back a refusal as it is', async () => {
-    network(() => new Response('{"message":"limit"}', { status: 429 }));
+  it('then reserves the use from the daily budget, with the service role', async () => {
+    answers(() => json({ ok: true, reserved_usd: 0.2, repeat: false }));
+    await supabaseDeps(ENV).useQuota(req(), 'request');
+    const budget = sent['/rest/v1/rpc/reserve_ai_budget']!;
+    expect(JSON.parse(budget.body as string)).toEqual({ use_id: 'use-1' });
+    expect((budget.headers as Record<string, string>).apikey).toBe('service-key');
+  });
+
+  it('gives back the shopper’s own refusal as it is, without touching the budget', async () => {
+    const calls = network(() => new Response('{"message":"limit"}', { status: 429 }));
     const answer = await supabaseDeps(ENV).useQuota(new Request('http://localhost/x'), 'request');
     expect(answer.ok).toBe(false);
     if (!answer.ok) {
       expect(answer.response.status).toBe(429);
       expect(await answer.response.text()).toBe('{"message":"limit"}');
     }
+    expect(calls).toHaveLength(1);
+  });
+
+  it('refuses with HTTP 429, in the same shape, when the budget is spent', async () => {
+    const details = {
+      action: 'check_submission',
+      limit: null,
+      window: 'day',
+      scope: 'everyone',
+      retry_after_seconds: 7200,
+    };
+    const message =
+      'We’ve reached today’s limit of suggestions for everyone. Try again in 2 hours.';
+    answers(() => json({ ok: false, message, details }));
+    const answer = await supabaseDeps(ENV).useQuota(req(), 'request');
+    expect(answer.ok).toBe(false);
+    if (!answer.ok) {
+      expect(answer.response.status).toBe(429);
+      expect(await answer.response.json()).toEqual({
+        code: 'PT429',
+        details: JSON.stringify(details),
+        hint: null,
+        message,
+      });
+    }
+  });
+
+  it.each([
+    ['the budget can’t be reached', () => new Response('{"code":"PGRST002"}', { status: 503 })],
+    ['the database isn’t migrated', () => new Response('{"code":"PGRST202"}', { status: 404 })],
+  ])('refuses when %s: no AI call goes out unchecked', async (_, budget) => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    answers(budget);
+    const answer = await supabaseDeps(ENV).useQuota(req(), 'request');
+    spy.mockRestore();
+    expect(answer.ok).toBe(false);
+    if (!answer.ok) expect(answer.response.status).toBe(503);
   });
 });

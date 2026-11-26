@@ -113,6 +113,12 @@ export interface PreCheckDeps {
     result: PreCheck | null,
     error: string | null,
   ): Promise<boolean>;
+  /**
+   * Records what a run that was taken cost in calls to Claude, against the AI use that paid for it
+   * (settle_ai_use), so the daily budget counts that. Never throws. Without it (a run no use paid
+   * for in this request), nothing is recorded.
+   */
+  settle?(costUsd: number): Promise<void>;
   now(): Date;
 }
 
@@ -141,10 +147,20 @@ export async function runPreCheck(
   }
   if (!claimed) return 'skipped';
 
+  // What this run's calls to Claude cost, whatever becomes of it.
+  let spent = 0;
+  const counted: PreCheckDeps = {
+    ...deps,
+    read: async (...args) => {
+      const attempt = await deps.read(...args);
+      spent += attempt.costUsd;
+      return attempt;
+    },
+  };
   try {
     let result: PreCheck;
     try {
-      result = await preCheck(claimed, deps);
+      result = await preCheck(claimed, counted);
     } catch (error) {
       const reason = error instanceof CheckError ? error.message : `It failed: ${nameOf(error)}.`;
       console.error('A pre-check failed:', reason);
@@ -156,6 +172,12 @@ export async function runPreCheck(
   } catch (error) {
     console.error('Storing a pre-check failed:', nameOf(error));
     return 'failed';
+  } finally {
+    try {
+      await deps.settle?.(spent);
+    } catch (error) {
+      console.error('Settling a pre-check failed:', nameOf(error));
+    }
   }
 }
 

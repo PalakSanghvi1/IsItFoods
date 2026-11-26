@@ -76,6 +76,7 @@ function deps(overrides: Partial<Deps> = {}) {
     useQuota: vi.fn<Deps['useQuota']>(async () => ({
       ok: true,
       quota: { remaining_this_hour: 19 },
+      useId: 'use-1',
     })),
     checkAgain: vi.fn<NonNullable<Deps['checkAgain']>>(async () => 'checked'),
   };
@@ -775,7 +776,8 @@ describe('checking a suggestion again', () => {
       status: 200,
       body: { outcome: 'checked', quota: { remaining_this_hour: 19 } },
     });
-    expect(d.spies.checkAgain).toHaveBeenCalledWith(SUBMISSION, OWNER);
+    // With the use it settles what it cost against.
+    expect(d.spies.checkAgain).toHaveBeenCalledWith(SUBMISSION, OWNER, 'use-1');
     expect(d.spies.useQuota.mock.invocationCallOrder[0]!).toBeLessThan(
       d.spies.checkAgain.mock.invocationCallOrder[0]!,
     );

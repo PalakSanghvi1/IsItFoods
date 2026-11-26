@@ -131,8 +131,9 @@ export interface Deps {
   /** The shopper's suggestion with this request id, if it's already stored. */
   findStored(shopper: string, requestId: string): Promise<Stored | null>;
   /**
-   * Uses one of the shopper's claim checks (use_ai_quota), or the refusal to return as it is. Tries
-   * with the same request id share one use.
+   * Uses one of the shopper's claim checks (use_ai_quota) and reserves it from the daily AI budget
+   * across all shoppers, or the refusal to return as it is. Tries with the same request id share
+   * one use.
    */
   useQuota(req: Request, requestId: string): Promise<QuotaResult>;
   /** Puts the photo in the evidence-photos bucket. Throws rather than replace one already there. */
@@ -141,8 +142,12 @@ export interface Deps {
   removePhoto(path: string): Promise<void>;
   /** store_submission, with the service role. Throws only when the database can't be reached. */
   storeSubmission(args: StoreArgs): Promise<RpcResult>;
-  /** Starts a stored suggestion's pre-check, without waiting for it. */
-  startPreCheck(submissionId: string): void;
+  /**
+   * Starts a stored suggestion's pre-check, without waiting for it. With the AI use that pays for
+   * it, the run records what it cost against that use (settle_ai_use); a repeat answered without
+   * using the quota has none.
+   */
+  startPreCheck(submissionId: string, useId: string | null): void;
 }
 
 interface Input {
@@ -181,7 +186,7 @@ export async function handleSubmitCorrection(req: Request, deps: Deps): Promise<
   // so a retry gets the first answer even if the rules have changed since.
   try {
     const stored = await deps.findStored(shopper, input.requestId);
-    if (stored) return await answerStored(stored, deps);
+    if (stored) return await answerStored(stored, null, deps);
   } catch (e) {
     console.error('Looking for an earlier copy failed:', e);
     return error(500, 'submit_failed', FAILED);
@@ -247,7 +252,7 @@ export async function handleSubmitCorrection(req: Request, deps: Deps): Promise<
     },
     deps,
   );
-  if (answer?.ok) return answerStored(answer.result as Stored, deps);
+  if (answer?.ok) return answerStored(answer.result as Stored, quota.useId, deps);
 
   // Nothing will point to this try's photo, unless a call we never heard back from is stored yet.
   // Then the photo stays, and the try that's stored in the end removes it if it's unused.
@@ -293,9 +298,9 @@ function isDatabaseError(code: string | null): boolean {
 }
 
 /** Answers with a stored suggestion, after clearing away the photos it doesn't use. */
-async function answerStored(stored: Stored, deps: Deps): Promise<Response> {
+async function answerStored(stored: Stored, useId: string | null, deps: Deps): Promise<Response> {
   const { unused_photos: unused, ...answer } = stored;
-  startPreCheck(answer.submission_id, deps);
+  startPreCheck(answer.submission_id, useId, deps);
   await removePhotos(unused, deps);
   return json(200, answer);
 }
@@ -312,9 +317,9 @@ async function removePhotos(paths: string[], deps: Deps) {
 }
 
 /** Starts the pre-check. The suggestion is stored, so nothing here may change the answer. */
-function startPreCheck(submissionId: string, deps: Deps) {
+function startPreCheck(submissionId: string, useId: string | null, deps: Deps) {
   try {
-    deps.startPreCheck(submissionId);
+    deps.startPreCheck(submissionId, useId);
   } catch (e) {
     console.error('Starting the pre-check failed:', e);
   }

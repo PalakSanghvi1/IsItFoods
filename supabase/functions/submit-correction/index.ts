@@ -8,7 +8,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { readEvidence } from '../_shared/claude-evidence-reader.ts';
 import { preCheckRest } from '../_shared/pre-check-rest.ts';
 import { runPreCheck, type PreCheckDeps } from '../_shared/pre-check.ts';
-import { serviceKeyFrom } from '../_shared/supabase-rest.ts';
+import { serviceKeyFrom, settleAiUse } from '../_shared/supabase-rest.ts';
 import { handleSubmitCorrection } from './handler.ts';
 import { supabaseDeps } from './supabase-rest.ts';
 
@@ -34,8 +34,13 @@ const preCheck: PreCheckDeps = {
 
 const deps = {
   ...supabaseDeps(supabase),
-  startPreCheck: (submissionId: string) =>
-    EdgeRuntime.waitUntil(runPreCheck(submissionId, preCheck)),
+  startPreCheck: (submissionId: string, useId: string | null) =>
+    EdgeRuntime.waitUntil(
+      runPreCheck(submissionId, {
+        ...preCheck,
+        ...(useId !== null && { settle: (cost: number) => settleAiUse(supabase, useId, cost) }),
+      }),
+    ),
 };
 
 Deno.serve((req) => handleSubmitCorrection(req, deps));

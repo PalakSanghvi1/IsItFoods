@@ -114,10 +114,16 @@ export interface Deps {
   publishRules(args: Record<string, unknown>): Promise<RpcResult>;
   /** What this request already did, when it's sent again after a lost answer. */
   findDone(requestId: string): Promise<DoneRequest | null>;
-  /** Uses one of the owner's repeat checks (use_ai_quota), or the refusal to return as it is. */
+  /**
+   * Uses one of the owner's repeat checks (use_ai_quota) and reserves it from the daily AI budget
+   * across all shoppers, or the refusal to return as it is.
+   */
   useQuota(req: Request): Promise<QuotaResult>;
-  /** The pre-check, run again, or null when there's no Claude API key. */
-  checkAgain: ((submissionId: string, reviewer: string) => Promise<string>) | null;
+  /**
+   * The pre-check, run again, recording what it cost against the AI use (settle_ai_use), or null
+   * when there's no Claude API key.
+   */
+  checkAgain: ((submissionId: string, reviewer: string, useId: string) => Promise<string>) | null;
   now(): Date;
 }
 
@@ -518,7 +524,7 @@ async function checkAgain(
   }
   const quota = await deps.useQuota(req);
   if (!quota.ok) return quota.response;
-  const outcome = await deps.checkAgain(id, reviewer);
+  const outcome = await deps.checkAgain(id, reviewer, quota.useId);
   return json(200, { outcome, quota: quota.quota });
 }
 

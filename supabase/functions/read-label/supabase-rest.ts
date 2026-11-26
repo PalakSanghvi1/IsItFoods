@@ -1,8 +1,10 @@
 /**
  * The label-reading function's calls to Supabase, over its REST APIs:
- * - the AI quota, as the signed-in shopper, so their own limits apply
- * - the photo upload, the read log and confirming a read (confirm_label_read), with the service
- *   role, which is the only role that can write them
+ * - the AI quota, as the signed-in shopper, so their own limits apply, and the daily budget across
+ *   all shoppers, with the service role
+ * - the photo upload and removal, the read log, looking for a repeat photo (label_read_repeat) and
+ *   confirming a read (confirm_label_read), with the service role, which is the only role that can
+ *   write them
  *
  * Plain fetch, so it runs in Node (scripts/check-label-reading.ts runs it against a local
  * Supabase in CI) and in Deno.
@@ -10,6 +12,7 @@
 import {
   serviceHeaders,
   serviceRpc,
+  settleAiUse,
   useAiQuota,
   verifyShopper,
   type SupabaseEnv,
@@ -22,7 +25,17 @@ export const PHOTO_BUCKET = 'label-photos';
 
 export function supabaseDeps(
   env: SupabaseEnv,
-): Pick<Deps, 'useQuota' | 'uploadPhoto' | 'logRead' | 'verifyShopper' | 'confirmRead'> {
+): Pick<
+  Deps,
+  | 'useQuota'
+  | 'settleQuota'
+  | 'uploadPhoto'
+  | 'deletePhoto'
+  | 'findRepeat'
+  | 'logRead'
+  | 'verifyShopper'
+  | 'confirmRead'
+> {
   const service = serviceHeaders(env.serviceKey);
 
   async function post(path: string, headers: Record<string, string>, body: string | Blob) {
@@ -34,12 +47,34 @@ export function supabaseDeps(
   return {
     useQuota: (req) => useAiQuota(env, req, 'read_label'),
 
+    settleQuota: (useId, costUsd) => settleAiUse(env, useId, costUsd),
+
     async uploadPhoto(path, bytes, mediaType) {
       await post(
         `/storage/v1/object/${PHOTO_BUCKET}/${path}`,
         { ...service, 'Content-Type': mediaType, 'x-upsert': 'false' },
         new Blob([bytes as Uint8Array<ArrayBuffer>], { type: mediaType }),
       );
+    },
+
+    async deletePhoto(path) {
+      const res = await fetch(`${env.url}/storage/v1/object/${PHOTO_BUCKET}/${path}`, {
+        method: 'DELETE',
+        headers: service,
+      });
+      if (!res.ok) throw new Error(`deleting ${path}: HTTP ${res.status} ${await res.text()}`);
+    },
+
+    async findRepeat(read) {
+      const answer = await serviceRpc(env, 'label_read_repeat', {
+        shopper: read.user_id,
+        barcode: read.barcode,
+        fingerprint: read.fingerprint,
+        raw_text: read.raw_text,
+        photo_sha256: read.photo_sha256,
+      });
+      if (!answer.ok) throw new Error(`label_read_repeat: ${answer.code} ${answer.message}`);
+      return typeof answer.result === 'string' ? answer.result : null;
     },
 
     async logRead(row: LabelReadLog) {

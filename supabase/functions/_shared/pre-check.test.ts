@@ -404,6 +404,49 @@ describe('runPreCheck', () => {
     expect(await runPreCheck('sub-1', deps)).toBe('skipped');
   });
 
+  describe('records what a run cost against the AI use that paid for it', () => {
+    it('what each call to Claude cost', async () => {
+      const settle = vi.fn<NonNullable<PreCheckDeps['settle']>>(async () => {});
+      const { deps } = fakeDeps({
+        settle,
+        read: byModel({
+          [HAIKU]: { answer: undefined, error: 'API error 529', costUsd: 0.002 },
+          [SONNET]: { costUsd: 0.012 },
+        }),
+      });
+      expect(await runPreCheck('sub-1', deps)).toBe('checked');
+      expect(settle).toHaveBeenCalledOnce();
+      expect(vi.mocked(settle).mock.calls[0]![0]).toBeCloseTo(0.014, 6);
+    });
+
+    it('when the check fails too', async () => {
+      const settle = vi.fn<NonNullable<PreCheckDeps['settle']>>(async () => {});
+      const { deps } = fakeDeps({
+        settle,
+        read: byModel({
+          [HAIKU]: { answer: undefined, error: 'timed out', costUsd: 0.003 },
+          [SONNET]: { answer: undefined, error: 'timed out', costUsd: 0.004 },
+        }),
+      });
+      expect(await runPreCheck('sub-1', deps)).toBe('failed');
+      expect(vi.mocked(settle).mock.calls[0]![0]).toBeCloseTo(0.007, 6);
+    });
+
+    it('nothing for a run it didn’t take, which another run is doing', async () => {
+      const settle = vi.fn<NonNullable<PreCheckDeps['settle']>>(async () => {});
+      const { deps } = fakeDeps({ settle, claim: async () => null });
+      expect(await runPreCheck('sub-1', deps)).toBe('skipped');
+      expect(settle).not.toHaveBeenCalled();
+    });
+
+    it('and a failure to record it changes nothing', async () => {
+      const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const { deps } = fakeDeps({ settle: async () => Promise.reject(new Error('down')) });
+      expect(await runPreCheck('sub-1', deps)).toBe('checked');
+      log.mockRestore();
+    });
+  });
+
   it('never repeats what Claude answered in what it stores or logs', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     const secret = 'my private email address';
