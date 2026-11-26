@@ -55,7 +55,7 @@ function fakeDeps(overrides: Partial<Deps> = {}) {
     useQuota: vi.fn(async () => ({
       ok: true as const,
       quota: { remaining_this_hour: 9 },
-      useId: 'use-1',
+      spendId: null,
     })),
     uploadPhoto: vi.fn(async (path: string, bytes: Uint8Array, mediaType: string) => {
       uploaded.push({ path, bytes: bytes.length, mediaType });

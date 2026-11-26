@@ -7,7 +7,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(88);
+select plan(89);
 
 -- Two anonymous shoppers and the owner, set up as the database owner.
 
@@ -39,7 +39,7 @@ values
    now() - interval '2 hours', null, null, null),
   ('21000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-00000000000a', '00012345678936',
    'read', '2', '[]', 0, 'Oats', 'oats', 'go/unconfirmed.jpg', repeat('2', 64),
-   now() - interval '25 hours', null, null, null),
+   now() - interval '26 hours', null, null, null),
   ('21000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-00000000000a', '00012345678936',
    'read', '2', '[]', 0, 'Oats', 'oats', 'go/dismissed.jpg', repeat('3', 64),
    now() - interval '1 hour', null, null, now() - interval '1 minute'),
@@ -126,10 +126,11 @@ from unnest(array[
   'select public.label_photos_overdue()',
   'select public.request_photo_cleanup()',
   $$select public.label_read_repeat('00000000-0000-0000-0000-00000000000a', '00012345678936', 'oats', 'Oats', repeat('1', 64))$$,
-  $$select public.reserve_ai_budget(gen_random_uuid())$$,
-  $$select public.settle_ai_use(gen_random_uuid(), 0)$$,
+  $$select public.reserve_ai_budget('read_label')$$,
+  $$select public.settle_ai_spend(gen_random_uuid(), 0)$$,
   'select * from public.label_list_changes',
-  'select * from public.ai_budget']) call;
+  'select * from public.ai_budget',
+  'select * from public.ai_spend']) call;
 
 set local role service_role;
 set local request.jwt.claims to '{"role": "service_role"}';
@@ -190,6 +191,9 @@ values
   ('22000000-0000-0000-0000-000000000004', '00000000-0000-0000-0000-00000000000a', '00012345678929',
    'read', '2', '[]', 0, 'Barley', 'barley', 'r/dismissed.jpg', repeat('d', 64),
    now() - interval '5 minutes', null, null, now(), null),
+  ('22000000-0000-0000-0000-000000000006', '00000000-0000-0000-0000-00000000000a', '00012345678929',
+   'read', '2', '[]', 0, 'Wheat', 'wheat', 'r/waiting-old.jpg', repeat('b', 64),
+   now() - interval '181 days', now() - interval '181 days', null, null, null),
   -- Published three days ago: the millet puffs' list.
   ('22000000-0000-0000-0000-000000000005', '00000000-0000-0000-0000-00000000000a', '00012345678912',
    'read', '2', '[]', 0, 'Millet', 'millet', 'r/published.jpg', repeat('9', 64),
@@ -208,8 +212,8 @@ set local request.jwt.claims to '{"role": "service_role"}';
 select is(pg_temp.repeat_of('00012345678929', 'Rice,  salt', 'rice', repeat('0', 64)),
   '22000000-0000-0000-0000-000000000001'::uuid,
   'the same list from the same shopper, a moment ago, ignoring spacing');
-select is(pg_temp.repeat_of('00012345678929', 'Rice salt', 'other', repeat('e', 64)),
-  '22000000-0000-0000-0000-000000000001'::uuid, 'the same photo, whatever it was read as');
+select is(pg_temp.repeat_of('00012345678929', 'Rice salt', 'other', repeat('e', 64)), null::uuid,
+  'the same photo read as another list isn''t: the shopper confirms what they were shown');
 select is(pg_temp.repeat_of('00012345678929', 'Rice salt', 'rice', repeat('0', 64)), null::uuid,
   'the same fingerprint read differently isn''t the same list');
 select is(
@@ -222,7 +226,9 @@ select is(pg_temp.repeat_of('00012345678929', 'Oats', 'oats', repeat('0', 64)), 
   'one not confirmed for over an hour isn''t, so the shopper has time to confirm what they get');
 select is(pg_temp.repeat_of('00012345678929', 'Corn', 'corn', repeat('0', 64)),
   '22000000-0000-0000-0000-000000000003'::uuid,
-  'a list waiting for a second photo is, however long ago');
+  'a list waiting for a second photo is');
+select is(pg_temp.repeat_of('00012345678929', 'Wheat', 'wheat', repeat('0', 64)), null::uuid,
+  'but not past the 180 days it can count, when a new photo is new evidence');
 select is(pg_temp.repeat_of('00012345678929', 'Barley', 'barley', repeat('d', 64)), null::uuid,
   'one the owner turned down isn''t, even the same photo');
 select is(pg_temp.repeat_of('00012345678912', 'Millet', 'millet', repeat('9', 64)),
@@ -393,126 +399,108 @@ insert into public.ai_limits (action, label, per_hour, per_day, cost_usd)
   values ('test', 'test reads', 50, 100, 0.40);
 
 -- Uses a test read as a shopper, and answers its id.
-create function pg_temp.use_as(shopper text, request uuid default null)
+create function pg_temp.use_as(shopper text)
 returns uuid language plpgsql as $$
 begin
   perform set_config('role', 'authenticated', true);
   perform set_config('request.jwt.claims',
     format('{"sub": "%s", "role": "authenticated"}', shopper), true);
-  return (public.use_ai_quota('test', request) ->> 'use_id')::uuid;
+  return (public.use_ai_quota('test') ->> 'use_id')::uuid;
 end;
 $$;
--- Reserves it as the service role, as the Edge Functions do.
-create function pg_temp.reserve(use_id uuid)
+-- Reserves a run as the service role, as the Edge Functions do.
+create function pg_temp.reserve(give_back uuid default null)
 returns jsonb language plpgsql as $$
 begin
   perform set_config('role', 'service_role', true);
   perform set_config('request.jwt.claims', '{"role": "service_role"}', true);
-  return public.reserve_ai_budget(use_id);
+  return public.reserve_ai_budget('test', give_back);
 end;
 $$;
 
-create temporary table uses (name text, id uuid);
-grant all on table uses to authenticated, service_role;
-insert into uses values ('a1', pg_temp.use_as('00000000-0000-0000-0000-00000000000a'));
-reset role;
-select ok((select id from uses where name = 'a1') is not null, 'a shopper''s use says its id');
-select is(pg_temp.reserve((select id from uses where name = 'a1')) ->> 'ok', 'true',
-  'and is reserved from the budget');
-reset role;
--- Shopper A's use was twenty hours ago.
-update public.ai_usage set used_at = now() - interval '20 hours'
-where id = (select id from uses where name = 'a1');
+create temporary table ids (name text, id uuid);
+grant all on table ids to authenticated, service_role;
 
-insert into uses values ('b1', pg_temp.use_as('00000000-0000-0000-0000-00000000000b'));
-select is(pg_temp.reserve((select id from uses where name = 'b1')) ->> 'ok', 'true',
-  'another shopper''s too, within the budget');
-insert into uses values ('a2', pg_temp.use_as('00000000-0000-0000-0000-00000000000a'));
+insert into ids values ('a1', pg_temp.use_as('00000000-0000-0000-0000-00000000000a'));
+reset role;
+select ok((select id from ids where name = 'a1') is not null, 'a shopper''s use says its id');
+insert into ids values ('r1', (pg_temp.reserve((select id from ids where name = 'a1')) ->> 'spend_id')::uuid);
+reset role;
+select ok((select id from ids where name = 'r1') is not null, 'and its run is reserved from the budget');
+-- Twenty hours ago.
+update public.ai_spend set reserved_at = now() - interval '20 hours'
+where id = (select id from ids where name = 'r1');
+
+select is(pg_temp.reserve() ->> 'ok', 'true', 'another run fits in the budget');
+reset role;
+insert into ids values ('a2', pg_temp.use_as('00000000-0000-0000-0000-00000000000a'));
 select is(
-  pg_temp.reserve((select id from uses where name = 'a2')),
+  pg_temp.reserve((select id from ids where name = 'a2')),
   jsonb_build_object(
     'ok', false,
     'message', 'We''ve reached today''s limit of test reads for everyone. Try again in 4 hours.',
     'details', jsonb_build_object('action', 'test', 'limit', null, 'window', 'day',
       'scope', 'everyone', 'retry_after_seconds', 14400)),
-  'one past the budget is refused, with when the oldest use leaves the 24 hours');
+  'one past the budget is refused, with when the oldest run leaves the 24 hours');
 reset role;
-select is((select count(*)::integer from public.ai_usage where id = (select id from uses where name = 'a2')),
-  0, 'and the shopper''s own limits aren''t charged for it');
-
--- Settled at what it cost, a use counts that.
-set local role service_role;
-select lives_ok(
-  format('select public.settle_ai_use(%L, 0.01)', (select id from uses where name = 'a1')),
-  'a use is settled at what it cost');
-select lives_ok(
-  format('select public.settle_ai_use(%L, 0.02)', (select id from uses where name = 'a1')),
-  'and again for another run');
-reset role;
-select is((select spent_usd from public.ai_usage where id = (select id from uses where name = 'a1')),
-  0.03::numeric, 'which adds');
-insert into uses values ('a3', pg_temp.use_as('00000000-0000-0000-0000-00000000000a'));
-select is(pg_temp.reserve((select id from uses where name = 'a3')) ->> 'ok', 'true',
-  'so the budget has room again');
-
--- The same request sent again is one use, reserved once.
-reset role;
-update public.ai_budget set per_day_usd = 2;
-insert into uses values ('b2', pg_temp.use_as('00000000-0000-0000-0000-00000000000b',
-  '50000000-0000-0000-0000-000000000001'));
-select is(pg_temp.reserve((select id from uses where name = 'b2')) ->> 'repeat', 'false',
-  'a request is reserved once');
-insert into uses values ('b2 again', pg_temp.use_as('00000000-0000-0000-0000-00000000000b',
-  '50000000-0000-0000-0000-000000000001'));
-reset role;
-select is((select count(distinct id)::integer from uses where name like 'b2%'), 1,
-  'sent again, it has the same use');
 select is(
-  pg_temp.reserve((select id from uses where name = 'b2 again')) ->> 'repeat', 'true',
-  'which isn''t reserved again');
+  (select count(*)::integer from public.ai_usage where id = (select id from ids where name = 'a2')),
+  0, 'and the shopper''s use is given back');
+select is((select count(*)::integer from public.ai_spend where action = 'test'), 2,
+  'and nothing is reserved for it');
+
+-- Settled at what it cost, a run counts that.
+set local role service_role;
+select is(public.settle_ai_spend((select id from ids where name = 'r1'), 0.01), true,
+  'a run is settled at what it cost');
+select is(public.settle_ai_spend((select id from ids where name = 'r1'), 0.05), false,
+  'once');
+reset role;
+select is((select spent_usd from public.ai_spend where id = (select id from ids where name = 'r1')),
+  0.01::numeric, 'which the budget counts instead of what it reserved');
+select is(pg_temp.reserve() ->> 'ok', 'true', 'so it has room again');
 reset role;
 
 -- A shopper's own calls to use_ai_quota don't touch the budget: only the functions reserve it.
-select is(
-  (select count(*)::integer from public.ai_usage where action = 'test' and reserved_usd is null), 0,
-  'every use so far was reserved');
 select lives_ok($$select pg_temp.use_as('00000000-0000-0000-0000-00000000000b')$$,
   'a shopper can still use their own limits directly');
 reset role;
-select is(
-  (select coalesce(sum(coalesce(spent_usd, reserved_usd)), 0) from public.ai_usage
-   where reserved_usd is not null and used_at > now() - interval '1 day'),
-  1.23::numeric, 'without it counting against everyone''s budget');
+select is((select count(*)::integer from public.ai_spend where action = 'test'), 3,
+  'without it reserving anything from everyone''s budget');
 
--- A wait that needs more than the oldest use to leave.
-update public.ai_budget set per_day_usd = 1;
-delete from public.ai_usage where action = 'test';
-insert into public.ai_usage (user_id, action, used_at, reserved_usd, spent_usd) values
-  ('00000000-0000-0000-0000-00000000000a', 'test', now() - interval '20 hours', 0.40, 0.10),
-  ('00000000-0000-0000-0000-00000000000a', 'test', now() - interval '10 hours', 0.40, null),
-  ('00000000-0000-0000-0000-00000000000a', 'test', now() - interval '1 hour', 0.40, 0.30);
-insert into uses values ('b3', pg_temp.use_as('00000000-0000-0000-0000-00000000000b'));
-select is(
-  pg_temp.reserve((select id from uses where name = 'b3')) -> 'details' -> 'retry_after_seconds',
-  '50400'::jsonb, 'the wait is until enough uses have left the 24 hours, not just the oldest');
+-- A wait that needs more than the oldest run to leave, and runs from days ago are cleared.
+delete from public.ai_spend where action = 'test';
+insert into public.ai_spend (action, reserved_at, reserved_usd, spent_usd) values
+  ('test', now() - interval '3 days', 0.40, 0.40),
+  ('test', now() - interval '20 hours', 0.40, 0.10),
+  ('test', now() - interval '10 hours', 0.40, null),
+  ('test', now() - interval '1 hour', 0.40, 0.30);
+select is(pg_temp.reserve() -> 'details' -> 'retry_after_seconds', '50400'::jsonb,
+  'the wait is until enough runs have left the 24 hours, not just the oldest');
 reset role;
+select is(
+  (select count(*)::integer from public.ai_spend where reserved_at < now() - interval '2 days'), 0,
+  'and runs from more than two days ago are cleared');
 
 -- What refuses.
 set local role service_role;
-select throws_ok($$select public.reserve_ai_budget(gen_random_uuid())$$, 'P0002', null,
-  'a use that isn''t there can''t be reserved');
+select throws_ok($$select public.reserve_ai_budget('nope')$$, '22023', null,
+  'an unknown feature reserves nothing');
 select throws_ok(
-  format('select public.settle_ai_use(%L, -1)', (select id from uses where name = 'a1')),
+  format('select public.settle_ai_spend(%L, -1)', (select id from ids where name = 'r1')),
   '22023', null, 'a cost can''t be less than nothing');
+select throws_ok(
+  $$insert into public.ai_spend (action, reserved_usd) values ('test', 0.01)$$, '42501', null,
+  'the service role can''t reserve without the budget''s check');
 reset role;
 select throws_ok('update public.ai_budget set per_day_usd = 0.30', '23514', null,
-  'the budget can''t be less than one use of a feature');
+  'the budget can''t be less than one run of a feature');
 select throws_ok(
   $$insert into public.ai_limits (action, label, per_hour, per_day, cost_usd) values ('big', 'big reads', 1, 1, 1.5)$$,
   '23514', null, 'nor can a feature cost more than the budget');
 select throws_ok(
   $$insert into public.ai_limits (action, label, per_hour, per_day) values ('free', 'free reads', 1, 1)$$,
-  '23502', null, 'every feature says what one use can cost');
+  '23502', null, 'every feature says what one run can cost');
 select is((select count(*)::integer from public.ai_limits where cost_usd = 0.20
   and action in ('read_label', 'read_package_front', 'check_submission', 'check_again')), 4,
   'each feature there is reserves 20 cents');

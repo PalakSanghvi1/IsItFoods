@@ -6,12 +6,16 @@
 --    Function to delete those past their time through the Storage API, the only way to remove the
 --    files themselves, and label_photos_deleted then forgets their paths. Nothing can bring a photo
 --    past its time back into use: a read can be confirmed for a day, a waiting one counts as a second
---    photo (or the owner publishes it) for 180 days, and a turned-down one never again.
+--    photo (or the owner publishes it) for 180 days, and a turned-down one never again. The clean-up
+--    waits an hour past each of those, so a confirmation that started just before can't lose its
+--    photo.
 -- 2. A shopper's repeat photo of a list isn't kept again (label_read_repeat).
--- 3. A daily budget for AI across all shoppers. Each use reserves what it can cost at most, with the
---    service role (reserve_ai_budget), after the shopper's own limits (use_ai_quota), and is settled
---    to what it really cost once Claude has answered (settle_ai_use). A shopper calling use_ai_quota
---    directly only uses their own limits: the budget is reserved only by the Edge Functions.
+-- 3. A daily budget for AI across all shoppers. Each run of calls to Claude reserves what it can
+--    cost at most (reserve_ai_budget, with the service role), and is settled to what it really cost
+--    once Claude has answered (settle_ai_spend). Label reads and the owner's repeat checks reserve
+--    right after the shopper's own limits (use_ai_quota); a suggestion's pre-check reserves when its
+--    run starts, so a spent budget skips the check rather than refusing the suggestion. A shopper
+--    calling use_ai_quota directly only uses their own limits: only the Edge Functions reserve.
 -- 4. The owner is told when shoppers' photos change a product's list (label_list_changes), on the
 --    admin page, and marks each as seen.
 --
@@ -34,9 +38,11 @@ create index ingredient_snapshots_photo_path on public.ingredient_snapshots (pho
 -- Every photo in the label-photos bucket, or that a read or a list points to, with when it may be
 -- deleted and why. A photo two things point to goes when both are done with it.
 --
--- - unconfirmed: a read nobody confirmed, a day after the photo (it can't be confirmed after that)
+-- - unconfirmed: a read nobody confirmed, a day and an hour after the photo (it can't be confirmed
+--   after a day, and an hour lets a confirmation that started before then finish)
 -- - dismissed: a read the owner turned down, at once
--- - waiting: a confirmed read, 180 days after the photo (the time it can count as a second photo)
+-- - waiting: a confirmed read, 180 days and an hour after the photo (the time it can count as a
+--   second photo, or the owner can publish it)
 -- - published: a year after the photo, both reads of a seconded list, and a published list's own
 --   photo by its date (lists published before step 4.6 have no read)
 -- - orphan: a photo nothing points to (its read's log failed to save), a day after it was stored
@@ -58,8 +64,8 @@ as $$
       case
         when r.dismissed_at is not null then r.dismissed_at
         when r.published_at is not null then r.created_at + interval '1 year'
-        when r.confirmed_at is not null then r.created_at + interval '180 days'
-        else r.created_at + interval '1 day'
+        when r.confirmed_at is not null then r.created_at + interval '180 days 1 hour'
+        else r.created_at + interval '25 hours'
       end as expires_at
     from public.label_reads r
     where r.photo_path is not null
@@ -184,15 +190,16 @@ select cron.schedule('photo-cleanup', '23 4 * * *', 'select public.request_photo
 
 -- 2. Repeat photos from the same shopper
 
--- The shopper's earlier read that a new trusted read of this barcode repeats, or null. Only a read
--- that keeps its photo and wasn't turned down, and that is:
--- - not confirmed yet, from the last hour (so most of the day is left to confirm it), and the same
---   photo or the same list
--- - waiting for a second photo or the owner (another from the same shopper never counts), and the
---   same photo or the same list
--- - published and still the product's list, and the same photo, or the same list from the last day
---   (a later photo of the same list shows it's still current, which redates it)
--- The same list is the same text, ignoring spacing, as confirm_label_read compares them.
+-- The shopper's earlier read of the same list that a new trusted read of this barcode repeats, or
+-- null. The same list is the same text, ignoring spacing, as confirm_label_read compares them: the
+-- shopper confirms the earlier read, so it must say what they were shown. Only a read that keeps its
+-- photo and wasn't turned down, and that is:
+-- - not confirmed yet, from the last hour (so most of the day is left to confirm it)
+-- - waiting for a second photo or the owner, within the 180 days it can count (another photo from
+--   the same shopper never counts)
+-- - published and still the product's list, from the same photo, or from the last day (a later
+--   photo of the same list shows it's still current, which redates it; the same photo sent again
+--   doesn't)
 create function public.label_read_repeat(
   shopper uuid,
   barcode text,
@@ -219,11 +226,13 @@ as $$
       and r.dismissed_at is null
       and r.raw_text is not null
   ) x
-  where (x.confirmed_at is null and x.published_at is null
-          and x.created_at > now() - interval '1 hour' and (x.same_photo or x.same_list))
-     or (x.confirmed_at is not null and x.published_at is null and (x.same_photo or x.same_list))
-     or (x.published_at is not null and public.label_snapshot_is_current(x.snapshot_id)
-          and (x.same_photo or (x.same_list and x.created_at > now() - interval '1 day')))
+  where x.same_list
+    and ((x.confirmed_at is null and x.published_at is null
+          and x.created_at > now() - interval '1 hour')
+      or (x.confirmed_at is not null and x.published_at is null
+          and x.created_at > now() - interval '180 days')
+      or (x.published_at is not null and public.label_snapshot_is_current(x.snapshot_id)
+          and (x.same_photo or x.created_at > now() - interval '1 day')))
   order by x.created_at desc
   limit 1;
 $$;
@@ -548,15 +557,15 @@ grant execute on function public.admin_mark_list_change_seen(uuid) to authentica
 
 -- 3. A daily budget for AI across all shoppers
 
--- What one use of each feature can cost at most, which it reserves from the budget until it's
--- settled. Every new AI feature's row needs one.
+-- What one run of each feature's calls to Claude can cost at most, which it reserves from the budget
+-- until it's settled. Every new AI feature's row needs one.
 alter table public.ai_limits add column cost_usd numeric(8, 4);
 update public.ai_limits set cost_usd = 0.20;
 alter table public.ai_limits
   alter column cost_usd set not null,
   add constraint ai_limits_cost_usd_check check (cost_usd > 0);
 
--- The most all shoppers' AI uses can cost in any 24 hours, in US dollars: one row. Change it in the
+-- The most all shoppers' AI runs can cost in any 24 hours, in US dollars: one row. Change it in the
 -- SQL editor; no deploy needed.
 create table public.ai_budget (
   id boolean primary key default true check (id),
@@ -569,13 +578,33 @@ revoke all on table public.ai_budget from public, anon, authenticated, service_r
 -- The backend's checks (scripts/check-*.ts) set it in a local database.
 grant select, update on table public.ai_budget to service_role;
 
--- One use can't cost more than the whole budget: it could never be made.
+-- Each run of calls to Claude, across all shoppers: what it reserved and when, and what it cost once
+-- settled. Only reserve_ai_budget and settle_ai_spend write it, and rows older than two days go.
+create table public.ai_spend (
+  id uuid primary key default gen_random_uuid(),
+  action text not null references public.ai_limits (action) on update cascade on delete cascade,
+  reserved_at timestamptz not null default now(),
+  reserved_usd numeric(8, 4) not null check (reserved_usd > 0),
+  spent_usd numeric(10, 6) check (spent_usd >= 0),
+  settled_at timestamptz
+);
+
+create index ai_spend_reserved_at on public.ai_spend (reserved_at);
+create index ai_spend_action on public.ai_spend (action);
+
+alter table public.ai_spend enable row level security;
+revoke all on table public.ai_spend from public, anon, authenticated, service_role;
+grant select on table public.ai_spend to service_role;
+
+-- A run can't cost more than the whole budget: it could never be made. One change to the budget or
+-- the costs at a time, so two at once can't each pass against the other's old value.
 create function public.ai_costs_fit_budget()
 returns trigger
 language plpgsql
 set search_path = ''
 as $$
 begin
+  perform pg_advisory_xact_lock(hashtextextended('ai-budget-settings', 0));
   if exists (
     select from public.ai_limits l cross join public.ai_budget b where l.cost_usd > b.per_day_usd
   ) then
@@ -593,16 +622,10 @@ create trigger ai_limits_fit_budget after insert or update of cost_usd on public
 create trigger ai_budget_fits after update on public.ai_budget
   for each statement execute function public.ai_costs_fit_budget();
 
--- Each use: an id to reserve and settle it by, what it reserved from the budget (null until then,
--- and for a use a shopper made by calling use_ai_quota themselves, which the budget doesn't count),
--- and what it cost (null until settled).
+-- Each shopper's use has an id, so a use the budget then refuses can be given back.
 alter table public.ai_usage
   add column id uuid not null default gen_random_uuid(),
-  add column reserved_usd numeric(8, 4) check (reserved_usd > 0),
-  add column spent_usd numeric(10, 6) check (spent_usd >= 0),
   add primary key (id);
-
-create index ai_usage_reserved on public.ai_usage (used_at) where reserved_usd is not null;
 
 -- As in 20261124192000_submission_tries.sql, and it answers the use's id ("use_id"): the new one,
 -- or the request's earlier one.
@@ -695,62 +718,62 @@ begin
 end;
 $$;
 
--- Reserves from the budget what a use can cost at most, right after use_ai_quota recorded it.
--- Answers {"ok": true} (also for a use reserved already: a request sent again), or, when it doesn't
--- fit, {"ok": false} with a message the app can show as it is and the details of use_ai_quota's
--- refusals, and then deletes the use, so the shopper's own limits aren't charged for nothing. The
--- Edge Functions return that as HTTP 429, as use_ai_quota's refusals are. It answers rather than
--- raising, since raising would undo the deletion.
-create function public.reserve_ai_budget(use_id uuid)
+-- Reserves from the budget what one run of a feature's calls to Claude can cost at most, right
+-- before the run. Answers {"ok": true, "spend_id": ...}, or, when it doesn't fit, {"ok": false} with
+-- a message the app can show as it is and the details of use_ai_quota's refusals; the Edge Functions
+-- return that as HTTP 429, as they do use_ai_quota's. With a shopper's use (give_back), a refusal
+-- deletes that use, so their own limits aren't charged for a read that never happened. It answers
+-- rather than raising, since raising would undo that.
+create function public.reserve_ai_budget(action text, give_back uuid default null)
 returns jsonb
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
-  item public.ai_usage;
   lim public.ai_limits;
   budget numeric;
   spent numeric;
   wait interval;
+  spend uuid;
 begin
-  -- One reservation at a time across everyone, so two can't both take the last of the budget.
-  -- use_ai_quota's lock for the shopper is never held when this is taken.
+  -- One reservation or settlement at a time across everyone, so two can't both take the last of
+  -- the budget, and the total can't change while it's worked out. use_ai_quota's lock for the
+  -- shopper is never held when this is taken.
   perform pg_advisory_xact_lock(hashtextextended('ai-budget', 0));
 
-  select * into item from public.ai_usage u where u.id = reserve_ai_budget.use_id for update;
+  select * into lim from public.ai_limits l where l.action = reserve_ai_budget.action;
   if not found then
-    raise exception using errcode = 'P0002', message = 'No such use.';
+    raise exception using errcode = '22023', message = format('Unknown AI action "%s".', action);
   end if;
-  if item.reserved_usd is not null then
-    return jsonb_build_object('ok', true, 'reserved_usd', item.reserved_usd, 'repeat', true);
-  end if;
-
-  select * into lim from public.ai_limits l where l.action = item.action;
   select b.per_day_usd into budget from public.ai_budget b;
   if budget is null then
     raise exception using errcode = 'P0001', message = 'No AI budget is set.';
   end if;
 
-  -- A use counts what it cost once it's settled, and what it reserved until then.
-  select coalesce(sum(coalesce(u.spent_usd, u.reserved_usd)), 0) into spent
-  from public.ai_usage u
-  where u.reserved_usd is not null and u.used_at > now() - interval '1 day';
+  delete from public.ai_spend s where s.reserved_at <= now() - interval '2 days';
+
+  -- A run counts what it cost once it's settled, and what it reserved until then.
+  select coalesce(sum(coalesce(s.spent_usd, s.reserved_usd)), 0) into spent
+  from public.ai_spend s
+  where s.reserved_at > now() - interval '1 day';
 
   if spent + lim.cost_usd > budget then
-    -- When enough of the oldest uses have left the 24 hours for this one to fit. There always is
-    -- such a moment, since one use never costs more than the budget (ai_costs_fit_budget).
-    select x.used_at + interval '1 day' - now() into wait
+    -- When enough of the oldest runs have left the 24 hours for this one to fit. There always is
+    -- such a moment, since one run never costs more than the budget (ai_costs_fit_budget).
+    select x.reserved_at + interval '1 day' - now() into wait
     from (
-      select u.used_at,
-        sum(coalesce(u.spent_usd, u.reserved_usd)) over (order by u.used_at, u.id) as freed
-      from public.ai_usage u
-      where u.reserved_usd is not null and u.used_at > now() - interval '1 day'
+      select s.reserved_at,
+        sum(coalesce(s.spent_usd, s.reserved_usd)) over (order by s.reserved_at, s.id) as freed
+      from public.ai_spend s
+      where s.reserved_at > now() - interval '1 day'
     ) x
     where x.freed >= spent + lim.cost_usd - budget
-    order by x.used_at
+    order by x.reserved_at
     limit 1;
-    delete from public.ai_usage u where u.id = item.id;
+    if give_back is not null then
+      delete from public.ai_usage u where u.id = give_back and u.action = lim.action;
+    end if;
     return jsonb_build_object(
       'ok', false,
       'message', format('We''ve reached today''s limit of %s for everyone. Try again in %s.',
@@ -760,16 +783,16 @@ begin
         'retry_after_seconds', ceil(extract(epoch from wait))::integer));
   end if;
 
-  update public.ai_usage u set reserved_usd = lim.cost_usd where u.id = item.id;
-  return jsonb_build_object('ok', true, 'reserved_usd', lim.cost_usd, 'repeat', false);
+  insert into public.ai_spend (action, reserved_usd) values (lim.action, lim.cost_usd)
+  returning id into spend;
+  return jsonb_build_object('ok', true, 'spend_id', spend, 'reserved_usd', lim.cost_usd);
 end;
 $$;
 
--- Records what a reserved use really cost, once Claude has answered, so the budget counts that
--- instead of the reservation. Called again for the same use (a suggestion's pre-check run once
--- more), it adds.
-create function public.settle_ai_use(use_id uuid, cost_usd numeric)
-returns void
+-- Records what a run really cost once Claude has answered, so the budget counts that instead of
+-- the reservation. A run is settled once; settling it again changes nothing.
+create function public.settle_ai_spend(spend_id uuid, cost_usd numeric)
+returns boolean
 language plpgsql
 security definer
 set search_path = ''
@@ -778,13 +801,15 @@ begin
   if cost_usd is null or cost_usd < 0 or cost_usd > 100 then
     raise exception using errcode = '22023', message = 'A cost is between 0 and 100 dollars.';
   end if;
-  update public.ai_usage u
-  set spent_usd = coalesce(u.spent_usd, 0) + settle_ai_use.cost_usd
-  where u.id = settle_ai_use.use_id and u.reserved_usd is not null;
+  perform pg_advisory_xact_lock(hashtextextended('ai-budget', 0));
+  update public.ai_spend s
+  set spent_usd = settle_ai_spend.cost_usd, settled_at = now()
+  where s.id = settle_ai_spend.spend_id and s.settled_at is null;
+  return found;
 end;
 $$;
 
-revoke execute on function public.reserve_ai_budget(uuid) from public, anon, authenticated;
-revoke execute on function public.settle_ai_use(uuid, numeric) from public, anon, authenticated;
-grant execute on function public.reserve_ai_budget(uuid) to service_role;
-grant execute on function public.settle_ai_use(uuid, numeric) to service_role;
+revoke execute on function public.reserve_ai_budget(text, uuid) from public, anon, authenticated;
+revoke execute on function public.settle_ai_spend(uuid, numeric) from public, anon, authenticated;
+grant execute on function public.reserve_ai_budget(text, uuid) to service_role;
+grant execute on function public.settle_ai_spend(uuid, numeric) to service_role;

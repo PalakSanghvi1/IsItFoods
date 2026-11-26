@@ -199,7 +199,7 @@ How it works:
 1. **Refuse first.** It refuses a bad request (400, 413 or 415) before using the shopper's quota. Then it calls `use_ai_quota` as the shopper, reserves the read from the daily AI budget (see "Accounts, security, and abuse"), and returns a refusal (429) as it is. Once Claude has answered, the read is settled at what it cost.
 2. **Read.** Haiku reads first, and Sonnet only when Haiku is in doubt. If Claude can't be reached at all, the function returns 502.
 3. **Keep as a candidate.** For a trusted read with a barcode, the photo goes into the private `label-photos` bucket, at `<barcode>/<date>-<id>.<type>`, and the read's text, fingerprint, photo path and photo SHA-256 are kept privately in `label_reads`. Not for a repeat (below).
-4. **Log.** Every read is logged in `label_reads`: each call to Claude, its doubts, its comparison with the OCR text, tokens and cost. The log shows how often Haiku is unsure in real use, which decides what label reading costs. If the log can't be saved, nothing points to the photo, so the function deletes it at once; the daily clean-up deletes any it couldn't.
+4. **Log.** Every read is logged in `label_reads`: each call to Claude, its doubts, its comparison with the OCR text, tokens and cost. The log shows how often Haiku is unsure in real use, which decides what label reading costs. If the database refuses the log's row, nothing points to the photo, so the function deletes it at once. If the answer was lost instead, the row may be there, so the photo stays for the daily clean-up, which deletes it with its read or as one nothing points to.
 5. **Publish, once confirmed and seconded.** `confirm_label_read` publishes a confirmed candidate through `store_label_snapshot` when it's the list shoppers already see, or when another shopper confirmed the same list from a different photo; otherwise `approve_label_read` lets the owner publish it. `store_label_snapshot` adds a `label_photo` snapshot (the engine parses it on demand) and creates the product if it's new. Rules checked against an older version of the label stop applying to the product, and are listed in the `rules_to_recheck` view for an admin.
 
 `handler.ts` does the work, and gets Claude and Supabase passed in, so the unit tests run it in Node. `index.ts` is the Deno entry point, which only wires them in. In CI, `scripts/check-label-reading.ts` runs the handler against a local Supabase, with Claude's answers stood in. Deploy with `npx supabase functions deploy read-label --use-api`, which bundles the engine files the function imports. The function needs `ANTHROPIC_API_KEY` as a Supabase secret, and answers 503 until it has one.
@@ -220,13 +220,13 @@ How it works:
 
 ### Repeat photos (step 6.1b)
 
-A shopper's new trusted read of a barcode keeps no photo of its own when it repeats a read of theirs that still keeps its photo and that the owner didn't turn down (`label_read_repeat`):
+A shopper's new trusted read of a barcode keeps no photo of its own when it reads the same list as a read of theirs that still keeps its photo and that the owner didn't turn down (`label_read_repeat`). The same list is the same text, ignoring spacing, as when a read is confirmed: the shopper confirms the earlier read, so it must say what they were shown. A photo read as a different list is kept, as a read of its own. The earlier read must be:
 
-- **Not confirmed yet:** the same photo (its SHA-256) or the same list, from the last hour. After an hour a new photo is kept, so the read the shopper gets always has most of its day left to be confirmed.
-- **Waiting** for a second photo or the owner: the same photo or the same list, however long ago. A second photo from the same shopper never counts.
-- **Published,** while it's still the product's list: the same photo, however long ago (sending it again isn't a newer look at the package), or the same list from the last day. A new photo of the same list later shows it's still current, which gives it the newer date.
+- **Not confirmed yet,** from the last hour. After an hour a new photo is kept, so the read the shopper gets always has most of its day left to be confirmed.
+- **Waiting** for a second photo or the owner, within the 180 days it can count. A second photo from the same shopper never counts.
+- **Published,** while it's still the product's list, from the last day, or from the same photo (its SHA-256) however long ago: sending it again isn't a newer look at the package. A new photo of the same list later shows it's still current, which gives it the newer date.
 
-The same list is the same text, ignoring spacing, as when a read is confirmed. The answer carries the earlier read's `read_id`, which confirms as before (a repeat of a confirmed read answers as one), and the new read is logged with `repeat_of` and without a candidate. Two reads at the same moment can both be kept: they can't second each other, and the clean-up deletes the one nobody confirms.
+The answer carries the earlier read's `read_id`, which confirms as before (a repeat of a confirmed read answers as one), and the new read is logged with `repeat_of` and without a candidate. Two reads at the same moment can both be kept: they can't second each other, and the clean-up deletes the one nobody confirms.
 
 ### How long label photos are kept (step 6.1b)
 
@@ -234,15 +234,15 @@ The same list is the same text, ignoring spacing, as when a read is confirmed. T
 
 | A label photo | Is kept until | Why |
 |---|---|---|
-| Read but never confirmed | 1 day after it was taken | It can only be confirmed for a day |
+| Read but never confirmed | a day and an hour after it was taken | It can only be confirmed for a day |
 | Turned down by the owner | the next clean-up | It no longer counts as a photo of the list |
-| Confirmed, waiting for another shopper's photo or the owner | 180 days after it was taken | The time it can count as the second photo; the owner can't publish it after that either |
+| Confirmed, waiting for another shopper's photo or the owner | 180 days and an hour after it was taken | The time it can count as the second photo; the owner can't publish it after that either |
 | Published (both shoppers' photos of a list, and the owner's) | 1 year after it was taken | So the owner can check a list someone questions; after 6 months a list is "old" anyway |
 | One nothing points to (its read couldn't be logged) | deleted at once, or 1 day after it was stored | A read may still be logging a photo stored a moment ago |
 
-**For the privacy policy** (step 7.2): "When you photograph an ingredient list, we keep the photo privately. If you don't confirm the list, we delete the photo within two days. If you confirm it, we keep the photo while we wait for another shopper's photo of the same list or for our review, for up to 180 days, and a photo whose list we publish for one year. We then delete the photo and keep only the ingredient list read from it."
+**For the privacy policy** (step 7.2): "When you photograph an ingredient list, we keep the photo privately. If you don't confirm the list, we delete the photo a day or two later. If you confirm it, we keep the photo while we wait for another shopper's photo of the same list or for our review, for up to 180 days, and a photo whose list we publish for one year. We then delete the photo and keep only the ingredient list read from it."
 
-Each time is from when the photo was taken, plus up to a day until the next clean-up. A photo past its time can't come back into use: a read can be confirmed only for a day, a waiting one counts as a second photo, or the owner publishes it, only for 180 days, and a turned-down one never again. So the clean-up never deletes a photo something is about to use.
+Each time is from when the photo was taken, plus up to a day until the next clean-up. A photo past its time can't come back into use: a read can be confirmed only for a day, a waiting one counts as a second photo, or the owner publishes it, only for 180 days, and a turned-down one never again. The hour on top lets a confirmation or a publication that started just before the cut-off finish first. So the clean-up never deletes a photo something is about to use.
 
 **How it runs.** `label_photo_expiry` in the database says, for every photo in the bucket and every photo a read or a published list points to, when it may go and why (a list published before step 4.6 has no read, so a list's own photo counts by its date). A photo two things point to goes when both are done with it.
 
@@ -484,11 +484,12 @@ Nothing else writes rules with the service role: its rights to write `rules` and
   | Reading a package photo | 20 | 100 |
   | Checking a submitted claim | 10 | 30 |
   | Checking a suggestion again (the owner) | 20 | 100 |
-- **A daily AI budget across all shoppers** (step 6.1b), on top of each shopper's limits: all uses of every AI feature in any 24 hours can cost at most `ai_budget.per_day_usd`, $5 to start (one row; change it in the SQL editor).
-  - Right after `use_ai_quota`, the function reserves the use from the budget with the service role (`reserve_ai_budget`), at the most one use can cost (`ai_limits.cost_usd`: 20 cents for each feature, about a Haiku read and a Sonnet reread that both run to their output limit). Once Claude has answered, it settles the use at what it really cost (`settle_ai_use`, for a suggestion's pre-check after each run), so the budget counts that: about 0.6 cents for a typical label. A use that's never settled keeps its reservation, which only counts for more than it cost.
-  - The budget is reserved only with the service role, so a shopper calling `use_ai_quota` themselves uses up only their own limits, not everyone's.
-  - Reservations take one lock across everyone, so two at once can't both take its last room. A trigger keeps every feature's cost within the budget, so a use can always fit once enough older ones have left the 24 hours.
-  - Past it, the use is refused as HTTP 429 in the same shape as a shopper's own limits, with a message the app shows as it is ("We've reached today's limit of label reads for everyone. Try again in 3 hours.") and the wait in seconds, and the shopper's own use isn't counted. While it lasts, suggestions are refused too, since the suggestion's quota use comes before it's stored.
+- **A daily AI budget across all shoppers** (step 6.1b), on top of each shopper's limits: every run of calls to Claude, for every feature, in any 24 hours, can cost at most `ai_budget.per_day_usd`, $5 to start (one row; change it in the SQL editor).
+  - Before a run, the function reserves from the budget, with the service role, the most one run can cost (`reserve_ai_budget`, `ai_limits.cost_usd`: 20 cents for each feature, about a Haiku read and a Sonnet reread that both run to their output limit). Once Claude has answered, it settles the run at what it really cost (`settle_ai_spend`), so the budget counts that: about 0.6 cents for a typical label. A run that's never settled keeps its reservation, which only counts for more than it cost. Each run is a row of `ai_spend`, dated when it was reserved.
+  - **Label reads and the owner's repeat checks** reserve right after `use_ai_quota`. Past the budget, they're refused as HTTP 429 in the same shape as a shopper's own limits, with a message the app shows as it is ("We've reached today's limit of label reads for everyone. Try again in 3 hours.") and the wait in seconds, and the shopper's use is given back.
+  - **A suggestion's pre-check** reserves when its run starts, after the suggestion is stored, and so does a run a repeat of the request starts again. Past the budget, the suggestion is still stored, without a check, and the reviewer sees why ("It wasn't checked: the daily AI budget for everyone was spent. Check it again later."). A suggestion the database refuses reserves nothing. (Asked for as a 429 like the others; changed so a spent budget never loses a shopper's correction, and so every run Claude makes is counted.)
+  - Only the Edge Functions reserve, with the service role, so a shopper calling `use_ai_quota` themselves uses up only their own limits, not everyone's.
+  - Reserving and settling take one lock across everyone, so two at once can't both take the budget's last room, and the total can't change while it's worked out. A trigger keeps every feature's cost within the budget, so a run can always fit once enough older ones have left the 24 hours.
   - Anthropic's own spending limit (step 7.3) stays the last stop.
 - **Apple App Attest** blocks fake clients calling the backend (still to do: it needs the Apple Developer account).
 - **Settings and personal overrides live on the device** and will sync once accounts exist.
@@ -515,8 +516,8 @@ The migrations are in `supabase/migrations`, and `supabase/tests` checks who can
 | `admins` | The owner's account, by user id (step 5.4). Only the database owner writes it |
 | `reviewed_words` | The words on labels that the ingredient database doesn't have and the owner has looked at, with a note. Read and written only through the `admin_*` functions, and no verdict reads it |
 | `admin_actions` | Everything the owner does in the admin app: what, when, on which suggestion, rule, label photo or word, and what it was judged with. Append-only |
-| `ai_limits`, `ai_usage` | Per-shopper limits on the AI features, with what one use can cost at most, and each shopper's uses in the last day, with the request a use was for and its tries, and what it reserved from the daily budget and cost. Only `use_ai_quota`, `reserve_ai_budget` and `settle_ai_use` write the usage. |
-| `ai_budget` | The most all shoppers' AI uses can cost in any 24 hours (one row, step 6.1b) |
+| `ai_limits`, `ai_usage` | Per-shopper limits on the AI features, with what one run can cost at most, and each shopper's uses in the last day, with the request a use was for and its tries. Only `use_ai_quota` writes the usage, and `reserve_ai_budget` gives back a use it refuses. |
+| `ai_budget`, `ai_spend` | The most all shoppers' AI runs can cost in any 24 hours (one row), and each run of calls to Claude across all shoppers: what it reserved and when, and what it cost once settled (step 6.1b). Only `reserve_ai_budget` and `settle_ai_spend` write the runs. |
 | `label_reads` | Every label read: shopper, barcode, outcome, the published list, prompt version, for a trusted read with a barcode the private candidate (text, fingerprint, photo, photo SHA-256, when it was confirmed and published, and when its photo was deleted), the earlier read a repeat repeats, each call to Claude (model, doubts, the comparison with the OCR text, tokens, cost, time), and the total cost |
 | `label_list_changes` | Each product list two shoppers' photos changed or gave it first (step 6.1b): the list before, the one published, both reads, and when the owner saw it |
 | `rules_to_recheck` (view) | Active rules checked against a version of a product's label that is no longer its current list (`current_ingredient_list`, so Open Food Facts' list for a barcode only it has), with both fingerprints, for an admin to check again |
@@ -556,7 +557,7 @@ The ingredient database tables mirror the JSON in `packages/engine/data`, which 
 - Only the owner can call the `admin_*` functions and see evidence and label photos (see "The admin app"). Nobody can read `admins` or `admin_actions` directly but the service role, which can't write them, and nobody can read `reviewed_words`.
 - Shoppers can read the AI limits, but can't see or change the usage records.
 - Label photos are in a private storage bucket. Only the service role can read or write them, the label-read log and `rules_to_recheck`, or call `store_label_snapshot`, `confirm_label_read`, `label_read_repeat`, `label_photos_to_delete` and `label_photos_deleted`. The owner can see them, and publish a waiting one, in the admin app. Only the daily job can ask for the clean-up (`request_photo_cleanup`).
-- Only the service role can reserve from the daily AI budget or settle a use (`reserve_ai_budget`, `settle_ai_use`), and read or change the budget. Shoppers can't read it.
+- Only the service role can reserve from the daily AI budget or settle a run (`reserve_ai_budget`, `settle_ai_spend`), read the runs, and read or change the budget. Shoppers can't read either.
 - Only `confirm_label_read` (as the service role) adds to `label_list_changes`, and only the owner reads it and marks a change seen, through the admin functions.
 - Signed-in users get the ingredient database releases only through `knowledge_base_update`. Only the publish script, connected as the database owner, writes them.
 

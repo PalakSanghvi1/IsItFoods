@@ -114,13 +114,23 @@ export interface PreCheckDeps {
     error: string | null,
   ): Promise<boolean>;
   /**
-   * Records what a run that was taken cost in calls to Claude, against the AI use that paid for it
-   * (settle_ai_use), so the daily budget counts that. Never throws. Without it (a run no use paid
-   * for in this request), nothing is recorded.
+   * The daily AI budget across all shoppers: a run that's taken reserves from it before calling
+   * Claude, and settles what it cost. Without it, nothing is reserved (the unit tests).
    */
-  settle?(costUsd: number): Promise<void>;
+  budget?: Budget;
   now(): Date;
 }
+
+export interface Budget {
+  /** Reserves one run (reserve_ai_budget): its id, or null when the budget is spent. */
+  reserve(): Promise<string | null>;
+  /** Records what the run cost (settle_ai_spend). Never throws. */
+  settle(spendId: string, costUsd: number): Promise<void>;
+}
+
+/** Stored for the reviewer when the budget left no room for the run. */
+export const NO_BUDGET =
+  'It wasn’t checked: the daily AI budget for everyone was spent. Check it again later.';
 
 /** Sonnet gets its 45 seconds only if they fit in the Edge Function's 150, with time to store. */
 const LATEST_SONNET_MS = 75_000;
@@ -146,6 +156,27 @@ export async function runPreCheck(
     return 'skipped';
   }
   if (!claimed) return 'skipped';
+
+  // Reserved from the daily budget before Claude is called, and settled at what the run cost.
+  let spendId: string | null = null;
+  if (deps.budget) {
+    let reason: string | null = null;
+    try {
+      spendId = await deps.budget.reserve();
+      if (spendId === null) reason = NO_BUDGET;
+    } catch (error) {
+      reason = `It failed: ${nameOf(error)}.`;
+    }
+    if (reason !== null) {
+      console.error('A pre-check wasn’t run:', reason);
+      try {
+        await deps.store(claimed.submission_id, claimed.attempt, null, reason);
+      } catch (error) {
+        console.error('Storing a pre-check failed:', nameOf(error));
+      }
+      return 'failed';
+    }
+  }
 
   // What this run's calls to Claude cost, whatever becomes of it.
   let spent = 0;
@@ -173,10 +204,12 @@ export async function runPreCheck(
     console.error('Storing a pre-check failed:', nameOf(error));
     return 'failed';
   } finally {
-    try {
-      await deps.settle?.(spent);
-    } catch (error) {
-      console.error('Settling a pre-check failed:', nameOf(error));
+    if (deps.budget && spendId !== null) {
+      try {
+        await deps.budget.settle(spendId, spent);
+      } catch (error) {
+        console.error('Settling a pre-check failed:', nameOf(error));
+      }
     }
   }
 }

@@ -23,7 +23,7 @@ import {
   type ReadAttempt,
 } from '../supabase/functions/_shared/claude-label-reader.ts';
 import type { LabelRead } from '../supabase/functions/_shared/label-reading.ts';
-import { handleReadLabel, type Deps } from '../supabase/functions/read-label/handler.ts';
+import { handleReadLabel, NotLogged, type Deps } from '../supabase/functions/read-label/handler.ts';
 import { PHOTO_BUCKET, supabaseDeps } from '../supabase/functions/read-label/supabase-rest.ts';
 
 const api = process.env.API_URL;
@@ -311,7 +311,7 @@ check(asShopper.status >= 400, 'and a shopper can’t download it', asShopper.st
 
 // 2. The shopper confirms it. The product's list differs, so it waits for a second photo.
 const usage = await service(
-  `/rest/v1/ai_usage?user_id=eq.${shopper.id}&action=eq.read_label&select=reserved_usd,spent_usd`,
+  '/rest/v1/ai_spend?action=eq.read_label&select=reserved_usd,spent_usd&order=reserved_at',
 );
 check(
   JSON.stringify(usage.body) === JSON.stringify([{ reserved_usd: 0.2, spent_usd: 0.015 }]),
@@ -448,7 +448,7 @@ check(photosAfter.length === photosBefore.length, 'and isn’t stored again', ph
 // 8. A third shopper's read whose log fails: its photo doesn't stay behind.
 const third = await signUp();
 const logRead = deps.logRead;
-deps.logRead = async () => Promise.reject(new Error('the log is down'));
+deps.logRead = async () => Promise.reject(new NotLogged('the database refused it'));
 const quiet = console.error;
 console.error = () => {};
 const unlogged = (await (

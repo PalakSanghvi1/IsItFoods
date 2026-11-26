@@ -13,6 +13,7 @@ import {
   serviceGet,
   serviceGetAll,
   serviceRpc,
+  settleAiSpend,
   useAiQuota,
   verifyShopper,
   type SupabaseEnv,
@@ -83,5 +84,6 @@ export function supabaseDeps(env: SupabaseEnv): Omit<Deps, 'checkAgain' | 'now'>
     },
 
     useQuota: (req) => useAiQuota(env, req, 'check_again'),
+    settleQuota: (spendId, costUsd) => settleAiSpend(env, spendId, costUsd),
   };
 }

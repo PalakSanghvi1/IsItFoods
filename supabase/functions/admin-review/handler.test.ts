@@ -76,8 +76,9 @@ function deps(overrides: Partial<Deps> = {}) {
     useQuota: vi.fn<Deps['useQuota']>(async () => ({
       ok: true,
       quota: { remaining_this_hour: 19 },
-      useId: 'use-1',
+      spendId: 'spend-1',
     })),
+    settleQuota: vi.fn<Deps['settleQuota']>(async () => {}),
     checkAgain: vi.fn<NonNullable<Deps['checkAgain']>>(async () => 'checked'),
   };
   const all: Deps = {
@@ -776,11 +777,18 @@ describe('checking a suggestion again', () => {
       status: 200,
       body: { outcome: 'checked', quota: { remaining_this_hour: 19 } },
     });
-    // With the use it settles what it cost against.
-    expect(d.spies.checkAgain).toHaveBeenCalledWith(SUBMISSION, OWNER, 'use-1');
+    // With the run reserved from the daily budget, which it settles itself.
+    expect(d.spies.checkAgain).toHaveBeenCalledWith(SUBMISSION, OWNER, 'spend-1');
+    expect(d.spies.settleQuota).not.toHaveBeenCalled();
     expect(d.spies.useQuota.mock.invocationCallOrder[0]!).toBeLessThan(
       d.spies.checkAgain.mock.invocationCallOrder[0]!,
     );
+  });
+
+  it('a run that didn’t start gives back its reservation from the daily budget', async () => {
+    const d = deps({ checkAgain: vi.fn(async () => 'skipped') });
+    expect(await send(body, d.all)).toMatchObject({ status: 200, body: { outcome: 'skipped' } });
+    expect(d.spies.settleQuota).toHaveBeenCalledExactlyOnceWith('spend-1', 0);
   });
 
   it('stops at the limit, with its message as it is', async () => {

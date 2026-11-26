@@ -12,12 +12,12 @@
 import {
   serviceHeaders,
   serviceRpc,
-  settleAiUse,
+  settleAiSpend,
   useAiQuota,
   verifyShopper,
   type SupabaseEnv,
 } from '../_shared/supabase-rest.ts';
-import type { ConfirmResult, Deps, LabelReadLog } from './handler.ts';
+import { NotLogged, type ConfirmResult, type Deps, type LabelReadLog } from './handler.ts';
 
 export { serviceKeyFrom, type SupabaseEnv } from '../_shared/supabase-rest.ts';
 
@@ -47,7 +47,7 @@ export function supabaseDeps(
   return {
     useQuota: (req) => useAiQuota(env, req, 'read_label'),
 
-    settleQuota: (useId, costUsd) => settleAiUse(env, useId, costUsd),
+    settleQuota: (spendId, costUsd) => settleAiSpend(env, spendId, costUsd),
 
     async uploadPhoto(path, bytes, mediaType) {
       await post(
@@ -78,11 +78,30 @@ export function supabaseDeps(
     },
 
     async logRead(row: LabelReadLog) {
-      const res = await post(
-        '/rest/v1/label_reads?select=id',
-        { ...service, 'Content-Type': 'application/json', Prefer: 'return=representation' },
-        JSON.stringify(row),
-      );
+      const res = await fetch(`${env.url}/rest/v1/label_reads?select=id`, {
+        method: 'POST',
+        headers: {
+          ...service,
+          'Content-Type': 'application/json',
+          Prefer: 'return=representation',
+        },
+        body: JSON.stringify(row),
+      });
+      if (!res.ok) {
+        const text = await res.text();
+        let code: unknown = null;
+        try {
+          code = (JSON.parse(text) as { code?: unknown }).code;
+        } catch {
+          // A gateway's answer: the row may have been stored.
+        }
+        const message = `/rest/v1/label_reads: HTTP ${res.status} ${text}`;
+        // An error Postgres raised (a SQLSTATE, not a lost connection) undid the insert.
+        if (typeof code === 'string' && /^(?!08)[0-9A-Z]{5}$/.test(code)) {
+          throw new NotLogged(message);
+        }
+        throw new Error(message);
+      }
       const id = ((await res.json()) as { id?: unknown }[])[0]?.id;
       if (typeof id !== 'string') throw new Error('/rest/v1/label_reads: no id came back');
       return id;

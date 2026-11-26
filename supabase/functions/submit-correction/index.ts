@@ -8,7 +8,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { readEvidence } from '../_shared/claude-evidence-reader.ts';
 import { preCheckRest } from '../_shared/pre-check-rest.ts';
 import { runPreCheck, type PreCheckDeps } from '../_shared/pre-check.ts';
-import { serviceKeyFrom, settleAiUse } from '../_shared/supabase-rest.ts';
+import { reserveAiBudget, serviceKeyFrom, settleAiSpend } from '../_shared/supabase-rest.ts';
 import { handleSubmitCorrection } from './handler.ts';
 import { supabaseDeps } from './supabase-rest.ts';
 
@@ -29,18 +29,21 @@ const preCheck: PreCheckDeps = {
   ...preCheckRest(supabase),
   read: (model, request, photo, release) =>
     readEvidence(client!, model, request, photo, release.knowledgeBase),
+  // Each run reserves from the daily AI budget when it starts, so a spent budget skips the check.
+  budget: {
+    reserve: async () => {
+      const reserved = await reserveAiBudget(supabase, 'check_submission');
+      return reserved.ok ? reserved.spendId : null;
+    },
+    settle: (spendId, cost) => settleAiSpend(supabase, spendId, cost),
+  },
   now: () => new Date(),
 };
 
 const deps = {
   ...supabaseDeps(supabase),
-  startPreCheck: (submissionId: string, useId: string | null) =>
-    EdgeRuntime.waitUntil(
-      runPreCheck(submissionId, {
-        ...preCheck,
-        ...(useId !== null && { settle: (cost: number) => settleAiUse(supabase, useId, cost) }),
-      }),
-    ),
+  startPreCheck: (submissionId: string) =>
+    EdgeRuntime.waitUntil(runPreCheck(submissionId, preCheck)),
 };
 
 Deno.serve((req) => handleSubmitCorrection(req, deps));

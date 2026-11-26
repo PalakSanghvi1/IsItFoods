@@ -17,12 +17,13 @@ export interface SupabaseEnv {
 }
 
 /**
- * use_ai_quota's answer, once the use is reserved from the daily budget: what's left, and the use's
- * id to settle it with (settleAiUse) once Claude has answered. Or the refusal to return to the app
- * as it is.
+ * use_ai_quota's answer, with the run reserved from the daily budget: what's left, and the run to
+ * settle (settleAiSpend) once Claude has answered, or null for a feature that reserves later. Or the
+ * refusal to return to the app as it is.
  */
 export type QuotaResult =
-  { ok: true; quota: Record<string, unknown>; useId: string } | { ok: false; response: Response };
+  | { ok: true; quota: Record<string, unknown>; spendId: string | null }
+  | { ok: false; response: Response };
 
 /** A database function's answer: its JSON, or the database's error code and message. */
 export type RpcResult =
@@ -75,20 +76,39 @@ export async function verifyShopper(env: SupabaseEnv, req: Request): Promise<str
 
 /**
  * Records one use of an AI feature as the signed-in shopper (use_ai_quota), so their own limits
- * apply, then reserves what it can cost from the daily budget across all shoppers
- * (reserve_ai_budget, with the service role, so a shopper can't use up the budget themselves). With
- * a request id, sending that request again doesn't use either again.
+ * apply, then reserves the run of calls to Claude from the daily budget across all shoppers
+ * (reserveAiBudget, with the service role, so a shopper can't use up the budget themselves). The
+ * answer's spendId is settled with what the run cost (settleAiSpend) once Claude has answered.
  *
  * A refusal from either is HTTP 429 with the same body: PostgREST's error, whose message the app
- * shows as it is, and whose details say the wait. Anything else that stops the budget being checked
- * refuses too, since no AI call goes out without it.
+ * shows as it is, and whose details say the wait. A use the budget refuses is given back. Anything
+ * else that stops the budget being checked refuses too, since no AI call goes out without it.
  */
 export async function useAiQuota(
   env: SupabaseEnv,
   req: Request,
   action: string,
-  requestId?: string,
 ): Promise<QuotaResult> {
+  const quota = await useShopperQuota(env, req, action);
+  if (!quota.ok) return quota;
+  const reserved = await reserveAiBudget(env, action, quota.useId);
+  if (!reserved.ok) return reserved;
+  return { ok: true, quota: quota.quota, spendId: reserved.spendId };
+}
+
+/**
+ * Records one use of an AI feature as the signed-in shopper (use_ai_quota), without the daily
+ * budget, for a feature that reserves it when its calls to Claude start (a suggestion's pre-check).
+ * With a request id, sending that request again doesn't use it again.
+ */
+export async function useShopperQuota(
+  env: SupabaseEnv,
+  req: Request,
+  action: string,
+  requestId?: string,
+): Promise<
+  { ok: true; quota: Record<string, unknown>; useId: string } | { ok: false; response: Response }
+> {
   const res = await fetch(`${env.url}/rest/v1/rpc/use_ai_quota`, {
     method: 'POST',
     headers: { ...shopperHeaders(env, req), 'Content-Type': 'application/json' },
@@ -109,10 +129,25 @@ export async function useAiQuota(
     console.error('use_ai_quota answered without a use_id: is the database migrated?');
     return { ok: false, response: budgetUnchecked() };
   }
+  return { ok: true, quota, useId };
+}
 
+/**
+ * Reserves one run of a feature's calls to Claude from the daily budget across all shoppers
+ * (reserve_ai_budget, with the service role): its spendId, or the refusal as HTTP 429, in the body
+ * PostgREST gives use_ai_quota's own. A shopper's use (giveBack) is given back when it's refused.
+ */
+export async function reserveAiBudget(
+  env: SupabaseEnv,
+  action: string,
+  giveBack?: string,
+): Promise<{ ok: true; spendId: string } | { ok: false; response: Response }> {
   let reserved: RpcResult;
   try {
-    reserved = await serviceRpc(env, 'reserve_ai_budget', { use_id: useId });
+    reserved = await serviceRpc(env, 'reserve_ai_budget', {
+      action,
+      ...(giveBack !== undefined && { give_back: giveBack }),
+    });
   } catch (e) {
     console.error('Reserving from the AI budget failed:', e);
     return { ok: false, response: budgetUnchecked() };
@@ -121,23 +156,28 @@ export async function useAiQuota(
     console.error('Reserving from the AI budget failed:', reserved.code, reserved.message);
     return { ok: false, response: budgetUnchecked() };
   }
-  const answer = reserved.result as { ok?: unknown; message?: unknown; details?: unknown };
-  if (answer.ok !== true) {
-    // The same body PostgREST gives use_ai_quota's own refusals.
-    return {
-      ok: false,
-      response: new Response(
-        JSON.stringify({
-          code: 'PT429',
-          details: JSON.stringify(answer.details ?? null),
-          hint: null,
-          message: typeof answer.message === 'string' ? answer.message : 'Try again later.',
-        }),
-        { status: 429, headers: { 'Content-Type': 'application/json' } },
-      ),
-    };
+  const answer = reserved.result as {
+    ok?: unknown;
+    spend_id?: unknown;
+    message?: unknown;
+    details?: unknown;
+  };
+  if (answer.ok === true && typeof answer.spend_id === 'string') {
+    return { ok: true, spendId: answer.spend_id };
   }
-  return { ok: true, quota, useId };
+  if (answer.ok === true) return { ok: false, response: budgetUnchecked() };
+  return {
+    ok: false,
+    response: new Response(
+      JSON.stringify({
+        code: 'PT429',
+        details: JSON.stringify(answer.details ?? null),
+        hint: null,
+        message: typeof answer.message === 'string' ? answer.message : 'Try again later.',
+      }),
+      { status: 429, headers: { 'Content-Type': 'application/json' } },
+    ),
+  };
 }
 
 function budgetUnchecked(): Response {
@@ -151,19 +191,23 @@ function budgetUnchecked(): Response {
 }
 
 /**
- * Records what a reserved use really cost once Claude has answered (settle_ai_use), so the daily
- * budget counts that instead of the most it could have cost. Never throws: the use then keeps its
- * reservation, which only counts against the budget for more than it cost.
+ * Records what a reserved run really cost once Claude has answered (settle_ai_spend), so the daily
+ * budget counts that instead of the most it could have cost. A run is settled once. Never throws:
+ * the run then keeps its reservation, which only counts against the budget for more than it cost.
  */
-export async function settleAiUse(env: SupabaseEnv, useId: string, costUsd: number): Promise<void> {
+export async function settleAiSpend(
+  env: SupabaseEnv,
+  spendId: string,
+  costUsd: number,
+): Promise<void> {
   try {
-    const answer = await serviceRpc(env, 'settle_ai_use', {
-      use_id: useId,
+    const answer = await serviceRpc(env, 'settle_ai_spend', {
+      spend_id: spendId,
       cost_usd: Number(costUsd.toFixed(6)),
     });
-    if (!answer.ok) console.error('Settling an AI use failed:', answer.code, answer.message);
+    if (!answer.ok) console.error('Settling an AI run failed:', answer.code, answer.message);
   } catch (e) {
-    console.error('Settling an AI use failed:', e);
+    console.error('Settling an AI run failed:', e);
   }
 }
 
@@ -216,7 +260,8 @@ export async function serviceRpc(
     body: JSON.stringify(args),
   });
   const text = await res.text();
-  if (res.ok) return { ok: true, result: JSON.parse(text) as unknown };
+  // A function that returns nothing answers 204, with no body.
+  if (res.ok) return { ok: true, result: text === '' ? null : (JSON.parse(text) as unknown) };
   // PostgREST answers an error with its SQLSTATE in `code`, and the message in `message`.
   let body: { code?: unknown; message?: unknown } = {};
   try {

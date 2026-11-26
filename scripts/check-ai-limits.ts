@@ -12,7 +12,7 @@
 // It sets up a test limit with the local service role key, so never point it at the hosted
 // project.
 import process from 'node:process';
-import { settleAiUse, useAiQuota } from '../supabase/functions/_shared/supabase-rest.ts';
+import { settleAiSpend, useAiQuota } from '../supabase/functions/_shared/supabase-rest.ts';
 
 const api = process.env.API_URL;
 const publicKey = process.env.ANON_KEY ?? process.env.PUBLISHABLE_KEY;
@@ -205,7 +205,7 @@ try {
   check(charged.length === 0, 'the shopper’s own limits aren’t charged for it', charged);
 
   // Settled at what it cost, the first use leaves room for one more: two shoppers ask at once.
-  if (first.ok) await settleAiUse(env, first.useId, 0.01);
+  if (first.ok && first.spendId) await settleAiSpend(env, first.spendId, 0.01);
   const [four, five] = await Promise.all([shopper(), shopper()]);
   const atOnce = await Promise.all([useBudget(four!.token), useBudget(five!.token)]);
   check(
@@ -216,22 +216,19 @@ try {
   );
 
   // A shopper calling use_ai_quota themselves only uses their own limits.
+  const runs = async () =>
+    ((await service('/rest/v1/ai_spend?action=eq.ci_budget&select=id')).body as unknown[]).length;
+  const before = await runs();
   const direct = await Promise.all(
     [1, 2, 3].map(() =>
       request('/rest/v1/rpc/use_ai_quota', { token: three!.token, body: { action: 'ci_budget' } }),
     ),
   );
-  const unreserved = (
-    await service(
-      `/rest/v1/ai_usage?user_id=eq.${three!.id}&action=eq.ci_budget&select=reserved_usd`,
-    )
-  ).body as { reserved_usd: number | null }[];
+  const after = await runs();
   check(
-    direct.every((r) => r.status === 200) &&
-      unreserved.length === 3 &&
-      unreserved.every((r) => r.reserved_usd === null),
+    direct.every((r) => r.status === 200) && after === before,
     'a shopper’s own calls to use_ai_quota don’t touch the budget',
-    unreserved,
+    { direct: direct.map((r) => r.status), before, after },
   );
 } finally {
   // Gone with its uses, so the checks after this one have the whole budget.

@@ -65,6 +65,12 @@ const TOO_LARGE = `Send a photo of at most ${MAX_PHOTO_BYTES / 1024 / 1024} MB.`
 export type Outcome = 'read' | 'unclear' | 'no_list' | 'failed';
 
 /**
+ * The database refused the log's row, so nothing was stored. Any other failure to log (a lost
+ * answer) may have stored it all the same.
+ */
+export class NotLogged extends Error {}
+
+/**
  * A row of label_reads. A trusted read with a barcode also keeps what confirm_label_read needs
  * to publish it: the text, its fingerprint, the photo, and the photo's SHA-256, so two
  * confirmations can't come from the same photo.
@@ -87,7 +93,8 @@ export interface LabelReadLog {
 
 /** The quota's answer: what's left and the use to settle once Claude has answered, or the refusal. */
 export type QuotaResult =
-  { ok: true; quota: Record<string, unknown>; useId: string } | { ok: false; response: Response };
+  | { ok: true; quota: Record<string, unknown>; spendId: string | null }
+  | { ok: false; response: Response };
 
 /** What confirm_label_read answered: its JSON, or the database's error code and message. */
 export type ConfirmResult =
@@ -101,8 +108,8 @@ export interface Deps {
    * budget across all shoppers (reserve_ai_budget), or the refusal to return as it is.
    */
   useQuota(req: Request): Promise<QuotaResult>;
-  /** Records what the reads cost (settle_ai_use), so the budget counts that. Never throws. */
-  settleQuota(useId: string, costUsd: number): Promise<void>;
+  /** Records what the reads cost (settle_ai_spend), so the budget counts that. Never throws. */
+  settleQuota(spendId: string, costUsd: number): Promise<void>;
   read(model: string, photo: LabelPhoto): Promise<ReadAttempt>;
   uploadPhoto(path: string, bytes: Uint8Array, mediaType: string): Promise<void>;
   /** Removes a photo from the label-photos bucket. */
@@ -179,7 +186,7 @@ export async function handleReadLabel(req: Request, deps: Deps): Promise<Respons
     if (second.attempt.read || !final.attempt.read) final = second;
   }
   const costUsd = Number(attempts.reduce((sum, a) => sum + a.attempt.costUsd, 0).toFixed(6));
-  await deps.settleQuota(quota.useId, costUsd);
+  if (quota.spendId !== null) await deps.settleQuota(quota.spendId, costUsd);
 
   const read = final.attempt.read;
   const fingerprint = read?.found ? labelFingerprint(read.text) : null;
@@ -242,8 +249,10 @@ export async function handleReadLabel(req: Request, deps: Deps): Promise<Respons
     if (candidate) readId = id;
   } catch (e) {
     console.error('Logging the read failed:', e);
-    // Nothing points to the photo, so nobody could confirm it or ever see it: delete it now.
-    if (candidate) {
+    // Nothing points to the photo, so nobody could confirm it or ever see it: delete it now. When
+    // the row may have been stored all the same, the photo stays: the daily clean-up deletes it
+    // with its read, or as one nothing points to.
+    if (candidate && e instanceof NotLogged) {
       try {
         await deps.deletePhoto(candidate.photo_path);
       } catch (deleting) {

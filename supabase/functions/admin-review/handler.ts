@@ -119,11 +119,13 @@ export interface Deps {
    * across all shoppers, or the refusal to return as it is.
    */
   useQuota(req: Request): Promise<QuotaResult>;
+  /** Records what a run reserved from the daily AI budget cost (settle_ai_spend). Never throws. */
+  settleQuota(spendId: string, costUsd: number): Promise<void>;
   /**
-   * The pre-check, run again, recording what it cost against the AI use (settle_ai_use), or null
-   * when there's no Claude API key.
+   * The pre-check, run again with the run reserved from the daily budget, which it settles at what
+   * it cost. Null when there's no Claude API key.
    */
-  checkAgain: ((submissionId: string, reviewer: string, useId: string) => Promise<string>) | null;
+  checkAgain: ((submissionId: string, reviewer: string, spendId: string) => Promise<string>) | null;
   now(): Date;
 }
 
@@ -524,7 +526,10 @@ async function checkAgain(
   }
   const quota = await deps.useQuota(req);
   if (!quota.ok) return quota.response;
-  const outcome = await deps.checkAgain(id, reviewer, quota.useId);
+  const spendId = quota.spendId!;
+  const outcome = await deps.checkAgain(id, reviewer, spendId);
+  // A run that didn't start called no Claude: nothing to count. A settled one stays as it was.
+  if (outcome === 'skipped') await deps.settleQuota(spendId, 0);
   return json(200, { outcome, quota: quota.quota });
 }
 
