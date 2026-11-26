@@ -249,6 +249,7 @@ The full rules are in [diet-definitions.md](diet-definitions.md). In short:
 - **A stale rule still holds its place** (decided 2026-11-23). Where it applied, a broader or equally specific rule doesn't take over unless it was checked against the new text itself: before the change the stale rule overruled it, and the change may be the very one it was about. So when a product rule for the enzymes goes stale, a brand rule for enzymes doesn't settle them on the changed list. It holds only its own spot: a stale rule for the enzymes in the cheese leaves the brand rule to cover enzymes elsewhere on the list. A more specific rule still counts, and a broader rule still covers the products in its scope that it wasn't checked against, where nothing more specific went stale. A composite food with a full list of what's in it is settled by that list once its rule goes stale, as with no rule. The reasons name the stale rules for each spot (`staleRules`).
 - **The fingerprint** (`labelFingerprint`, version 2 since step 4.8f) hashes the text with only its spacing tidied (`tidySpacing`: every run of spaces, tabs and line breaks becomes one space, none at the ends). The parser reads that same tidied text, so two lists that tidy the same parse the same, and the fingerprint changes whenever the tidied text does (barring a hash collision). So anything the parser could read differently makes a new label: a period, colon, slash, footnote mark, capitals or the "Ingredients:" heading. It starts with its version ("v2:"), so a fingerprint from version 1, which ignored case and most punctuation, never matches. In 4,901 real lists, edits version 1 couldn't see changed a verdict in 29 lists for periods, 31 for colons, 17 for footnote marks, 5 for "/" and 2 for capitals; its tolerance made only 11 more of 308 pairs of reads of the same label photo match. It's a compact hash (two 32-bit FNV-1a), not a cryptographic one, and fingerprints are only ever compared for one product. The phone works it out from the text it judges, and the imports and the `read-label` function store it with each list. `npm run fingerprints:update` gives every stored list and photo candidate the current version, from its own text, without changing any dates (a candidate without text is left as it is and reported), and does the same for rule labels and claims, from the list each was recorded for; a rule's label, or the list a claim was about (`submissions.label_fingerprint`), moves only when that list is known (none of the product's stored lists has changed since the check or the claim, and those with its version 1 fingerprint, for a claim from the source and date it recorded, read the same); otherwise it keeps its old fingerprint, which never matches: the rule is checked again, and the claim is listed for its reviewer. Two label photos show the same list when their text tidies the same: `label_text_key` in the database tidies exactly as `tidySpacing` does.
 - **Where they live:** the rules engine takes rules as input (`packages/engine/src/rules`). They're stored in the `rules` table, with the labels each was checked against in `rule_labels`.
+- **Brand rules with a list of products** (planned) put a maker's statement about a whole brand over the product rules it covers, each checked against its own list. They don't use the `brand` scope: see "Brand rules with a list of products".
 - **Evidence strength**, from strongest: a dated, product-specific statement from the manufacturer; a recognized certification; a qualifier printed on the label; community reports (shown but never used in a verdict). Some labels look like proof but aren't, for example kosher pareve. See [diet-definitions.md](diet-definitions.md).
 
 ## Publishing the ingredient database
@@ -420,7 +421,7 @@ Nothing else writes rules with the service role: its rights to write `rules` and
 - One confirmation covers exactly the products ticked, all listed there whatever the filter shows, under the statement each is stored with. A change to the selection, or to anything behind it, takes it back.
 - Each product then gets a rule of its own through `add_rule`, one after another: the function and the database check every one separately, as if it were written by hand, so a list that changed meanwhile is refused, said, and loaded again. A lost answer, or leaving the page, stops the run, and the rest can be stored again without storing one twice.
 - Not for evidence about one package (wording printed on the label), a shopper's word, a rule whose only evidence is a photo, or one whose own list has changed, until it's checked again.
-- It isn't a rule for the brand: products imported later aren't covered until the owner opens it again, and a product whose list changes stops counting by itself, as any product rule does.
+- It isn't a rule for the brand: products imported later aren't covered until the owner opens it again, and a product whose list changes stops counting by itself, as any product rule does. Brand rules that keep a list of products, planned below, cover those too.
 
 **A rule checked again** (`recheck_rule`, for a rule whose product's list changed) goes through the same checks against the new list, and needs new evidence: the old is about the old recipe. Only a rule for one product: a broader one's evidence is about more than the product whose list changed. The list a rule was checked against is kept with its label (`rule_labels.list_text`), so the owner sees both.
 
@@ -434,7 +435,108 @@ Nothing else writes rules with the service role: its rights to write `rules` and
 
 **What shoppers can read:** their suggestion's status and `decision_notes`, through the API; the app doesn't show them yet, and the page tells the owner so. Notes on approvals, retirements and label photos are only in the log.
 
-**Not here:** evidence photos of the owner's own, changing a rule (retire it and write another), rules for a brand or a product line (nothing has their ids yet), AI-drafted ingredient entries, replacing a list from an evidence photo, and the mockup's Products section, which has no screen in it.
+**Not here:** evidence photos of the owner's own, changing a rule (retire it and write another), rules for a brand or a product line (nothing has their ids yet; brand rules with a list of products are planned instead, below), AI-drafted ingredient entries, replacing a list from an evidence photo, and the mockup's Products section, which has no screen in it.
+
+## Brand rules with a list of products (planned, steps 5.6a to 5.6f)
+
+When a maker says something about all of a brand's products ("all US Pringles flavors: the mono- and diglycerides come only from plants"), the owner writes it once, as a brand rule, and approves the products it covers. The owner decided this on 2026-11-25, after storing 490 product rules for 10 brands with "Use it for more products" in one day, rather than a live brand rule for everything with the brand's name. Nothing here is built yet.
+
+**What a brand rule is.**
+
+- A brand (the brand names it takes in, as the sources print them), a market (US), an ingredient and the spot it's about, where it comes from, one piece of evidence, and the exceptions the maker names: a product, or words in its name ("Maker's Reserve").
+- **Its members** are the products it covers. Each was approved by the owner, or is another size of one that was (below), and each was checked against its own list.
+- **Only a maker's statement, a certification, or what a company representative said** can make one (decided 2026-11-25): evidence of kind `manufacturer_statement` (a representative's answer is one, with who said it in the note, as in the Pringles rule today) or `certification`. Not a shopper's word, and not wording printed on one package.
+- **Not the engine's `brand` scope.** A rule with scope `brand` covers every product with that brand's id, including those nobody checked, which isn't what the owner wants. A brand rule covers only its members, and the engine never sees it as a brand rule at all (below).
+
+**The data model: product rules grouped under a brand rule.**
+
+- `brand_rules`: the brand's name as shown, the brand names it takes in (`brand_texts`, in lower case), market, ingredient, `within`, sources, its evidence row with its kind and date (a check allows only the two kinds above), status (active or retired), and who approved it and when.
+- **Each member is an ordinary active product rule** (`rules`, scope `product`) with its own label in `rule_labels` (the fingerprint and text of the list it was checked against). It points at its brand rule (`rules.brand_rule_id`) and the brand rule's evidence row, and says how it joined (`added_by`: `approved`, `automatic` or `folded`). `store_rules` stores it, given the brand rule, as it stores every product rule, with the same locks, checks and refusals.
+- `brand_rule_exceptions`: a barcode, or words a product's name must not have, each from the maker's evidence or the owner's own ("not this brand's", for a look-alike), with a note.
+- `brand_rule_seen`: the products a brand rule looked at and didn't take in (the ingredient isn't at its spot, or the engine refuses it), with the fingerprint of the list it looked at. One comes back when its list or the ingredient database changes.
+- Each of them enables row-level security, and only the `admin_*` functions and `admin-review` read or write them. Shoppers don't need them: phones get the product rules.
+
+Why product rules under a parent, rather than a rule with a table of members that publishing expands into product entries:
+
+- **Everything that reads rules keeps working**: the engine, `release_rules`, the app, one active rule per spot (`rules_one_active_per_spot`, so a member can't double a product rule written by hand; a unique index can't span two tables), `rules_to_recheck`, `recheck_rule`, the checks `publish_rules` makes, and the log's `rules_seen`. Phones still get one entry per product, so there's no new release format and no app update.
+- **Folding today's rules in only sets `brand_rule_id`** on them. No rule's id, label or content changes, so the release's version stays the same, which shows that folding changed nothing on phones. With a members table, folding would retire 515 rules and publish them again under new ids.
+- **It costs more space:** about 1.5 KB per member against about 0.5 KB in a members table, so about 5 MB more at 5,000 covered products (see "Space and release size").
+
+**The engine.** Judging doesn't change: members are product rules, so a brand rule covers only its checked members by construction, and today's `brand` scope stays as it is, unused. New pure functions in `packages/engine/src/rules/brand.ts`, which the admin page and `admin-review` both run:
+
+- **`brandTakesIn`**: the product's brand, as either source prints it, is one of the brand rule's names (exactly, after lower case and trimming; each of Open Food Facts' comma-separated brands on its own); its market is the brand rule's; its barcode isn't one that stores reuse (a UPC starting with 2 or 4, or an EAN starting with 20 to 29: 11 of the 10 brands' 1,681 USDA products, all cut-to-order cheeses, none covered); and it isn't an exception (its barcode, or every word of an exception in its name).
+- **`sameProduct`**: whether a product is another size of a member (below).
+- Writing a brand rule, the engine refuses any other kind of evidence, and runs `checkApproval` on each product's own list with the brand rule's sources and evidence, as "Use it for more products" does: what each answer becomes, why it refuses, or that the product has a rule for that spot already.
+- **Rule 6 is unchanged.** A member's label is its own list's fingerprint. When that list changes, its product rule stops counting on phones at once, because the phone works out the fingerprint from the text it judges, and it holds its place as any stale rule does. The brand rule's other members aren't touched.
+
+**Brand ids aren't needed.** `brands` stays empty and products keep no `brand_id`. The owner approves every member that isn't another size of one they approved, so matching by brand name, with the barcode checks above, is enough, as long as the owner picks the names. The names are messy: "Tillamook Country Smoker" (31 products, jerky) isn't Tillamook, "Thomas Farms" isn't Thomas', and "Silk Road" isn't Silk, while "Cabot Creamery" is Cabot, and Open Food Facts' "BelGioioso, Mauro & Gianni" names two brands. So writing a brand rule starts from the names in our data that contain the brand's, with how many products each has, and the owner ticks the ones that are it. Brand ids would only be needed for a rule that covers products nobody looked at.
+
+**An identical list isn't always another size** (found while planning; open decision 1).
+
+- The 515 covered products have 277 different lists. 238 of them share their list with another covered product, but only 48 share its name too: most identical lists are different products with the same short list.
+- 41 products of the 10 brands that the owner didn't tick have the same list as one they did. BelGioioso's Asiago and Sharp Provolone have the list of its covered Vegetarian Parmesan, but aren't on BelGioioso's list of vegetarian cheeses. 19 Sargento cheeses (Swiss, mozzarella, cheddar) have the list of its Asiago and Sharp Provolone, whose enzymes the rule says are from slaughter. Covering them automatically would give the BelGioioso ones a wrong Yes, and the Sargento ones a wrong No.
+- **So automatic coverage also needs the same name**, apart from size ("16 oz", "12 count"), punctuation and the brand at its start. Of the 35 of the 41 with a USDA name, only one has the same name too: another size of Skippy's Creamy Peanut Butter. Everything else goes to the queue, where one click covers many.
+
+**Covered automatically: another size of a member** (decided 2026-11-25; the name is added if the owner agrees). A product the brand rule takes in is covered without a click only when:
+
+- its current list is exactly a member's (the same fingerprint), its name is the same apart from size (`sameProduct`), and that member is active and its own list hasn't changed
+- the engine passes it, and gives it word for word the statement the owner confirmed for that member
+- it has no rule for that spot already, it isn't an exception, and its market is the brand rule's (`brandTakesIn`)
+
+How it runs:
+
+- **Finding them.** `admin_brand_rule_news()` lists, for each active brand rule, the products its names find (as `admin_brand_products` does, but a page at a time rather than 500 at most) that aren't members or exceptions, or seen with their current list. After an import, those are the new products and the changed lists; otherwise there are few.
+- **The admin page runs the engine on them** in the browser, as "Use it for more products" does, and sends the matches to `admin-review` (`cover_matches`) a batch at a time, small enough for an Edge Function's CPU limit. The function checks each again and stores it as a member (`added_by` `automatic`), verified by the owner on the strength of their approval of the member it matched. Those the engine leaves out are recorded as seen.
+- **When:** whenever the owner opens the queue or the rules, and always before "Publish to phones" builds a release, so they're in the release it shows. Nothing reaches phones until the owner publishes, so covering them then loses no time, and only `admin-review` makes a rule count, after `checkApproval`, for the owner (CLAUDE.md). Covering them at the end of each import was considered: it would be a second way to make a rule count, outside `admin-review`, for no gain.
+- **New products** come from `usda:import` and `off:import`, which end by saying how many brand rules have some, so the owner knows to open the queue. A product first stored from a label photo has no brand of ours, so it's found by its Open Food Facts brand, if it has one. A label photo that changes a member's list stops that member counting at once (rule 6), and puts it on its brand rule's card and in the queue.
+- **Logged** in `admin_actions` as `cover_matches`, one row per request: the brand rule, and for each product its barcode, the member it matched, its list's fingerprint, source and date, and the release it was judged with. The list's text is in the new member's label.
+
+**The queue item** (decided 2026-11-25: in the existing queue, as its own kind of item).
+
+- One card per brand rule with something waiting: "Pringles rule could cover 3 new products", "2 products' lists changed".
+- Opening it lists them as "Use it for more products" does: what each answer becomes, why the engine refuses some, and the evidence's text, for the exceptions it names. One confirmation covers the products ticked, under the statements they're stored with. `admin-review` (`add_members`) checks each on its own list and stores it, a batch at a time, so a list that changed meanwhile is refused and loaded again.
+- **Not this one** adds an exception, the maker's or the owner's, so it doesn't come back.
+- **A changed member** is checked against its new list with the brand rule's evidence in the same click (open decision 2), or retired with an exception.
+- The label changes page leaves members to their brand rule's card, so a USDA import doesn't list hundreds of them one by one.
+
+**The rules page.**
+
+- One card per brand rule: the brand, ingredient, where it comes from and its evidence; how many products are covered (and how many of those automatically), waiting and changed; its exceptions; and its products, on demand.
+- **Retire it:** the brand rule and every member, in one transaction, logged once with the members' rule ids (decided 2026-11-25).
+- **Retire one member:** its rule, with an exception for its barcode so it doesn't come back.
+- **Add an exception:** retires the members it takes out, at once, since that can only make verdicts stricter. Removing one puts the products it kept out back in the queue.
+- **Check one member again:** as `recheck_rule`, against its current list.
+- "Publish to phones" groups its changes by brand rule: "Pringles: 3 products more, 1 fewer".
+- Product rules that aren't in a brand rule stay as they are.
+
+**Writing one** takes over from "Use it for more products" for evidence about a brand; that button stays for evidence about a few products. The owner starts from the brand's name, or from a product rule whose evidence is about the brand, ticks the brand's names, gives the ingredient, its spot, where it comes from and the evidence, adds the exceptions, and sees every product it would take in, with what each answer becomes. One approval stores the brand rule and its members, a batch at a time.
+
+**Folding today's rules in** (decided 2026-11-25).
+
+- On 2026-11-25 there are 515 active rules, all for one product each, for 10 brands, with 11 different pieces of evidence: each rule has its own evidence row, with the same text as the others for its brand. Two of Pringles' differ only by a typo ("by by text", on 1 rule): open decision 3.
+- On a product rule, "Make a brand rule from these" finds the active product rules with the same ingredient, spot, sources and evidence (text, kind and date), and shows the brand rule they'd make: the brand names of their products, its members (those rules as they are), and room for the exceptions in its evidence. `admin-review` (`fold_rules`) checks that nothing has changed since, makes the brand rule with the oldest of the group's evidence rows, and sets `brand_rule_id` and `added_by` `folded` on each, logged once with their ids.
+- **No rule changes:** ids, labels, sources, evidence rows and the log all stay, so each product's checked list and history stay under its own rule, and the release's version doesn't change (checked in CI, and "Publish to phones" has nothing to send).
+- **Evidence rows:** new members share their brand rule's row. Folded rules keep their own, so every evidence id in the log still leads somewhere; removing the 504 duplicates would save about 0.4 MB (open decision 4).
+- The products the owner didn't tick then come to the queue once, the 41 with an identical list among them. Where the evidence lists the products it's about rather than its exceptions, as BelGioioso's list of vegetarian cheeses does, each of the others is an exception the owner adds once.
+
+**Space and release size at 5,000 covered products.**
+
+- **Rules:** a member is a rules row (about 240 bytes) and a label with its list (about 225), plus about ten index entries, so about 1.5 KB with room to spare: 7.5 MB. Today's 515 rules take 1.7 MB (3.4 KB each), most of it each rule's own evidence row and the fixed size of small tables. A members table would take about 2.5 MB.
+- **Products looked at:** about 100 bytes each; 1 MB at 10,000.
+- **The log:** one row per request, with about 200 bytes per product, so 1 MB. On 2026-11-25, before #64, each product's `add_rule` row held 42 KB of details on average: 21 MB of text for 515 rules, stored in 6 MB.
+- **The release:** 102 KB without rules, and each product rule adds about 335 bytes (measured on the published releases), so 275 KB for 515 rules and 1.8 MB for 5,000. That's about 250 KB gzipped, since ids and fingerprints don't compress; whether the API sends it compressed is to check (step 5.6f). The phone parses and checks it (`readRelease`) at launch and on each new release, which is to time on the iPhone.
+- **Stored releases:** the database keeps the 20 newest, compressed to under half (49 KB for today's 110 KB), so about 0.8 MB each at 5,000 and 16 MB in all. Only the newest of each format is ever sent, so keeping 5 would take about 4 MB (open decision 5).
+- **In all,** about 14 MB with 5 releases kept, against the 22 MB left on the free plan (478 of 500 MB on 2026-11-25); with 20 kept, it wouldn't fit. Beyond that, a later release format could send each brand rule's members as one entry with their labels (about 70 bytes each, so 350 KB at 5,000), which needs an app update, and serving both formats while older apps remain.
+
+**Decisions still open for the owner.**
+
+1. **Automatic coverage needs the same name as well as the same list** (recommended, because of the cheeses above). Without it, an identical list is covered automatically, as first decided.
+2. **A changed member is checked again with the brand rule's own evidence,** in one click (recommended: the statement is about all the brand's products, so it covers a new recipe as it covers a new product, and the page shows the evidence's date beside the list's). A product rule checked again needs new evidence, since its evidence was about one recipe.
+3. **Pringles' two notes,** one with a typo, fold into one brand rule (recommended).
+4. **The folded rules' duplicate evidence rows** are kept (recommended, so the log's ids lead somewhere), or removed for 0.4 MB.
+5. **Keep the 5 newest releases** instead of 20 (recommended, before rules grow).
+6. **How old a brand rule's evidence may be** for automatic coverage: Skippy's certification is from July 2023. Recommended: no limit for now; the card shows the date, and the owner retires the rule or writes a new one when the maker says something newer.
+7. **A brand rule for named products only** ("only these"), for evidence like BelGioioso's list: later, if adding exceptions one by one is tiresome.
 
 ## Accounts, security, and abuse
 
@@ -545,6 +647,7 @@ The detailed, step-by-step plan is in [build-plan.md](build-plan.md). In short:
 - What the paid tier includes
 - A paid data source, if coverage gaps show up
 - Legal wording, such as terms of use (the in-app "check the package" note is decided: see step 4.8)
+- Brand rules: the seven decisions at the end of "Brand rules with a list of products"
 
 ## Sources
 
