@@ -307,31 +307,35 @@ Steps 4.8b to 4.8e come from comparing the app with two similar apps on 2026-11-
   - *Done when:* a verdict on the phone changes after an approval.
   - *Status:* done on 2026-11-25. The owner wrote their first rule in the admin app, for the mono- and diglycerides in a can of potato crisps, and it was published with `npm run kb:publish`. On their iPhone the can went from Can't confirm to Yes for vegetarian. Nothing had to be built: no verdict is stored, so the phone works each one out with the newest rules it has, for old scans too. It asks for a newer release when it opens, when it comes back to the front (at most every 5 minutes) and every half hour while it's open.
 
-Steps 5.6a to 5.6f come from the owner's decision on 2026-11-25, after storing 490 product rules for 10 brands with "Use it for more products" in one day: a maker's statement about a whole brand becomes one brand rule, which keeps a list of the products it covers, and the admin app tops the list up. The plan, and the decisions still open, are in [architecture.md](architecture.md), "Brand rules with a list of products". Phones don't change: each covered product still reaches them as a product rule.
+Steps 5.6a to 5.6g come from the owner's decision on 2026-11-25, after storing 490 product rules for 10 brands with "Use it for more products" in one day: a maker's statement about a whole brand becomes one brand rule, which keeps a list of the products it covers, and the admin app tops the list up. The plan, and the decisions still open, are in [architecture.md](architecture.md), "Brand rules with a list of products". Codex reviewed the plan; its findings were taken. Phones don't change: each covered product still reaches them as a product rule.
 
-- [ ] **5.6a Brand rules in the database and engine** (Claude)
-  - `brand_rules`, `brand_rule_exceptions` and `brand_rule_seen`, each with row-level security and access tests, and `brand_rule_id` and `added_by` on `rules`. A member is an ordinary product rule with its own label, stored by `store_rules` under its brand rule's one evidence row.
-  - The engine's `brand.ts`, with tests: which products a brand rule's names, market and exceptions take in, the barcodes stores reuse, and whether a product is another size of a member. Only a maker's statement or a certification can make a brand rule.
-  - `admin-review` actions, each checked by the engine and logged once in `admin_actions` with its products: write a brand rule with its members, add members, retire one, retire the brand rule with all of them, and add or remove an exception. CLAUDE.md's conventions name the new functions.
-  - *Done when:* in CI, against a local Supabase, a brand rule's members reach a release as product rules, `brand_rule_id` doesn't change the release's version, retiring the brand rule retires every member in one transaction, and the access tests pass.
-- [ ] **5.6b Write a brand rule in the admin app** (Claude)
-  - "Write a brand rule" under Brand & product rules, and on a product rule whose evidence is about the brand: pick the brand's names from those in our data (with how many products each has, so look-alikes show), the ingredient, its spot, where it comes from, the evidence and the exceptions; then every product it takes in, with what each answer becomes, and one approval.
+- [ ] **5.6a Brand rules: tables and matching** (Claude)
+  - `brand_rules`, `brand_rule_exceptions` and `brand_rule_seen`, each with row-level security and access tests, and `brand_rule_id` and `added_by` on `rules`.
+  - The engine's `brand.ts`, with tests: which products a brand rule's names, makers, market and exceptions take in (with the sources' precedence), the barcodes stores reuse, and whether a product is another size of a member. Only a maker's statement or a certification can make a brand rule.
+  - *Done when:* the tests pass, including fixtures from the hosted data: BelGioioso's Asiago and Vegetarian Parmesan, Sargento's cheeses, the Skippy jars from two makers, and the Tillamook cheddar with a store barcode.
+- [ ] **5.6b Storing, retiring and checking members** (Claude)
+  - The database functions and `admin-review` actions, each checked by the engine, under the rules lock and each product's label lock, and logged once in `admin_actions` with its products: write a brand rule with its members (as drafts, then all active at once), add members, retire one with its exception, retire the brand rule with all of them, add or remove an exception, and check one member again. Members are stored by `store_rules`.
+  - `admin_retire_rule` and `recheck_rule` refuse a member. CLAUDE.md's conventions name the new functions.
+  - *Done when:* in CI, against a local Supabase: a brand rule's members reach a release as product rules; `brand_rule_id` doesn't change the release's version; retiring the brand rule retires every member in one transaction; a confirmation of more than 500 products, with an import changing some lists meanwhile, stores each product once and none it shouldn't; retiring during a publish, and a lost answer sent again, are handled; and the access tests pass.
+- [ ] **5.6c Release size with thousands of rules** (Claude; You time it on the iPhone)
+  - Keep the 5 newest releases of each format in both publishers (if the owner agrees: open decision 5), find out whether releases reach phones compressed, and time reading a release with 5,000 made-up product rules on the iPhone, and a batch of members in `admin-review` against the Edge Function's CPU limit.
+  - Early, because the plan rests on phones getting one entry per product.
+  - *Done when:* those are measured and recorded here, against limits the owner sets.
+- [ ] **5.6d Write a brand rule in the admin app** (Claude)
+  - "Write a brand rule" under Brand & product rules, and on a product rule whose evidence is about the brand: pick the brand's names and makers from those in our data (with how many products each has, so look-alikes show), the ingredient, its spot, where it comes from, the evidence and the exceptions; then every product it takes in, page by page, with what each answer becomes, and one approval.
   - A card per brand rule on the rules page: how many products are covered, waiting and changed, its exceptions, its products on demand, and retire it, retire one product, or check one again. "Publish to phones" groups its changes by brand rule.
   - *Done when:* the owner writes a brand rule for a brand that has no rules yet, publishes it, and sees its products settled on their iPhone.
-- [ ] **5.6c Fold today's rules into brand rules** (Claude builds; You fold)
-  - "Make a brand rule from these" on a product rule: the active product rules with the same ingredient, spot, sources and evidence become one brand rule's members, without changing them.
-  - *Done when:* every active rule whose evidence is about a brand is a member of one (on 2026-11-25, 515 rules in 10 brand rules), and "Publish to phones" has nothing to send.
-- [ ] **5.6d New and changed products in the queue** (Claude)
-  - A queue card for each brand rule with products waiting: those its names find that aren't members or exceptions, or already looked at with their current list, and members whose list changed.
-  - One confirmation covers those ticked, each checked on its own list. "Not this one" adds an exception. A changed member is checked again with the brand rule's evidence (if the owner agrees: open decision 2).
+- [ ] **5.6e New and changed products in the queue** (Claude)
+  - A queue card for each brand rule with products waiting: those its names find that aren't members or exceptions, or already looked at with their current list; members whose list changed; and members it wouldn't take in now.
+  - One confirmation covers those ticked, each checked on its own list. "Not this one" adds an exception. A changed member is checked again with the brand rule's evidence (if the owner agrees: open decision 2). The label changes page leaves members to their card.
   - The USDA and Open Food Facts imports end by saying how many brand rules have new products.
-  - *Done when:* after folding, the products of the 10 brands that the owner didn't tick show in the queue once, and covering some from there reaches the iPhone.
-- [ ] **5.6e Other sizes covered automatically** (Claude)
-  - A product with exactly a member's list, and (if the owner agrees: open decision 1) the same name apart from size, is covered without a click when the owner opens the queue, the rules or "Publish to phones", with the engine's check run on it, and logged as `cover_matches`.
-  - *Done when:* tests cover another size being covered, and BelGioioso's Asiago, which has its Vegetarian Parmesan's list, going to the queue instead; and on the hosted project the other size of Skippy's Creamy Peanut Butter is covered.
-- [ ] **5.6f Release size with thousands of rules** (Claude)
-  - Keep fewer stored releases (open decision 5), find out whether releases reach phones compressed, and time reading a release with 5,000 made-up product rules on the iPhone.
-  - *Done when:* those are measured and recorded here, and the database keeps the number of releases the owner chose.
+  - *Done when:* a product added to a brand in a test import shows in the queue, covering it from there reaches the iPhone, and a member whose list changed waits there while still holding its place.
+- [ ] **5.6f Fold today's rules into brand rules** (Claude builds; You fold)
+  - "Make a brand rule from these" on a product rule: the active product rules with the same ingredient, spot, sources and evidence (link, note, kind and date) become one brand rule's members, without changing them. Pringles' two notes fold together only if the owner agrees (open decision 3).
+  - *Done when:* every active rule whose evidence is about a brand is a member of one (on 2026-11-25, 515 rules in 10 brand rules); every rule's id, label, list text, fingerprint and evidence row is unchanged; "Publish to phones" has nothing to send; and the products the owner didn't tick show in the queue once.
+- [ ] **5.6g Other sizes covered automatically** (Claude)
+  - A product with exactly a member's list and, if the owner agrees (open decision 1), the same name, maker and company prefix as a member they approved, and the same effects, is covered without a click when the owner opens the queue, the rules or "Publish to phones", on brand rules the owner turned it on for, with the engine's check run on it, and logged as `cover_matches`.
+  - *Done when:* tests cover another size being covered, and going to the queue instead: BelGioioso's Asiago (its Vegetarian Parmesan's list), the Unilever Skippy jars (another maker), and the Tillamook cheddar (a store barcode).
 
 ## Phase 6: Beta
 
@@ -400,4 +404,4 @@ Steps 5.6a to 5.6f come from the owner's decision on 2026-11-25, after storing 4
 - Which crash reporting and usage-count tools to use
 - The freshness threshold for "Check the label" (6 months is a starting point)
 - What the paid tier includes
-- Brand rules (steps 5.6a to 5.6f): the seven decisions at the end of "Brand rules with a list of products" in [architecture.md](architecture.md)
+- Brand rules (steps 5.6a to 5.6g): the seven decisions at the end of "Brand rules with a list of products" in [architecture.md](architecture.md)
