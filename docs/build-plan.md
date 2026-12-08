@@ -314,11 +314,18 @@ Steps 4.8b to 4.8e come from comparing the app with two similar apps on 2026-11-
   - *Done when:* the testers have the app installed.
 - [ ] **6.1b Label photo safeguards before outside testers** (Claude)
   - From the reviews of step 4.6 (Codex and a review agent, 2026-11-21):
-    - "Another shopper" is another anonymous install, so one person could publish a list alone with two installs and two photos. Check devices with Apple's App Attest or DeviceCheck before counting a photo as a second one, and notify the owner when a photo changes a product's list.
-    - Delete photos whose read was never confirmed or published after a set time, and the photo of a read whose log failed to save; decide how long published photos are kept, and say so in the privacy policy.
-    - Skip saving a repeat photo of the same list from the same shopper.
-    - A total cap on AI spending per day, on top of each shopper's limits.
-  - *Done when:* each of these has a test or a check in CI.
+    - [ ] "Another shopper" is another anonymous install, so one person could publish a list alone with two installs and two photos. Check devices with Apple's App Attest or DeviceCheck before counting a photo as a second one. **Still to do:** it needs the owner's Apple Developer enrollment.
+    - [x] Notify the owner when a photo changes a product's list: the admin page's Label changes lists each list two shoppers' photos changed, with a count, until the owner marks it seen (no email or push yet).
+    - [x] Delete photos whose read was never confirmed or published after a set time, and the photo of a read whose log failed to save; decide how long published photos are kept, and say so in the privacy policy. The times are proposed in [architecture.md](architecture.md) ("How long label photos are kept"), for the owner to confirm, and a daily job deletes them.
+    - [x] Skip saving a repeat photo of the same list from the same shopper.
+    - [x] A total cap on AI spending per day, on top of each shopper's limits ($5 a day to start, a row the owner can change).
+  - *Done when:* each of these has a test or a check in CI. Everything but the device check does (pgTAP in `label_photo_safeguards.test.sql`, `scripts/check-photo-cleanup.ts`, `check-ai-limits.ts` and `check-label-reading.ts`); the box is ticked once it's in.
+  - *Rollout, in this order:* the updated functions read `use_id` from `use_ai_quota`, which only the migration adds, so a function deployed first would answer 503 to every label read and suggestion.
+    1. `npm run db:push`. If it stops on cron permissions, turn on Cron under Integrations in the dashboard and push again.
+    2. Deploy `read-label`, `submit-correction`, `admin-review` and `photo-cleanup` (`npx supabase functions deploy <name> --use-api`). Until the first three are deployed, the daily budget isn't enforced.
+    3. Set `PHOTO_CLEANUP_SECRET` (`npx supabase secrets set`), and in the SQL editor put the same value in Vault as `photo_cleanup_secret`, with the project's address as `project_url` (`select vault.create_secret('<value>', '<name>');`). Until then the daily job does nothing.
+    4. Run the clean-up once by hand (`select public.request_photo_cleanup();`) and check `net._http_response`. The first run deletes photos already past their time.
+    5. Rebuild the admin page (the Codespace does it on start).
 - [ ] **6.2 Feedback and monitoring** (Claude)
   - Crash reporting, a privacy-friendly usage count, and an in-app "report a problem".
   - *Done when:* crashes and reports reach you.
@@ -335,7 +342,7 @@ Steps 4.8b to 4.8e come from comparing the app with two similar apps on 2026-11-
 - [ ] **7.1 Name, icon and App Store listing** (You decide; Claude helps draft)
   - *Done when:* the name is final and the listing is written.
 - [ ] **7.2 Privacy policy, terms and disclaimer** (You and Claude)
-  - A privacy policy hosted at a public web address. It says that label photos and the evidence shoppers send (photos, notes, and the pages they link to) are read by Anthropic's Claude.
+  - A privacy policy hosted at a public web address. It says that label photos and the evidence shoppers send (photos, notes, and the pages they link to) are read by Anthropic's Claude, and how long label photos are kept (the wording is in [architecture.md](architecture.md), "How long label photos are kept", step 6.1b).
   - App Store privacy answers.
   - A way for users to delete their data.
   - *Done when:* all of these are published and linked in the app.

@@ -14,6 +14,9 @@ import {
   runPreCheck,
   type ClaimedSubmission,
   type PreCheck,
+  BUDGET_UNCHECKED,
+  NO_BUDGET,
+  type Budget,
   type PreCheckDeps,
 } from './pre-check.ts';
 
@@ -402,6 +405,75 @@ describe('runPreCheck', () => {
   it('is skipped when another run has stored it, or it has been decided', async () => {
     const { deps } = fakeDeps({ store: async () => false });
     expect(await runPreCheck('sub-1', deps)).toBe('skipped');
+  });
+
+  describe('the daily AI budget', () => {
+    const budget = (spendId: string | null = 'spend-1') => ({
+      reserve: vi.fn<Budget['reserve']>(async () => spendId),
+      settle: vi.fn<Budget['settle']>(async () => {}),
+    });
+
+    it('a run reserves before Claude is called, and settles what each call cost', async () => {
+      const b = budget();
+      const { deps } = fakeDeps({
+        budget: b,
+        read: byModel({
+          [HAIKU]: { answer: undefined, error: 'API error 529', costUsd: 0.002 },
+          [SONNET]: { costUsd: 0.012 },
+        }),
+      });
+      expect(await runPreCheck('sub-1', deps)).toBe('checked');
+      expect(b.reserve).toHaveBeenCalledOnce();
+      expect(b.settle).toHaveBeenCalledOnce();
+      expect(b.settle.mock.calls[0]![0]).toBe('spend-1');
+      expect(b.settle.mock.calls[0]![1]).toBeCloseTo(0.014, 6);
+    });
+
+    it('settles when the check fails too', async () => {
+      const b = budget();
+      const { deps } = fakeDeps({
+        budget: b,
+        read: byModel({
+          [HAIKU]: { answer: undefined, error: 'timed out', costUsd: 0.003 },
+          [SONNET]: { answer: undefined, error: 'timed out', costUsd: 0.004 },
+        }),
+      });
+      expect(await runPreCheck('sub-1', deps)).toBe('failed');
+      expect(b.settle.mock.calls[0]![1]).toBeCloseTo(0.007, 6);
+    });
+
+    it('when it’s spent, Claude isn’t called, and the reviewer is told why', async () => {
+      const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const b = budget(null);
+      const { deps, stored, requests } = fakeDeps({ budget: b });
+      expect(await runPreCheck('sub-1', deps)).toBe('failed');
+      log.mockRestore();
+      expect(requests).toHaveLength(0);
+      expect(stored).toEqual([{ attempt: 1, result: null, error: NO_BUDGET }]);
+      expect(b.settle).not.toHaveBeenCalled();
+    });
+
+    it('when it couldn’t be checked, Claude isn’t called, and it’s a failure to check again, not a spent budget', async () => {
+      const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const b = {
+        reserve: vi.fn<Budget['reserve']>(async () => Promise.reject(new Error('fetch failed'))),
+        settle: vi.fn<Budget['settle']>(async () => {}),
+      };
+      const { deps, stored, requests } = fakeDeps({ budget: b });
+      expect(await runPreCheck('sub-1', deps)).toBe('failed');
+      log.mockRestore();
+      expect(requests).toHaveLength(0);
+      expect(stored).toEqual([{ attempt: 1, result: null, error: BUDGET_UNCHECKED }]);
+      expect(BUDGET_UNCHECKED).not.toBe(NO_BUDGET);
+      expect(b.settle).not.toHaveBeenCalled();
+    });
+
+    it('a run it didn’t take, which another run is doing, reserves nothing', async () => {
+      const b = budget();
+      const { deps } = fakeDeps({ budget: b, claim: async () => null });
+      expect(await runPreCheck('sub-1', deps)).toBe('skipped');
+      expect(b.reserve).not.toHaveBeenCalled();
+    });
   });
 
   it('never repeats what Claude answered in what it stores or logs', async () => {

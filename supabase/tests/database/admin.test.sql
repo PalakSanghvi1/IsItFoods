@@ -5,7 +5,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(382);
+select plan(385);
 
 -- The owner, someone else with a real account, an anonymous shopper, and an anonymous account that
 -- is in admins by mistake.
@@ -109,6 +109,7 @@ insert into calls values
   ($$select public.admin_retire_rule('30000000-0000-0000-0000-000000000001', 'Wrong.')$$),
   ($$select public.admin_publish_label('20000000-0000-0000-0000-000000000001', 'print-1')$$),
   ($$select public.admin_dismiss_label('20000000-0000-0000-0000-000000000001', 'Blurred.')$$),
+  ($$select public.admin_mark_list_change_seen('80000000-0000-0000-0000-000000000001')$$),
   ($$select public.admin_review_word('zorblin', 'Zorblin', 'A misread.')$$),
   ($$select public.admin_unreview_word('70000000-0000-0000-0000-000000000001')$$),
   ($$select public.admin_reviewed_words()$$);
@@ -654,7 +655,8 @@ set local request.jwt.claims to '{"role": "service_role"}';
 select throws_ok(
   $$select public.confirm_label_read('20000000-0000-0000-0000-000000000002',
     '00000000-0000-0000-0000-00000000000a')$$,
-  '23514', null, 'a photo that was turned down can''t be confirmed again');
+  '22023', 'This photo can''t be saved. Take a new photo.',
+  'a photo that was turned down can''t be confirmed again');
 select throws_ok($$select public.approve_label_read('20000000-0000-0000-0000-000000000002')$$,
   '42501', null, 'and the service role can''t publish one for the owner');
 

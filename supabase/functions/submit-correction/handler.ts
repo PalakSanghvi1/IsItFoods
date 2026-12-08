@@ -132,7 +132,9 @@ export interface Deps {
   findStored(shopper: string, requestId: string): Promise<Stored | null>;
   /**
    * Uses one of the shopper's claim checks (use_ai_quota), or the refusal to return as it is. Tries
-   * with the same request id share one use.
+   * with the same request id share one use. The daily AI budget across all shoppers isn't reserved
+   * here: the pre-check reserves it when its run starts, so a spent budget skips the check rather
+   * than refusing the suggestion.
    */
   useQuota(req: Request, requestId: string): Promise<QuotaResult>;
   /** Puts the photo in the evidence-photos bucket. Throws rather than replace one already there. */

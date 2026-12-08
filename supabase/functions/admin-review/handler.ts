@@ -114,10 +114,18 @@ export interface Deps {
   publishRules(args: Record<string, unknown>): Promise<RpcResult>;
   /** What this request already did, when it's sent again after a lost answer. */
   findDone(requestId: string): Promise<DoneRequest | null>;
-  /** Uses one of the owner's repeat checks (use_ai_quota), or the refusal to return as it is. */
+  /**
+   * Uses one of the owner's repeat checks (use_ai_quota) and reserves it from the daily AI budget
+   * across all shoppers, or the refusal to return as it is.
+   */
   useQuota(req: Request): Promise<QuotaResult>;
-  /** The pre-check, run again, or null when there's no Claude API key. */
-  checkAgain: ((submissionId: string, reviewer: string) => Promise<string>) | null;
+  /** Records what a run reserved from the daily AI budget cost (settle_ai_spend). Never throws. */
+  settleQuota(spendId: string, costUsd: number): Promise<void>;
+  /**
+   * The pre-check, run again with the run reserved from the daily budget, which it settles at what
+   * it cost. Null when there's no Claude API key.
+   */
+  checkAgain: ((submissionId: string, reviewer: string, spendId: string) => Promise<string>) | null;
   now(): Date;
 }
 
@@ -518,7 +526,10 @@ async function checkAgain(
   }
   const quota = await deps.useQuota(req);
   if (!quota.ok) return quota.response;
-  const outcome = await deps.checkAgain(id, reviewer);
+  const spendId = quota.spendId!;
+  const outcome = await deps.checkAgain(id, reviewer, spendId);
+  // A run that didn't start called no Claude: nothing to count. A settled one stays as it was.
+  if (outcome === 'skipped') await deps.settleQuota(spendId, 0);
   return json(200, { outcome, quota: quota.quota });
 }
 

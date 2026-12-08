@@ -34,6 +34,7 @@ import { candidates, reusableEvidence } from '../apps/admin/src/model/more.ts';
 import { nextRelease } from '../apps/admin/src/model/publication.ts';
 import { preCheckRest } from '../supabase/functions/_shared/pre-check-rest.ts';
 import { runPreCheck } from '../supabase/functions/_shared/pre-check.ts';
+import { settleAiSpend } from '../supabase/functions/_shared/supabase-rest.ts';
 import { handleAdminReview, type Deps } from '../supabase/functions/admin-review/handler.ts';
 import { supabaseDeps } from '../supabase/functions/admin-review/supabase-rest.ts';
 import { handleSubmitCorrection } from '../supabase/functions/submit-correction/handler.ts';
@@ -194,10 +195,14 @@ const second = await suggest(whey);
 let claudeFails = false;
 const deps: Deps = {
   ...supabaseDeps(env),
-  checkAgain: (submissionId, reviewer) =>
+  checkAgain: (submissionId, reviewer, spendId) =>
     runPreCheck(submissionId, {
       ready: true,
       ...preCheckRest(env, { reviewer }),
+      budget: {
+        reserve: async () => spendId,
+        settle: (spend, cost) => settleAiSpend(env, spend, cost),
+      },
       read: async (model, request) => {
         const answer: EvidenceReading = {
           summary: 'The maker says the cheese is made with microbial enzymes.',

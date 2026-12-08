@@ -16,7 +16,8 @@ insert into auth.users (id, aud, role) values
   ('00000000-0000-0000-0000-00000000000d', 'authenticated', 'authenticated'),
   ('00000000-0000-0000-0000-00000000000e', 'authenticated', 'authenticated');
 
-insert into public.ai_limits (action, label, per_hour, per_day) values ('test', 'test reads', 2, 3);
+insert into public.ai_limits (action, label, per_hour, per_day, cost_usd)
+  values ('test', 'test reads', 2, 3, 0.20);
 
 -- Shopper B used it twice earlier today, and shopper C two days ago.
 insert into public.ai_usage (user_id, action, used_at) values
@@ -39,7 +40,7 @@ select throws_ok(
 set local role authenticated;
 set local request.jwt.claims to '{"sub": "00000000-0000-0000-0000-00000000000a", "role": "authenticated"}';
 
-select is(public.use_ai_quota('test'),
+select is(public.use_ai_quota('test') - 'use_id',
   '{"action": "test", "remaining_this_hour": 1, "remaining_today": 2}'::jsonb,
   'a use is recorded, and says what''s left');
 select lives_ok($$select public.use_ai_quota('test')$$, 'the second use this hour is allowed');
@@ -79,16 +80,16 @@ select is(public.use_ai_quota('test') ->> 'remaining_today', '2',
 
 set local request.jwt.claims to '{"sub": "00000000-0000-0000-0000-00000000000d", "role": "authenticated"}';
 
-select is(public.use_ai_quota('test', '50000000-0000-0000-0000-000000000001'),
+select is(public.use_ai_quota('test', '50000000-0000-0000-0000-000000000001') - 'use_id',
   '{"action": "test", "remaining_this_hour": 1, "remaining_today": 2}'::jsonb,
   'a request''s use is recorded');
-select is(public.use_ai_quota('test', '50000000-0000-0000-0000-000000000001'),
+select is(public.use_ai_quota('test', '50000000-0000-0000-0000-000000000001') - 'use_id',
   '{"action": "test", "remaining_this_hour": 1, "remaining_today": 2}'::jsonb,
   'the same request sent again doesn''t use it again');
-select is(public.use_ai_quota('test', '50000000-0000-0000-0000-000000000002'),
+select is(public.use_ai_quota('test', '50000000-0000-0000-0000-000000000002') - 'use_id',
   '{"action": "test", "remaining_this_hour": 0, "remaining_today": 1}'::jsonb,
   'another request does');
-select is(public.use_ai_quota('test', '50000000-0000-0000-0000-000000000001'),
+select is(public.use_ai_quota('test', '50000000-0000-0000-0000-000000000001') - 'use_id',
   '{"action": "test", "remaining_this_hour": 0, "remaining_today": 1}'::jsonb,
   'over the limit, a request that has its use isn''t refused');
 select throws_ok(
@@ -117,7 +118,7 @@ where user_id = '00000000-0000-0000-0000-00000000000d';
 set local role authenticated;
 set local request.jwt.claims to '{"sub": "00000000-0000-0000-0000-00000000000d", "role": "authenticated"}';
 
-select is(public.use_ai_quota('test', '50000000-0000-0000-0000-000000000001'),
+select is(public.use_ai_quota('test', '50000000-0000-0000-0000-000000000001') - 'use_id',
   '{"action": "test", "remaining_this_hour": 1, "remaining_today": 0}'::jsonb,
   'after ten tries, a request uses another');
 select throws_ok(

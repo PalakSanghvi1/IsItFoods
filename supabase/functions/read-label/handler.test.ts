@@ -7,6 +7,7 @@ import type { LabelRead } from '../_shared/label-reading.ts';
 import {
   handleReadLabel,
   MAX_PHOTO_BYTES,
+  NotLogged,
   type ConfirmResult,
   type Deps,
   type LabelReadLog,
@@ -63,14 +64,24 @@ function attempt(model: string, read: LabelRead | null, error?: string): ReadAtt
 /** Deps that read with the given answers per model, and record what was uploaded and logged. */
 function fakeDeps(answers: Record<string, ReadAttempt>, overrides: Partial<Deps> = {}) {
   const uploaded: { path: string; bytes: number; mediaType: string }[] = [];
+  const deleted: string[] = [];
   const logged: LabelReadLog[] = [];
   const deps: Deps = {
     ready: true,
-    useQuota: vi.fn(async () => ({ ok: true as const, quota: { remaining_this_hour: 19 } })),
+    useQuota: vi.fn(async () => ({
+      ok: true as const,
+      quota: { remaining_this_hour: 19 },
+      spendId: 'spend-1',
+    })),
+    settleQuota: vi.fn(async () => {}),
     read: vi.fn(async (model: string) => answers[model] ?? attempt(model, null, 'not expected')),
     uploadPhoto: vi.fn(async (path: string, bytes: Uint8Array, mediaType: string) => {
       uploaded.push({ path, bytes: bytes.length, mediaType });
     }),
+    deletePhoto: vi.fn(async (path: string) => {
+      deleted.push(path);
+    }),
+    findRepeat: vi.fn(async () => null),
     logRead: vi.fn(async (row: LabelReadLog) => {
       logged.push(row);
       return READ_ID;
@@ -84,7 +95,7 @@ function fakeDeps(answers: Record<string, ReadAttempt>, overrides: Partial<Deps>
     newId: () => 'abc',
     ...overrides,
   };
-  return { deps, uploaded, logged };
+  return { deps, uploaded, deleted, logged };
 }
 
 function request(fields: { photo?: Blob | string; ocr_text?: string; barcode?: string } = {}) {
@@ -227,10 +238,10 @@ describe('a read Haiku is sure of', () => {
     expect(logged[0]).not.toHaveProperty('photo_path');
   });
 
-  it('is still returned when it can’t be logged, but can’t be saved', async () => {
-    const { deps } = fakeDeps(
+  it('is still returned when the database refuses its log, but can’t be saved, and its photo is deleted', async () => {
+    const { deps, uploaded, deleted } = fakeDeps(
       { [HAIKU]: attempt(HAIKU, clean) },
-      { logRead: vi.fn(async () => Promise.reject(new Error('database is down'))) },
+      { logRead: vi.fn(async () => Promise.reject(new NotLogged('23514'))) },
     );
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const res = await handleReadLabel(request({ barcode: '012345678905' }), deps);
@@ -244,6 +255,124 @@ describe('a read Haiku is sure of', () => {
       save_error: SAVE_ERROR,
     });
     expect((out.read as { text: string }).text).toBe(STRAWBERRIES);
+    // Nothing points to the photo, so it doesn't stay.
+    expect(uploaded).toHaveLength(1);
+    expect(deleted).toEqual([uploaded[0]!.path]);
+  });
+
+  it('keeps the photo when the log’s answer was lost, as the row may be stored: the clean-up decides', async () => {
+    const { deps, uploaded, deleted } = fakeDeps(
+      { [HAIKU]: attempt(HAIKU, clean) },
+      { logRead: vi.fn(async () => Promise.reject(new Error('fetch failed'))) },
+    );
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const out = await body(await handleReadLabel(request({ barcode: '012345678905' }), deps));
+    spy.mockRestore();
+    expect(out).toMatchObject({ read_id: null, can_save: false, save_error: SAVE_ERROR });
+    expect(uploaded).toHaveLength(1);
+    expect(deleted).toEqual([]);
+  });
+
+  it('is still answered when neither the log nor deleting the photo works', async () => {
+    const { deps } = fakeDeps(
+      { [HAIKU]: attempt(HAIKU, clean) },
+      {
+        logRead: vi.fn(async () => Promise.reject(new NotLogged('23514'))),
+        deletePhoto: vi.fn(async () => Promise.reject(new Error('storage is down'))),
+      },
+    );
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const res = await handleReadLabel(request({ barcode: '012345678905' }), deps);
+    spy.mockRestore();
+    expect(res.status).toBe(200);
+    expect(await body(res)).toMatchObject({ outcome: 'read', can_save: false });
+  });
+});
+
+describe('the daily AI budget', () => {
+  it('a read settles its use with what Haiku and Sonnet cost', async () => {
+    const { deps } = fakeDeps({
+      [HAIKU]: attempt(HAIKU, folded),
+      [SONNET]: attempt(SONNET, clean),
+    });
+    await handleReadLabel(request({ barcode: '012345678905' }), deps);
+    expect(deps.settleQuota).toHaveBeenCalledExactlyOnceWith('spend-1', 0.015);
+  });
+
+  it('a read Claude couldn’t do settles too, with what its tries cost', async () => {
+    const { deps } = fakeDeps({
+      [HAIKU]: { ...attempt(HAIKU, null, 'overloaded'), costUsd: 0 },
+      [SONNET]: { ...attempt(SONNET, null, 'overloaded'), costUsd: 0 },
+    });
+    const res = await handleReadLabel(request(), deps);
+    expect(res.status).toBe(502);
+    expect(deps.settleQuota).toHaveBeenCalledExactlyOnceWith('spend-1', 0);
+  });
+});
+
+describe('a repeat photo or list the shopper sent before', () => {
+  const EARLIER = '99999999-2222-4333-8444-555555555555';
+
+  it('isn’t kept again: the answer carries the earlier read to confirm', async () => {
+    const findRepeat = vi.fn(async () => EARLIER);
+    const { deps, uploaded, logged } = fakeDeps({ [HAIKU]: attempt(HAIKU, clean) }, { findRepeat });
+    const res = await handleReadLabel(request({ barcode: '012345678905' }), deps);
+    expect(res.status).toBe(200);
+    const out = await body(res);
+    expect(out).toMatchObject({ outcome: 'read', read_id: EARLIER, can_save: true, repeat: true });
+    expect(out).not.toHaveProperty('save_error');
+    expect(findRepeat).toHaveBeenCalledWith({
+      user_id: USER,
+      barcode: '00012345678905',
+      fingerprint: labelFingerprint(STRAWBERRIES),
+      raw_text: STRAWBERRIES,
+      photo_sha256: PHOTO_SHA256,
+    });
+    // No second photo, and the read is logged without a candidate, pointing to the earlier one.
+    expect(uploaded).toHaveLength(0);
+    expect(logged).toHaveLength(1);
+    expect(logged[0]).toMatchObject({ outcome: 'read', repeat_of: EARLIER });
+    expect(logged[0]).not.toHaveProperty('photo_path');
+    expect(logged[0]).not.toHaveProperty('raw_text');
+  });
+
+  it('still answers with the earlier read when the log fails', async () => {
+    const { deps } = fakeDeps(
+      { [HAIKU]: attempt(HAIKU, clean) },
+      {
+        findRepeat: vi.fn(async () => EARLIER),
+        logRead: vi.fn(async () => Promise.reject(new Error('database is down'))),
+      },
+    );
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const out = await body(await handleReadLabel(request({ barcode: '012345678905' }), deps));
+    spy.mockRestore();
+    expect(out).toMatchObject({ read_id: EARLIER, can_save: true, repeat: true });
+  });
+
+  it('when looking for one fails, the photo is kept as usual', async () => {
+    const { deps, uploaded } = fakeDeps(
+      { [HAIKU]: attempt(HAIKU, clean) },
+      { findRepeat: vi.fn(async () => Promise.reject(new Error('database is down'))) },
+    );
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const out = await body(await handleReadLabel(request({ barcode: '012345678905' }), deps));
+    spy.mockRestore();
+    expect(out).toMatchObject({ read_id: READ_ID, can_save: true });
+    expect(out).not.toHaveProperty('repeat');
+    expect(uploaded).toHaveLength(1);
+  });
+
+  it('isn’t looked for without a barcode, or for a read that can’t be saved', async () => {
+    const findRepeat = vi.fn(async () => EARLIER);
+    const noBarcode = fakeDeps({ [HAIKU]: attempt(HAIKU, clean) }, { findRepeat });
+    await handleReadLabel(request(), noBarcode.deps);
+    const unclear = fakeDeps(
+      { [HAIKU]: attempt(HAIKU, folded), [SONNET]: attempt(SONNET, folded) },
+      { findRepeat },
+    );
+    await handleReadLabel(request({ barcode: '012345678905' }), unclear.deps);
+    expect(findRepeat).not.toHaveBeenCalled();
   });
 });
 

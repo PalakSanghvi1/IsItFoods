@@ -3,7 +3,8 @@
 // the private bucket, a trusted read is kept privately until it's confirmed, a confirmed list
 // becomes the product's newest one (and the barcode lookup returns it) only once a second shopper
 // confirms the same list from another photo, each read is logged, and a refused quota comes back
-// as it is. It runs the function's handler in Node rather than the deployed function, so it needs
+// as it is. Each read reserves from the daily AI budget and settles at what it cost, a shopper's
+// repeat photo isn't kept again, and the photo of a read whose log fails is deleted. It runs the function's handler in Node rather than the deployed function, so it needs
 // no Claude API key and spends nothing. CI runs it after `npx supabase start`.
 //
 // Usage:
@@ -22,7 +23,7 @@ import {
   type ReadAttempt,
 } from '../supabase/functions/_shared/claude-label-reader.ts';
 import type { LabelRead } from '../supabase/functions/_shared/label-reading.ts';
-import { handleReadLabel, type Deps } from '../supabase/functions/read-label/handler.ts';
+import { handleReadLabel, NotLogged, type Deps } from '../supabase/functions/read-label/handler.ts';
 import { PHOTO_BUCKET, supabaseDeps } from '../supabase/functions/read-label/supabase-rest.ts';
 
 const api = process.env.API_URL;
@@ -185,6 +186,15 @@ async function lookup(token: string) {
   };
 }
 
+/** The label photos stored for the product. */
+async function storedPhotos(): Promise<string[]> {
+  const res = await service(`/storage/v1/object/list/${PHOTO_BUCKET}`, {
+    method: 'POST',
+    body: JSON.stringify({ prefix: STORED_BARCODE, limit: 100 }),
+  });
+  return ((res.body as { name: string }[] | null) ?? []).map((o) => o.name);
+}
+
 interface LogRow {
   outcome: string;
   user_id: string;
@@ -300,6 +310,15 @@ const asShopper = await fetch(`${api}/storage/v1/object/${PHOTO_BUCKET}/${firstR
 check(asShopper.status >= 400, 'and a shopper can’t download it', asShopper.status);
 
 // 2. The shopper confirms it. The product's list differs, so it waits for a second photo.
+const usage = await service(
+  '/rest/v1/ai_spend?action=eq.read_label&select=reserved_usd,spent_usd&order=reserved_at',
+);
+check(
+  JSON.stringify(usage.body) === JSON.stringify([{ reserved_usd: 0.2, spent_usd: 0.015 }]),
+  'the read reserved 20 cents of the daily budget, and settled at what Haiku and Sonnet cost',
+  usage.body,
+);
+
 const pending = await confirm(shopper.token, out.read_id!);
 check(
   pending.status === 200 && pending.body.status === 'pending' && pending.body.repeat === false,
@@ -409,18 +428,65 @@ check(
   foreign,
 );
 
-const log = await service(
-  `/rest/v1/label_reads?barcode=eq.${STORED_BARCODE}&select=outcome,user_id&order=created_at`,
+// 7. The first shopper sends their photo again: it isn't kept again, and they're pointed to their
+// read, which is the product's list now.
+const photosBefore = await storedPhotos();
+answers = { [HAIKU]: answer(HAIKU, read()) };
+const repeatRes = await send(shopper.token);
+const repeat = (await repeatRes.json()) as ReadAnswer & { repeat?: boolean };
+check(
+  repeatRes.status === 200 &&
+    repeat.read_id === out.read_id &&
+    repeat.can_save === true &&
+    repeat.repeat === true,
+  'a repeat photo from the same shopper answers with their earlier read',
+  repeat,
 );
-const logged = log.body as { outcome: string; user_id: string }[];
+const photosAfter = await storedPhotos();
+check(photosAfter.length === photosBefore.length, 'and isn’t stored again', photosAfter);
+
+// 8. A third shopper's read whose log fails: its photo doesn't stay behind.
+const third = await signUp();
+const logRead = deps.logRead;
+deps.logRead = async () => Promise.reject(new NotLogged('the database refused it'));
+const quiet = console.error;
+console.error = () => {};
+const unlogged = (await (
+  await send(third.token, Buffer.concat([photo, Buffer.from([1])]))
+).json()) as ReadAnswer;
+console.error = quiet;
+deps.logRead = logRead;
+check(unlogged.can_save === false, 'a read whose log fails can’t be saved', unlogged);
+const photosLeft = await storedPhotos();
+check(photosLeft.length === photosBefore.length, 'and its photo is deleted', photosLeft);
+
+const log = await service(
+  `/rest/v1/label_reads?barcode=eq.${STORED_BARCODE}&select=outcome,user_id,repeat_of,photo_path&order=created_at`,
+);
+const logged = log.body as {
+  outcome: string;
+  user_id: string;
+  repeat_of: string | null;
+  photo_path: string | null;
+}[];
 check(
   logged.map((r) => `${r.outcome}:${r.user_id}`).join() ===
-    [`read:${shopper.id}`, `unclear:${shopper.id}`, `read:${other.id}`].join(),
-  'every read is logged',
+    [
+      `read:${shopper.id}`,
+      `unclear:${shopper.id}`,
+      `read:${other.id}`,
+      `read:${shopper.id}`,
+    ].join(),
+  'every logged read is there',
   logged,
 );
+check(
+  logged[3]?.repeat_of === out.read_id && logged[3]?.photo_path === null,
+  'the repeat is logged pointing to the earlier read, without a photo',
+  logged[3],
+);
 
-// 7. Over the limit: the refusal comes back as it is, and Claude isn't asked.
+// 9. Over the limit: the refusal comes back as it is, and Claude isn't asked.
 const limit = await service('/rest/v1/ai_limits?action=eq.read_label', {
   method: 'PATCH',
   body: JSON.stringify({ per_hour: 2, per_day: 2 }),
@@ -435,7 +501,7 @@ deps.read = async (model) => {
 };
 const refused = await send(shopper.token);
 const refusal = (await refused.json()) as { message?: string };
-check(refused.status === 429, 'the third read in an hour returns HTTP 429', refused.status);
+check(refused.status === 429, 'a read over the hourly limit returns HTTP 429', refused.status);
 check(
   /^You've reached the limit of 2 label reads an hour\. Try again in (1 hour|\d+ minutes)\.$/.test(
     String(refusal.message),
@@ -451,7 +517,7 @@ check(
   overLimit,
 );
 
-// 8. Without a session.
+// 10. Without a session.
 const anonymous = await send(undefined);
 check(anonymous.status === 401, 'without a session, the read is refused', anonymous.status);
 const anonymousConfirm = await confirm(undefined, out.read_id!);
