@@ -23,9 +23,8 @@ import { labelFingerprint } from '../packages/engine/src/rules/fingerprint.ts';
 import type { EvidenceReading } from '../packages/engine/src/review/review.ts';
 import { HAIKU } from '../supabase/functions/_shared/claude-label-reader.ts';
 import type { EvidenceRequest } from '../supabase/functions/_shared/evidence-reading.ts';
-import { preCheckRest } from '../supabase/functions/_shared/pre-check-rest.ts';
+import { budgetRest, preCheckRest } from '../supabase/functions/_shared/pre-check-rest.ts';
 import { runPreCheck, type PreCheck } from '../supabase/functions/_shared/pre-check.ts';
-import { reserveAiBudget, settleAiSpend } from '../supabase/functions/_shared/supabase-rest.ts';
 import { handleSubmitCorrection } from '../supabase/functions/submit-correction/handler.ts';
 import { supabaseDeps } from '../supabase/functions/submit-correction/supabase-rest.ts';
 import { TINY_JPEG as JPEG } from '../supabase/functions/submit-correction/test-images.ts';
@@ -72,13 +71,7 @@ const deps = {
         ready: true,
         ...preCheckRest(env),
         // As the function does: each run reserves from the daily AI budget, and settles.
-        budget: {
-          reserve: async () => {
-            const reserved = await reserveAiBudget(env, 'check_submission');
-            return reserved.ok ? reserved.spendId : null;
-          },
-          settle: (spendId, cost) => settleAiSpend(env, spendId, cost),
-        },
+        budget: budgetRest(env, 'check_submission'),
         read: async (model, request, photo) => {
           asked.push({ request, photo: photo?.data ?? null });
           const answer: EvidenceReading = {

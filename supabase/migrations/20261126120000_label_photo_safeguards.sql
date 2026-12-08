@@ -479,7 +479,8 @@ end;
 $$;
 
 -- As in 20261125030000_admin.sql, with the lists shoppers' photos changed (every one not seen yet,
--- and the 20 seen last), and how many photos are overdue for deleting.
+-- and the 20 seen last), and how many photos are overdue for deleting. A waiting photo is offered
+-- only while it can be published: for 180 days, as admin_publish_label allows.
 create or replace function public.admin_label_changes()
 returns jsonb
 language plpgsql
@@ -518,6 +519,7 @@ begin
       from public.label_reads p
       where p.confirmed_at is not null and p.published_at is null and p.raw_text is not null
         and p.photo_path is not null and p.fingerprint is not null
+        and p.created_at > now() - interval '180 days'
     ), '[]'::jsonb),
     'list_changes', coalesce((
       select jsonb_agg(jsonb_build_object(
@@ -809,7 +811,25 @@ begin
 end;
 $$;
 
+-- Gives back a shopper's use when the budget couldn't be checked at all (the call failed rather
+-- than refused), so their own limits aren't charged for a read that never happened. Only a use of
+-- its own: one a request's tries share stays. Answers whether it gave one back.
+create function public.give_back_ai_use(use_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  delete from public.ai_usage u
+  where u.id = give_back_ai_use.use_id and u.request_id is null;
+  return found;
+end;
+$$;
+
 revoke execute on function public.reserve_ai_budget(text, uuid) from public, anon, authenticated;
 revoke execute on function public.settle_ai_spend(uuid, numeric) from public, anon, authenticated;
+revoke execute on function public.give_back_ai_use(uuid) from public, anon, authenticated;
 grant execute on function public.reserve_ai_budget(text, uuid) to service_role;
 grant execute on function public.settle_ai_spend(uuid, numeric) to service_role;
+grant execute on function public.give_back_ai_use(uuid) to service_role;

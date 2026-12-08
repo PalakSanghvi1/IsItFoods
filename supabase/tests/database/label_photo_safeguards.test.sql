@@ -7,7 +7,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(89);
+select plan(94);
 
 -- Two anonymous shoppers and the owner, set up as the database owner.
 
@@ -128,6 +128,7 @@ from unnest(array[
   $$select public.label_read_repeat('00000000-0000-0000-0000-00000000000a', '00012345678936', 'oats', 'Oats', repeat('1', 64))$$,
   $$select public.reserve_ai_budget('read_label')$$,
   $$select public.settle_ai_spend(gen_random_uuid(), 0)$$,
+  $$select public.give_back_ai_use(gen_random_uuid())$$,
   'select * from public.label_list_changes',
   'select * from public.ai_budget',
   'select * from public.ai_spend']) call;
@@ -381,10 +382,16 @@ select is(
 set local role authenticated;
 set local request.jwt.claims to
   '{"sub": "00000000-0000-0000-0000-000000000001", "role": "authenticated", "is_anonymous": false}';
+select is(
+  (select jsonb_agg(p ->> 'id' order by p ->> 'id')
+   from jsonb_array_elements(public.admin_label_changes() -> 'photos') p
+   where p ->> 'barcode' = '00012345678950'),
+  '["23000000-0000-0000-0000-000000000008"]'::jsonb,
+  'a waiting photo past its 180 days isn''t offered to publish');
 select throws_ok(
   $$select public.admin_publish_label('23000000-0000-0000-0000-000000000007', null)$$,
   '22023', 'This label photo is too old to publish, and is being deleted.',
-  'a waiting photo past its 180 days can''t be published');
+  'and can''t be published');
 select is(
   public.admin_publish_label('23000000-0000-0000-0000-000000000008', null) ->> 'status',
   'published', 'one from last week can');
@@ -460,6 +467,25 @@ select is((select spent_usd from public.ai_spend where id = (select id from ids 
   0.01::numeric, 'which the budget counts instead of what it reserved');
 select is(pg_temp.reserve() ->> 'ok', 'true', 'so it has room again');
 reset role;
+
+-- When the budget couldn't be checked at all, the function gives the shopper's use back.
+insert into ids values ('a3', pg_temp.use_as('00000000-0000-0000-0000-00000000000a'));
+reset role;
+insert into public.ai_usage (user_id, action, request_id)
+  values ('00000000-0000-0000-0000-00000000000a', 'test', '50000000-0000-0000-0000-000000000009');
+set local role service_role;
+select is(public.give_back_ai_use((select id from ids where name = 'a3')), true,
+  'a use the budget couldn''t be checked for is given back');
+select is(
+  public.give_back_ai_use((select id from public.ai_usage
+    where request_id = '50000000-0000-0000-0000-000000000009')),
+  false, 'but not one a request''s tries share');
+reset role;
+select is(
+  (select count(*)::integer from public.ai_usage
+   where id = (select id from ids where name = 'a3')
+      or request_id = '50000000-0000-0000-0000-000000000009'),
+  1, 'which stays counted');
 
 -- A shopper's own calls to use_ai_quota don't touch the budget: only the functions reserve it.
 select lives_ok($$select pg_temp.use_as('00000000-0000-0000-0000-00000000000b')$$,

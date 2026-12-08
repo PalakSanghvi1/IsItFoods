@@ -81,8 +81,10 @@ export async function verifyShopper(env: SupabaseEnv, req: Request): Promise<str
  * answer's spendId is settled with what the run cost (settleAiSpend) once Claude has answered.
  *
  * A refusal from either is HTTP 429 with the same body: PostgREST's error, whose message the app
- * shows as it is, and whose details say the wait. A use the budget refuses is given back. Anything
- * else that stops the budget being checked refuses too, since no AI call goes out without it.
+ * shows as it is, and whose details say the wait. Anything else that stops the budget being checked
+ * refuses too (503), since no AI call goes out without it. Either way the shopper's use is given
+ * back, so their own limits aren't charged for a read that never happened: by the database along
+ * with a refusal, and by giveBackAiUse when the budget couldn't be checked at all.
  */
 export async function useAiQuota(
   env: SupabaseEnv,
@@ -92,8 +94,25 @@ export async function useAiQuota(
   const quota = await useShopperQuota(env, req, action);
   if (!quota.ok) return quota;
   const reserved = await reserveAiBudget(env, action, quota.useId);
-  if (!reserved.ok) return reserved;
+  if (!reserved.ok) {
+    if (!reserved.refused) await giveBackAiUse(env, quota.useId);
+    return { ok: false, response: reserved.response };
+  }
   return { ok: true, quota: quota.quota, spendId: reserved.spendId };
+}
+
+/**
+ * Gives back a shopper's use (give_back_ai_use) when the budget couldn't be checked. Never throws:
+ * if it fails too, the use stays counted against the shopper's own limits, which only costs them a
+ * read for the day.
+ */
+export async function giveBackAiUse(env: SupabaseEnv, useId: string): Promise<void> {
+  try {
+    const answer = await serviceRpc(env, 'give_back_ai_use', { use_id: useId });
+    if (!answer.ok) console.error('Giving back an AI use failed:', answer.code, answer.message);
+  } catch (e) {
+    console.error('Giving back an AI use failed:', e);
+  }
 }
 
 /**
@@ -134,14 +153,17 @@ export async function useShopperQuota(
 
 /**
  * Reserves one run of a feature's calls to Claude from the daily budget across all shoppers
- * (reserve_ai_budget, with the service role): its spendId, or the refusal as HTTP 429, in the body
- * PostgREST gives use_ai_quota's own. A shopper's use (giveBack) is given back when it's refused.
+ * (reserve_ai_budget, with the service role): its spendId, or why not. `refused` is the budget
+ * saying no, as HTTP 429 in the body PostgREST gives use_ai_quota's own, and the database then gives
+ * back the shopper's use (giveBack). Otherwise the budget couldn't be checked (503): the call
+ * failed, or the database answered something else, and nothing was given back.
  */
 export async function reserveAiBudget(
   env: SupabaseEnv,
   action: string,
   giveBack?: string,
-): Promise<{ ok: true; spendId: string } | { ok: false; response: Response }> {
+): Promise<{ ok: true; spendId: string } | { ok: false; refused: boolean; response: Response }> {
+  const unchecked = { ok: false as const, refused: false, response: budgetUnchecked() };
   let reserved: RpcResult;
   try {
     reserved = await serviceRpc(env, 'reserve_ai_budget', {
@@ -150,11 +172,11 @@ export async function reserveAiBudget(
     });
   } catch (e) {
     console.error('Reserving from the AI budget failed:', e);
-    return { ok: false, response: budgetUnchecked() };
+    return unchecked;
   }
   if (!reserved.ok) {
     console.error('Reserving from the AI budget failed:', reserved.code, reserved.message);
-    return { ok: false, response: budgetUnchecked() };
+    return unchecked;
   }
   const answer = reserved.result as {
     ok?: unknown;
@@ -165,9 +187,13 @@ export async function reserveAiBudget(
   if (answer.ok === true && typeof answer.spend_id === 'string') {
     return { ok: true, spendId: answer.spend_id };
   }
-  if (answer.ok === true) return { ok: false, response: budgetUnchecked() };
+  if (answer.ok !== false) {
+    console.error('reserve_ai_budget answered without a spend_id or a refusal:', answer);
+    return unchecked;
+  }
   return {
     ok: false,
+    refused: true,
     response: new Response(
       JSON.stringify({
         code: 'PT429',

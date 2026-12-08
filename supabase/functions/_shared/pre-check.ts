@@ -122,7 +122,10 @@ export interface PreCheckDeps {
 }
 
 export interface Budget {
-  /** Reserves one run (reserve_ai_budget): its id, or null when the budget is spent. */
+  /**
+   * Reserves one run (reserve_ai_budget): its id, or null when the budget is spent. Throws when the
+   * budget couldn't be checked at all.
+   */
   reserve(): Promise<string | null>;
   /** Records what the run cost (settle_ai_spend). Never throws. */
   settle(spendId: string, costUsd: number): Promise<void>;
@@ -131,6 +134,10 @@ export interface Budget {
 /** Stored for the reviewer when the budget left no room for the run. */
 export const NO_BUDGET =
   'It wasn’t checked: the daily AI budget for everyone was spent. Check it again later.';
+
+/** Stored for the reviewer when the budget couldn't be checked, so Claude wasn't called. */
+export const BUDGET_UNCHECKED =
+  'It wasn’t checked: the daily AI budget couldn’t be checked just then. Check it again.';
 
 /** Sonnet gets its 45 seconds only if they fit in the Edge Function's 150, with time to store. */
 const LATEST_SONNET_MS = 75_000;
@@ -165,7 +172,8 @@ export async function runPreCheck(
       spendId = await deps.budget.reserve();
       if (spendId === null) reason = NO_BUDGET;
     } catch (error) {
-      reason = `It failed: ${nameOf(error)}.`;
+      console.error('Reserving from the AI budget failed:', nameOf(error));
+      reason = BUDGET_UNCHECKED;
     }
     if (reason !== null) {
       console.error('A pre-check wasn’t run:', reason);

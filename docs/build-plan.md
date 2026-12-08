@@ -320,6 +320,12 @@ Steps 4.8b to 4.8e come from comparing the app with two similar apps on 2026-11-
     - [x] Skip saving a repeat photo of the same list from the same shopper.
     - [x] A total cap on AI spending per day, on top of each shopper's limits ($5 a day to start, a row the owner can change).
   - *Done when:* each of these has a test or a check in CI. Everything but the device check does (pgTAP in `label_photo_safeguards.test.sql`, `scripts/check-photo-cleanup.ts`, `check-ai-limits.ts` and `check-label-reading.ts`); the box is ticked once it's in.
+  - *Rollout, in this order:* the updated functions read `use_id` from `use_ai_quota`, which only the migration adds, so a function deployed first would answer 503 to every label read and suggestion.
+    1. `npm run db:push`. If it stops on cron permissions, turn on Cron under Integrations in the dashboard and push again.
+    2. Deploy `read-label`, `submit-correction`, `admin-review` and `photo-cleanup` (`npx supabase functions deploy <name> --use-api`). Until the first three are deployed, the daily budget isn't enforced.
+    3. Set `PHOTO_CLEANUP_SECRET` (`npx supabase secrets set`), and in the SQL editor put the same value in Vault as `photo_cleanup_secret`, with the project's address as `project_url` (`select vault.create_secret('<value>', '<name>');`). Until then the daily job does nothing.
+    4. Run the clean-up once by hand (`select public.request_photo_cleanup();`) and check `net._http_response`. The first run deletes photos already past their time.
+    5. Rebuild the admin page (the Codespace does it on start).
 - [ ] **6.2 Feedback and monitoring** (Claude)
   - Crash reporting, a privacy-friendly usage count, and an in-app "report a problem".
   - *Done when:* crashes and reports reach you.

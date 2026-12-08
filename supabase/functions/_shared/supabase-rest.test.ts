@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { budgetRest, BudgetUnchecked } from './pre-check-rest.ts';
 import { serviceRpc, settleAiSpend, useAiQuota } from './supabase-rest.ts';
 
 const ENV = { url: 'https://project.supabase.co', serviceKey: 'service-key', anonKey: 'anon-key' };
@@ -90,15 +91,77 @@ describe('useAiQuota', () => {
     }
   });
 
+  /** A database that counts the shopper's uses as use_ai_quota and give_back_ai_use would. */
+  function counting(budget: () => Response | Promise<Response>) {
+    let uses = 0;
+    const sent = network(() => new Response(null, { status: 500 }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string | URL, init: RequestInit = {}) => {
+        const path = new URL(String(input)).pathname;
+        sent.push({ path, init });
+        if (path.endsWith('/use_ai_quota')) {
+          uses++;
+          return json({ remaining_this_hour: 19, use_id: 'use-1' });
+        }
+        if (path.endsWith('/give_back_ai_use')) {
+          uses--;
+          return json(true);
+        }
+        return budget();
+      }),
+    );
+    return { sent, uses: () => uses };
+  }
+
   it.each([
-    ['the budget can’t be reached', () => new Response('{"code":"PGRST002"}', { status: 503 })],
+    ['the budget can’t be reached', () => Promise.reject(new TypeError('fetch failed'))],
+    ['the database errs', () => new Response('{"code":"PGRST002"}', { status: 503 })],
     ['the database isn’t migrated', () => new Response('{"code":"PGRST202"}', { status: 404 })],
-  ])('refuses when %s: no AI call goes out unchecked', async (_, budget) => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-    answers(budget);
+    ['it answers neither a run nor a refusal', () => json({ ok: true })],
+  ])(
+    'refuses when %s, as no AI call goes out unchecked, and gives back the shopper’s use',
+    async (_, budget) => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const db = counting(budget);
+      const answer = await useAiQuota(ENV, shopper(), 'read_label');
+      expect(answer.ok).toBe(false);
+      if (!answer.ok) expect(answer.response.status).toBe(503);
+      expect(db.uses()).toBe(0);
+      const giveBack = db.sent.find((s) => s.path.endsWith('/give_back_ai_use'))!;
+      expect(JSON.parse(giveBack.init.body as string)).toEqual({ use_id: 'use-1' });
+      expect((giveBack.init.headers as Record<string, string>).apikey).toBe('service-key');
+    },
+  );
+
+  it('leaves giving back a refused use to the database, which does it with the refusal', async () => {
+    const db = counting(() => json({ ok: false, message: 'Try again in 2 hours.', details: {} }));
     const answer = await useAiQuota(ENV, shopper(), 'read_label');
     expect(answer.ok).toBe(false);
-    if (!answer.ok) expect(answer.response.status).toBe(503);
+    expect(db.sent.some((s) => s.path.endsWith('/give_back_ai_use'))).toBe(false);
+  });
+});
+
+describe('budgetRest, for a pre-check that reserves when its run starts', () => {
+  it('answers the run reserved', async () => {
+    network(() => json({ ok: true, spend_id: 'spend-1', reserved_usd: 0.2 }));
+    await expect(budgetRest(ENV, 'check_submission').reserve()).resolves.toBe('spend-1');
+  });
+
+  it('answers null only when the budget says no', async () => {
+    network(() => json({ ok: false, message: 'Try again in 2 hours.', details: {} }));
+    await expect(budgetRest(ENV, 'check_submission').reserve()).resolves.toBeNull();
+  });
+
+  it.each([
+    ['the call fails', () => Promise.reject(new TypeError('fetch failed'))],
+    ['the database errs', () => new Response('{"code":"P0001"}', { status: 400 })],
+  ])('throws when %s: that isn’t a spent budget', async (_, answer) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.stubGlobal('fetch', vi.fn(answer));
+    await expect(budgetRest(ENV, 'check_submission').reserve()).rejects.toBeInstanceOf(
+      BudgetUnchecked,
+    );
   });
 });
 

@@ -14,6 +14,7 @@ import {
   runPreCheck,
   type ClaimedSubmission,
   type PreCheck,
+  BUDGET_UNCHECKED,
   NO_BUDGET,
   type Budget,
   type PreCheckDeps,
@@ -449,6 +450,21 @@ describe('runPreCheck', () => {
       log.mockRestore();
       expect(requests).toHaveLength(0);
       expect(stored).toEqual([{ attempt: 1, result: null, error: NO_BUDGET }]);
+      expect(b.settle).not.toHaveBeenCalled();
+    });
+
+    it('when it couldn’t be checked, Claude isn’t called, and it’s a failure to check again, not a spent budget', async () => {
+      const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const b = {
+        reserve: vi.fn<Budget['reserve']>(async () => Promise.reject(new Error('fetch failed'))),
+        settle: vi.fn<Budget['settle']>(async () => {}),
+      };
+      const { deps, stored, requests } = fakeDeps({ budget: b });
+      expect(await runPreCheck('sub-1', deps)).toBe('failed');
+      log.mockRestore();
+      expect(requests).toHaveLength(0);
+      expect(stored).toEqual([{ attempt: 1, result: null, error: BUDGET_UNCHECKED }]);
+      expect(BUDGET_UNCHECKED).not.toBe(NO_BUDGET);
       expect(b.settle).not.toHaveBeenCalled();
     });
 

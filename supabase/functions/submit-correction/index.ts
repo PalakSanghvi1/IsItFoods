@@ -6,9 +6,9 @@
 // Supabase Auth too, since it acts with the service role.
 import Anthropic from '@anthropic-ai/sdk';
 import { readEvidence } from '../_shared/claude-evidence-reader.ts';
-import { preCheckRest } from '../_shared/pre-check-rest.ts';
+import { budgetRest, preCheckRest } from '../_shared/pre-check-rest.ts';
 import { runPreCheck, type PreCheckDeps } from '../_shared/pre-check.ts';
-import { reserveAiBudget, serviceKeyFrom, settleAiSpend } from '../_shared/supabase-rest.ts';
+import { serviceKeyFrom } from '../_shared/supabase-rest.ts';
 import { handleSubmitCorrection } from './handler.ts';
 import { supabaseDeps } from './supabase-rest.ts';
 
@@ -30,13 +30,7 @@ const preCheck: PreCheckDeps = {
   read: (model, request, photo, release) =>
     readEvidence(client!, model, request, photo, release.knowledgeBase),
   // Each run reserves from the daily AI budget when it starts, so a spent budget skips the check.
-  budget: {
-    reserve: async () => {
-      const reserved = await reserveAiBudget(supabase, 'check_submission');
-      return reserved.ok ? reserved.spendId : null;
-    },
-    settle: (spendId, cost) => settleAiSpend(supabase, spendId, cost),
-  },
+  budget: budgetRest(supabase, 'check_submission'),
   now: () => new Date(),
 };
 
