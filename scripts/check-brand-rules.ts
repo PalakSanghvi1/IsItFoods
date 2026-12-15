@@ -109,11 +109,13 @@ await addProducts(barcodes, (c) =>
       : `Cheese Crackers ${c.slice(-4)}`,
 );
 
-/** A newer list for these products, as an import would bring. */
+/** A newer list for these products, as an import brings it: in place of USDA's list. */
 async function importChanges(codes: string[]) {
   await db.query(
-    `insert into public.ingredient_snapshots (product_id, source, source_date, raw_text, fingerprint)
-     select p.id, 'usda', '2026-10-01', $2, $3 from public.products p where p.barcode = any ($1)`,
+    `update public.ingredient_snapshots s
+     set source_date = '2026-10-01', raw_text = $2, fingerprint = $3
+     from public.products p
+     where s.product_id = p.id and s.source = 'usda' and p.barcode = any ($1)`,
     [codes, CHANGED_LIST, labelFingerprint(CHANGED_LIST)],
   );
 }

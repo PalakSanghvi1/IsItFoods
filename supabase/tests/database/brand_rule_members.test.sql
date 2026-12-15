@@ -312,9 +312,11 @@ select is(
 
 -- What changes meanwhile: P2's list, and P8 the engine no longer takes in.
 reset role;
-insert into public.ingredient_snapshots (product_id, source, source_date, raw_text, fingerprint)
-  values ('10000000-0000-0000-0000-000000000002', 'usda', '2026-10-01',
-    'PASTEURIZED MILK, CHEESE CULTURE, SALT, MICROBIAL ENZYMES.', 'print-028b');
+-- As an import changes a list: in place.
+update public.ingredient_snapshots
+set source_date = '2026-10-01', raw_text = 'PASTEURIZED MILK, CHEESE CULTURE, SALT, MICROBIAL ENZYMES.',
+  fingerprint = 'print-028b'
+where product_id = '10000000-0000-0000-0000-000000000002' and source = 'usda';
 set local role service_role;
 
 select throws_ok(
@@ -460,9 +462,10 @@ set local role service_role;
 
 
 reset role;
-insert into public.ingredient_snapshots (product_id, source, source_date, raw_text, fingerprint)
-  values ('10000000-0000-0000-0000-000000000001', 'usda', '2026-10-01',
-    'PASTEURIZED MILK, CHEESE CULTURES, SALT, ENZYMES.', 'print-011b');
+update public.ingredient_snapshots
+set source_date = '2026-10-01', raw_text = 'PASTEURIZED MILK, CHEESE CULTURES, SALT, ENZYMES.',
+  fingerprint = 'print-011b'
+where product_id = '10000000-0000-0000-0000-000000000001' and source = 'usda';
 set local role service_role;
 
 select throws_ok(
