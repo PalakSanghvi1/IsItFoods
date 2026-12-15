@@ -6,7 +6,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(108);
+select plan(109);
 
 -- The owner, and someone else with a real account.
 
@@ -211,8 +211,10 @@ select is(
   'and its exceptions');
 select is(pg_temp.write() -> 'repeat', 'true'::jsonb, 'the same request again stores nothing');
 select is((pg_temp.write() ->> 'brand_rule_id')::uuid, pg_temp.brand_rule(), 'and answers the same');
-select throws_ok($$select pg_temp.write(rule => '{"name": "Sargento cheeses"}')$$, 'PT409', null,
+select throws_ok($select pg_temp.write(rule => '{"name": "Sargento cheeses"}')$, 'PT409', null,
   'the same request with something else in it says it''s stored');
+select throws_ok($select pg_temp.write(evidence => '{"note": "Something else."}')$, 'PT409', null,
+  'evidence included');
 select is((select count(*) from public.brand_rules), 1::bigint, 'one brand rule, however often');
 
 -- 2. Its products, as drafts, a batch at a time
@@ -291,7 +293,9 @@ select is(
   (select jsonb_agg(x.why) from public.brand_rule_exceptions x
    where x.brand_rule_id = pg_temp.brand_rule() and x.barcode = '00046100000073'),
   '["left_out"]'::jsonb, 'a product not ticked is left out');
+reset role;
 select is(jsonb_array_length(public.release_rules()), 1, 'drafts don''t reach phones');
+set local role service_role;
 
 insert into answers values ('again', pg_temp.batch(jsonb_build_array(
   pg_temp.member('00046100000011', 'bbbbbbbbbbbbbbbb'))));
@@ -399,11 +403,13 @@ select is(pg_temp.activate('70000000-0000-0000-0000-000000000010') -> 'repeat', 
   'the same request again does nothing');
 select is(pg_temp.activate('70000000-0000-0000-0000-000000000010') -> 'rule_ids',
   (select answer -> 'rule_ids' from answers where name = 'active'), 'and answers the same');
+reset role;
 select is(jsonb_array_length(public.release_rules()), 4, 'its products reach phones');
 select ok(
   not exists (select from jsonb_array_elements(public.release_rules()) r
     where r ? 'brand_rule_id' or r ? 'added_by'),
   'as product rules, without their brand rule');
+set local role service_role;
 select throws_ok($$select pg_temp.activate('70000000-0000-0000-0000-000000000011')$$, '22023',
   'There are no products to make active.', 'with no drafts there''s nothing to make active');
 

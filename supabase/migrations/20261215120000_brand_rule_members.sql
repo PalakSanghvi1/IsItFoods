@@ -385,7 +385,8 @@ declare
   texts text[];
   owners text[];
   sources text[];
-  within text;
+  inside text;
+  said record;
   proof uuid;
   made uuid;
   item jsonb;
@@ -406,20 +407,33 @@ begin
   texts := array(select jsonb_array_elements_text(rule -> 'brand_texts'));
   owners := array(select jsonb_array_elements_text(coalesce(rule -> 'brand_owners', '[]')));
   sources := array(select jsonb_array_elements_text(rule -> 'comes_from'));
-  within := nullif(rule ->> 'within', '');
+  inside := nullif(rule ->> 'within', '');
 
   -- One change to the rules at a time, so two tries of one request store it once.
   perform pg_advisory_xact_lock(hashtextextended('rules', 0));
 
   select * into earlier from public.brand_rules b where b.request_id = store_brand_rule.request_id;
   if found then
-    -- Changed after an answer that was lost: what's stored isn't what the owner has on screen.
+    select e.link, e.note into said from public.evidence e where e.id = earlier.evidence_id;
+    -- Changed after an answer that was lost: what's stored isn't what the owner has on screen. Its
+    -- own exceptions are those stored with it; a batch can leave out more later.
     if earlier.approved_by is distinct from reviewer
       or (earlier.name, earlier.brand_texts, earlier.brand_owners, earlier.ingredient_id,
           earlier.within_ingredient_id, earlier.comes_from, earlier.evidence_kind,
-          earlier.evidence_date::text)
-        is distinct from (btrim(rule ->> 'name'), texts, owners, rule ->> 'ingredient', within,
-          sources, evidence ->> 'kind', evidence ->> 'date') then
+          earlier.evidence_date::text, said.link, said.note)
+        is distinct from (btrim(rule ->> 'name'), texts, owners, rule ->> 'ingredient', inside,
+          sources, evidence ->> 'kind', evidence ->> 'date', nullif(btrim(evidence ->> 'link'), ''),
+          nullif(btrim(evidence ->> 'note'), ''))
+      or coalesce((
+          select jsonb_agg(jsonb_build_array(x.barcode, x.words, x.why, x.note)
+            order by x.barcode, x.words)
+          from public.brand_rule_exceptions x
+          where x.brand_rule_id = earlier.id and x.added_at = earlier.created_at), '[]')
+        is distinct from coalesce((
+          select jsonb_agg(jsonb_build_array(nullif(btrim(t ->> 'barcode'), ''),
+              nullif(btrim(t ->> 'words'), ''), t ->> 'why', nullif(btrim(t ->> 'note'), ''))
+            order by nullif(btrim(t ->> 'barcode'), ''), nullif(btrim(t ->> 'words'), ''))
+          from jsonb_array_elements(coalesce(exceptions, '[]')) t), '[]') then
       raise exception using
         errcode = 'PT409',
         message = 'This was stored already, before you changed it. Look at it again.';
@@ -438,8 +452,8 @@ begin
       message = 'Give the brand''s names and makers once each, in lower case, without spacing at either end.';
   end if;
   select * into entry from public.ingredients i where i.id = rule ->> 'ingredient';
-  if not found or (within is not null and not exists (
-    select from public.ingredients i where i.id = within)) then
+  if not found or (inside is not null and not exists (
+    select from public.ingredients i where i.id = inside)) then
     raise exception using errcode = '22023', message = 'That ingredient isn''t in our database.';
   end if;
   if cardinality(sources) = 0 or not (sources <@ entry.may_come_from) then
@@ -467,7 +481,7 @@ begin
     (name, brand_texts, brand_owners, ingredient_id, within_ingredient_id, comes_from, evidence_id,
      evidence_kind, evidence_date, status, approved_by, request_id)
   values
-    (btrim(rule ->> 'name'), texts, owners, entry.id, within, sources, proof,
+    (btrim(rule ->> 'name'), texts, owners, entry.id, inside, sources, proof,
      evidence ->> 'kind', (evidence ->> 'date')::date, 'draft', reviewer,
      store_brand_rule.request_id)
   returning id into made;
