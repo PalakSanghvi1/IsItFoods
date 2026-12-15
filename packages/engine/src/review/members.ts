@@ -81,6 +81,27 @@ export interface MemberContext {
   today: string;
 }
 
+/**
+ * The active rules to check a product with: those for the ingredients on its list, as the approval
+ * check takes them, and its own rules for the brand rule's ingredient, even where its list no longer
+ * has it, so a member or a rule written by hand at the spot is found rather than missing.
+ * checkMember then picks the one at exactly the brand rule's spot.
+ */
+export function memberRules(
+  active: readonly SourceRule[],
+  rule: Pick<BrandRule, 'ingredient'>,
+  product: Pick<ReadMember, 'product' | 'ingredients'>,
+): SourceRule[] {
+  const on = new Set(product.ingredients);
+  return active.filter(
+    (r) =>
+      on.has(r.ingredient) ||
+      (r.scope === 'product' &&
+        r.scopeId === product.product.barcode &&
+        r.ingredient === rule.ingredient),
+  );
+}
+
 /** Reads a product's list with the ingredient database. */
 export function readMember(product: MemberProduct, kb: KnowledgeBase): ReadMember {
   // A blank list is none: there's nothing on it to judge.

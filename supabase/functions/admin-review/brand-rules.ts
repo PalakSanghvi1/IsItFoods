@@ -25,6 +25,7 @@ import {
   brandEvidenceProblems,
   checkMember,
   draftsKey,
+  memberRules,
   readMember,
   recheckMember as recheckWithBrand,
   type BrandEvidence,
@@ -74,6 +75,8 @@ export interface StoredBrandRule {
   status: 'draft' | 'active' | 'retired';
   rule: BrandRule;
   evidence: BrandEvidence;
+  /** The ids of its exceptions, as read, so the database can tell whether they've changed since. */
+  exceptionIds: string[];
 }
 
 /** brand_product_facts: one product as our sources describe it. */
@@ -302,10 +305,14 @@ export async function storeMembers(
   );
   const read = new Map<string, ReadMember>();
   for (const [barcode, f] of facts) read.set(barcode, readMember(memberProduct(f), kb));
-  const ingredients = [...new Set([...read.values()].flatMap((r) => r.ingredients))].sort();
+  // The ingredients on any of their lists, and the brand rule's own, so a product's rule for the spot
+  // is found even where its list no longer has the ingredient (memberRules).
+  const ingredients = [
+    ...new Set([...[...read.values()].flatMap((r) => r.ingredients), brand.rule.ingredient]),
+  ].sort();
   // Before the rules themselves, so a rule that changes in between is noticed.
   const rulesState = await deps.rulesState(ingredients);
-  const active = ingredients.length > 0 ? await deps.loadRules(ingredients) : [];
+  const active = await deps.loadRules(ingredients);
   const memberIds = new Set((await deps.loadMembers(id)).map((m) => m.id));
   const now = today(deps);
 
@@ -318,9 +325,8 @@ export async function storeMembers(
       outcomes.push({ barcode: one.barcode, outcome: 'not_found' });
       continue;
     }
-    const on = new Set(product.ingredients);
     const result = checkMember(brand.rule, brand.evidence, product, {
-      rules: active.filter((r) => on.has(r.ingredient)),
+      rules: memberRules(active, brand.rule, product),
       members: memberIds,
       kb,
       release: release.version,
@@ -340,7 +346,9 @@ export async function storeMembers(
     return error(422, 'not_confirmed', 'Open the evidence and confirm who it’s from first.');
   }
 
-  if (ready.length > 0 || leftOut.length > 0) {
+  // Every product it didn't ready, so no draft of it from an earlier try is left to hold the others up.
+  const dropped = outcomes.map((o) => o.barcode);
+  if (ready.length > 0 || leftOut.length > 0 || dropped.length > 0) {
     const stored = await deps.storeMembers({
       reviewer,
       brand_rule: id,
@@ -355,9 +363,16 @@ export async function storeMembers(
         fingerprint: product.list!.fingerprint,
         key: result.key,
         ingredients: product.ingredients,
+        product: {
+          brand_id: product.product.brand ?? null,
+          product_line_id: product.product.productLine ?? null,
+          manufacturer_id: product.product.manufacturer ?? null,
+        },
         details: memberDetails(result, opened === true, active, product),
       })),
+      exceptions_seen: brand.exceptionIds,
       left_out: leftOut,
+      dropped,
     });
     if (!stored.ok) return answer(stored);
     outcomes.push(...(stored.result as { products: Outcome[] }).products);
@@ -430,7 +445,11 @@ export async function activateMembers(
   if (note instanceof Response) return note;
   const request = requestId.toLowerCase();
 
-  const activate = (drafts: DraftRow[], notTakenIn: { rule_id: string; why: string }[]) =>
+  const activate = (
+    drafts: DraftRow[],
+    notTakenIn: { rule_id: string; why: string }[],
+    exceptions: string[] = [],
+  ) =>
     deps.activateMembers({
       reviewer,
       brand_rule: id,
@@ -438,6 +457,7 @@ export async function activateMembers(
       release_format: RELEASE_FORMAT,
       drafts: drafts.map((d) => ({ rule_id: d.rule_id, key: d.key })),
       not_taken_in: notTakenIn,
+      exceptions_seen: exceptions,
       note,
       details: {},
     });
@@ -472,7 +492,7 @@ export async function activateMembers(
     const taken = brandTakesIn(brand.rule, memberProduct(f).facts);
     return taken.takenIn ? [] : [{ rule_id: d.rule_id, why: taken.why }];
   });
-  return answer(await activate(drafts, notTakenIn));
+  return answer(await activate(drafts, notTakenIn, brand.exceptionIds));
 }
 
 // Exceptions

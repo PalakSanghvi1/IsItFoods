@@ -5,6 +5,7 @@ import {
   draftsKey,
   knowledgeBase,
   labelFingerprint,
+  memberRules,
   readMember,
   recheckMember,
   RELEASE_FORMAT,
@@ -73,6 +74,9 @@ const RULE: BrandRule = {
   exceptions: [],
 };
 
+/** The id the database gives a brand rule's exception. */
+const exceptionId = (i: number) => `72000000-0000-0000-0000-${String(i + 1).padStart(12, '0')}`;
+
 function brand(
   overrides: {
     status?: StoredBrandRule['status'];
@@ -86,6 +90,7 @@ function brand(
     status: overrides.status ?? 'active',
     rule: { ...RULE, ...overrides.rule },
     evidence: { ...EVIDENCE, ...overrides.evidence },
+    exceptionIds: (overrides.rule?.exceptions ?? []).map((_, i) => exceptionId(i)),
   };
 }
 
@@ -240,20 +245,29 @@ const asMember = (f: ProductFacts): MemberProduct => ({
     brandOwner: f.brand_owner,
     off: f.off,
   },
-  product: { barcode: f.barcode },
+  product: {
+    barcode: f.barcode,
+    ...(f.product.brand_id !== null && { brand: f.product.brand_id }),
+    ...(f.product.product_line_id !== null && { productLine: f.product.product_line_id }),
+    ...(f.product.manufacturer_id !== null && { manufacturer: f.product.manufacturer_id }),
+  },
   list: f.ingredients && { text: f.ingredients.text, fingerprint: f.ingredients.fingerprint },
 });
 
 const read = (f: ProductFacts) => readMember(asMember(f), knowledgeBase);
 
-/** What the page has the engine work out for a product before it sends it. */
+/**
+ * What the page has the engine work out for a product before it sends it, with the active rules
+ * for any of the batch's ingredients (`rules`), as admin-review loads them.
+ */
 function looked(
   product: ProductFacts,
-  context: Partial<MemberContext> = {},
+  { rules = [], ...context }: Partial<MemberContext> = {},
   stored: StoredBrandRule = brand(),
 ): MemberCheck {
-  return checkMember(stored.rule, stored.evidence, read(product), {
-    rules: [],
+  const one = read(product);
+  return checkMember(stored.rule, stored.evidence, one, {
+    rules: memberRules(rules, stored.rule, one),
     members: new Set(),
     kb: knowledgeBase,
     release: RELEASE.version,
@@ -606,9 +620,12 @@ describe('storing a batch of products', () => {
         fingerprint: f.ingredients!.fingerprint,
         key: shown(f).key,
         ingredients: read(f).ingredients,
+        product: { brand_id: null, product_line_id: null, manufacturer_id: null },
         details: logged(looked(f), true),
       })),
+      exceptions_seen: [],
       left_out: [],
+      dropped: [],
     });
     expect(d.spies.rulesState).toHaveBeenCalledWith(ingredients);
     expect(d.spies.loadRules).toHaveBeenCalledWith(ingredients);
@@ -661,9 +678,56 @@ describe('storing a batch of products', () => {
       ],
       left_out: 0,
     });
-    expect(d.spies.storeMembers.mock.calls[0]![0].members).toEqual([
+    const [args] = d.spies.storeMembers.mock.calls[0]!;
+    expect(args.members).toEqual([
       expect.objectContaining({ barcode: CRACKERS, key: shown(catalog[0]!).key }),
     ]);
+    // Every other product it was sent, so no draft of one from an earlier try is left behind.
+    expect([...(args.dropped as string[])].sort()).toEqual([TWISTS, B3, B4, B5, B6, B7, B8, STORE]);
+  });
+
+  it('sends the ids it judged each product with', async () => {
+    const ids = {
+      brand_id: '9000000a-0000-0000-0000-000000000001',
+      product_line_id: '9000000b-0000-0000-0000-000000000002',
+      manufacturer_id: '9000000c-0000-0000-0000-000000000003',
+    };
+    const withIds = facts(CRACKERS, { product: { ...crackers.product, ...ids } });
+    const lineOnly = facts(TWISTS, {
+      name: 'Cheddar twists',
+      text: TWISTS_LIST,
+      product: { ...twists.product, product_line_id: ids.product_line_id },
+    });
+    const d = deps({}, [withIds, lineOnly]);
+    const { status } = await send(
+      batch({
+        members: [shown(withIds), shown(lineOnly)],
+        confirmed: statements(looked(withIds), looked(lineOnly)),
+      }),
+      d.all,
+    );
+    expect(status).toBe(200);
+    expect(
+      (d.spies.storeMembers.mock.calls[0]![0].members as { product: unknown }[]).map(
+        (m) => m.product,
+      ),
+    ).toEqual([
+      ids,
+      { brand_id: null, product_line_id: ids.product_line_id, manufacturer_id: null },
+    ]);
+  });
+
+  it('sends the brand rule’s exceptions as it read them', async () => {
+    const stored = brand({ rule: { exceptions: [{ words: 'reserve' }, { barcode: B9 }] } });
+    const d = deps({ loadBrandRule: async () => stored });
+    const { status } = await send(
+      batch({ members: [shown(crackers, {}, stored), shown(twists, {}, stored)] }),
+      d.all,
+    );
+    expect(status).toBe(200);
+    expect(d.spies.storeMembers.mock.calls[0]![0]).toMatchObject({
+      exceptions_seen: [exceptionId(0), exceptionId(1)],
+    });
   });
 
   it('leaves out a product whose key isn’t what the engine says now', async () => {
@@ -683,7 +747,10 @@ describe('storing a batch of products', () => {
         { barcode: CRACKERS, outcome: 'changed' },
         { barcode: TWISTS, outcome: 'changed' },
       ]);
-      expect(d.spies.storeMembers).not.toHaveBeenCalled();
+      // Nothing stored, and the drafts of both from an earlier try dropped.
+      expect(d.spies.storeMembers).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ members: [], dropped: [CRACKERS, TWISTS] }),
+      );
     }
   });
 
@@ -699,7 +766,52 @@ describe('storing a batch of products', () => {
         problems: ['The evidence’s date is in the future.'],
       })),
     );
-    expectNothingStored(d);
+    expect(d.spies.storeMembers).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ members: [], left_out: [], dropped: [CRACKERS, TWISTS] }),
+    );
+  });
+
+  it('finds a product’s own rule for the spot even when its list has lost the ingredient', async () => {
+    const rule = (id: string, barcode: string, comesFrom: string[]): SourceRule => ({
+      id,
+      scope: 'product',
+      scopeId: barcode,
+      market: 'US',
+      ingredient: 'enzymes',
+      within: 'cheese',
+      comesFrom,
+      verifiedLabels: [{ product: barcode, fingerprint: PRINT }],
+      evidence: { kind: 'manufacturer_statement', date: '2026-01-01' },
+    });
+    const member = rule(MEMBER_1, CRACKERS, ['fermentation_additive']);
+    const hand = rule(HAND_RULE, TWISTS, ['slaughter']);
+    // Both recipes changed: neither list has enzymes, or a cheese, any more.
+    const catalog = [facts(CRACKERS, { text: NO_CHEESE }), facts(TWISTS, { text: NO_CHEESE })];
+    expect(read(catalog[0]!).ingredients).not.toContain('enzymes');
+    const d = deps(
+      {
+        loadRules: async (ingredients) => (ingredients.includes('enzymes') ? [member, hand] : []),
+        loadMembers: async () => [{ id: MEMBER_1, barcode: CRACKERS }],
+      },
+      catalog,
+    );
+    const { status, body } = await send(
+      batch({ members: catalog.map((f) => ({ barcode: f.barcode, key: '0000000000000000' })) }),
+      d.all,
+    );
+    expect(status).toBe(200);
+    expect(body!.products).toEqual([
+      { barcode: CRACKERS, outcome: 'member', rule_id: MEMBER_1 },
+      { barcode: TWISTS, outcome: 'has_rule', rule_id: HAND_RULE },
+    ]);
+    // The brand rule's own ingredient is loaded with the lists', though no list has it.
+    const ingredients = [...read(catalog[0]!).ingredients, 'enzymes'].sort();
+    expect(d.spies.rulesState).toHaveBeenCalledWith(ingredients);
+    expect(d.spies.storeMembers.mock.calls[0]![0]).toMatchObject({
+      checked: { ingredients },
+      members: [],
+      dropped: [CRACKERS, TWISTS],
+    });
   });
 
   it('says which products another rule covers, or the brand rule already does', async () => {
@@ -759,11 +871,10 @@ describe('storing a batch of products', () => {
     };
     const d = deps({ loadRules: async () => [own] });
     const context = { rules: [own] };
-    const twistsContext = { rules: [] };
     const { status } = await send(
       batch({
-        members: [shown(crackers, context), shown(twists, twistsContext)],
-        confirmed: statements(looked(crackers, context), looked(twists, twistsContext)),
+        members: [shown(crackers, context), shown(twists, context)],
+        confirmed: statements(looked(crackers, context), looked(twists, context)),
       }),
       d.all,
     );
@@ -835,30 +946,59 @@ describe('storing a batch of products', () => {
     expect(status).toBe(200);
     expect(body).toEqual({ products: [], left_out: 1 });
     expect(d.spies.loadBrandProducts).not.toHaveBeenCalled();
-    expect(d.spies.loadRules).not.toHaveBeenCalled();
+    // Only the brand rule's own ingredient: there are no lists.
+    expect(d.spies.loadRules).toHaveBeenCalledExactlyOnceWith(['enzymes']);
     expect(d.spies.storeMembers).toHaveBeenCalledExactlyOnceWith({
       reviewer: OWNER,
       brand_rule: BRAND_RULE,
       checked: {
         format: RELEASE_FORMAT,
         release: RELEASE.version,
-        ingredients: [],
+        ingredients: ['enzymes'],
         rules_state: 'state-1',
       },
       members: [],
+      exceptions_seen: [],
       left_out: [TWISTS],
+      dropped: [],
     });
   });
 
-  it('calls the database for nothing when no product is ready', async () => {
+  it('drops the old drafts of a batch with no product ready', async () => {
     const d = deps({}, [facts(CRACKERS, { brand_name: 'Other Brand' })]);
-    const { status, body } = await send(batch({ members: [shown(crackers)] }), d.all);
+    const { status, body } = await send(
+      batch({ members: [shown(crackers), { barcode: B9, key: '0000000000000000' }] }),
+      d.all,
+    );
     expect(status).toBe(200);
     expect(body).toEqual({
-      products: [{ barcode: CRACKERS, outcome: 'not_taken_in', why: 'brand' }],
+      products: [
+        { barcode: CRACKERS, outcome: 'not_taken_in', why: 'brand' },
+        { barcode: B9, outcome: 'not_found' },
+      ],
       left_out: 0,
     });
-    expectNothingStored(d);
+    expect(d.spies.storeMembers).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ members: [], left_out: [], dropped: [CRACKERS, B9] }),
+    );
+  });
+
+  it('answers the database’s outcomes with the engine’s, each once', async () => {
+    // The database answers only for the products it was sent to store.
+    const d = deps({
+      storeMembers: async () => ({
+        ok: true,
+        result: { products: [{ barcode: CRACKERS, outcome: 'again', rule_id: DRAFT_1 }] },
+      }),
+    });
+    const { body } = await send(
+      batch({ members: [shown(crackers), { barcode: B9, key: '0000000000000000' }] }),
+      d.all,
+    );
+    expect(body!.products).toEqual([
+      { barcode: CRACKERS, outcome: 'again', rule_id: DRAFT_1 },
+      { barcode: B9, outcome: 'not_found' },
+    ]);
   });
 
   it(`takes at most ${MAX_MEMBERS} products, each once`, async () => {
@@ -981,8 +1121,21 @@ describe('making the drafts active', () => {
         { rule_id: DRAFT_2, key: 'bbbbbbbbbbbbbbbb' },
       ],
       not_taken_in: [],
+      exceptions_seen: [],
       note: 'All of the crackers.',
       details: {},
+    });
+  });
+
+  it('sends the brand rule’s exceptions as it read them', async () => {
+    const d = drafted({
+      loadBrandRule: async () =>
+        brand({ status: 'draft', rule: { exceptions: [{ barcode: B9 }, { words: 'reserve' }] } }),
+    });
+    expect((await send(activation(), d.all)).status).toBe(200);
+    expect(d.spies.activateMembers.mock.calls[0]![0]).toMatchObject({
+      exceptions_seen: [exceptionId(0), exceptionId(1)],
+      not_taken_in: [],
     });
   });
 
@@ -1014,6 +1167,7 @@ describe('making the drafts active', () => {
         { rule_id: DRAFT_2, why: 'exception' },
         { rule_id: DRAFT_3, why: 'not_found' },
       ],
+      exceptions_seen: [exceptionId(0)],
     });
   });
 
@@ -1037,11 +1191,20 @@ describe('making the drafts active', () => {
 
   it('leaves one that another try made active just now to the database', async () => {
     const findDone = vi.fn<Deps['findDone']>(async () => done).mockResolvedValueOnce(null);
-    const d = drafted({ findDone });
+    const d = drafted({
+      findDone,
+      loadBrandRule: async () =>
+        brand({ status: 'draft', rule: { exceptions: [{ barcode: B9 }] } }),
+    });
     const { status } = await send(activation({ drafts: draftsKey(DRAFTS.slice(1)) }), d.all);
     expect(status).toBe(200);
     expect(d.spies.activateMembers).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ request_id: REQUEST, drafts: [], not_taken_in: [] }),
+      expect.objectContaining({
+        request_id: REQUEST,
+        drafts: [],
+        not_taken_in: [],
+        exceptions_seen: [],
+      }),
     );
   });
 
@@ -1057,6 +1220,7 @@ describe('making the drafts active', () => {
       release_format: RELEASE_FORMAT,
       drafts: [],
       not_taken_in: [],
+      exceptions_seen: [],
       note: 'All of the crackers.',
       details: {},
     });

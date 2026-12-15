@@ -11,6 +11,7 @@ import {
   checkMember,
   draftsKey,
   memberKey,
+  memberRules,
   readMember,
   recheckMember,
   type BrandEvidence,
@@ -125,6 +126,49 @@ describe('readMember', () => {
   });
 });
 
+describe('memberRules', () => {
+  const other = (overrides: Partial<SourceRule> = {}) =>
+    productRule({
+      id: '40000000-0000-0000-0000-000000000002',
+      scopeId: OTHER_BARCODE,
+      verifiedLabels: [{ product: OTHER_BARCODE, fingerprint: labelFingerprint(SHREDDED) }],
+      ...overrides,
+    });
+
+  it('keeps the rules for the ingredients on its list, whatever their scope or product', () => {
+    const read = product();
+    expect(read.ingredients).toEqual(expect.arrayContaining(['enzymes', 'salt']));
+    const brandWide = productRule({ id: 'brand', scope: 'brand', scopeId: 'sargento' });
+    const elsewhere = other();
+    const salt = productRule({ id: 'salt', ingredient: 'salt', within: undefined });
+    // Neither on its list nor the brand rule's ingredient.
+    const whey = productRule({ id: 'whey', ingredient: 'whey', within: undefined });
+    const wheyElsewhere = other({ id: 'whey-elsewhere', ingredient: 'whey', within: undefined });
+    expect(
+      memberRules([brandWide, whey, elsewhere, salt, wheyElsewhere], RULE, read).map((r) => r.id),
+    ).toEqual(['brand', elsewhere.id, 'salt']);
+  });
+
+  it('keeps the product’s own rule for the brand rule’s ingredient, even when its list doesn’t have it', () => {
+    const read = product('Salt.');
+    expect(read.ingredients).toEqual(['salt']);
+    const own = productRule();
+    const brandWide = productRule({ id: 'brand', scope: 'brand', scopeId: BARCODE });
+    expect(memberRules([other(), own, brandWide], RULE, read)).toEqual([own]);
+    expect(memberRules([own], RULE, product(null))).toEqual([own]);
+  });
+
+  it('keeps its own rule for the ingredient at another spot, which checkMember doesn’t count', () => {
+    const read = product('Salt.');
+    const elsewhere = productRule({ within: 'whey' });
+    const rules = memberRules([elsewhere], RULE, read);
+    expect(rules).toEqual([elsewhere]);
+    expect(checkMember(RULE, EVIDENCE, read, context({ rules }))).toEqual({
+      state: 'not_at_spot',
+    });
+  });
+});
+
 describe('checkMember', () => {
   it('takes in a product of the brand, with what its rule says, what it changes, and a key', () => {
     const read = product();
@@ -227,12 +271,26 @@ describe('checkMember', () => {
     ).toEqual({ state: 'member', ruleId: rule.id });
   });
 
-  it('finds an active rule for the spot before looking at the list', () => {
+  it('finds the product’s rule for the spot even when its list has lost the ingredient', () => {
+    // A new recipe without the cheese: the rules are those admin-review checks it with.
+    const read = product('Salt.');
     const rule = productRule({ comesFrom: ['slaughter'] });
-    expect(checkMember(RULE, EVIDENCE, product('Salt.'), context({ rules: [rule] }))).toEqual({
+    const rules = memberRules([rule], RULE, read);
+    expect(checkMember(RULE, EVIDENCE, read, context({ rules }))).toEqual({
       state: 'has_rule',
       ruleId: rule.id,
     });
+    const member = productRule();
+    expect(
+      checkMember(
+        RULE,
+        EVIDENCE,
+        read,
+        context({ rules: memberRules([member], RULE, read), members: new Set([member.id]) }),
+      ),
+    ).toEqual({ state: 'member', ruleId: member.id });
+    // Without it, the product would look like one the brand rule has nothing to say about.
+    expect(checkMember(RULE, EVIDENCE, read, context())).toEqual({ state: 'not_at_spot' });
   });
 
   it('finds the rule for a spot without `within` only for a brand rule without one', () => {

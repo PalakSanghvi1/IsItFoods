@@ -36,7 +36,7 @@ interface BrandRuleRow {
   evidence_kind: EvidenceKind;
   evidence_date: string;
   evidence: { link: string | null; note: string | null } | null;
-  brand_rule_exceptions: { barcode: string | null; words: string | null }[];
+  brand_rule_exceptions: { id: string; barcode: string | null; words: string | null }[];
 }
 
 export function supabaseDeps(env: SupabaseEnv): Omit<Deps, 'checkAgain' | 'now'> {
@@ -96,7 +96,7 @@ export function supabaseDeps(env: SupabaseEnv): Omit<Deps, 'checkAgain' | 'now'>
         env,
         `/rest/v1/brand_rules?id=eq.${id}&select=id,name,status,brand_texts,brand_owners,market,` +
           'ingredient_id,within_ingredient_id,comes_from,evidence_kind,evidence_date,' +
-          'evidence(link,note),brand_rule_exceptions(barcode,words)',
+          'evidence(link,note),brand_rule_exceptions(id,barcode,words)',
       );
       const row = rows[0];
       if (!row) return null;
@@ -122,6 +122,7 @@ export function supabaseDeps(env: SupabaseEnv): Omit<Deps, 'checkAgain' | 'now'>
           link: row.evidence?.link ?? null,
           note: row.evidence?.note ?? null,
         },
+        exceptionIds: row.brand_rule_exceptions.map((x) => x.id),
       };
     },
 

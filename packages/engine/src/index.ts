@@ -106,6 +106,7 @@ export {
   checkMember,
   draftsKey,
   memberKey,
+  memberRules,
   readMember,
   recheckMember,
 } from './review/members';
