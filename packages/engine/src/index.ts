@@ -58,6 +58,26 @@ export {
   validateRules,
 } from './rules/rules';
 export type { EvidenceKind, Product, ProductRules, RuleScope, SourceRule } from './rules/rules';
+export {
+  BRAND_RULE_EVIDENCE_KINDS,
+  brandRuleProblems,
+  brandTakesIn,
+  brandText,
+  brandWords,
+  isStoreBarcode,
+  nameWords,
+  productBrands,
+  sameProduct,
+} from './rules/brand';
+export type {
+  BrandProduct,
+  BrandRule,
+  BrandRuleException,
+  NotSame,
+  NotTakenIn,
+  SameProduct,
+  TakenIn,
+} from './rules/brand';
 export { labelPlaces, openPlaces, placeRefs, placesReached, readingFits } from './review/places';
 export type { LabelPlace, PlaceRef } from './review/places';
 export { readReading, reviewSuggestion } from './review/review';
