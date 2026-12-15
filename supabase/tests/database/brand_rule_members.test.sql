@@ -6,7 +6,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(146);
+select plan(148);
 
 -- The owner, and someone else with a real account.
 
@@ -686,6 +686,12 @@ select is(
     'print-011b') -> 'repeat',
   'true'::jsonb, 'the same request again does nothing');
 select throws_ok(
+  $$select public.recheck_member('00000000-0000-0000-0000-000000000001',
+      pg_temp.rule_of('00046100000011'), '70000000-0000-0000-0000-000000000020', '{}',
+      'Another note.', '{}')$$,
+  'PT409', 'This was stored already, before you changed it. Look at it again.',
+  'but sent again changed, it says it''s stored');
+select throws_ok(
   $$select pg_temp.recheck_member(pg_temp.rule_of('00046100000011'),
       '70000000-0000-0000-0000-000000000021', 'print-011b')$$,
   '22023', 'The rule is already checked against this list.', 'and once is enough');
@@ -729,8 +735,15 @@ select is(
   'logged with them');
 select is(
   pg_temp.except_('70000000-0000-0000-0000-000000000030',
-    '{"words": "Havarti", "why": "evidence", "note": "Named in their reply."}', '[]') -> 'repeat',
+    '{"words": "Havarti", "why": "evidence", "note": "Named in their reply."}',
+    jsonb_build_array(pg_temp.rule_of('00046100000103'))) -> 'repeat',
   'true'::jsonb, 'the same request again does nothing');
+select throws_ok(
+  $$select pg_temp.except_('70000000-0000-0000-0000-000000000030',
+      '{"words": "Havarti", "why": "evidence", "note": "Something else."}',
+      jsonb_build_array(pg_temp.rule_of('00046100000103')))$$,
+  'PT409', 'This was stored already, before you changed it. Look at it again.',
+  'but sent again changed, it says it''s stored');
 select throws_ok(
   $$select pg_temp.except_('70000000-0000-0000-0000-000000000031',
       '{"words": "havarti", "why": "evidence", "note": "Again."}', '[]')$$,
