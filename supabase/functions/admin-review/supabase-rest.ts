@@ -36,7 +36,12 @@ interface BrandRuleRow {
   evidence_kind: EvidenceKind;
   evidence_date: string;
   evidence: { link: string | null; note: string | null } | null;
-  brand_rule_exceptions: { id: string; barcode: string | null; words: string | null }[];
+}
+
+interface ExceptionRow {
+  id: string;
+  barcode: string | null;
+  words: string | null;
 }
 
 export function supabaseDeps(env: SupabaseEnv): Omit<Deps, 'checkAgain' | 'now'> {
@@ -96,10 +101,16 @@ export function supabaseDeps(env: SupabaseEnv): Omit<Deps, 'checkAgain' | 'now'>
         env,
         `/rest/v1/brand_rules?id=eq.${id}&select=id,name,status,brand_texts,brand_owners,market,` +
           'ingredient_id,within_ingredient_id,comes_from,evidence_kind,evidence_date,' +
-          'evidence(link,note),brand_rule_exceptions(id,barcode,words)',
+          'evidence(link,note)',
       );
       const row = rows[0];
       if (!row) return null;
+      // Every one, a page at a time: the API answers at most 1,000 rows to a request, and a brand rule
+      // can leave out more products than that.
+      const exceptions = await serviceGetAll<ExceptionRow>(
+        env,
+        `/rest/v1/brand_rule_exceptions?brand_rule_id=eq.${id}&order=id&select=id,barcode,words`,
+      );
       return {
         id: row.id,
         name: row.name,
@@ -112,7 +123,7 @@ export function supabaseDeps(env: SupabaseEnv): Omit<Deps, 'checkAgain' | 'now'>
           ...(row.within_ingredient_id !== null && { within: row.within_ingredient_id }),
           comesFrom: row.comes_from,
           evidence: { kind: row.evidence_kind, date: row.evidence_date },
-          exceptions: row.brand_rule_exceptions.map((x) =>
+          exceptions: exceptions.map((x) =>
             x.barcode !== null ? { barcode: x.barcode } : { words: x.words ?? '' },
           ),
         },
@@ -122,7 +133,7 @@ export function supabaseDeps(env: SupabaseEnv): Omit<Deps, 'checkAgain' | 'now'>
           link: row.evidence?.link ?? null,
           note: row.evidence?.note ?? null,
         },
-        exceptionIds: row.brand_rule_exceptions.map((x) => x.id),
+        exceptionIds: exceptions.map((x) => x.id),
       };
     },
 

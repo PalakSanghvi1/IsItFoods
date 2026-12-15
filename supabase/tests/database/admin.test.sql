@@ -117,7 +117,7 @@ insert into calls values
   ($$select public.admin_retire_member('30000000-0000-0000-0000-000000000001', 'No.')$$),
   ($$select public.admin_retire_brand_rule('61000000-0000-0000-0000-000000000001', 'No.')$$),
   ($$select public.admin_remove_brand_rule_exception('62000000-0000-0000-0000-000000000001', 'No.')$$),
-  ($$select public.admin_brand_rule_drafts('61000000-0000-0000-0000-000000000001')$$),
+  ($$select public.admin_brand_rule_drafts('61000000-0000-0000-0000-000000000001', 1)$$),
   ($$select public.admin_drop_brand_rule_drafts('61000000-0000-0000-0000-000000000001')$$);
 grant select on table calls to anon, authenticated, service_role;
 

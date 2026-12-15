@@ -605,6 +605,10 @@ How it runs:
 - **Checking one again:** `recheck_member`, against its product's current list with the brand rule's own evidence (`recheckMember`), while the brand rule still takes the product in. The member's evidence row doesn't change.
 - **Reading:** `admin_brand_rule_products` lists the products a brand rule's names find, a page at a time in barcode order, so products added meanwhile neither repeat nor shift a page; those added behind the page come up the next time, through the queue. `brand_product_facts` gives `admin-review` what `brandTakesIn` reads. Names and brands are compared trimmed as the engine trims them (`brand_text`: tabs and no-break spaces too).
 - **`publish_rules` isn't changed:** members are product rules. Step 5.6c changes it to keep 5 releases.
+- **For the page (step 5.6d):**
+  - Send the batches one at a time. A batch's `left_out` exceptions change the brand rule's exceptions, so a batch sent alongside it would be refused for seeing the old ones.
+  - Work out `draftsKey` from the products that came back `stored` or `again` only. Every other product sent, whatever its outcome, has no draft any more: the batch dropped it.
+  - To carry on where a run stopped, read `admin_brand_rule_drafts` with the release format the page reads.
 - **Not built yet:** the page (step 5.6d), `brand_rule_seen` and the queue (step 5.6e), folding (step 5.6f) and automatic coverage (step 5.6g).
 
 **Decided by the owner on 2026-12-14.** The plan's seven open decisions, each as recommended:

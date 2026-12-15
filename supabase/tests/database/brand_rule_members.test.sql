@@ -517,7 +517,7 @@ set local request.jwt.claims to
   '{"sub": "00000000-0000-0000-0000-000000000001", "role": "authenticated", "is_anonymous": false}';
 select is(
   (select jsonb_agg(d ->> 'barcode') from jsonb_array_elements(
-     public.admin_brand_rule_drafts(pg_temp.brand_rule())) d),
+     public.admin_brand_rule_drafts(pg_temp.brand_rule(), 1)) d),
   '["00046100000134", "00046100000141"]'::jsonb,
   'the owner''s page lists the drafts, to carry on where it stopped');
 reset role;

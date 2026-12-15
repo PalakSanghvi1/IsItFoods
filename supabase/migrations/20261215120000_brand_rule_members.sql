@@ -1056,8 +1056,8 @@ as $$
 $$;
 
 -- A brand rule's drafts, as the page carries on where it stopped: what each was judged with, and
--- whether that's still the release phones have.
-create function public.admin_brand_rule_drafts(brand_rule uuid)
+-- whether that's still the newest release of the format the page reads.
+create function public.admin_brand_rule_drafts(brand_rule uuid, release_format integer)
 returns jsonb
 language plpgsql
 stable
@@ -1070,6 +1070,7 @@ begin
   perform public.require_admin();
   select r.version into newest
   from public.knowledge_base_releases r
+  where r.format = admin_brand_rule_drafts.release_format
   order by r.published_at desc
   limit 1;
   return coalesce((
@@ -1498,14 +1499,14 @@ revoke execute on function
   public.admin_remove_brand_rule_exception(uuid, text),
   public.admin_retire_member(uuid, text),
   public.admin_retire_brand_rule(uuid, text),
-  public.admin_brand_rule_drafts(uuid),
+  public.admin_brand_rule_drafts(uuid, integer),
   public.admin_drop_brand_rule_drafts(uuid, text[])
   from public, anon;
 grant execute on function
   public.admin_remove_brand_rule_exception(uuid, text),
   public.admin_retire_member(uuid, text),
   public.admin_retire_brand_rule(uuid, text),
-  public.admin_brand_rule_drafts(uuid),
+  public.admin_brand_rule_drafts(uuid, integer),
   public.admin_drop_brand_rule_drafts(uuid, text[])
   to authenticated;
 
