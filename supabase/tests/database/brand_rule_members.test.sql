@@ -144,26 +144,26 @@ create function pg_temp.recheck_member(
   request uuid,
   fingerprint text,
   reviewer uuid default '00000000-0000-0000-0000-000000000001')
-returns jsonb language sql as $
+returns jsonb language sql as $$
   select public.recheck_member(reviewer, rule, request,
     jsonb_build_object('fingerprint', fingerprint, 'format', 1, 'release', 'release-1',
       'ingredients', '["cheese", "enzymes"]'::jsonb,
       'rules_state', public.rules_state('{cheese,enzymes}')),
     'Same maker.', '{"statements": ["The enzymes come only from slaughter."]}');
-$;
+$$;
 
 create function pg_temp.except_(
   request uuid,
   item jsonb,
   retire jsonb,
   members jsonb default null)
-returns jsonb language sql as $
+returns jsonb language sql as $$
   select public.add_brand_rule_exception('00000000-0000-0000-0000-000000000001',
     pg_temp.brand_rule(), request, item, retire,
     coalesce(members, (select jsonb_agg(r.id) from public.rules r
       where r.brand_rule_id = pg_temp.brand_rule() and r.status = 'active')),
     'From the maker''s list.');
-$;
+$$;
 
 set local role service_role;
 set local request.jwt.claims to '{"role": "service_role"}';
@@ -211,9 +211,9 @@ select is(
   'and its exceptions');
 select is(pg_temp.write() -> 'repeat', 'true'::jsonb, 'the same request again stores nothing');
 select is((pg_temp.write() ->> 'brand_rule_id')::uuid, pg_temp.brand_rule(), 'and answers the same');
-select throws_ok($select pg_temp.write(rule => '{"name": "Sargento cheeses"}')$, 'PT409', null,
+select throws_ok($$select pg_temp.write(rule => '{"name": "Sargento cheeses"}')$$, 'PT409', null,
   'the same request with something else in it says it''s stored');
-select throws_ok($select pg_temp.write(evidence => '{"note": "Something else."}')$, 'PT409', null,
+select throws_ok($$select pg_temp.write(evidence => '{"note": "Something else."}')$$, 'PT409', null,
   'evidence included');
 select is((select count(*) from public.brand_rules), 1::bigint, 'one brand rule, however often');
 
@@ -578,7 +578,7 @@ select throws_ok(
   '22023', 'It''s one of the Sargento brand rule''s products. Retire it from that brand rule, so it doesn''t come back.',
   'a member isn''t retired as a product rule, and that says which brand rule it''s in');
 select throws_ok(
-  $ public.admin_retire_member('30000000-0000-0000-0000-000000000003', 'Wrong.')$$,
+  $$select public.admin_retire_member('30000000-0000-0000-0000-000000000003', 'Wrong.')$$,
   '22023', null, 'a product rule isn''t retired as a member');
 select throws_ok(
   format('select public.admin_retire_member(%L, %L)', pg_temp.id('gouda'), ' '),
@@ -618,7 +618,7 @@ select is(
   'retired', 'its product stays retired until it''s added again');
 set local role authenticated;
 select throws_ok(
-  $ public.admin_remove_brand_rule_exception('62000000-0000-0000-0000-000000000009', 'No.')$$,
+  $$select public.admin_remove_brand_rule_exception('62000000-0000-0000-0000-000000000009', 'No.')$$,
   'PT409', null, 'one that isn''t there can''t be taken out');
 
 -- Undoing the suggestion a member came from: as folded rules keep theirs.
