@@ -49,7 +49,7 @@ export type {
   VerdictBasis,
 } from './judge/judge-label';
 export { checkDigit, normalizeBarcode, printedBarcode } from './barcode';
-export { LABEL_FINGERPRINT_VERSION, labelFingerprint } from './rules/fingerprint';
+export { contentHash, LABEL_FINGERPRINT_VERSION, labelFingerprint } from './rules/fingerprint';
 export {
   EVIDENCE_KINDS,
   RULE_SCOPES,
@@ -64,6 +64,7 @@ export {
   brandTakesIn,
   brandText,
   brandWords,
+  isException,
   isStoreBarcode,
   nameWords,
   productBrands,
@@ -91,7 +92,7 @@ export type {
   SuggestedRule,
   Support,
 } from './review/review';
-export { approvalKey, checkApproval } from './review/approval';
+export { approvalKey, checkApproval, isWebLink } from './review/approval';
 export type {
   ApprovalCheck,
   ApprovalContext,
@@ -100,6 +101,21 @@ export type {
   CheckedRule,
   ShopperEvidence,
 } from './review/approval';
+export {
+  brandEvidenceProblems,
+  checkMember,
+  draftsKey,
+  memberKey,
+  readMember,
+  recheckMember,
+} from './review/members';
+export type {
+  BrandEvidence,
+  MemberCheck,
+  MemberContext,
+  MemberProduct,
+  ReadMember,
+} from './review/members';
 export { namesFrom, scopeLabel } from './review/text';
 export type { RelatedRule, RelationKind, RuleEffect, RuleImpact } from './review/effects';
 export { buildRelease, readRelease, RELEASE_FORMAT } from './release/release';
