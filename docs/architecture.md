@@ -508,13 +508,13 @@ Why product rules under a parent, rather than a rule with a table of members tha
 
 **Brand ids aren't needed.** `brands` stays empty and products keep no `brand_id`. The owner approves every member that isn't another size of one they approved, so matching by brand name, with the barcode checks above, is enough, as long as the owner picks the names. The names are messy: "Tillamook Country Smoker" (31 products, jerky) isn't Tillamook, "Thomas Farms" isn't Thomas', and "Silk Road" isn't Silk, while "Cabot Creamery" is Cabot, and Open Food Facts' "BelGioioso, Mauro & Gianni" names two brands. Even an exact name can be another maker's: USDA has Skippy jars from Unilever Bestfoods, while the 35 covered ones, and the 2023 certification their rule rests on, are Hormel's. So writing a brand rule starts from the names in our data that contain the brand's, and the makers USDA gives for them, each with how many products it has, and the owner ticks the ones that are it. Brand ids would only be needed for a rule that covers products nobody looked at.
 
-**An identical list isn't always another size** (found while planning; open decision 1).
+**An identical list isn't always another size** (found while planning; the owner decided on 2026-12-14 that automatic coverage needs more than the list).
 
 - The 515 covered products have 277 different lists. 238 of them share their list with another covered product, but only 48 share its name too: most identical lists are different products with the same short list.
 - 41 products of the 10 brands that the owner didn't tick have the same list as one they did. BelGioioso's Asiago and Sharp Provolone have the list of its covered Vegetarian Parmesan, but aren't on BelGioioso's list of vegetarian cheeses. 19 Sargento cheeses (Swiss, mozzarella, cheddar) have the list of its Asiago and Sharp Provolone, whose enzymes the rule says are from slaughter. Covering them automatically would give the BelGioioso ones a wrong Yes, and the Sargento ones a wrong No.
 - **So automatic coverage also needs the same name**, compared as words without the brand's, sizes ("16 oz", "12 count"), punctuation or repeats, so "Peanut Butter Spread, Creamy, Creamy" is "Creamy Peanut Butter Spread". It also needs the same maker and the same company prefix in the barcode, which a maker's sizes share. Of the 35 of the 41 with a USDA name, only some Skippy jars and one Tillamook cheddar have the same name too, and none would be covered: USDA says Unilever Bestfoods made those jars (prefix 048001, where the covered jars are Hormel's 037600), and the cheddar has a store barcode. Everything else goes to the queue, where one click covers many.
 
-**Covered automatically: another size of a member** (decided 2026-11-25; the checks after the list's are added if the owner agrees). A product the brand rule takes in is covered without a click only when:
+**Covered automatically: another size of a member** (decided 2026-11-25, and the checks after the list's on 2026-12-14). A product the brand rule takes in is covered without a click only when:
 
 - the owner turned automatic coverage on for this brand rule, which is logged. It's off until they do, and the page doesn't suggest it where the evidence lists the products it's about rather than its exceptions.
 - its current list is exactly a member's: the same fingerprint, and the same text
@@ -536,7 +536,7 @@ How it runs:
 - One card per brand rule with something waiting: "Pringles rule could cover 3 new products", "2 products' lists changed".
 - Opening it lists them as "Use it for more products" does: what each answer becomes, why the engine refuses some, and the evidence's text, for the exceptions it names. One confirmation covers the products ticked, under the statements they're stored with. `admin-review` (`add_members`) checks each on its own list and stores it, as below for writing one, so a list that changed meanwhile is refused and loaded again.
 - **Not this one** adds an exception, the maker's or the owner's, so it doesn't come back.
-- **A changed member** stays active, with the list it was checked against, so it holds its place while it waits, as any stale rule does. One click checks it against its new list with the brand rule's evidence (open decision 2), or retires it with an exception.
+- **A changed member** stays active, with the list it was checked against, so it holds its place while it waits, as any stale rule does. One click checks it against its new list with the brand rule's evidence (decided 2026-12-14), or retires it with an exception.
 - **No longer taken in:** a member that an import changed so that the brand rule wouldn't take it in now (its brand or maker changed, or its name now has an exception's words) still counts on phones, and waits here for the owner to keep it or retire it. It isn't held back from releases: the barcode and the list it was checked against haven't changed, only what a source says about it.
 - **Markets:** every product we import is taken as US (USDA's without a country too, as the import does), so the market check only matters once there are others.
 - **A product with another rule for the spot** is shown with that rule, the hand-written one or another brand rule's.
@@ -544,11 +544,11 @@ How it runs:
 
 **The rules page.**
 
-- One card per brand rule: the brand, ingredient, where it comes from and its evidence; how many products are covered (and how many of those automatically), waiting and changed; its exceptions; and its products, on demand.
+- One card per brand rule: the brand, ingredient, where it comes from and its evidence, with the evidence's date; how many products are covered (and how many of those automatically), waiting and changed; its exceptions; and its products, on demand.
 - **Retire it:** the brand rule and every member, in one transaction, logged once with the members' rule ids (decided 2026-11-25).
 - **Retire one member:** its rule, with an exception for its barcode so it doesn't come back.
 - **Add an exception:** retires the members it takes out, at once, once the page has shown what their verdicts go back to. That isn't always stricter: for a rule that says "from slaughter", it's kinder. Removing an exception puts the products it kept out back in the queue.
-- **Check one member again:** against its current list, as `recheck_rule` does, but with the brand rule's evidence (open decision 2).
+- **Check one member again:** against its current list, as `recheck_rule` does, but with the brand rule's evidence.
 - `admin_retire_rule` and `recheck_rule` refuse a member and point to its brand rule's card, so retiring one always adds its exception, and checking one again never swaps its evidence for another. `admin_reopen`, undoing the suggestion a member came from, adds the exception too.
 - Retiring a member, like any product rule, lets a broader rule count where it held its place. There are none today, since nothing has a brand id.
 - "Publish to phones" groups its changes by brand rule: "Pringles: 3 products more, 1 fewer".
@@ -560,12 +560,12 @@ How it runs:
 
 **Folding today's rules in** (decided 2026-11-25: automatically, with nothing for the owner to enter again).
 
-- On 2026-11-25 there are 515 active rules, all for one product each, for 10 brands, with 11 different pieces of evidence: each rule has its own evidence row, with the same text as the others for its brand. Two of Pringles' differ only by a typo ("by by text", on 1 rule): open decision 3. The owner is publishing the 490 made with "Use it for more products" before any of this is built, so phones will have them all.
-- **A script the owner runs once:** `npm run brands:fold`, with `-- --dry-run` first, connected as the database owner as `kb:publish` is. It groups the active product rules that have no brand rule by ingredient, spot, sources and evidence (link, note, file, kind and date), with the two Pringles notes as one group if the owner says so (open decision 3), and makes one brand rule for each group. Its brand names and makers are those of its products, as `brandTakesIn` reads them (USDA's brand owner, where there is one), its evidence row is the group's oldest, and its approver is who verified its rules. Each rule gets `brand_rule_id` and `added_by` `folded`, and nothing else. A database function only the database owner can run does the writing, under the rules lock, and logs one `fold_rules` row in `admin_actions` for each brand rule, with its rule ids. Run again, it finds nothing left to fold.
+- On 2026-11-25 there are 515 active rules, all for one product each, for 10 brands, with 11 different pieces of evidence: each rule has its own evidence row, with the same text as the others for its brand. Two of Pringles' differ only by a typo ("by by text", on 1 rule), and fold into one brand rule (decided 2026-12-14). The owner is publishing the 490 made with "Use it for more products" before any of this is built, so phones will have them all.
+- **A script the owner runs once:** `npm run brands:fold`, with `-- --dry-run` first, connected as the database owner as `kb:publish` is. It groups the active product rules that have no brand rule by ingredient, spot, sources and evidence (link, note, file, kind and date), with the two Pringles notes as one group, and makes one brand rule for each group. Its brand names and makers are those of its products, as `brandTakesIn` reads them (USDA's brand owner, where there is one), its evidence row is the group's oldest, and its approver is who verified its rules. Each rule gets `brand_rule_id` and `added_by` `folded`, and nothing else. A database function only the database owner can run does the writing, under the rules lock, and logs one `fold_rules` row in `admin_actions` for each brand rule, with its rule ids. Run again, it finds nothing left to fold.
 - **It isn't a way to make a rule count.** No rule is added, changed or retired, so it doesn't go through `admin-review` and `checkApproval`, which only a rule that's new or checked again needs.
 - **Nothing an owner chose is invented.** A folded brand rule starts with no exceptions and with automatic coverage off, so it covers exactly the products it covered as product rules. From its card, the owner can add the exceptions its evidence names and turn automatic coverage on.
 - **Checked before it commits.** In the same transaction, before committing, the script judges every product with a folded rule: its current list, with the engine and the published ingredient database, for every diet preset. It does that with the active rules as they were before and as they are after. It commits only if every verdict and every reason is the same. It also checks that every rule's id, status, sources, label, list text, fingerprint, verifier and evidence row is unchanged; that no `admin_actions` row changed; and that the release built from the active rules has the same version as before. So the next publish gives phones the same answers, and "Publish to phones" has nothing to send. The dry run does all of this, rolls back, and prints each brand rule it would make with its products, plus the result of the comparison. CI runs the script against a local Supabase with rules from several brands, including two pieces of evidence that differ by one character.
-- **Evidence rows:** new members share their brand rule's row. Folded rules keep their own, so every evidence id in the log still leads somewhere; removing the 504 duplicates would save about 0.4 MB (open decision 4).
+- **Evidence rows:** new members share their brand rule's row. Folded rules keep their own, so every evidence id in the log still leads somewhere (decided 2026-12-14). Removing the 504 duplicates would have saved about 0.4 MB.
 - **Afterwards,** the products the owner didn't tick come to the queue once, as news for their brand rule, the 41 with an identical list among them. Nothing about them changes until the owner covers them or adds an exception. Where the evidence lists the products it's about rather than its exceptions, as BelGioioso's list of vegetarian cheeses does, each of the others is an exception the owner adds once.
 
 **Space and release size at 5,000 covered products.**
@@ -574,18 +574,18 @@ How it runs:
 - **Products looked at:** about 100 bytes each; 1 MB at 10,000.
 - **The log:** one row per request, with about 200 bytes per product, so 1 MB. On 2026-11-25, before #64, each product's `add_rule` row held 42 KB of details on average: 21 MB of text for 515 rules, stored in 6 MB.
 - **The release:** 102 KB without rules, and each product rule adds about 335 bytes (measured on the published releases), so 275 KB for 515 rules and 1.8 MB for 5,000. That's about 250 KB gzipped, since ids and fingerprints don't compress; whether the API sends it compressed is to check (step 5.6c). The phone parses and checks it (`readRelease`) at launch and on each new release, which is to time on the iPhone.
-- **Stored releases:** the database keeps the 20 newest, compressed to under half (49 KB for today's 110 KB), so about 0.8 MB each at 5,000 and 16 MB in all. Only the newest of each format is ever sent, so keeping the 5 newest of each format, in both `publish_rules` and `kb:publish`, would take about 4 MB (open decision 5).
-- **In all,** about 14 MB with 5 releases kept, against the 22 MB left on the free plan (478 of 500 MB on 2026-11-25); with 20 kept, it wouldn't fit. Beyond that, a later release format could send each brand rule's members as one entry with their labels (about 70 bytes each, so 350 KB at 5,000), which needs an app update, and serving both formats while older apps remain.
+- **Stored releases:** the database keeps the 20 newest, compressed to under half (49 KB for a 110 KB release on 2026-11-25), so about 0.8 MB each at 5,000 and 16 MB in all. Only the newest of each format is ever sent, so both `publish_rules` and `kb:publish` will keep the 5 newest of each format instead (decided 2026-12-14): about 4 MB.
+- **In all,** about 14 MB with 5 releases kept, against the 21.7 MB left on the free plan (478.3 of 500 MB on 2026-12-14); with 20 kept, it wouldn't fit. Beyond that, a later release format could send each brand rule's members as one entry with their labels (about 70 bytes each, so 350 KB at 5,000), which needs an app update, and serving both formats while older apps remain.
 
-**Decisions still open for the owner.**
+**Decided by the owner on 2026-12-14.** The plan's seven open decisions, each as recommended:
 
-1. **Automatic coverage needs more than the same list:** the same name, maker and company prefix, a member the owner approved, the same effects, and the owner turning it on for each brand rule (recommended, because of the cheeses and the Skippy jars above). Without them, an identical list is covered automatically, as first decided.
-2. **A changed member is checked again with the brand rule's own evidence,** in one click (recommended: the statement is about all the brand's products, so it covers a new recipe as it covers a new product, and the page shows the evidence's date beside the list's). A product rule checked again needs new evidence, since its evidence was about one recipe.
-3. **Pringles' two notes,** one with a typo, fold into one brand rule (recommended), or into two. The fold script takes the answer.
-4. **The folded rules' duplicate evidence rows** are kept (recommended, so the log's ids lead somewhere), or removed for 0.4 MB.
-5. **Keep the 5 newest releases of each format** instead of 20 (recommended, before rules grow).
-6. **How old a brand rule's evidence may be** for automatic coverage: Skippy's certification is from July 2023. Recommended: no limit for now; the card shows the date, and the owner retires the rule or writes a new one when the maker says something newer.
-7. **A brand rule for named products only** ("only these"), for evidence like BelGioioso's list: later, if adding exceptions one by one is tiresome.
+1. **Automatic coverage needs more than the same list:** the same name as words, the same maker, the same company prefix, a member the owner approved, the same effects, and the owner turning it on for each brand rule, which is off until they do. The owner decided this after looking at BelGioioso's Vegetarian Parmesan against its Asiago and Sharp Provolone, Sargento's Medium Asiago and the 19 cheeses with its list, and the Skippy jars that Unilever made.
+2. **A changed member is checked again with the brand rule's own evidence,** in one click: the statement is about all the brand's products, so it covers a new recipe as it covers a new product, and the page shows the evidence's date beside the list's. A product rule checked again still needs new evidence, since its evidence was about one recipe.
+3. **Pringles' two notes,** one with a typo, fold into one brand rule.
+4. **The folded rules' duplicate evidence rows are kept,** so the log's ids lead somewhere.
+5. **Both publishers keep the 5 newest releases of each format,** instead of 20.
+6. **A brand rule's evidence has no age limit** for now; Skippy's certification is from July 2023. The card shows the evidence's date, and the owner retires the rule or writes a new one when the maker says something newer.
+7. **A brand rule for named products only** ("only these"), for evidence like BelGioioso's list, waits until adding exceptions one by one gets tiresome.
 
 ## Accounts, security, and abuse
 
@@ -707,7 +707,6 @@ The detailed, step-by-step plan is in [build-plan.md](build-plan.md). In short:
 - What the paid tier includes
 - A paid data source, if coverage gaps show up
 - Legal wording, such as terms of use (the in-app "check the package" note is decided: see step 4.8)
-- Brand rules: the seven decisions at the end of "Brand rules with a list of products"
 
 ## Sources
 
