@@ -7,7 +7,8 @@
 // 3. reads the active rules with the labels they were checked against, and checks them against
 //    the JSON
 // 4. stores the release the app downloads (knowledge_base_releases), unless the newest one in
-//    this format already has the same version, and keeps the 20 newest
+//    this format already has the same version, and keeps the 5 newest of this format (step
+//    5.6c: phones are only sent the newest)
 //
 // Usage:
 //   npm run kb:publish
@@ -30,7 +31,7 @@ import {
 import type pg from 'pg';
 import { databaseClient } from './database';
 
-const KEEP_RELEASES = 20;
+const KEEP_RELEASES = 5;
 const dryRun = process.argv.includes('--dry-run');
 
 const problems = validateKnowledgeBase(knowledgeBase);

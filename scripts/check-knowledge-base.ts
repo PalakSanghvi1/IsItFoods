@@ -153,7 +153,22 @@ await db.query(
    insert into public.rule_labels (rule_id, barcode, fingerprint)
    values ('30000000-0000-0000-0000-000000000001', '00012345678905', 'abc');`,
 );
-await db.end();
+// Older releases, in this format and another, to see which publishing keeps (step 5.6c).
+await db.query(
+  `insert into public.knowledge_base_releases (version, format, release, ingredients, rules, published_at)
+   select 'old-' || n, $1::integer, '{}', 0, 0, now() - n * interval '1 day' from generate_series(1, 7) n
+   union all
+   select 'other-' || n, $1::integer + 1, '{}', 0, 0, now() - n * interval '1 day'
+   from generate_series(1, 6) n`,
+  [RELEASE_FORMAT],
+);
+const kept = async () =>
+  (
+    await db.query<{ version: string; format: number }>(
+      `select version, format from public.knowledge_base_releases order by format, published_at desc`,
+    )
+  ).rows;
+const before3 = await kept();
 
 const third = publish();
 check(
@@ -161,6 +176,20 @@ check(
   'publishing after a rule is approved stores a new release',
   third,
 );
+const after3 = await kept();
+const newestFour = before3.filter((r) => r.format === RELEASE_FORMAT).slice(0, 4);
+check(
+  JSON.stringify(after3.filter((r) => r.format === RELEASE_FORMAT).slice(1)) ===
+    JSON.stringify(newestFour) &&
+    after3.filter((r) => r.format === RELEASE_FORMAT).length === 5 &&
+    after3.filter((r) => r.format !== RELEASE_FORMAT).length === 6,
+  'and keeps the 5 newest in its format, leaving other formats’ as they are',
+  after3,
+);
+await db.query(
+  `delete from public.knowledge_base_releases where version like 'old-%' or version like 'other-%'`,
+);
+await db.end();
 
 const changed = await update(bundled.version);
 const withRule = readRelease(changed.release);
