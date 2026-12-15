@@ -24,6 +24,8 @@ interface Fixture extends BrandProduct {
   covered?: boolean;
 }
 
+type Named = Fixture & { name: string };
+
 const BELGIOIOSO_LIST = 'CULTURED MILK, ENZYMES, SALT';
 const SARGENTO_LIST = 'PASTEURIZED MILK, CHEESE CULTURE, SALT, ENZYMES.';
 const SKIPPY_SPREAD_LIST = 'ROASTED PEANUTS, SUGAR, PALM OIL, SALT';
@@ -32,7 +34,7 @@ const SKIPPY_JAR_LIST =
   'PREVENT SEPARATION, SALT.';
 const TILLAMOOK_LIST = 'CULTURED MILK, SALT, ENZYMES, ANNATTO (COLOR).';
 
-const belgioioso = (barcode: string, name: string, covered = false): Fixture => ({
+const belgioioso = (barcode: string, name: string, covered = false): Named => ({
   barcode,
   name,
   brandName: 'BELGIOIOSO',
@@ -41,7 +43,7 @@ const belgioioso = (barcode: string, name: string, covered = false): Fixture => 
   fingerprint: 'v2:7f96a4ff2e6cf931',
   covered,
 });
-const sargento = (barcode: string, name: string, covered = false): Fixture => ({
+const sargento = (barcode: string, name: string, covered = false): Named => ({
   barcode,
   name,
   brandName: 'SARGENTO',
@@ -50,7 +52,7 @@ const sargento = (barcode: string, name: string, covered = false): Fixture => ({
   fingerprint: 'v2:1ba84b0ed640b760',
   covered,
 });
-const tillamook = (barcode: string, name: string, covered = false): Fixture => ({
+const tillamook = (barcode: string, name: string, covered = false): Named => ({
   barcode,
   name,
   brandName: 'TILLAMOOK',
