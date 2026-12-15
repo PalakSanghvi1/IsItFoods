@@ -20,11 +20,21 @@
 //   npx tsx --env-file=supabase.env scripts/check-brand-rules.ts
 //
 // It makes accounts and an admin, so never point it at the hosted project.
+import http from 'node:http';
 import process from 'node:process';
 import { isDeepStrictEqual } from 'node:util';
 import {
+  brotliCompressSync,
+  brotliDecompressSync,
+  constants as zlibConstants,
+  gunzipSync,
+  gzipSync,
+  inflateSync,
+} from 'node:zlib';
+import {
   buildRelease,
   checkMember,
+  contentHash,
   draftsKey,
   labelFingerprint,
   memberRules,
@@ -43,7 +53,6 @@ import {
   type StoredBrandRule,
 } from '../supabase/functions/admin-review/brand-rules.ts';
 import { handleAdminReview, type Deps } from '../supabase/functions/admin-review/handler.ts';
-import { serviceRpc } from '../supabase/functions/_shared/supabase-rest.ts';
 import { supabaseDeps } from '../supabase/functions/admin-review/supabase-rest.ts';
 import { databaseClient } from './database';
 
@@ -170,6 +179,34 @@ async function rpc(token: string | null, name: string, args: Record<string, unkn
 }
 
 const deps: Deps = { ...supabaseDeps(env), checkAgain: null, now: () => new Date() };
+
+interface Timed<T> {
+  result: T;
+  /** CPU time this process used, in ms: the handler's own work, as the Edge Function's limit counts it. */
+  cpuMs: number;
+  wallMs: number;
+}
+/**
+ * Times a call to the handler, which runs in this process. While it waits for the database, Node is
+ * idle, so the CPU it uses is the handler's own work, parsing and sending included: a stand-in for an
+ * Edge Function's CPU limit, which doesn't count waiting (step 5.6c).
+ */
+async function timed<T>(work: () => Promise<T>): Promise<Timed<T>> {
+  const cpu = process.cpuUsage();
+  const started = performance.now();
+  const result = await work();
+  const used = process.cpuUsage(cpu);
+  return {
+    result,
+    cpuMs: Math.round((used.user + used.system) / 1000),
+    wallMs: Math.round(performance.now() - started),
+  };
+}
+const median = (values: number[]) =>
+  [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)]!;
+/** What step 5.6c measured, printed together at the end for the docs. */
+const measured: string[] = [];
+
 async function call(token: string | null, body: Record<string, unknown>) {
   const res = await handleAdminReview(
     new Request(`${api}/functions/v1/admin-review`, {
@@ -359,15 +396,30 @@ const send = (batch: Judged[]) =>
     confirmed,
     opened: batch.some((j) => j.needsOpened),
   });
+const batchTimes: Timed<unknown>[] = [];
 for (const [i, batch] of batches.entries()) {
   // After two batches, an import changes three stored products' lists, and two of a batch to come.
   if (i === 2) await importChanges([...storedBefore, ...changedBefore]);
-  const sent = await send(batch);
+  const time = await timed(() => send(batch));
+  const sent = time.result;
   if (sent.status !== 200) throw new Error(`Batch ${i + 1} failed: ${JSON.stringify(sent)}`);
   for (const p of sent.body.products as { barcode: string; outcome: string }[]) {
     outcomes.set(p.barcode, p.outcome);
   }
+  if (batch.length === 100) batchTimes.push(time);
 }
+measured.push(
+  `store_members, 100 products, release with no rules: CPU median ${median(
+    batchTimes.map((t) => t.cpuMs),
+  )} ms, max ${Math.max(...batchTimes.map((t) => t.cpuMs))} ms; wall median ${median(
+    batchTimes.map((t) => t.wallMs),
+  )} ms, max ${Math.max(...batchTimes.map((t) => t.wallMs))} ms (${batchTimes.length} batches)`,
+);
+// What the log keeps about one product, for the 5,000 below.
+const { rows: sampleDraft } = await db.query<{ details: Record<string, unknown> }>(
+  `select details from public.brand_rule_drafts where brand_rule_id = $1 order by barcode limit 1`,
+  [brandRuleId],
+);
 const lost = await send(batches[2]!);
 check(
   (lost.body.products as { outcome: string }[]).every((p) => p.outcome === 'again'),
@@ -655,105 +707,383 @@ check(
   republished.status,
 );
 
-// 9. Making 5,000 drafts active, and retiring them, timed
+// 9. A brand rule with 5,000 products (step 5.6c): made active through admin-review, published, and
+//    downloaded and read as a phone does, with what each takes in time and space.
 
 const SCALE = 5_000;
-const scaleCodes = Array.from({ length: SCALE }, (_, i) => `00999200${String(i).padStart(6, '0')}`);
-const scaleList = LISTS[0]!;
-const scaleIngredients = readMember(
-  {
-    facts: { barcode: scaleCodes[0]! },
-    product: { barcode: scaleCodes[0]! },
-    list: { text: scaleList, fingerprint: labelFingerprint(scaleList) },
-  },
-  release.knowledgeBase,
-).ingredients;
-const newest = await deps.loadRelease();
-const { rows: scaleRule } = await db.query<{ id: string }>(
-  `with proof as (
-     insert into public.evidence (kind, note, evidence_date)
-     values ('manufacturer_statement', 'Their statement about every cheese.', '2026-12-01')
-     returning id)
-   insert into public.brand_rules (name, brand_texts, ingredient_id, within_ingredient_id,
-     comes_from, evidence_id, evidence_kind, evidence_date, approved_by)
-   select 'Scale Dairy', '{scale dairy}', 'enzymes', 'cheese', '{fermentation_additive}', id,
-     'manufacturer_statement', '2026-12-01', $1
-   from proof
-   returning id`,
-  [owner.id],
+/** A batch stored once the 5,000 are published, when every request loads a release that big. */
+const EXTRA = 100;
+const ITEMS = [
+  'paprika',
+  'wheat flour',
+  'cheese (milk, cultures, salt, enzymes)',
+  'whey',
+  'natural flavors',
+  'salt',
+  'sugar',
+  'corn starch',
+];
+/** The nth order of ITEMS: each product its own list, all with the same ingredients. */
+function scaleList(n: number): string {
+  const pool = [...ITEMS];
+  const order: string[] = [];
+  let rest = n;
+  while (pool.length > 0) {
+    let ways = 1;
+    for (let k = 2; k < pool.length; k++) ways *= k;
+    order.push(pool.splice(Math.floor(rest / ways), 1)[0]!);
+    rest %= ways;
+  }
+  const text = `${order.join(', ')}.`;
+  return text[0]!.toUpperCase() + text.slice(1);
+}
+const scaleCodes = Array.from(
+  { length: SCALE + EXTRA },
+  (_, i) => `00999200${String(i).padStart(6, '0')}`,
 );
-const scaleId = scaleRule[0]!.id;
+const scaleLists = scaleCodes.map((_, i) => scaleList(i));
+const scalePrints = scaleLists.map((text) => labelFingerprint(text));
+release = await phone();
+const baseRules = release.rules.length;
+const scaleRead = scaleLists.map((text, i) =>
+  readMember(
+    {
+      facts: { barcode: scaleCodes[i]! },
+      product: { barcode: scaleCodes[i]! },
+      list: { text, fingerprint: scalePrints[i]! },
+    },
+    release.knowledgeBase,
+  ).ingredients.join(),
+);
+check(
+  new Set(scalePrints).size === scaleCodes.length && new Set(scaleRead).size === 1,
+  `each of the ${scaleCodes.length} products has its own list, with the same ingredients`,
+  { lists: new Set(scalePrints).size, ingredientSets: [...new Set(scaleRead)].slice(0, 3) },
+);
+const scaleIngredients = scaleRead[0]!.split(',');
+
+const scaleWritten = await call(owner.token, {
+  ...writing,
+  request_id: crypto.randomUUID(),
+  brand_rule: {
+    ...writing.brand_rule,
+    name: 'Scale Dairy',
+    brand_texts: ['scale dairy'],
+    brand_owners: ['scale dairy inc'],
+  },
+  exceptions: [],
+});
+const scaleId = String(scaleWritten.body.brand_rule_id);
 await db.query(
   `with added as (
-     insert into public.products (barcode, name, brand_name)
-     select c, 'Scale cheese ' || c, 'SCALE DAIRY' from unnest($1::text[]) c
-     returning id, barcode),
-   lists as (
-     insert into public.ingredient_snapshots (product_id, source, source_date, raw_text, fingerprint)
-     select id, 'usda', '2026-04-01', $2, $3 from added),
-   drafted as (
-     insert into public.rules (scope, scope_id, ingredient_id, within_ingredient_id, comes_from,
-       evidence_kind, evidence_date, evidence_id, status, verified_by, brand_rule_id, added_by)
-     select 'product', a.barcode, 'enzymes', 'cheese', '{fermentation_additive}',
-       'manufacturer_statement', '2026-12-01', b.evidence_id, 'draft', $4, b.id, 'approved'
-     from added a cross join public.brand_rules b
-     where b.id = $5
+     insert into public.products (barcode, name, brand_name, brand_owner)
+     select c, 'Scale Dairy cheese crackers ' || right(c, 4), 'SCALE DAIRY', 'Scale Dairy Inc'
+     from unnest($1::text[]) c
+     returning id, barcode)
+   insert into public.ingredient_snapshots (product_id, source, source_date, raw_text, fingerprint)
+   select a.id, 'usda', '2026-04-01', t.text, t.print
+   from added a join unnest($1::text[], $2::text[], $3::text[]) as t (c, text, print) on t.c = a.barcode`,
+  [scaleCodes, scaleLists, scalePrints],
+);
+
+// Space, measured with each table rewritten compactly (VACUUM FULL), so free space that earlier checks
+// left can't hide growth.
+const TABLES = [
+  'rules',
+  'rule_labels',
+  'brand_rule_drafts',
+  'admin_actions',
+  'evidence',
+  'knowledge_base_releases',
+];
+interface Size {
+  heap: number;
+  indexes: number;
+  /** TOAST, and the free space and visibility maps. */
+  other: number;
+}
+async function sizes(): Promise<{ tables: Record<string, Size>; database: number }> {
+  await db.query(`vacuum full ${TABLES.map((t) => `public.${t}`).join(', ')}`);
+  const { rows } = await db.query<{ name: string; heap: string; indexes: string; whole: string }>(
+    `select t as name, pg_relation_size(r.c) as heap, pg_indexes_size(r.c) as indexes,
+       pg_table_size(r.c) as whole
+     from unnest($1::text[]) t, lateral (select ('public.' || t)::regclass as c) r`,
+    [TABLES],
+  );
+  const { rows: db1 } = await db.query<{ size: string }>(
+    'select pg_database_size(current_database()) as size',
+  );
+  return {
+    tables: Object.fromEntries(
+      rows.map((r) => [
+        r.name,
+        {
+          heap: Number(r.heap),
+          indexes: Number(r.indexes),
+          other: Number(r.whole) - Number(r.heap),
+        },
+      ]),
+    ),
+    database: Number(db1[0]!.size),
+  };
+}
+const kb = (bytes: number) => `${(bytes / 1024).toFixed(0)} KB`;
+const total = (s: Size) => s.heap + s.indexes + s.other;
+function growth(from: Awaited<ReturnType<typeof sizes>>, to: Awaited<ReturnType<typeof sizes>>) {
+  return TABLES.map((t) => {
+    const a = from.tables[t]!;
+    const b = to.tables[t]!;
+    return `${t} ${kb(total(b) - total(a))} (heap ${kb(b.heap - a.heap)}, indexes ${kb(
+      b.indexes - a.indexes,
+    )}, TOAST ${kb(b.other - a.other)})`;
+  }).join('; ');
+}
+const sizesBefore = await sizes();
+
+// 5,000 drafts, stored as admin-review's batches store them (5.6b times those 100 at a time above),
+// each with what the log keeps about a real one.
+const scaleKeys = scaleCodes.slice(0, SCALE).map((c) => contentHash(`key ${c}`));
+await db.query(
+  `with drafted as (
+     insert into public.rules (scope, scope_id, market, ingredient_id, within_ingredient_id,
+       comes_from, evidence_kind, evidence_date, evidence_id, status, verified_by, brand_rule_id,
+       added_by)
+     select 'product', c, b.market, b.ingredient_id, b.within_ingredient_id, b.comes_from,
+       b.evidence_kind, b.evidence_date, b.evidence_id, 'draft', $2, b.id, 'approved'
+     from unnest($1::text[]) c cross join public.brand_rules b
+     where b.id = $3
      returning id, scope_id),
    labels as (
      insert into public.rule_labels (rule_id, barcode, fingerprint, list_text)
-     select id, scope_id, $3, $2 from drafted)
+     select d.id, d.scope_id, t.print, t.text
+     from drafted d join unnest($1::text[], $4::text[], $5::text[]) t (c, text, print)
+       on t.c = d.scope_id)
    insert into public.brand_rule_drafts
      (rule_id, brand_rule_id, barcode, key, release, ingredients, rules_state, details)
-   select d.id, $5, d.scope_id, '0000000000000000', $6, $7, public.rules_state($7),
-     '{"statement": "The enzymes in the cheese come only from fermentation."}'
-   from drafted d`,
+   select d.id, $3, d.scope_id, t.key, $6, $7, public.rules_state($7),
+     jsonb_set($8::jsonb, '{key}', to_jsonb(t.key))
+   from drafted d join unnest($1::text[], $9::text[]) t (c, key) on t.c = d.scope_id`,
   [
-    scaleCodes,
-    scaleList,
-    labelFingerprint(scaleList),
+    scaleCodes.slice(0, SCALE),
     owner.id,
     scaleId,
-    newest.version,
+    scaleLists.slice(0, SCALE),
+    scalePrints.slice(0, SCALE),
+    release.version,
     scaleIngredients,
+    JSON.stringify(sampleDraft[0]?.details ?? {}),
+    scaleKeys,
   ],
 );
-const { rows: scaleDrafts } = await db.query<{ rule_id: string; key: string }>(
-  'select rule_id, key from public.brand_rule_drafts where brand_rule_id = $1',
+const sizesDrafts = await sizes();
+
+const { rows: scaleDrafts } = await db.query<{ barcode: string; key: string }>(
+  'select barcode, key from public.brand_rule_drafts where brand_rule_id = $1',
   [scaleId],
 );
-let started = performance.now();
-const scaled = await serviceRpc(env, 'activate_brand_rule_members', {
-  reviewer: owner.id,
-  brand_rule: scaleId,
-  request_id: crypto.randomUUID(),
-  release_format: RELEASE_FORMAT,
-  drafts: scaleDrafts,
-  not_taken_in: [],
-  exceptions_seen: [],
-  note: null,
-  details: {},
-});
-const activateMs = Math.round(performance.now() - started);
-started = performance.now();
+const activation = await timed(() =>
+  call(owner.token, {
+    action: 'activate_members',
+    brand_rule_id: scaleId,
+    request_id: crypto.randomUUID(),
+    drafts: draftsKey(scaleDrafts),
+    note: 'All of them, timed.',
+  }),
+);
+const scaleRuleIds = (activation.result.body.rule_ids as string[] | undefined) ?? [];
+console.log(
+  `       5,000 drafts made active through admin-review in ${activation.wallMs} ms ` +
+    `(${activation.cpuMs} ms of it the function's CPU)`,
+);
+check(
+  activation.result.status === 200 &&
+    scaleRuleIds.length === SCALE &&
+    activation.wallMs < 30_000 &&
+    activation.cpuMs < 2_000,
+  'a brand rule with 5,000 products is made active through admin-review, in one pass',
+  { status: activation.result.status, count: scaleRuleIds.length, ...activation, result: null },
+);
+const sizesActive = await sizes();
+const { rows: logRow } = await db.query<{ text_bytes: number; stored_bytes: number }>(
+  `select octet_length(details::text) as text_bytes, pg_column_size(details) as stored_bytes
+   from public.admin_actions where brand_rule_id = $1 and action = 'write_brand_rule'`,
+  [scaleId],
+);
+
+// Published, and downloaded as a phone with no release asks for it: with the encodings iOS accepts,
+// counting what comes over the wire.
+
+interface Downloaded {
+  status: number;
+  encoding: string | null;
+  wireBytes: number;
+  text: string;
+}
+function download(): Promise<Downloaded> {
+  return new Promise((resolve, reject) => {
+    const req = http.request(
+      `${api}/rest/v1/rpc/knowledge_base_update`,
+      {
+        method: 'POST',
+        headers: { ...headers(shopper.token), 'Accept-Encoding': 'gzip, deflate, br' },
+      },
+      (res) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (chunk: Buffer) => chunks.push(chunk));
+        res.on('error', reject);
+        res.on('end', () => {
+          const wire = Buffer.concat(chunks);
+          const encoding = res.headers['content-encoding'] ?? null;
+          const body =
+            encoding === 'gzip'
+              ? gunzipSync(wire)
+              : encoding === 'br'
+                ? brotliDecompressSync(wire)
+                : encoding === 'deflate'
+                  ? inflateSync(wire)
+                  : wire;
+          resolve({
+            status: res.statusCode ?? 0,
+            encoding,
+            wireBytes: wire.length,
+            text: body.toString('utf8'),
+          });
+        });
+      },
+    );
+    req.on('error', reject);
+    req.end(JSON.stringify({ have: null, supported_format: RELEASE_FORMAT }));
+  });
+}
+
+const baseAnswer = await download();
+const toPublishScale = await publish(release);
+const publishing = await timed(() => call(owner.token, toPublishScale));
+const scaleAnswer = await download();
+const sizesPublished = await sizes();
+const rawBytes = Buffer.byteLength(scaleAnswer.text);
+const baseBytes = Buffer.byteLength(baseAnswer.text);
+const gzipBytes = gzipSync(scaleAnswer.text).length;
+const brotliBytes = brotliCompressSync(scaleAnswer.text, {
+  params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 5 },
+}).length;
+const { rows: storedRelease } = await db.query<{ stored: number }>(
+  `select pg_column_size(release) as stored from public.knowledge_base_releases
+   where format = $1 order by published_at desc limit 1`,
+  [RELEASE_FORMAT],
+);
+
+// The phone parses the answer and checks the release (readRelease): timed here in Node, as a
+// stand-in until the owner times it on the iPhone. Every Edge Function that judges loads it too.
+const parseMs: number[] = [];
+const checkMs: number[] = [];
+let readCount = 0;
+for (let i = 0; i < 11; i++) {
+  const t0 = performance.now();
+  const answer = JSON.parse(scaleAnswer.text) as { release: unknown };
+  const t1 = performance.now();
+  const read = readRelease(answer.release);
+  const t2 = performance.now();
+  readCount = read.release?.rules.length ?? -1;
+  parseMs.push(t1 - t0);
+  checkMs.push(t2 - t1);
+}
+check(
+  publishing.result.status === 200 &&
+    scaleAnswer.status === 200 &&
+    readCount === baseRules + SCALE &&
+    publishing.cpuMs < 2_000,
+  'the 5,000 products are published through admin-review, and a phone reads them',
+  { status: publishing.result.status, download: scaleAnswer.status, readCount, ...publishing },
+);
+
+// Another batch of 100 once the 5,000 are published, when every request to admin-review loads and
+// checks a release that big, and the rules for the batch's ingredients include all 5,000.
+release = await phone();
+const scaleBrand = (await deps.loadBrandRule(scaleId))!;
+const extraShown = await judge(
+  await deps.loadBrandProducts(scaleCodes.slice(SCALE), true),
+  scaleBrand,
+);
+const extraBatch = await timed(() =>
+  call(owner.token, {
+    action: 'store_members',
+    brand_rule_id: scaleId,
+    members: extraShown.ready.map(({ barcode, key }) => ({ barcode, key })),
+    confirmed: [...new Set(extraShown.ready.map((r) => r.statement))],
+    opened: extraShown.ready.some((j) => j.needsOpened),
+  }),
+);
+check(
+  extraShown.ready.length === EXTRA &&
+    extraBatch.result.status === 200 &&
+    (extraBatch.result.body.products as { outcome: string }[]).every(
+      (p) => p.outcome === 'stored',
+    ) &&
+    extraBatch.cpuMs < 2_000,
+  'with 5,000 published, a batch of 100 more is stored',
+  { ready: extraShown.ready.length, status: extraBatch.result.status, cpu: extraBatch.cpuMs },
+);
+
+const retireStart = performance.now();
 const scaleRetired = await rpc(owner.token, 'admin_retire_brand_rule', {
   brand_rule: scaleId,
   note: 'Timed.',
 });
-const retireMs = Math.round(performance.now() - started);
-console.log(`       5,000 drafts made active in ${activateMs} ms, and retired in ${retireMs} ms`);
+const retireMs = Math.round(performance.now() - retireStart);
+console.log(`       and its 5,000 products retired in ${retireMs} ms`);
+const cleared = await call(owner.token, await publish(await phone()));
 check(
-  scaled.ok &&
-    (scaled.result as { rule_ids: string[] }).rule_ids.length === SCALE &&
-    scaleRetired.status === 200 &&
-    activateMs < 30_000 &&
-    retireMs < 30_000,
-  'a brand rule with 5,000 products is made active, and retired, in one pass each',
-  { ok: scaled.ok, activateMs, retireMs },
+  scaleRetired.status === 200 && retireMs < 30_000 && cleared.status === 200,
+  'and retired in one pass, then published without them',
+  { retire: scaleRetired.status, retireMs, publish: cleared.status },
+);
+
+const perMember = (from: typeof sizesBefore, to: typeof sizesBefore, tables: string[]) =>
+  Math.round(
+    tables.reduce((sum, t) => sum + total(to.tables[t]!) - total(from.tables[t]!), 0) / SCALE,
+  );
+const sorted = (values: number[]) => [...values].sort((a, b) => a - b);
+measured.push(
+  `store_members, 100 products, release with ${baseRules + SCALE} rules: CPU ${extraBatch.cpuMs} ms, wall ${extraBatch.wallMs} ms`,
+  `activate_members, ${SCALE} drafts: CPU ${activation.cpuMs} ms, wall ${activation.wallMs} ms`,
+  `publish_rules, ${baseRules + SCALE} rules: CPU ${publishing.cpuMs} ms, wall ${publishing.wallMs} ms`,
+  `admin_retire_brand_rule, ${SCALE} members: wall ${retireMs} ms`,
+  `Release sent to a phone with none: ${baseRules} rules ${baseBytes} B; ${
+    baseRules + SCALE
+  } rules ${rawBytes} B raw (${Math.round((rawBytes - baseBytes) / SCALE)} B a rule), gzip ${gzipBytes} B, brotli (5) ${brotliBytes} B`,
+  `Local API with Accept-Encoding gzip, deflate, br: Content-Encoding ${
+    scaleAnswer.encoding ?? 'none'
+  }, ${scaleAnswer.wireBytes} B over the wire`,
+  `Stored release (pg_column_size): ${storedRelease[0]?.stored} B`,
+  `readRelease in Node, ${baseRules + SCALE} rules: JSON.parse first ${Math.round(
+    parseMs[0]!,
+  )} ms, median ${Math.round(median(parseMs.slice(1)))} ms; check first ${Math.round(
+    checkMs[0]!,
+  )} ms, median ${Math.round(median(checkMs.slice(1)))} ms (max ${Math.round(
+    sorted(checkMs).at(-1)!,
+  )} ms)`,
+  `Drafts stored (VACUUM FULL): ${growth(sizesBefore, sizesDrafts)}`,
+  `Made active: ${growth(sizesBefore, sizesActive)}; database ${kb(
+    sizesActive.database - sizesBefore.database,
+  )}`,
+  `Per member: rules and labels ${perMember(sizesBefore, sizesActive, [
+    'rules',
+    'rule_labels',
+  ])} B, everything ${perMember(sizesBefore, sizesActive, TABLES)} B; log row ${
+    logRow[0]?.text_bytes
+  } B as text, ${logRow[0]?.stored_bytes} B stored`,
+  `Published: ${growth(sizesActive, sizesPublished)}`,
 );
 
 // So the fingerprint check that follows finds only its own rules.
 await db.query('delete from public.rules where brand_rule_id = any ($1)', [[brandRuleId, scaleId]]);
 await db.end();
+
+console.log(
+  '\nStep 5.6c measurements (handler CPU is this Node process’s, a stand-in for the Edge Function’s):',
+);
+for (const line of measured) console.log(`  ${line}`);
 
 if (failures > 0) {
   console.error(`\n${failures} check(s) failed.`);
