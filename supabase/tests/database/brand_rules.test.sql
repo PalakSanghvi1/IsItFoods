@@ -26,7 +26,7 @@ insert into public.source_categories (id, label, position) values
 insert into public.ingredient_groups (id, label, position) values ('dairy', 'Dairy', 0);
 insert into public.ingredients (id, name, group_id, always_contains, may_come_from, position) values
   ('enzymes', 'Enzymes', 'dairy', '{}', '{slaughter,fermentation_additive,plant}', 0),
-  ('cheese', 'Cheese', 'dairy', '{}', '{}', 1);
+  ('cheese', 'Cheese', 'dairy', '{}', '{slaughter,fermentation_additive}', 1);
 
 insert into public.evidence (id, kind, note, evidence_date, submitted_by) values
   ('40000000-0000-0000-0000-000000000001', 'manufacturer_statement',

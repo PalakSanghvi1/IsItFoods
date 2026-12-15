@@ -500,8 +500,9 @@ select is(
     "evidence_kind": "manufacturer_statement", "evidence_date": "2026-10-20",
     "evidence_id": "40000000-0000-0000-0000-000000000001", "status": "active",
     "verified_by": "00000000-0000-0000-0000-000000000001",
-    "submission_id": "50000000-0000-0000-0000-000000000001"}'::jsonb,
-  'the rule is for this product alone, with its evidence, its reviewer and its suggestion');
+    "submission_id": "50000000-0000-0000-0000-000000000001", "brand_rule_id": null,
+    "added_by": null}'::jsonb,
+  'the rule is for this product alone, with its evidence, its reviewer and its suggestion, in no brand rule');
 select is(
   (select row(barcode, fingerprint, list_text)::text from public.rule_labels),
   row('00012345678905'::text, 'print-1'::text, 'Wheat flour, whey'::text)::text,
@@ -847,8 +848,9 @@ select is(
   '{"scope": "product", "scope_id": "00012345678905", "market": "US", "ingredient_id": "whey",
     "within_ingredient_id": null, "comes_from": ["fermentation_additive"],
     "evidence_kind": "manufacturer_statement", "evidence_date": "2026-10-20", "status": "active",
-    "verified_by": "00000000-0000-0000-0000-000000000001", "submission_id": null}'::jsonb,
-  'active, for this product alone, with its reviewer and no suggestion');
+    "verified_by": "00000000-0000-0000-0000-000000000001", "submission_id": null,
+    "brand_rule_id": null, "added_by": null}'::jsonb,
+  'active, for this product alone, with its reviewer and no suggestion, in no brand rule');
 select is(
   (select row(l.barcode, l.fingerprint, l.list_text)::text
    from public.rule_labels l, answers a
