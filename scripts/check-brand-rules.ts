@@ -27,6 +27,7 @@ import {
   checkMember,
   draftsKey,
   labelFingerprint,
+  memberRules,
   readMember,
   readRelease,
   recheckMember,
@@ -42,6 +43,7 @@ import {
   type StoredBrandRule,
 } from '../supabase/functions/admin-review/brand-rules.ts';
 import { handleAdminReview, type Deps } from '../supabase/functions/admin-review/handler.ts';
+import { serviceRpc } from '../supabase/functions/_shared/supabase-rest.ts';
 import { supabaseDeps } from '../supabase/functions/admin-review/supabase-rest.ts';
 import { databaseClient } from './database';
 
@@ -267,15 +269,14 @@ interface Judged {
 /** What the page shows for these products: those the brand rule could take, and why not the rest. */
 async function judge(products: readonly ProductFacts[], rule: StoredBrandRule) {
   const read = products.map((f) => readMember(memberProduct(f), release.knowledgeBase));
-  const ingredients = [...new Set(read.flatMap((r) => r.ingredients))].sort();
-  const active = await deps.loadRules(ingredients);
+  const ingredients = [...new Set([...read.flatMap((r) => r.ingredients), rule.rule.ingredient])];
+  const active = await deps.loadRules(ingredients.sort());
   const members = new Set((await deps.loadMembers(rule.id)).map((m) => m.id));
   const ready: Judged[] = [];
   const not: Record<string, string> = {};
   for (const product of read) {
-    const on = new Set(product.ingredients);
     const result = checkMember(rule.rule, rule.evidence, product, {
-      rules: active.filter((r) => on.has(r.ingredient)),
+      rules: memberRules(active, rule.rule, product),
       members,
       kb: release.knowledgeBase,
       release: release.version,
@@ -446,11 +447,11 @@ const publish = async (from: KnowledgeBaseRelease) => ({
 });
 const published = await call(owner.token, await publish(release));
 const onPhones = await phone();
-const memberRules = onPhones.rules.filter((r) => ruleIds.includes(r.id));
+const onPhonesMembers = onPhones.rules.filter((r) => ruleIds.includes(r.id));
 check(
   published.status === 200 &&
-    memberRules.length === ruleIds.length &&
-    memberRules.every(
+    onPhonesMembers.length === ruleIds.length &&
+    onPhonesMembers.every(
       (r) =>
         r.scope === 'product' &&
         r.verifiedLabels.length === 1 &&
@@ -459,7 +460,7 @@ check(
         !('brand_rule_id' in r),
     ),
   'the brand rule’s products reach phones, each as a rule for its own product',
-  { status: published.status, members: memberRules.length },
+  { status: published.status, members: onPhonesMembers.length },
 );
 release = onPhones;
 
@@ -652,8 +653,104 @@ check(
   republished.status,
 );
 
+// 9. Making 5,000 drafts active, and retiring them, timed
+
+const SCALE = 5_000;
+const scaleCodes = Array.from({ length: SCALE }, (_, i) => `00999200${String(i).padStart(6, '0')}`);
+const scaleList = LISTS[0]!;
+const scaleIngredients = readMember(
+  {
+    facts: { barcode: scaleCodes[0]! },
+    product: { barcode: scaleCodes[0]! },
+    list: { text: scaleList, fingerprint: labelFingerprint(scaleList) },
+  },
+  release.knowledgeBase,
+).ingredients;
+const newest = await deps.loadRelease();
+const { rows: scaleRule } = await db.query<{ id: string }>(
+  `with proof as (
+     insert into public.evidence (kind, note, evidence_date)
+     values ('manufacturer_statement', 'Their statement about every cheese.', '2026-12-01')
+     returning id)
+   insert into public.brand_rules (name, brand_texts, ingredient_id, within_ingredient_id,
+     comes_from, evidence_id, evidence_kind, evidence_date, approved_by)
+   select 'Scale Dairy', '{scale dairy}', 'enzymes', 'cheese', '{fermentation_additive}', id,
+     'manufacturer_statement', '2026-12-01', $1
+   from proof
+   returning id`,
+  [owner.id],
+);
+const scaleId = scaleRule[0]!.id;
+await db.query(
+  `with added as (
+     insert into public.products (barcode, name, brand_name)
+     select c, 'Scale cheese ' || c, 'SCALE DAIRY' from unnest($1::text[]) c
+     returning id, barcode),
+   lists as (
+     insert into public.ingredient_snapshots (product_id, source, source_date, raw_text, fingerprint)
+     select id, 'usda', '2026-04-01', $2, $3 from added),
+   drafted as (
+     insert into public.rules (scope, scope_id, ingredient_id, within_ingredient_id, comes_from,
+       evidence_kind, evidence_date, evidence_id, status, verified_by, brand_rule_id, added_by)
+     select 'product', a.barcode, 'enzymes', 'cheese', '{fermentation_additive}',
+       'manufacturer_statement', '2026-12-01', b.evidence_id, 'draft', $4, b.id, 'approved'
+     from added a cross join public.brand_rules b
+     where b.id = $5
+     returning id, scope_id),
+   labels as (
+     insert into public.rule_labels (rule_id, barcode, fingerprint, list_text)
+     select id, scope_id, $3, $2 from drafted)
+   insert into public.brand_rule_drafts
+     (rule_id, brand_rule_id, barcode, key, release, ingredients, rules_state, details)
+   select d.id, $5, d.scope_id, '0000000000000000', $6, $7, public.rules_state($7),
+     '{"statement": "The enzymes in the cheese come only from fermentation."}'
+   from drafted d`,
+  [
+    scaleCodes,
+    scaleList,
+    labelFingerprint(scaleList),
+    owner.id,
+    scaleId,
+    newest.version,
+    scaleIngredients,
+  ],
+);
+const { rows: scaleDrafts } = await db.query<{ rule_id: string; key: string }>(
+  'select rule_id, key from public.brand_rule_drafts where brand_rule_id = $1',
+  [scaleId],
+);
+let started = performance.now();
+const scaled = await serviceRpc(env, 'activate_brand_rule_members', {
+  reviewer: owner.id,
+  brand_rule: scaleId,
+  request_id: crypto.randomUUID(),
+  release_format: RELEASE_FORMAT,
+  drafts: scaleDrafts,
+  not_taken_in: [],
+  exceptions_seen: [],
+  note: null,
+  details: {},
+});
+const activateMs = Math.round(performance.now() - started);
+started = performance.now();
+const scaleRetired = await rpc(owner.token, 'admin_retire_brand_rule', {
+  brand_rule: scaleId,
+  note: 'Timed.',
+});
+const retireMs = Math.round(performance.now() - started);
+console.log(`       5,000 drafts made active in ${activateMs} ms, and retired in ${retireMs} ms`);
+check(
+  scaled.ok &&
+    (scaled.result as { rule_ids: string[] }).rule_ids.length === SCALE &&
+    scaleRetired.status === 200 &&
+    activateMs < 30_000 &&
+    retireMs < 30_000,
+  'a brand rule with 5,000 products is made active, and retired, in one pass each',
+  { ok: scaled.ok, activateMs, retireMs },
+);
+
 // So the fingerprint check that follows finds only its own rules.
-await db.query('delete from public.rules where brand_rule_id = $1', [brandRuleId]);
+await db.query('delete from public.rules where brand_rule_id = any ($1)', [[brandRuleId, scaleId]]);
 await db.end();
 
 if (failures > 0) {
