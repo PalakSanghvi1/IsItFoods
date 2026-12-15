@@ -215,7 +215,9 @@ const direct = await rpc(owner.token, 'store_brand_rule_members', {
   brand_rule: crypto.randomUUID(),
   checked: {},
   members: [],
+  exceptions_seen: [],
   left_out: [],
+  dropped: [],
 });
 check(
   direct.status === 401 || direct.status === 403,
