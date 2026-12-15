@@ -345,14 +345,15 @@ Steps 5.6a to 5.6g come from the owner's decision on 2026-11-25, after storing 4
 
 - [ ] **6.1 TestFlight build** (Claude builds; you invite testers)
   - Invite 10–30 strict vegetarian, vegan and Jain testers.
-  - *Set up (2026-12-14):* the owner applied to the Apple Developer Program as an individual and paid; Apple hadn't confirmed the enrollment yet. The bundle ID is `com.palaksanghvi.isitfoods`, which can't change after the first upload. `apps/mobile/eas.json` has a `production` profile: store distribution, with EAS keeping the build number and raising it for each build. `apps/mobile/app.json` has:
+  - *Set up (2026-12-14):* the owner applied to the Apple Developer Program as an individual and paid, and Apple confirmed the enrollment on 2026-12-15. The app is linked to the EAS project `@palaksanghvi/isitfoods` (`extra.eas.projectId` and `owner` in `app.json`, from `eas init`). The bundle ID is `com.palaksanghvi.isitfoods`, which can't change after the first upload. `apps/mobile/eas.json` has a `production` profile: store distribution, with EAS keeping the build number and raising it for each build. `apps/mobile/app.json` has:
     - a placeholder icon (`assets/icon.png`, a check mark on the accent green) until step 7.1
     - `usesNonExemptEncryption: false`: the app only uses HTTPS through iOS. The owner, who claims the export exemption as the developer, confirmed it on 2026-12-14.
     - the privacy manifest's reasons for the system APIs React Native and Expo's modules use
   - *Building,* once Apple confirms the enrollment. The owner runs these from `apps/mobile`, signing in to Expo and Apple themselves:
-    1. `npx eas-cli build --platform ios --profile production`. The first build makes the signing certificate and profile.
-    2. `npx eas-cli submit --platform ios --latest`. The first submit makes the app's record in App Store Connect. Then `ascAppId` and `appleTeamId` go in `eas.json`'s `submit` profile.
-    3. Internal testing first: a TestFlight group of App Store Connect users (up to 100). It doesn't need Apple's review.
+    1. Once, and again whenever they change: `npx eas-cli env:push production --path .env`. This copies the Supabase address and publishable key (public values, which every copy of the app carries) into the EAS project's `production` environment, which `eas.json`'s `production` profile names. `apps/mobile/.env` stays out of git, so EAS doesn't upload it. Build 1 (2026-12-15) was made without them, and could look nothing up: "This copy of the app can't reach our server". `app.config.ts` now stops a build on EAS that's missing either.
+    2. `npx eas-cli build --platform ios --profile production`. The first build makes the signing certificate and profile.
+    3. `npx eas-cli submit --platform ios --latest`. The first submit makes the app's record in App Store Connect. Then `ascAppId` and `appleTeamId` go in `eas.json`'s `submit` profile.
+    4. Internal testing first: a TestFlight group of App Store Connect users (up to 100). It doesn't need Apple's review.
   - *Before outside testers,* each of these must be done (found while setting up, from Apple's TestFlight help and App Review Guidelines). The owner can test alone before then.
     - [ ] The privacy policy (step 7.2), linked from App Store Connect and from the app (guideline 5.1.1(i)).
     - [ ] Label photos and suggestion evidence go to Claude, so the app says so and asks the shopper's permission before the first one is sent (guideline 5.1.2(i), on sharing personal data with a third-party AI).

@@ -57,6 +57,12 @@
     ],
     "experiments": {
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "4f4c5291-3914-4b64-bc7c-177d461e1ca7"
+      }
+    },
+    "owner": "palaksanghvi"
   }
 }
