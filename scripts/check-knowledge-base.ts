@@ -156,9 +156,9 @@ await db.query(
 // Older releases, in this format and another, to see which publishing keeps (step 5.6c).
 await db.query(
   `insert into public.knowledge_base_releases (version, format, release, ingredients, rules, published_at)
-   select 'old-' || n, $1::integer, '{}', 0, 0, now() - n * interval '1 day' from generate_series(1, 7) n
+   select 'old-' || n, $1::integer, '{}'::jsonb, 0, 0, now() - n * interval '1 day' from generate_series(1, 7) n
    union all
-   select 'other-' || n, $1::integer + 1, '{}', 0, 0, now() - n * interval '1 day'
+   select 'other-' || n, $1::integer + 1, '{}'::jsonb, 0, 0, now() - n * interval '1 day'
    from generate_series(1, 6) n`,
   [RELEASE_FORMAT],
 );
