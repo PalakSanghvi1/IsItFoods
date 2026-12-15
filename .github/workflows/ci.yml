@@ -133,6 +133,10 @@ jobs:
       - name: Check that only the owner can use the admin functions, and what approving does
         run: npx tsx --env-file="$RUNNER_TEMP/supabase.env" scripts/check-admin.ts
 
+      # After check-admin.ts, which leaves none of its rules active, so the release has only these.
+      - name: Check that a brand rule's products are stored once, made active together, and retired
+        run: npx tsx --env-file="$RUNNER_TEMP/supabase.env" scripts/check-brand-rules.ts
+
       - name: Check that label photos past their time are deleted, and the rest kept
         run: npx tsx --env-file="$RUNNER_TEMP/supabase.env" scripts/check-photo-cleanup.ts
 

@@ -16,8 +16,16 @@ export const LABEL_FINGERPRINT_VERSION = 'v2';
  * `scripts/fingerprint-v1.ts`, to find the list a rule was checked against.
  */
 export function labelFingerprint(text: string): string {
-  const tidy = tidySpacing(text);
-  return `${LABEL_FINGERPRINT_VERSION}:${fnv1a(tidy, 0x811c9dc5)}${fnv1a(tidy, 0x01000193)}`;
+  return `${LABEL_FINGERPRINT_VERSION}:${contentHash(tidySpacing(text))}`;
+}
+
+/**
+ * A compact hash of any text, as 16 hex digits: the two 32-bit FNV-1a a label's fingerprint is made
+ * of, without its version or tidying. Not cryptographic: for telling apart what someone was looking
+ * at from what's there now, as a brand rule's products are (`memberKey`).
+ */
+export function contentHash(text: string): string {
+  return `${fnv1a(text, 0x811c9dc5)}${fnv1a(text, 0x01000193)}`;
 }
 
 /**

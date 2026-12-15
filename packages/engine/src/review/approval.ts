@@ -315,6 +315,6 @@ function effectsOf(
 }
 
 /** An http or https address with a host name, as the database takes it. */
-function isWebLink(link: string): boolean {
+export function isWebLink(link: string): boolean {
   return link.length <= MAX_OWN && /^https?:\/\/[^\s/?#]+\.\S*$/i.test(link);
 }

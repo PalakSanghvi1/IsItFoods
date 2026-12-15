@@ -80,6 +80,16 @@ function deps(overrides: Partial<Deps> = {}) {
     })),
     settleQuota: vi.fn<Deps['settleQuota']>(async () => {}),
     checkAgain: vi.fn<NonNullable<Deps['checkAgain']>>(async () => 'checked'),
+    loadBrandRule: vi.fn<Deps['loadBrandRule']>(async () => null),
+    loadBrandProducts: vi.fn<Deps['loadBrandProducts']>(async () => []),
+    loadDrafts: vi.fn<Deps['loadDrafts']>(async () => []),
+    loadMembers: vi.fn<Deps['loadMembers']>(async () => []),
+    loadMembership: vi.fn<Deps['loadMembership']>(async () => null),
+    storeBrandRule: write(),
+    storeMembers: write(),
+    activateMembers: write(),
+    addException: write(),
+    recheckMember: write(),
   };
   const all: Deps = {
     ...spies,

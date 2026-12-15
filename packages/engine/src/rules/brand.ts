@@ -250,8 +250,11 @@ function words(text: string): string[] {
     .filter((w) => w !== '');
 }
 
-/** Its barcode, or every word of the exception in one of its names (ours or Open Food Facts'). */
-function isException(exception: BrandRuleException, product: BrandProduct): boolean {
+/**
+ * Whether an exception names a product: its barcode, or every word of the exception in one of its
+ * names (ours or Open Food Facts'). Adding one retires the members it names.
+ */
+export function isException(exception: BrandRuleException, product: BrandProduct): boolean {
   if ('barcode' in exception) return exception.barcode === product.barcode;
   const wanted = words(exception.words);
   if (wanted.length === 0) return false;
