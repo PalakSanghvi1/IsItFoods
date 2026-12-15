@@ -403,6 +403,13 @@ enabled = true
 verify_jwt = true
 import_map = "./functions/admin-review/deno.json"
 
+# The daily photo clean-up (step 6.1b). The database's scheduler calls it with a secret of its own,
+# not a session, which the function checks itself.
+[functions.photo-cleanup]
+enabled = true
+verify_jwt = false
+import_map = "./functions/photo-cleanup/deno.json"
+
 [analytics]
 enabled = true
 port = 54327

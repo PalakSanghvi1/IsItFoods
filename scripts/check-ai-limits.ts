@@ -1,6 +1,9 @@
 // Checks, through the real API of a local Supabase, that going over an AI limit returns a clear
 // error: HTTP 429 with a message the app can show and the wait in seconds. It signs in
-// anonymously, as every install will. CI runs it after `npx supabase start`.
+// anonymously, as every install will. Then the daily budget across all shoppers, through the Edge
+// Functions' own helper (useAiQuota): a use past it is refused the same way, without charging the
+// shopper, two shoppers at once can't both take its last room, and a shopper's own calls to
+// use_ai_quota never use it. CI runs it after `npx supabase start`.
 //
 // Usage:
 //   npx supabase status -o env > supabase.env
@@ -9,6 +12,7 @@
 // It sets up a test limit with the local service role key, so never point it at the hosted
 // project.
 import process from 'node:process';
+import { settleAiSpend, useAiQuota } from '../supabase/functions/_shared/supabase-rest.ts';
 
 const api = process.env.API_URL;
 const publicKey = process.env.ANON_KEY ?? process.env.PUBLISHABLE_KEY;
@@ -60,7 +64,7 @@ function parseBody(text: string): Record<string, unknown> {
 // A small limit to go over, set up as the service role.
 const setup = await request('/rest/v1/ai_limits', {
   key: serviceKey,
-  body: { action: 'ci_test', label: 'test reads', per_hour: 2, per_day: 5 },
+  body: { action: 'ci_test', label: 'test reads', per_hour: 2, per_day: 5, cost_usd: 0.2 },
 });
 check(setup.status === 201 || setup.status === 200, 'set up a test limit of 2 an hour', setup);
 
@@ -124,6 +128,113 @@ check(onceMore.status === 200, 'the first request, sent again, isn’t refused',
 
 const anonymous = await request('/rest/v1/rpc/use_ai_quota', { body: { action: 'ci_test' } });
 check(anonymous.status === 401, 'without a session, the request is refused', anonymous.status);
+
+// The daily budget across all shoppers. A feature whose use reserves $2 of it.
+const env = { url: api, serviceKey, anonKey: publicKey };
+async function service(path: string, init: RequestInit = {}) {
+  const res = await fetch(`${api}${path}`, {
+    ...init,
+    headers: {
+      apikey: serviceKey!,
+      ...(serviceKey!.split('.').length === 3 ? { Authorization: `Bearer ${serviceKey}` } : {}),
+      'Content-Type': 'application/json',
+      ...init.headers,
+    },
+  });
+  const text = await res.text();
+  return { status: res.status, body: text ? (JSON.parse(text) as unknown) : null };
+}
+const budget = Number(
+  ((await service('/rest/v1/ai_budget?select=per_day_usd')).body as { per_day_usd: number }[])[0]
+    ?.per_day_usd,
+);
+check(budget === 5, 'the daily budget is $5', budget);
+const big = await request('/rest/v1/ai_limits', {
+  key: serviceKey,
+  body: {
+    action: 'ci_budget',
+    label: 'budget test reads',
+    per_hour: 50,
+    per_day: 100,
+    cost_usd: 2,
+  },
+});
+check(big.status === 201 || big.status === 200, 'set up a feature whose use reserves $2', big);
+
+async function shopper() {
+  const res = await request('/auth/v1/signup', { body: {} });
+  return {
+    token: res.body.access_token as string,
+    id: (res.body.user as { id: string }).id,
+  };
+}
+const asShopper = (token: string) =>
+  new Request(`${api}/functions/v1/check`, {
+    headers: { apikey: publicKey!, Authorization: `Bearer ${token}` },
+  });
+const useBudget = (token: string) => useAiQuota(env, asShopper(token), 'ci_budget');
+
+try {
+  const [one, two, three] = await Promise.all([shopper(), shopper(), shopper()]);
+  const first = await useBudget(one!.token);
+  const second = await useBudget(two!.token);
+  check(first.ok && second.ok, 'two uses fit in the budget, from two shoppers', [first, second]);
+
+  const over = await useBudget(three!.token);
+  const overBody = over.ok
+    ? null
+    : ((await over.response.json()) as { code?: string; message?: string; details?: string });
+  check(!over.ok && over.response.status === 429, 'a third returns HTTP 429', over);
+  check(
+    overBody?.code === 'PT429' &&
+      /^We've reached today's limit of budget test reads for everyone\. Try again in (24 hours|\d+ minutes)\.$/.test(
+        String(overBody.message),
+      ),
+    'with a message the app can show, in the shape of a shopper’s own limits',
+    overBody,
+  );
+  const overDetails = JSON.parse(overBody?.details ?? '{}') as Record<string, unknown>;
+  check(
+    overDetails.scope === 'everyone' && typeof overDetails.retry_after_seconds === 'number',
+    'and the wait in seconds',
+    overDetails,
+  );
+  const charged = (
+    await service(`/rest/v1/ai_usage?user_id=eq.${three!.id}&action=eq.ci_budget&select=id`)
+  ).body as unknown[];
+  check(charged.length === 0, 'the shopper’s own limits aren’t charged for it', charged);
+
+  // Settled at what it cost, the first use leaves room for one more: two shoppers ask at once.
+  if (first.ok && first.spendId) await settleAiSpend(env, first.spendId, 0.01);
+  const [four, five] = await Promise.all([shopper(), shopper()]);
+  const atOnce = await Promise.all([useBudget(four!.token), useBudget(five!.token)]);
+  check(
+    atOnce.filter((r) => r.ok).length === 1 &&
+      atOnce.filter((r) => !r.ok && r.response.status === 429).length === 1,
+    'once a use is settled there’s room for one more, and two at once can’t both take it',
+    atOnce.map((r) => (r.ok ? 'ok' : r.response.status)),
+  );
+
+  // A shopper calling use_ai_quota themselves only uses their own limits.
+  const runs = async () =>
+    ((await service('/rest/v1/ai_spend?action=eq.ci_budget&select=id')).body as unknown[]).length;
+  const before = await runs();
+  const direct = await Promise.all(
+    [1, 2, 3].map(() =>
+      request('/rest/v1/rpc/use_ai_quota', { token: three!.token, body: { action: 'ci_budget' } }),
+    ),
+  );
+  const after = await runs();
+  check(
+    direct.every((r) => r.status === 200) && after === before,
+    'a shopper’s own calls to use_ai_quota don’t touch the budget',
+    { direct: direct.map((r) => r.status), before, after },
+  );
+} finally {
+  // Gone with its uses, so the checks after this one have the whole budget.
+  const removed = await service('/rest/v1/ai_limits?action=eq.ci_budget', { method: 'DELETE' });
+  check(removed.status === 204, 'remove the test feature and its uses', removed);
+}
 
 if (failures > 0) {
   console.error(`\n${failures} check(s) failed.`);

@@ -16,6 +16,7 @@ import {
 import type { LabelChanges, ListRow, QueueItem, ReviewedWord, RuleRow } from './api/types.ts';
 import { messageOf, Problem } from './components/pieces.tsx';
 import { APP_NAME } from './name.ts';
+import { labelChangesCount } from './model/label-changes.ts';
 import { publication, publicationNote } from './model/publication.ts';
 import { isOpen } from './model/queue.ts';
 import { unknownIngredients, type UnknownIngredient } from './model/unrecognized.ts';
@@ -128,7 +129,7 @@ function Frame({
   const counts: Record<string, number> = {
     queue: data.queue.filter((s) => isOpen(s.status)).length,
     ingredients: unknown.filter((u) => u.review === null).length,
-    changes: data.changes.rechecks.length + data.changes.photos.length,
+    changes: labelChangesCount(data.changes),
   };
 
   return (

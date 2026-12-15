@@ -43,6 +43,7 @@ jobs:
           deno check --config supabase/functions/read-label/deno.json supabase/functions/read-label/index.ts
           deno check --config supabase/functions/submit-correction/deno.json supabase/functions/submit-correction/index.ts
           deno check --config supabase/functions/admin-review/deno.json supabase/functions/admin-review/index.ts
+          deno check --config supabase/functions/photo-cleanup/deno.json supabase/functions/photo-cleanup/index.ts
 
       # Metro, not TypeScript, decides what the phone runs: this bundles the app the way Expo Go
       # loads it, including the engine and its ingredient data from the workspace.
@@ -131,6 +132,9 @@ jobs:
       # It uses check-corrections' kind of suggestions, with the published ingredient database.
       - name: Check that only the owner can use the admin functions, and what approving does
         run: npx tsx --env-file="$RUNNER_TEMP/supabase.env" scripts/check-admin.ts
+
+      - name: Check that label photos past their time are deleted, and the rest kept
+        run: npx tsx --env-file="$RUNNER_TEMP/supabase.env" scripts/check-photo-cleanup.ts
 
       # Last, so it also moves what the other checks stored.
       - name: Check that stored fingerprints move to the current version without redating a list

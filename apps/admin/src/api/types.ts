@@ -171,9 +171,32 @@ export interface LabelPhotoWaiting {
   rules: number;
 }
 
+/** A product's list that two shoppers' photos changed, or gave it first (step 6.1b). */
+export interface LabelListChange {
+  id: string;
+  barcode: string;
+  changed_at: string;
+  /** Null until the owner marks it seen. */
+  seen_at: string | null;
+  /** The list shoppers saw before, or null when the product had none. */
+  before: { text: string; fingerprint: string; source: string; source_date: string } | null;
+  /** The list the photos published. */
+  text: string;
+  fingerprint: string;
+  /** Both shoppers' photos, while they're kept. */
+  photos: string[];
+  lookup: Lookup;
+  /** Active rules checked against another list, which now wait to be checked again. */
+  rules: number;
+}
+
 export interface LabelChanges {
   rechecks: Recheck[];
   photos: LabelPhotoWaiting[];
+  /** Not there until the database has step 6.1b: npm run db:push. */
+  list_changes?: LabelListChange[];
+  /** Label photos more than two days past the time they're kept. */
+  photos_overdue?: number;
 }
 
 /** A word the owner has looked at. `word_key` is the matcher's spelling of it. */

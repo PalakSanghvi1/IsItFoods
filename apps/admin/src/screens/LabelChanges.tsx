@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react';
-import { namesFrom } from '@isitfoods/engine';
-import { dismissLabel, publishLabel, recheckRule } from '../api/client.ts';
-import type { LabelPhotoWaiting, Recheck } from '../api/types.ts';
+import { namesFrom, printedBarcode } from '@isitfoods/engine';
+import { dismissLabel, markListChangeSeen, publishLabel, recheckRule } from '../api/client.ts';
+import type { LabelListChange, LabelPhotoWaiting, Recheck } from '../api/types.ts';
 import type { AdminData } from '../App.tsx';
 import { CurrentList, NoteForm, Photo, Pill, Problem, useAction } from '../components/pieces.tsx';
 import { RuleEditor } from '../components/RuleEditor.tsx';
 import { diffWords } from '../model/diff.ts';
-import { dayMonthYear, todayUtc } from '../model/format.ts';
+import { dayMonthYear, listOrigin, todayUtc } from '../model/format.ts';
+import { listChanges, overdueNote } from '../model/label-changes.ts';
 import { productTitle } from '../model/queue.ts';
 import { readProduct, sourceRule } from '../model/review.ts';
 
@@ -19,6 +20,8 @@ export function LabelChangesScreen({
 }) {
   const [notice, setNotice] = useState<{ text: string; ok: boolean } | null>(null);
   const { rechecks, photos } = data.changes;
+  const { unseen, seen } = listChanges(data.changes);
+  const overdue = overdueNote(data.changes);
   const done = async (text: string, ok = true) => {
     setNotice({ text, ok });
     await reload();
@@ -28,13 +31,32 @@ export function LabelChangesScreen({
       <div className="page-head">
         <h1>Label changes</h1>
         <p className="muted">
-          Rules whose product’s list has changed, and label photos waiting for you.
+          Lists shoppers’ photos changed, rules whose product’s list has changed, and label photos
+          waiting for you.
         </p>
       </div>
       {notice !== null && (
         <p role="status" className={notice.ok ? 'banner banner-ok' : 'banner'}>
           {notice.text}
         </p>
+      )}
+      {overdue !== null && <p className="banner">{overdue}</p>}
+      <h2>Lists shoppers’ photos changed</h2>
+      <p className="muted">
+        Two shoppers confirmed the same new list from different photos, so it’s what everyone sees
+        now. “Another shopper” is another install until device checks come in, so look at each one.
+      </p>
+      {unseen.length === 0 && <p className="empty">Nothing new since you last looked.</p>}
+      {unseen.map((c) => (
+        <ListChangeCard key={c.id} change={c} done={done} />
+      ))}
+      {seen.length > 0 && (
+        <details>
+          <summary>Seen lately ({seen.length})</summary>
+          {seen.map((c) => (
+            <ListChangeCard key={c.id} change={c} done={done} />
+          ))}
+        </details>
       )}
       <h2>Rules to check again</h2>
       {rechecks.length === 0 && <p className="empty">Every active rule matches its list.</p>}
@@ -268,6 +290,87 @@ function PhotoCard({
           }}
           cancel={() => setDismissing(false)}
         />
+      )}
+    </section>
+  );
+}
+
+function ListChangeCard({
+  change,
+  done,
+}: {
+  change: LabelListChange;
+  done: (message: string, ok?: boolean) => Promise<void>;
+}) {
+  const { busy, error, go } = useAction();
+  const { before, lookup } = change;
+  const current = lookup.ingredients?.fingerprint === change.fingerprint;
+  return (
+    <section className="card">
+      <div className="between">
+        <div className="stack">
+          <h2 className="wrap">{productTitle(lookup.product, change.barcode)}</h2>
+          <span className="muted">
+            Barcode {printedBarcode(change.barcode)} · published {dayMonthYear(change.changed_at)}
+            {change.seen_at !== null && ` · seen ${dayMonthYear(change.seen_at)}`}
+          </span>
+        </div>
+        <Pill tone={change.seen_at === null ? 'new' : 'neutral'}>
+          {before === null ? 'First list' : 'Changed list'}
+        </Pill>
+      </div>
+      <div className="split">
+        {change.photos.map((path, i) => (
+          <Photo key={path} bucket="label-photos" path={path} alt={`Shopper ${i + 1}’s photo`} />
+        ))}
+        {change.photos.length === 0 && <p className="muted">The photos aren’t kept any more.</p>}
+        <div className="stack" style={{ flex: '1 1 260px' }}>
+          <span className="label">What the photos say</span>
+          <p className="list-text">
+            {before === null ? (
+              change.text
+            ) : (
+              <Diff before={before.text} after={change.text} side="after" />
+            )}
+          </p>
+        </div>
+        <div className="stack" style={{ flex: '1 1 260px' }}>
+          <span className="label">
+            {before === null
+              ? 'Before'
+              : `Before: ${listOrigin(before.source, before.source_date)}`}
+          </span>
+          <p className="list-text">
+            {before === null ? (
+              <span className="muted">The product had no list.</span>
+            ) : (
+              <Diff before={before.text} after={change.text} side="before" />
+            )}
+          </p>
+        </div>
+      </div>
+      <p className="muted">
+        {current ? 'Shoppers see this list now.' : 'A newer list has replaced it since.'}{' '}
+        {change.rules > 0 &&
+          `${change.rules === 1 ? '1 rule was' : `${change.rules} rules were`} checked against another list and won’t count until checked again, in Rules to check again below.`}
+      </p>
+      <Problem text={error} />
+      {change.seen_at === null && (
+        <div className="row">
+          <button
+            type="button"
+            className="button"
+            disabled={busy}
+            onClick={() =>
+              void go(async () => {
+                await markListChangeSeen(change.id);
+                await done('Marked as seen.');
+              })
+            }
+          >
+            {busy ? 'Working…' : 'Mark as seen'}
+          </button>
+        </div>
       )}
     </section>
   );

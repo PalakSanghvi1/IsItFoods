@@ -1,9 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { buildRelease, knowledgeBase as kb, type SourceRule } from '@isitfoods/engine';
-import type { ListRow, QueueItem, ReviewedWord, RuleRow } from '../api/types.ts';
+import type {
+  LabelChanges,
+  LabelListChange,
+  ListRow,
+  QueueItem,
+  ReviewedWord,
+  RuleRow,
+} from '../api/types.ts';
 import { settingsProblem } from '../env.ts';
 import { diffWords } from './diff.ts';
 import { dayMonthYear, longAge, modelName, shortAge, shownLink, todayUtc } from './format.ts';
+import { labelChangesCount, listChanges, overdueNote } from './label-changes.ts';
 import { nextRelease, publication, publicationNote, whatChanged } from './publication.ts';
 import { cardsFor, directionPill, productTitle, suggestionTitle } from './queue.ts';
 import { sourceRule } from './review.ts';
@@ -328,5 +336,50 @@ describe('settingsProblem', () => {
     expect(settingsProblem('https://abc.supabase.co', '')).toMatch(/Set EXPO_PUBLIC/);
     expect(settingsProblem('http://abc.supabase.co', 'x')).toMatch(/isn’t an address/);
     expect(settingsProblem("https://abc.co 'unsafe-inline'", 'x')).toMatch(/isn’t an address/);
+  });
+});
+
+describe('lists shoppers’ photos changed', () => {
+  const change = (overrides: Partial<LabelListChange>): LabelListChange => ({
+    id: 'one',
+    barcode: '00012345678905',
+    changed_at: '2026-11-25T10:00:00Z',
+    seen_at: null,
+    before: null,
+    text: 'Wheat flour, salt, gelatin',
+    fingerprint: 'v2:new',
+    photos: [],
+    lookup: { barcode: '00012345678905' } as LabelListChange['lookup'],
+    rules: 0,
+    ...overrides,
+  });
+  const changes = (more: Partial<LabelChanges>): LabelChanges => ({
+    rechecks: [],
+    photos: [],
+    ...more,
+  });
+
+  it('counts those not seen yet with what else waits', () => {
+    const these = changes({
+      photos: [{} as LabelChanges['photos'][number]],
+      list_changes: [change({}), change({ id: 'two', seen_at: '2026-11-25T11:00:00Z' })],
+    });
+    expect(labelChangesCount(these)).toBe(2);
+    expect(listChanges(these).unseen.map((c) => c.id)).toEqual(['one']);
+    expect(listChanges(these).seen.map((c) => c.id)).toEqual(['two']);
+  });
+
+  it('has none from a database without them', () => {
+    expect(listChanges(changes({}))).toEqual({ unseen: [], seen: [] });
+    expect(labelChangesCount(changes({}))).toBe(0);
+    expect(overdueNote(changes({}))).toBeNull();
+  });
+
+  it('says when the clean-up has fallen behind', () => {
+    expect(overdueNote(changes({ photos_overdue: 0 }))).toBeNull();
+    expect(overdueNote(changes({ photos_overdue: 1 }))).toMatch(
+      /^1 label photo is more than two days/,
+    );
+    expect(overdueNote(changes({ photos_overdue: 3 }))).toMatch(/^3 label photos are /);
   });
 });

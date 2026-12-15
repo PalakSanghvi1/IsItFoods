@@ -7,7 +7,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { readEvidence } from '../_shared/claude-evidence-reader.ts';
 import { preCheckRest } from '../_shared/pre-check-rest.ts';
 import { runPreCheck } from '../_shared/pre-check.ts';
-import { serviceKeyFrom } from '../_shared/supabase-rest.ts';
+import { serviceKeyFrom, settleAiSpend } from '../_shared/supabase-rest.ts';
 import { handleAdminReview } from './handler.ts';
 import { supabaseDeps } from './supabase-rest.ts';
 
@@ -25,12 +25,17 @@ const deps = {
   // Within the request, so the owner sees how it went. The pre-check stays under an Edge Function's
   // 150 seconds.
   checkAgain: client
-    ? (submissionId: string, reviewer: string) =>
+    ? (submissionId: string, reviewer: string, spendId: string) =>
         runPreCheck(submissionId, {
           ready: true,
           ...preCheckRest(supabase, { reviewer }),
           read: (model, request, photo, release) =>
             readEvidence(client, model, request, photo, release.knowledgeBase),
+          // Reserved already, with the owner's quota, so a spent budget refused the request.
+          budget: {
+            reserve: async () => spendId,
+            settle: (spend, cost) => settleAiSpend(supabase, spend, cost),
+          },
           now: () => new Date(),
         })
     : null,

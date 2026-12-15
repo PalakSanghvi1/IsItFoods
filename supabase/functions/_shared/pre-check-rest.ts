@@ -1,7 +1,7 @@
 /**
  * The pre-check's calls to Supabase, over its REST APIs, with the service role: taking a
- * suggestion, the published ingredient database, the active rules, the evidence photo, and storing
- * the result.
+ * suggestion, the published ingredient database, the active rules, the evidence photo, storing
+ * the result, and reserving a run from the daily AI budget.
  *
  * Plain fetch, so it runs in Node (scripts/check-corrections.ts runs it against a local Supabase
  * in CI) and in Deno.
@@ -19,14 +19,38 @@ import type {
 import { base64 } from './base64.ts';
 import type { LabelPhoto } from './claude-label-reader.ts';
 import { PHOTO_BUCKET } from './evidence-photos.ts';
-import type { ClaimedSubmission, PreCheckDeps } from './pre-check.ts';
+import type { Budget, ClaimedSubmission, PreCheckDeps } from './pre-check.ts';
 import {
+  reserveAiBudget,
   serviceGet,
   serviceGetAll,
   serviceHeaders,
   serviceRpc,
+  settleAiSpend,
   type SupabaseEnv,
 } from './supabase-rest.ts';
+
+/** The budget couldn't be checked: the call failed, or the database answered something else. */
+export class BudgetUnchecked extends Error {
+  override name = 'BudgetUnchecked';
+}
+
+/**
+ * The daily AI budget for a pre-check that reserves when its run starts: null only when the budget
+ * says no, and BudgetUnchecked when it couldn't be checked, which the pre-check records as a
+ * failure to check again rather than as a spent budget.
+ */
+export function budgetRest(env: SupabaseEnv, action: string): Budget {
+  return {
+    async reserve() {
+      const reserved = await reserveAiBudget(env, action);
+      if (reserved.ok) return reserved.spendId;
+      if (reserved.refused) return null;
+      throw new BudgetUnchecked(`reserve_ai_budget: HTTP ${reserved.response.status}`);
+    },
+    settle: (spendId, cost) => settleAiSpend(env, spendId, cost),
+  };
+}
 
 const MEDIA_TYPES: Record<string, LabelPhoto['mediaType']> = {
   jpg: 'image/jpeg',

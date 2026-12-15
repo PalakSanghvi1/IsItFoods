@@ -152,6 +152,8 @@ export const publishLabel = (id: string, besideFingerprint: string | null) =>
   });
 export const dismissLabel = (id: string, note: string) =>
   rpc<null>('admin_dismiss_label', { read_id: id, note });
+export const markListChangeSeen = (id: string) =>
+  rpc<null>('admin_mark_list_change_seen', { change: id });
 export const reviewWord = (key: string, word: string, note: string) =>
   rpc<null>('admin_review_word', { word_key: key, word, note: note === '' ? null : note });
 export const unreviewWord = (review: string) => rpc<null>('admin_unreview_word', { review });

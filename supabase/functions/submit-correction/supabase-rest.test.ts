@@ -135,12 +135,18 @@ describe('findStored', () => {
 describe('useQuota', () => {
   it('uses the shopper’s quota, with their own session, once for the request', async () => {
     let sent: RequestInit = {};
-    network((_, init) => {
+    const calls = network((_, init) => {
       sent = init;
-      return json({ remaining_this_hour: 9 });
+      return json({ remaining_this_hour: 9, use_id: 'use-1' });
     });
     const req = new Request('http://localhost/x', { headers: { Authorization: 'Bearer token' } });
-    await expect(supabaseDeps(ENV).useQuota(req, 'request')).resolves.toMatchObject({ ok: true });
+    await expect(supabaseDeps(ENV).useQuota(req, 'request')).resolves.toEqual({
+      ok: true,
+      quota: { remaining_this_hour: 9 },
+      spendId: null,
+    });
+    // The pre-check reserves the daily budget when it runs, not here.
+    expect(calls).toHaveLength(1);
     expect(JSON.parse(sent.body as string)).toEqual({
       action: 'check_submission',
       request_id: 'request',

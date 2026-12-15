@@ -52,7 +52,11 @@ function fakeDeps(overrides: Partial<Deps> = {}) {
     ),
     loadSources: vi.fn(async (id: string) => sourcesOf(id)),
     findStored: vi.fn(async () => null),
-    useQuota: vi.fn(async () => ({ ok: true as const, quota: { remaining_this_hour: 9 } })),
+    useQuota: vi.fn(async () => ({
+      ok: true as const,
+      quota: { remaining_this_hour: 9 },
+      spendId: null,
+    })),
     uploadPhoto: vi.fn(async (path: string, bytes: Uint8Array, mediaType: string) => {
       uploaded.push({ path, bytes: bytes.length, mediaType });
     }),

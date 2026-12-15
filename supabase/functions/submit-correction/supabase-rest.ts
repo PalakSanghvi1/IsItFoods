@@ -13,7 +13,7 @@ import {
   serviceGetAll,
   serviceHeaders,
   serviceRpc,
-  useAiQuota,
+  useShopperQuota,
   verifyShopper,
   type SupabaseEnv,
 } from '../_shared/supabase-rest.ts';
@@ -61,7 +61,10 @@ export function supabaseDeps(env: SupabaseEnv): Omit<Deps, 'startPreCheck'> {
       return answer.result as Stored | null;
     },
 
-    useQuota: (req, requestId) => useAiQuota(env, req, 'check_submission', requestId),
+    useQuota: async (req, requestId) => {
+      const used = await useShopperQuota(env, req, 'check_submission', requestId);
+      return used.ok ? { ok: true, quota: used.quota, spendId: null } : used;
+    },
 
     async uploadPhoto(path, bytes, mediaType) {
       // Without x-upsert, so Storage refuses a path that has a photo already.
