@@ -6,13 +6,14 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(109);
+select plan(146);
 
 -- The owner, and someone else with a real account.
 
 insert into auth.users (id, aud, role, is_anonymous) values
   ('00000000-0000-0000-0000-000000000001', 'authenticated', 'authenticated', false),
-  ('00000000-0000-0000-0000-000000000002', 'authenticated', 'authenticated', false);
+  ('00000000-0000-0000-0000-000000000002', 'authenticated', 'authenticated', false),
+  ('00000000-0000-0000-0000-00000000000a', 'authenticated', 'authenticated', true);
 insert into public.admins (user_id) values ('00000000-0000-0000-0000-000000000001');
 
 -- Enzymes and the cheese they're in, and a published release.
@@ -40,6 +41,14 @@ insert into public.products (id, barcode, name, brand_name, brand_owner) values
   ('10000000-0000-0000-0000-000000000008', '00046100000080', 'Pepper Jack', 'SARGENTO', 'Sargento Foods Inc'),
   ('10000000-0000-0000-0000-000000000009', '00046100000097', 'Gouda', 'SARGENTO', 'Sargento Foods Inc'),
   ('10000000-0000-0000-0000-000000000010', '00046100000103', 'Havarti', 'SARGENTO', 'Sargento Foods Inc'),
+  ('10000000-0000-0000-0000-000000000013', '00046100000134', 'Provolone', 'SARGENTO', 'Sargento Foods Inc'),
+  ('10000000-0000-0000-0000-000000000014', '00046100000141', 'Muenster', 'SARGENTO', 'Sargento Foods Inc'),
+  ('10000000-0000-0000-0000-000000000015', '00046100000158', 'Feta', 'SARGENTO', 'Sargento Foods Inc'),
+  ('10000000-0000-0000-0000-000000000016', '00046100000165', 'Brie', 'SARGENTO', 'Sargento Foods Inc'),
+  ('10000000-0000-0000-0000-000000000017', '00046100000172', 'Edam', 'SARGENTO', 'Sargento Foods Inc'),
+  ('10000000-0000-0000-0000-000000000018', '00046100000189', 'Fontina', 'SARGENTO', 'Sargento Foods Inc'),
+  -- Its brand ends in a tab and a no-break space, which the engine trims as it trims spaces.
+  ('10000000-0000-0000-0000-000000000019', '00046100000196', 'Asiago', E'SARGENTO\t\u00a0', 'Sargento Foods Inc'),
   ('10000000-0000-0000-0000-000000000011', '00099900000011', 'Swiss', 'OTHER', 'Other Foods'),
   -- A product whose USDA entry has no brand: Open Food Facts' counts.
   ('10000000-0000-0000-0000-000000000012', '00046100000127', 'Parmesan', null, null);
@@ -98,17 +107,24 @@ returns jsonb language sql as $$
     'details', '{"statement": "The enzymes come only from slaughter."}'::jsonb);
 $$;
 
+-- The brand rule's exceptions, as admin-review reads them.
+create function pg_temp.exceptions() returns jsonb language sql as $$
+  select coalesce(jsonb_agg(x.id), '[]') from public.brand_rule_exceptions x
+  where x.brand_rule_id = pg_temp.brand_rule();
+$$;
+
 create function pg_temp.batch(
   members jsonb,
   left_out jsonb default '[]',
   checked jsonb default '{}',
-  reviewer uuid default '00000000-0000-0000-0000-000000000001')
+  reviewer uuid default '00000000-0000-0000-0000-000000000001',
+  dropped jsonb default '[]')
 returns jsonb language sql as $$
   select public.store_brand_rule_members(reviewer, pg_temp.brand_rule(),
     jsonb_build_object('format', 1, 'release', 'release-1',
       'ingredients', '["cheese", "enzymes"]'::jsonb,
       'rules_state', public.rules_state('{cheese,enzymes}')) || checked,
-    members, left_out);
+    members, pg_temp.exceptions(), left_out, dropped);
 $$;
 
 create function pg_temp.outcomes(answer jsonb) returns jsonb language sql as $$
@@ -127,10 +143,12 @@ create function pg_temp.activate(
   drafts jsonb default null,
   not_taken_in jsonb default '[]',
   release_format integer default 1,
-  reviewer uuid default '00000000-0000-0000-0000-000000000001')
+  reviewer uuid default '00000000-0000-0000-0000-000000000001',
+  exceptions jsonb default null)
 returns jsonb language sql as $$
   select public.activate_brand_rule_members(reviewer, pg_temp.brand_rule(), request, release_format,
-    coalesce(drafts, pg_temp.drafts()), not_taken_in, ' All of them. ', '{"page": "brand rule"}');
+    coalesce(drafts, pg_temp.drafts()), not_taken_in, coalesce(exceptions, pg_temp.exceptions()),
+    ' All of them. ', '{"page": "brand rule"}');
 $$;
 
 create function pg_temp.rule_of(code text) returns uuid language sql as $$
@@ -164,6 +182,47 @@ returns jsonb language sql as $$
       where r.brand_rule_id = pg_temp.brand_rule() and r.status = 'active')),
     'From the maker''s list.');
 $$;
+
+-- 0. Who reads and writes the drafts: nobody but the database owner, and the service role reads
+
+select ok((select c.relrowsecurity from pg_catalog.pg_class c
+  where c.oid = 'public.brand_rule_drafts'::regclass), 'the drafts have row-level security');
+select is(has_function_privilege(r, 'public.brand_rule_keeps_its_members_in_step()', 'execute'),
+  false, r || ' can''t run the trigger that keeps a brand rule''s products in step')
+  from unnest('{anon,authenticated,service_role}'::text[]) r;
+
+create temporary table draft_writes (statement text);
+insert into draft_writes values
+  ($$insert into public.brand_rule_drafts
+      (rule_id, brand_rule_id, barcode, key, release, ingredients, rules_state)
+    values ('30000000-0000-0000-0000-000000000003', '60000000-0000-0000-0000-000000000001',
+      '00046100000035', 'aaaaaaaaaaaaaaaa', 'release-1', '{}', 'x')$$),
+  ($$update public.brand_rule_drafts set key = 'bbbbbbbbbbbbbbbb'$$),
+  ($$delete from public.brand_rule_drafts$$);
+grant select on table draft_writes to anon, authenticated, service_role;
+
+set local role anon;
+select throws_ok('select * from public.brand_rule_drafts', '42501', null,
+  'without a session, the drafts can''t be read');
+select throws_ok(statement, '42501', null, 'or written: ' || left(statement, 30)) from draft_writes;
+set local role authenticated;
+set local request.jwt.claims to
+  '{"sub": "00000000-0000-0000-0000-00000000000a", "role": "authenticated", "is_anonymous": true}';
+select throws_ok('select * from public.brand_rule_drafts', '42501', null,
+  'a shopper can''t read them');
+select throws_ok(statement, '42501', null, 'or write them: ' || left(statement, 30))
+  from draft_writes;
+set local request.jwt.claims to
+  '{"sub": "00000000-0000-0000-0000-000000000001", "role": "authenticated", "is_anonymous": false}';
+select throws_ok('select * from public.brand_rule_drafts', '42501', null,
+  'nor can the owner''s session, but through the functions');
+reset role;
+set local role service_role;
+set local request.jwt.claims to '{"role": "service_role"}';
+select lives_ok('select * from public.brand_rule_drafts', 'the service role reads them');
+select throws_ok(statement, '42501', null, 'and writes none: ' || left(statement, 30))
+  from draft_writes;
+reset role;
 
 set local role service_role;
 set local request.jwt.claims to '{"role": "service_role"}';
@@ -434,6 +493,122 @@ select is(
    where a.request_id = '70000000-0000-0000-0000-000000000012'),
   'add_members', 'logged as adding products');
 
+-- 4b. A draft never stands in the way of the others
+
+-- Two drafts, and then a rule of its own for one of them, approved meanwhile: the rules both were
+-- judged with have changed.
+select is(pg_temp.outcomes(pg_temp.batch(jsonb_build_array(
+    pg_temp.member('00046100000134'), pg_temp.member('00046100000141')))),
+  '{"00046100000134": "stored", "00046100000141": "stored"}'::jsonb, 'two products waiting');
+reset role;
+insert into public.rules
+  (id, scope, scope_id, ingredient_id, comes_from, evidence_kind, evidence_date, evidence_id,
+   status, verified_at)
+values
+  ('30000000-0000-0000-0000-000000000134', 'product', '00046100000134', 'enzymes', '{slaughter}',
+   'manufacturer_statement', '2026-11-25', '40000000-0000-0000-0000-000000000001', 'active', now());
+set local role service_role;
+select throws_ok($$select pg_temp.activate('70000000-0000-0000-0000-000000000040')$$, 'PT409',
+  'A rule for some of them has changed since they were checked. Check them again.',
+  'one judged with rules that have changed since isn''t made active');
+reset role;
+set local role authenticated;
+set local request.jwt.claims to
+  '{"sub": "00000000-0000-0000-0000-000000000001", "role": "authenticated", "is_anonymous": false}';
+select is(
+  (select jsonb_agg(d ->> 'barcode') from jsonb_array_elements(
+     public.admin_brand_rule_drafts(pg_temp.brand_rule())) d),
+  '["00046100000134", "00046100000141"]'::jsonb,
+  'the owner''s page lists the drafts, to carry on where it stopped');
+reset role;
+set local role service_role;
+set local request.jwt.claims to '{"role": "service_role"}';
+select is(pg_temp.outcomes(pg_temp.batch(jsonb_build_array(
+    pg_temp.member('00046100000134'), pg_temp.member('00046100000141')))),
+  '{"00046100000134": "has_rule", "00046100000141": "again"}'::jsonb,
+  'sent again, one has a rule of its own now, and the other is judged again');
+select is(
+  (select jsonb_agg(d.barcode) from public.brand_rule_drafts d
+   where d.brand_rule_id = pg_temp.brand_rule()),
+  '["00046100000141"]'::jsonb, 'and the draft of the one it didn''t store is gone');
+select is(
+  pg_temp.activate('70000000-0000-0000-0000-000000000040') - '{brand_rule_id,status,repeat}'::text[],
+  jsonb_build_object('rule_ids', jsonb_build_array(pg_temp.rule_of('00046100000141')),
+    'refused', '[]'::jsonb),
+  'then the other is made active');
+
+-- One with an exception after it was stored, and another with a rule of its own: each is left out,
+-- whatever the rules, and nothing else is in the way.
+select is(pg_temp.outcomes(pg_temp.batch(jsonb_build_array(
+    pg_temp.member('00046100000158'), pg_temp.member('00046100000165')))),
+  '{"00046100000158": "stored", "00046100000165": "stored"}'::jsonb, 'two more waiting');
+insert into answers values ('exceptions before', pg_temp.exceptions());
+reset role;
+insert into public.brand_rule_exceptions (brand_rule_id, barcode, why, note)
+  values (pg_temp.brand_rule(), '00046100000158', 'evidence', 'Their reply names it.');
+insert into public.rules
+  (id, scope, scope_id, ingredient_id, comes_from, evidence_kind, evidence_date, evidence_id,
+   status, verified_at)
+values
+  ('30000000-0000-0000-0000-000000000165', 'product', '00046100000165', 'enzymes', '{plant}',
+   'manufacturer_statement', '2026-11-25', '40000000-0000-0000-0000-000000000001', 'active', now());
+set local role service_role;
+select throws_ok(
+  $$select pg_temp.activate('70000000-0000-0000-0000-000000000041',
+      exceptions => (select answer from answers where name = 'exceptions before'))$$,
+  'PT409', null, 'not with the exceptions as they were before one was added');
+select is(
+  pg_temp.activate('70000000-0000-0000-0000-000000000041') - '{brand_rule_id,status,repeat}'::text[],
+  '{"rule_ids": [], "refused": [{"barcode": "00046100000158", "why": "exception"},
+    {"barcode": "00046100000165", "why": "has_rule"}]}'::jsonb,
+  'each is left out, the rules changed for that one notwithstanding');
+select is(
+  (select count(*) from public.rules r
+   where r.brand_rule_id = pg_temp.brand_rule() and r.scope_id in ('00046100000158', '00046100000165')),
+  0::bigint, 'and nothing of them is kept');
+
+-- One whose brand id changed after it was stored: the rules that cover it could be others.
+select is(pg_temp.outcomes(pg_temp.batch(jsonb_build_array(pg_temp.member('00046100000189')))),
+  '{"00046100000189": "stored"}'::jsonb, 'one more waiting');
+reset role;
+insert into public.brands (id, name) values ('11000000-0000-0000-0000-000000000001', 'Sargento');
+update public.products set brand_id = '11000000-0000-0000-0000-000000000001'
+  where barcode = '00046100000189';
+set local role service_role;
+select is(
+  pg_temp.activate('70000000-0000-0000-0000-000000000042') -> 'refused',
+  '[{"barcode": "00046100000189", "why": "changed"}]'::jsonb,
+  'it''s left out');
+select is(pg_temp.outcomes(pg_temp.batch(jsonb_build_array(pg_temp.member('00046100000189')))),
+  '{"00046100000189": "changed"}'::jsonb, 'and a batch judged with its old ids doesn''t store it');
+
+-- Drafts the owner left: dropped from the page, or by a batch that didn't ready them.
+select is(pg_temp.outcomes(pg_temp.batch(jsonb_build_array(pg_temp.member('00046100000172')))),
+  '{"00046100000172": "stored"}'::jsonb, 'a product left waiting');
+select is(
+  pg_temp.outcomes(pg_temp.batch('[]', dropped => '["00046100000172"]')), null,
+  'a batch that names it as not ready this time stores nothing');
+select is(
+  (select count(*) from public.brand_rule_drafts d where d.brand_rule_id = pg_temp.brand_rule()),
+  0::bigint, 'and drops its draft');
+select is(pg_temp.outcomes(pg_temp.batch(jsonb_build_array(pg_temp.member('00046100000172')))),
+  '{"00046100000172": "stored"}'::jsonb, 'left waiting again');
+reset role;
+set local role authenticated;
+set local request.jwt.claims to
+  '{"sub": "00000000-0000-0000-0000-000000000001", "role": "authenticated", "is_anonymous": false}';
+select is(public.admin_drop_brand_rule_drafts(pg_temp.brand_rule()), 1,
+  'the owner drops the drafts left from a run that stopped');
+reset role;
+select is(
+  (select row(a.action, a.details ->> 'barcodes')::text from public.admin_actions a
+   where a.action = 'drop_drafts'),
+  row('drop_drafts'::text, '["00046100000172"]'::text)::text, 'logged');
+set local role service_role;
+set local request.jwt.claims to '{"role": "service_role"}';
+select throws_ok($$select pg_temp.activate('70000000-0000-0000-0000-000000000043')$$, '22023',
+  'There are no products to make active.', 'and nothing is left to make active');
+
 -- 5. A member's status follows its brand rule's
 
 reset role;
@@ -659,22 +834,25 @@ select throws_ok(
 insert into answers values ('retired',
   public.admin_retire_brand_rule(pg_temp.brand_rule(), 'They changed supplier.'));
 reset role;
-select is((select answer -> 'retired' from answers where name = 'retired'), '2'::jsonb,
+select is((select answer -> 'retired' from answers where name = 'retired'), '3'::jsonb,
   'retiring a brand rule retires every product it covers');
 select is(
   (select jsonb_object_agg(r.status, r.n) from (
      select r.status, count(*) as n from public.rules r
      where r.brand_rule_id = pg_temp.brand_rule() group by r.status) r),
-  '{"retired": 5}'::jsonb, 'none is left active, and the draft is dropped');
+  '{"retired": 6}'::jsonb, 'none is left active, and the draft is dropped');
 select is((select status from public.brand_rules where id = pg_temp.brand_rule()), 'retired',
   'and the brand rule is retired');
 select is(
   (select row(a.details ->> 'was', jsonb_array_length(a.details -> 'rule_ids'),
      jsonb_array_length(a.details -> 'dropped'))::text
    from public.admin_actions a where a.action = 'retire_brand_rule'),
-  row('active'::text, 2, 1)::text, 'logged once, with their rule ids');
-select is(jsonb_array_length(public.release_rules()), 1,
-  'phones get none of them once it''s published');
+  row('active'::text, 3, 1)::text, 'logged once, with their rule ids');
+select is(
+  (select count(*) from jsonb_array_elements(public.release_rules()) r
+   join public.rules x on x.id = (r ->> 'id')::uuid
+   where x.brand_rule_id = pg_temp.brand_rule()),
+  0::bigint, 'phones get none of them once it''s published');
 set local role authenticated;
 select throws_ok(
   format('select public.admin_retire_brand_rule(%L, %L)', pg_temp.brand_rule(), 'Again.'),
@@ -707,8 +885,9 @@ select is(
   (select jsonb_agg(p ->> 'barcode') from answers, jsonb_array_elements(answer -> 'products') p
    where name = 'page2'),
   '["00046100000059", "00046100000066", "00046100000073", "00046100000080", "00046100000097",
-    "00046100000103", "00046100000127"]'::jsonb,
-  'then the rest, with Open Food Facts'' brand only where USDA names none');
+    "00046100000103", "00046100000127", "00046100000134", "00046100000141", "00046100000158",
+    "00046100000165", "00046100000172", "00046100000189", "00046100000196"]'::jsonb,
+  'then the rest, with Open Food Facts'' brand only where USDA names none, and brands trimmed as the engine trims them');
 select is((select answer -> 'next' from answers where name = 'page2'), 'null'::jsonb,
   'and no page after');
 select is(

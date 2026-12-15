@@ -27,7 +27,7 @@ alter table public.admin_actions add constraint admin_actions_action_check check
   'add_rule', 'retire_rule', 'recheck_rule', 'publish_label', 'dismiss_label',
   'review_word', 'unreview_word', 'publish_rules', 'seen_list_change',
   'write_brand_rule', 'add_members', 'retire_member', 'retire_brand_rule', 'add_exception',
-  'remove_exception', 'recheck_member'));
+  'remove_exception', 'recheck_member', 'drop_drafts'));
 
 -- The brand rule an action was about, so its card can show its history.
 alter table public.admin_actions
@@ -126,6 +126,10 @@ create table public.brand_rule_drafts (
   release text not null,
   ingredients text[] not null,
   rules_state text not null,
+  -- The ids the engine's rules cover the product by (rulesForProduct), as it was judged.
+  product_brand_id uuid,
+  product_line_id uuid,
+  manufacturer_id uuid,
   -- What it says and changes, as the engine said: for the log.
   details jsonb not null default '{}' check (jsonb_typeof(details) = 'object'),
   stored_at timestamptz not null default now(),
@@ -214,6 +218,35 @@ revoke execute on function
 
 -- 5. What admin-review and the page read about a brand's products
 
+-- A brand name or maker as the engine's brandText compares it: in lower case, without whitespace at
+-- either end, as JavaScript's trim() takes it (tabs and no-break spaces too, which btrim keeps).
+create function public.brand_text(raw text)
+returns text
+language sql
+immutable
+set search_path = ''
+as $$
+  select lower(regexp_replace(raw,
+    '^[\s   -     　﻿]+|[\s   -     　﻿]+$',
+    '', 'g'));
+$$;
+
+-- The ids the engine's rules cover a product by (its brand, product line and maker), or nulls.
+create function public.product_scope_ids(barcode text)
+returns table (brand_id uuid, product_line_id uuid, manufacturer_id uuid)
+language sql
+stable
+set search_path = ''
+as $$
+  select p.brand_id, p.product_line_id, b.manufacturer_id
+  from (select product_scope_ids.barcode as code) c
+  left join public.products p on p.barcode = c.code
+  left join public.brands b on b.id = p.brand_id;
+$$;
+
+revoke execute on function public.brand_text(text), public.product_scope_ids(text)
+  from public, anon, authenticated, service_role;
+
 -- For each barcode, as lookup_product answers (its names, size, ids and current list), and the
 -- names, brands and maker the engine's brandTakesIn reads: USDA's name, brand and maker, and Open
 -- Food Facts' name and brands. Without lists when with_lists is false.
@@ -286,7 +319,8 @@ declare
 begin
   perform public.require_admin();
   wanted := array(
-    select distinct lower(btrim(n)) from unnest(brand_names) n where nullif(btrim(n), '') is not null);
+    select distinct public.brand_text(n) from unnest(brand_names) n
+    where nullif(public.brand_text(n), '') is not null);
   if cardinality(wanted) = 0 or cardinality(wanted) > 50 then
     raise exception using errcode = '22023', message = 'Say which of the brand''s names.';
   end if;
@@ -309,17 +343,19 @@ begin
       select p.barcode from public.products p
       where to_tsvector('english', coalesce(p.brand_name, p.brand_owner, '') || ' ' || coalesce(p.name, ''))
           @@ terms
-        and lower(btrim(coalesce(nullif(btrim(p.brand_name), ''), p.brand_owner))) = any (wanted)
+        and coalesce(nullif(public.brand_text(p.brand_name), ''), public.brand_text(p.brand_owner))
+          = any (wanted)
         and p.barcode > coalesce(after_barcode, '')
       union
       select o.barcode from public.off_products o
       where to_tsvector('english', coalesce(o.brands, '') || ' ' || coalesce(o.name, '')) @@ terms
         and exists (
-          select from unnest(string_to_array(lower(o.brands), ',')) b where btrim(b) = any (wanted))
+          select from unnest(string_to_array(o.brands, ',')) b where public.brand_text(b) = any (wanted))
         and not exists (
           select from public.products p
           where p.barcode = o.barcode
-            and coalesce(nullif(btrim(p.brand_name), ''), nullif(btrim(p.brand_owner), '')) is not null)
+            and coalesce(nullif(public.brand_text(p.brand_name), ''),
+              nullif(public.brand_text(p.brand_owner), '')) is not null)
         and o.barcode > coalesce(after_barcode, '')
     ) f
     order by f.barcode
@@ -551,12 +587,18 @@ revoke execute on function public.add_exception_row(uuid, jsonb, uuid)
 -- checked: what the engine judged them all with: {"format", "release", "ingredients" (on any of
 -- their lists), "rules_state"}, as the rules were before this batch (drafts aren't active, so the
 -- batch's own never change it). members: [{"barcode", "fingerprint" (of the list it judged), "key"
--- (memberKey), "ingredients" (on its list), "details"}], at most 100. left_out: barcodes the owner
--- didn't tick, kept out as exceptions of a brand rule that's being written.
+-- (memberKey), "ingredients" (on its list), "product" ({"brand_id", "product_line_id",
+-- "manufacturer_id"} it was judged with), "details"}], at most 100. exceptions_seen: the ids of the
+-- brand rule's exceptions as admin-review read them. left_out: barcodes the owner didn't tick, kept
+-- out as exceptions of a brand rule that's being written. dropped: barcodes the engine didn't ready
+-- this time.
+--
+-- A product that isn't stored or judged again here leaves no draft of this brand rule behind, so a
+-- draft from an earlier try never stands in the way of making the others active.
 --
 -- Answers {"products": [{"barcode", "outcome", "rule_id"}]}, where outcome is `stored`, `again`
 -- (its draft from an earlier try, judged again now), `member` (it's one already), or why it isn't:
--- `changed` (its list), `exception`, `has_rule` (another rule is active for the spot).
+-- `changed` (its list or ids), `exception`, `has_rule` (another rule is active for the spot).
 -- Errors: 42501 not an admin, P0002 no such brand rule, PT409 things have changed, 22023 anything
 -- else wrong.
 create function public.store_brand_rule_members(
@@ -564,7 +606,9 @@ create function public.store_brand_rule_members(
   brand_rule uuid,
   checked jsonb,
   members jsonb,
-  left_out jsonb default '[]'
+  exceptions_seen jsonb,
+  left_out jsonb default '[]',
+  dropped jsonb default '[]'
 )
 returns jsonb
 language plpgsql
@@ -582,21 +626,27 @@ declare
   states text[];
   i integer := 0;
   list record;
+  ids record;
   existing public.rules;
   made uuid[];
   outcomes jsonb := '[]';
+  gone text[] := '{}';
 begin
   if not public.is_admin_user(reviewer) then
     raise exception using errcode = '42501', message = 'Only the owner can do this.';
   end if;
   if jsonb_typeof(members) is distinct from 'array'
-    or jsonb_typeof(coalesce(left_out, '[]')) is distinct from 'array' then
+    or jsonb_typeof(coalesce(left_out, '[]')) is distinct from 'array'
+    or jsonb_typeof(coalesce(dropped, '[]')) is distinct from 'array'
+    or jsonb_typeof(exceptions_seen) is distinct from 'array' then
     raise exception using errcode = '22023', message = 'Say which products.';
   end if;
-  if jsonb_array_length(members) > most or jsonb_array_length(coalesce(left_out, '[]')) > 500 then
+  if jsonb_array_length(members) > most or jsonb_array_length(coalesce(dropped, '[]')) > most
+    or jsonb_array_length(coalesce(left_out, '[]')) > 500 then
     raise exception using errcode = '22023', message = 'Send at most 100 products at a time.';
   end if;
-  if jsonb_array_length(members) + jsonb_array_length(coalesce(left_out, '[]')) = 0 then
+  if jsonb_array_length(members) + jsonb_array_length(coalesce(left_out, '[]'))
+    + jsonb_array_length(coalesce(dropped, '[]')) = 0 then
     raise exception using errcode = '22023', message = 'Say which products.';
   end if;
   if exists (
@@ -604,6 +654,8 @@ begin
       select m ->> 'barcode' as code from jsonb_array_elements(members) m
       union all
       select l from jsonb_array_elements_text(coalesce(left_out, '[]')) l
+      union all
+      select d from jsonb_array_elements_text(coalesce(dropped, '[]')) d
     ) b
     group by b.code having count(*) > 1 or b.code is null or b.code !~ '^[0-9]{14}$'
   ) then
@@ -635,6 +687,11 @@ begin
     raise exception using
       errcode = '22023',
       message = 'Products are left out as the brand rule is written. Use “Not this one” for one in use.';
+  end if;
+  if not public.same_exceptions(parent.id, exceptions_seen) then
+    raise exception using
+      errcode = 'PT409',
+      message = 'Its exceptions have changed since you opened this. Look at it again.';
   end if;
 
   select r.version into newest
@@ -669,14 +726,20 @@ begin
     perform pg_advisory_xact_lock(hashtextextended('label-photo:' || code, 0));
     select cur.raw_text, cur.fingerprint, cur.source, cur.source_date into list
     from public.current_ingredient_list(code) cur;
-    if list.fingerprint is null or list.fingerprint is distinct from item ->> 'fingerprint' then
+    select * into ids from public.product_scope_ids(code);
+    if list.fingerprint is null or list.fingerprint is distinct from item ->> 'fingerprint'
+      or (ids.brand_id, ids.product_line_id, ids.manufacturer_id) is distinct from (
+        (item #>> '{product,brand_id}')::uuid, (item #>> '{product,product_line_id}')::uuid,
+        (item #>> '{product,manufacturer_id}')::uuid) then
       outcomes := outcomes || jsonb_build_object('barcode', code, 'outcome', 'changed');
+      gone := gone || code;
       continue;
     end if;
     if exists (
       select from public.brand_rule_exceptions x
       where x.brand_rule_id = parent.id and x.barcode = code) then
       outcomes := outcomes || jsonb_build_object('barcode', code, 'outcome', 'exception');
+      gone := gone || code;
       continue;
     end if;
 
@@ -693,6 +756,7 @@ begin
         'barcode', code,
         'outcome', case when existing.brand_rule_id = parent.id then 'member' else 'has_rule' end,
         'rule_id', existing.id);
+      gone := gone || code;
       continue;
     end if;
 
@@ -702,6 +766,8 @@ begin
       where l.rule_id = existing.id;
       update public.brand_rule_drafts d
       set key = item ->> 'key', release = newest, ingredients = own, rules_state = states[i],
+        product_brand_id = ids.brand_id, product_line_id = ids.product_line_id,
+        manufacturer_id = ids.manufacturer_id,
         details = coalesce(item -> 'details', '{}') || jsonb_build_object('list',
           jsonb_build_object('fingerprint', list.fingerprint, 'source', list.source,
             'source_date', list.source_date)),
@@ -719,23 +785,31 @@ begin
       jsonb_build_object('kind', parent.evidence_kind, 'date', parent.evidence_date),
       parent.evidence_id, list.fingerprint, list.raw_text, parent.id, true);
     insert into public.brand_rule_drafts
-      (rule_id, brand_rule_id, barcode, key, release, ingredients, rules_state, details)
+      (rule_id, brand_rule_id, barcode, key, release, ingredients, rules_state, product_brand_id,
+       product_line_id, manufacturer_id, details)
     values
-      (made[1], parent.id, code, item ->> 'key', newest, own, states[i],
+      (made[1], parent.id, code, item ->> 'key', newest, own, states[i], ids.brand_id,
+       ids.product_line_id, ids.manufacturer_id,
        coalesce(item -> 'details', '{}') || jsonb_build_object('list',
          jsonb_build_object('fingerprint', list.fingerprint, 'source', list.source,
            'source_date', list.source_date)));
     outcomes := outcomes || jsonb_build_object('barcode', code, 'outcome', 'stored', 'rule_id', made[1]);
   end loop;
 
-  -- Products not ticked: kept out, and a draft of one from an earlier try dropped.
-  for code in select l from jsonb_array_elements_text(coalesce(left_out, '[]')) l loop
-    insert into public.brand_rule_exceptions (brand_rule_id, barcode, why, note, added_by)
-    values (parent.id, code, 'left_out', 'Not ticked when the brand rule was written.', reviewer)
-    on conflict (brand_rule_id, barcode) where barcode is not null do nothing;
-    delete from public.rules r
-    where r.brand_rule_id = parent.id and r.status = 'draft' and r.scope_id = code;
-  end loop;
+  -- Products not ticked: kept out.
+  insert into public.brand_rule_exceptions (brand_rule_id, barcode, why, note, added_by)
+  select parent.id, l, 'left_out', 'Not ticked when the brand rule was written.', reviewer
+  from jsonb_array_elements_text(coalesce(left_out, '[]')) l
+  on conflict (brand_rule_id, barcode) where barcode is not null do nothing;
+
+  -- And no draft of this brand rule is left for a product this batch didn't store: not ticked, not
+  -- readied by the engine, or refused above.
+  delete from public.rules r
+  where r.brand_rule_id = parent.id and r.status = 'draft'
+    and r.scope_id = any (gone || array(
+      select jsonb_array_elements_text(coalesce(left_out, '[]'))
+      union all
+      select jsonb_array_elements_text(coalesce(dropped, '[]'))));
 
   return jsonb_build_object('products', outcomes);
 end;
@@ -747,8 +821,15 @@ $$;
 -- between, and leaves out those it can't make active, which then go back to the queue.
 --
 -- drafts: [{"rule_id", "key"}], the drafts as admin-review read them, which must be exactly the
--- brand rule's now. not_taken_in: [{"rule_id", "why"}] from brandTakesIn. release_format: the
--- release format the engine judged with.
+-- brand rule's now. not_taken_in: [{"rule_id", "why"}] from brandTakesIn. exceptions_seen: the ids of
+-- the brand rule's exceptions as admin-review read them. release_format: the release format the
+-- engine judged with.
+--
+-- First, each draft it can't make active, and why: its list or ids changed, an exception, the engine
+-- doesn't take it in, or another rule is active for the spot. Then, only for those it would make
+-- active, the release and the rules they were judged with must be as they are now: if not, it makes
+-- none active, and the page sends them again (store_brand_rule_members judges them again, and drops
+-- the drafts of any it doesn't store). Worked out for all of them at once, so thousands take one pass.
 --
 -- It takes the rules lock, not each product's label lock: a brand can have thousands, more than
 -- Postgres's lock table holds in one transaction. A label photo that replaces a list at that moment
@@ -764,6 +845,7 @@ create function public.activate_brand_rule_members(
   release_format integer,
   drafts jsonb,
   not_taken_in jsonb,
+  exceptions_seen jsonb,
   note text,
   details jsonb
 )
@@ -778,12 +860,9 @@ declare
   parent public.brand_rules;
   was text;
   newest text;
-  d record;
-  list record;
-  refusal text;
-  activated uuid[] := '{}';
-  joined jsonb := '[]';
-  refused jsonb := '[]';
+  ready uuid[];
+  refused jsonb;
+  joined jsonb;
 begin
   if not public.is_admin_user(reviewer) then
     raise exception using errcode = '42501', message = 'Only the owner can do this.';
@@ -792,7 +871,8 @@ begin
     raise exception using errcode = '22023', message = 'Send a request_id with each approval.';
   end if;
   if jsonb_typeof(drafts) is distinct from 'array'
-    or jsonb_typeof(coalesce(not_taken_in, '[]')) is distinct from 'array' then
+    or jsonb_typeof(coalesce(not_taken_in, '[]')) is distinct from 'array'
+    or jsonb_typeof(exceptions_seen) is distinct from 'array' then
     raise exception using errcode = '22023', message = 'Say which products.';
   end if;
   if char_length(why) > 2000 then
@@ -827,7 +907,8 @@ begin
     raise exception using errcode = 'PT409', message = 'That brand rule has been retired.';
   end if;
 
-  -- Exactly the drafts admin-review read, each as the owner confirmed it.
+  -- Exactly the drafts admin-review read, each as the owner confirmed it, with its exceptions as
+  -- admin-review read them.
   if exists (
     (select x.rule_id, x.key from public.brand_rule_drafts x where x.brand_rule_id = parent.id
      except
@@ -837,7 +918,8 @@ begin
      except
      select x.rule_id, x.key from public.brand_rule_drafts x where x.brand_rule_id = parent.id)
   ) or (select count(*) from public.brand_rule_drafts x where x.brand_rule_id = parent.id)
-      <> jsonb_array_length(drafts) then
+      <> jsonb_array_length(drafts)
+    or not public.same_exceptions(parent.id, exceptions_seen) then
     raise exception using
       errcode = 'PT409',
       message = 'Its products have changed since you looked. Look at them again.';
@@ -846,16 +928,58 @@ begin
     raise exception using errcode = '22023', message = 'There are no products to make active.';
   end if;
 
-  -- What each was judged with is still how things are: the release, and the active rules for the
-  -- ingredients on its list, worked out once for each set of ingredients, before any is made active.
   select r.version into newest
   from public.knowledge_base_releases r
   where r.format = activate_brand_rule_members.release_format
   order by r.published_at desc
   limit 1;
+
+  -- Each draft it can't make active, and why, all at once.
+  with judged as (
+    select x.rule_id, x.barcode, l.fingerprint,
+      case
+        when cur.fingerprint is distinct from l.fingerprint
+          or (ids.brand_id, ids.product_line_id, ids.manufacturer_id)
+            is distinct from (x.product_brand_id, x.product_line_id, x.manufacturer_id)
+          then 'changed'
+        when e.barcode is not null then 'exception'
+        when n.why is not null then n.why
+        when spot.id is not null then 'has_rule'
+      end as refusal
+    from public.brand_rule_drafts x
+    join public.rule_labels l on l.rule_id = x.rule_id and l.barcode = x.barcode
+    left join lateral (
+      select c.fingerprint from public.current_ingredient_list(x.barcode) c) cur on true
+    cross join lateral public.product_scope_ids(x.barcode) ids
+    left join (
+      select distinct b.barcode from public.brand_rule_exceptions b
+      where b.brand_rule_id = parent.id and b.barcode is not null) e on e.barcode = x.barcode
+    left join (
+      select distinct on (t.rule_id) t.rule_id, t.why
+      from jsonb_to_recordset(coalesce(not_taken_in, '[]')) as t (rule_id uuid, why text)
+      order by t.rule_id, t.why) n on n.rule_id = x.rule_id
+    left join lateral (
+      select r.id from public.rules r
+      where r.status = 'active' and r.scope = 'product' and r.scope_id = x.barcode
+        and r.market = parent.market and r.ingredient_id = parent.ingredient_id
+        and r.within_ingredient_id is not distinct from parent.within_ingredient_id
+      limit 1) spot on true
+    where x.brand_rule_id = parent.id
+  )
+  select
+    coalesce(array_agg(j.rule_id order by j.barcode) filter (where j.refusal is null), '{}'),
+    coalesce(jsonb_agg(jsonb_build_object('barcode', j.barcode, 'why', j.refusal,
+      'fingerprint', j.fingerprint, 'rule_id', j.rule_id) order by j.barcode)
+      filter (where j.refusal is not null), '[]')
+  into ready, refused
+  from judged j;
+
+  -- Those it would make active were judged with the release and the rules as they are now: the
+  -- rules for each set of ingredients worked out once.
   if exists (
     select from public.brand_rule_drafts x
-    where x.brand_rule_id = parent.id and x.release is distinct from newest
+    join unnest(ready) as o (id) on o.id = x.rule_id
+    where x.release is distinct from newest
   ) then
     raise exception using
       errcode = 'PT409',
@@ -865,7 +989,7 @@ begin
     select from (
       select distinct x.ingredients, x.rules_state
       from public.brand_rule_drafts x
-      where x.brand_rule_id = parent.id
+      join unnest(ready) as o (id) on o.id = x.rule_id
     ) s
     where public.rules_state(s.ingredients) is distinct from s.rules_state
   ) then
@@ -880,45 +1004,21 @@ begin
     where b.id = parent.id;
   end if;
 
-  for d in
-    select x.rule_id, x.barcode, x.details, l.fingerprint
-    from public.brand_rule_drafts x
-    join public.rule_labels l on l.rule_id = x.rule_id and l.barcode = x.barcode
-    where x.brand_rule_id = parent.id
-    order by x.barcode
-  loop
-    select cur.fingerprint into list from public.current_ingredient_list(d.barcode) cur;
-    refusal := case
-      when list.fingerprint is distinct from d.fingerprint then 'changed'
-      when exists (
-        select from public.brand_rule_exceptions x
-        where x.brand_rule_id = parent.id and x.barcode = d.barcode) then 'exception'
-      else (
-        select n ->> 'why' from jsonb_array_elements(coalesce(not_taken_in, '[]')) n
-        where n ->> 'rule_id' = d.rule_id::text
-        limit 1)
-    end;
-    if refusal is null and exists (
-      select from public.rules r
-      where r.status = 'active' and r.scope = 'product' and r.scope_id = d.barcode
-        and r.market = parent.market and r.ingredient_id = parent.ingredient_id
-        and r.within_ingredient_id is not distinct from parent.within_ingredient_id
-    ) then
-      refusal := 'has_rule';
-    end if;
+  -- What the log keeps of each, before its draft goes.
+  select coalesce(jsonb_agg(
+    x.details || jsonb_build_object('rule_id', x.rule_id, 'barcode', x.barcode) order by x.barcode),
+    '[]')
+  into joined
+  from public.brand_rule_drafts x
+  join unnest(ready) as o (id) on o.id = x.rule_id;
 
-    if refusal is null then
-      update public.rules r set status = 'active', verified_by = reviewer, verified_at = now()
-      where r.id = d.rule_id;
-      activated := activated || d.rule_id;
-      joined := joined || (d.details || jsonb_build_object('rule_id', d.rule_id, 'barcode', d.barcode));
-    else
-      refused := refused || jsonb_build_object(
-        'barcode', d.barcode, 'why', refusal, 'fingerprint', d.fingerprint);
-      -- Never counted, so nothing to keep: the product comes back through the queue.
-      delete from public.rules r where r.id = d.rule_id;
-    end if;
-  end loop;
+  update public.rules r set status = 'active', verified_by = reviewer, verified_at = now()
+  from unnest(ready) as o (id)
+  where r.id = o.id;
+  -- Those left out never counted, so nothing of them is kept: they come back through the queue.
+  delete from public.rules r
+  using jsonb_array_elements(refused) f
+  where r.id = (f ->> 'rule_id')::uuid;
   delete from public.brand_rule_drafts x where x.brand_rule_id = parent.id;
 
   insert into public.admin_actions (admin_id, action, brand_rule_id, note, details, request_id)
@@ -928,15 +1028,86 @@ begin
      coalesce(activate_brand_rule_members.details, '{}') || jsonb_build_object(
        'brand_rule', public.brand_rule_said(parent.id),
        'release', newest,
-       'rule_ids', to_jsonb(activated),
+       'rule_ids', to_jsonb(ready),
        'members', joined,
-       'refused', refused),
+       'refused', (select coalesce(jsonb_agg(f - 'rule_id'), '[]') from jsonb_array_elements(refused) f)),
      activate_brand_rule_members.request_id);
 
   return jsonb_build_object(
-    'status', 'active', 'brand_rule_id', parent.id, 'rule_ids', to_jsonb(activated),
-    'refused', (select coalesce(jsonb_agg(r - 'fingerprint'), '[]') from jsonb_array_elements(refused) r),
+    'status', 'active', 'brand_rule_id', parent.id, 'rule_ids', to_jsonb(ready),
+    'refused', (select coalesce(jsonb_agg(f - '{rule_id,fingerprint}'::text[]), '[]')
+      from jsonb_array_elements(refused) f),
     'repeat', false);
+end;
+$$;
+
+-- Whether these are the ids of all of a brand rule's exceptions, as they are now.
+create function public.same_exceptions(brand_rule uuid, seen jsonb)
+returns boolean
+language sql
+stable
+set search_path = ''
+as $$
+  select array(
+      select x.id from public.brand_rule_exceptions x
+      where x.brand_rule_id = same_exceptions.brand_rule order by x.id)
+    = array(
+      select distinct (e #>> '{}')::uuid from jsonb_array_elements(coalesce(seen, '[]')) e order by 1);
+$$;
+
+-- A brand rule's drafts, as the page carries on where it stopped: what each was judged with, and
+-- whether that's still the release phones have.
+create function public.admin_brand_rule_drafts(brand_rule uuid)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  newest text;
+begin
+  perform public.require_admin();
+  select r.version into newest
+  from public.knowledge_base_releases r
+  order by r.published_at desc
+  limit 1;
+  return coalesce((
+    select jsonb_agg(jsonb_build_object(
+      'rule_id', x.rule_id, 'barcode', x.barcode, 'key', x.key, 'release', x.release,
+      'current_release', x.release = newest, 'stored_at', x.stored_at) order by x.barcode)
+    from public.brand_rule_drafts x
+    where x.brand_rule_id = admin_brand_rule_drafts.brand_rule), '[]');
+end;
+$$;
+
+-- Drops a brand rule's drafts: these barcodes', or all of them when there are none. They never
+-- counted, so no exception is added, and the products can be confirmed again. Answers how many.
+create function public.admin_drop_brand_rule_drafts(brand_rule uuid, barcodes text[] default null)
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  reviewer constant uuid := public.require_admin();
+  gone jsonb;
+begin
+  perform pg_advisory_xact_lock(hashtextextended('rules', 0));
+  with dropped as (
+    delete from public.rules r
+    where r.brand_rule_id = admin_drop_brand_rule_drafts.brand_rule and r.status = 'draft'
+      and (admin_drop_brand_rule_drafts.barcodes is null
+        or r.scope_id = any (admin_drop_brand_rule_drafts.barcodes))
+    returning r.scope_id
+  )
+  select coalesce(jsonb_agg(d.scope_id order by d.scope_id), '[]') into gone from dropped d;
+  if jsonb_array_length(gone) > 0 then
+    insert into public.admin_actions (admin_id, action, brand_rule_id, details)
+    values (reviewer, 'drop_drafts', admin_drop_brand_rule_drafts.brand_rule,
+      jsonb_build_object('barcodes', gone));
+  end if;
+  return jsonb_array_length(gone);
 end;
 $$;
 
@@ -962,7 +1133,8 @@ as $$
   where b.id = brand_rule;
 $$;
 
-revoke execute on function public.brand_rule_said(uuid) from public, anon, authenticated, service_role;
+revoke execute on function public.brand_rule_said(uuid), public.same_exceptions(uuid, jsonb)
+  from public, anon, authenticated, service_role;
 revoke execute on function public.rules_states(text[]) from public, anon, authenticated, service_role;
 
 -- 7. Exceptions
@@ -1015,6 +1187,19 @@ begin
     if earlier.action <> 'add_exception' or earlier.admin_id is distinct from reviewer
       or earlier.brand_rule_id is distinct from add_brand_rule_exception.brand_rule then
       raise exception using errcode = '22023', message = 'That request was for something else.';
+    end if;
+    -- Changed after an answer that was lost: what's stored isn't what the owner has on screen.
+    if (earlier.details #>> '{exception,barcode}', earlier.details #>> '{exception,words}',
+        earlier.details #>> '{exception,why}', earlier.details #>> '{exception,note}', earlier.note)
+        is distinct from (nullif(btrim(new_exception ->> 'barcode'), ''),
+          nullif(btrim(new_exception ->> 'words'), ''), new_exception ->> 'why',
+          nullif(btrim(new_exception ->> 'note'), ''), why)
+      or array(select (r #>> '{}')::uuid from jsonb_array_elements(earlier.details -> 'rule_ids') r
+          order by 1)
+        is distinct from array(select o from unnest(out_ids) o order by 1) then
+      raise exception using
+        errcode = 'PT409',
+        message = 'This was stored already, before you changed it. Look at it again.';
     end if;
     return jsonb_build_object(
       'exception_id', earlier.details #> '{exception,id}', 'retired', earlier.details -> 'rule_ids',
@@ -1233,8 +1418,15 @@ begin
 
   select * into earlier from public.admin_actions a where a.request_id = recheck_member.request_id;
   if found then
-    if earlier.action <> 'recheck_member' or earlier.rule_id is distinct from recheck_member.rule then
+    if earlier.action <> 'recheck_member' or earlier.rule_id is distinct from recheck_member.rule
+      or earlier.admin_id is distinct from reviewer then
       raise exception using errcode = '22023', message = 'That request was for something else.';
+    end if;
+    -- Changed after an answer that was lost: only the note can be.
+    if earlier.note is distinct from nullif(btrim(recheck_member.note), '') then
+      raise exception using
+        errcode = 'PT409',
+        message = 'This was stored already, before you changed it. Look at it again.';
     end if;
     return jsonb_build_object('status', 'active', 'repeat', true);
   end if;
@@ -1289,15 +1481,15 @@ $$;
 
 revoke execute on function
   public.store_brand_rule(uuid, uuid, jsonb, jsonb, jsonb),
-  public.store_brand_rule_members(uuid, uuid, jsonb, jsonb, jsonb),
-  public.activate_brand_rule_members(uuid, uuid, uuid, integer, jsonb, jsonb, text, jsonb),
+  public.store_brand_rule_members(uuid, uuid, jsonb, jsonb, jsonb, jsonb, jsonb),
+  public.activate_brand_rule_members(uuid, uuid, uuid, integer, jsonb, jsonb, jsonb, text, jsonb),
   public.add_brand_rule_exception(uuid, uuid, uuid, jsonb, jsonb, jsonb, text),
   public.recheck_member(uuid, uuid, uuid, jsonb, text, jsonb)
   from public, anon, authenticated;
 grant execute on function
   public.store_brand_rule(uuid, uuid, jsonb, jsonb, jsonb),
-  public.store_brand_rule_members(uuid, uuid, jsonb, jsonb, jsonb),
-  public.activate_brand_rule_members(uuid, uuid, uuid, integer, jsonb, jsonb, text, jsonb),
+  public.store_brand_rule_members(uuid, uuid, jsonb, jsonb, jsonb, jsonb, jsonb),
+  public.activate_brand_rule_members(uuid, uuid, uuid, integer, jsonb, jsonb, jsonb, text, jsonb),
   public.add_brand_rule_exception(uuid, uuid, uuid, jsonb, jsonb, jsonb, text),
   public.recheck_member(uuid, uuid, uuid, jsonb, text, jsonb)
   to service_role;
@@ -1305,12 +1497,16 @@ grant execute on function
 revoke execute on function
   public.admin_remove_brand_rule_exception(uuid, text),
   public.admin_retire_member(uuid, text),
-  public.admin_retire_brand_rule(uuid, text)
+  public.admin_retire_brand_rule(uuid, text),
+  public.admin_brand_rule_drafts(uuid),
+  public.admin_drop_brand_rule_drafts(uuid, text[])
   from public, anon;
 grant execute on function
   public.admin_remove_brand_rule_exception(uuid, text),
   public.admin_retire_member(uuid, text),
-  public.admin_retire_brand_rule(uuid, text)
+  public.admin_retire_brand_rule(uuid, text),
+  public.admin_brand_rule_drafts(uuid),
+  public.admin_drop_brand_rule_drafts(uuid, text[])
   to authenticated;
 
 -- 10. A member is retired and checked again only with its brand rule
