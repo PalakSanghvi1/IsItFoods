@@ -333,12 +333,12 @@ Steps 5.6a to 5.6g come from the owner's decision on 2026-11-25, after storing 4
     | Reading it in Node (`readRelease`), a stand-in for the phone | 7 ms to parse, 53 ms to check | |
     | Reading the saved release at launch, on the iPhone in Expo Go | the owner times it (below) | 1 s |
     | `admin-review`'s CPU for a request, in CI's Node stand-in for the Edge Function's 2 s | a batch of 100 products: 344 ms at most; making 5,000 active: 40 ms; publishing them: 213 ms | 1 s |
-    | The same for a batch of 100 once 5,000 rules are published | 1,417 ms | 1 s: **not met** |
+    | The same for a batch of 100 once 5,000 rules are published | 1,417 ms (970 on a faster runner) | 1 s: **not met** |
     | The database, for each member with its line in the log | 850 bytes | 1 KB |
 
     - The local API sends the release uncompressed, though the request accepts gzip and brotli. Whether the hosted API compresses it isn't checked yet.
     - At 5,000 members the database needs about 11 MB (the members 4.2 MB, the space their drafts held 4.9 MB, 5 releases 2 MB) of the 21.7 MB left, against the 14 MB estimated.
-    - **Not met:** once thousands of rules for an ingredient are published, a batch of 100 uses about 1.4 s of CPU, because the engine checks every active rule again for each product. It's a follow-up in the engine, before step 5.6d's page sends batches for a big brand (architecture.md says how).
+    - **Not met:** once thousands of rules for an ingredient are published, a batch of 100 uses 1 to 1.4 s of CPU, because the engine checks every active rule again for each product. It's a follow-up in the engine, before step 5.6d's page sends batches for a big brand (architecture.md says how).
   - *You, on the iPhone* (in Expo Go, which runs a development build, slower than TestFlight's):
     1. On the PC, in the repo: `npm run mobile`, then open the app in Expo Go.
     2. Open My diets and scroll to the bottom: "Release timing (development only)". Its first line says how long this launch took to read the saved release, with today's rules.
