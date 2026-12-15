@@ -18,7 +18,26 @@ import {
   verifyShopper,
   type SupabaseEnv,
 } from '../_shared/supabase-rest.ts';
+import type { EvidenceKind } from '../../../packages/engine/src/rules/rules.ts';
+import type { DraftRow, ProductFacts, StoredBrandRule } from './brand-rules.ts';
 import type { Deps, DoneRequest, Lookup, SubmissionFacts } from './handler.ts';
+
+/** A brand rule as PostgREST answers it, with its evidence and exceptions. */
+interface BrandRuleRow {
+  id: string;
+  name: string;
+  status: StoredBrandRule['status'];
+  brand_texts: string[];
+  brand_owners: string[];
+  market: string;
+  ingredient_id: string;
+  within_ingredient_id: string | null;
+  comes_from: string[];
+  evidence_kind: EvidenceKind;
+  evidence_date: string;
+  evidence: { link: string | null; note: string | null } | null;
+  brand_rule_exceptions: { barcode: string | null; words: string | null }[];
+}
 
 export function supabaseDeps(env: SupabaseEnv): Omit<Deps, 'checkAgain' | 'now'> {
   const { loadRelease, loadRules } = preCheckRest(env);
@@ -71,6 +90,72 @@ export function supabaseDeps(env: SupabaseEnv): Omit<Deps, 'checkAgain' | 'now'>
     addRule: (args) => serviceRpc(env, 'add_rule', args),
     recheckRule: (args) => serviceRpc(env, 'recheck_rule', args),
     publishRules: (args) => serviceRpc(env, 'publish_rules', args),
+
+    async loadBrandRule(id): Promise<StoredBrandRule | null> {
+      const rows = await serviceGet<BrandRuleRow[]>(
+        env,
+        `/rest/v1/brand_rules?id=eq.${id}&select=id,name,status,brand_texts,brand_owners,market,` +
+          'ingredient_id,within_ingredient_id,comes_from,evidence_kind,evidence_date,' +
+          'evidence(link,note),brand_rule_exceptions(barcode,words)',
+      );
+      const row = rows[0];
+      if (!row) return null;
+      return {
+        id: row.id,
+        name: row.name,
+        status: row.status,
+        rule: {
+          brandTexts: row.brand_texts,
+          brandOwners: row.brand_owners,
+          market: row.market,
+          ingredient: row.ingredient_id,
+          ...(row.within_ingredient_id !== null && { within: row.within_ingredient_id }),
+          comesFrom: row.comes_from,
+          evidence: { kind: row.evidence_kind, date: row.evidence_date },
+          exceptions: row.brand_rule_exceptions.map((x) =>
+            x.barcode !== null ? { barcode: x.barcode } : { words: x.words ?? '' },
+          ),
+        },
+        evidence: {
+          kind: row.evidence_kind,
+          date: row.evidence_date,
+          link: row.evidence?.link ?? null,
+          note: row.evidence?.note ?? null,
+        },
+      };
+    },
+
+    loadBrandProducts: (barcodes, withLists) =>
+      call<ProductFacts[]>('brand_product_facts', { barcodes, with_lists: withLists }),
+
+    loadDrafts: (brandRuleId) =>
+      serviceGetAll<DraftRow>(
+        env,
+        `/rest/v1/brand_rule_drafts?brand_rule_id=eq.${brandRuleId}&order=barcode` +
+          '&select=rule_id,barcode,key',
+      ),
+
+    async loadMembers(brandRuleId) {
+      const rows = await serviceGetAll<{ id: string; scope_id: string }>(
+        env,
+        `/rest/v1/rules?brand_rule_id=eq.${brandRuleId}&status=eq.active&order=id&select=id,scope_id`,
+      );
+      return rows.map((r) => ({ id: r.id, barcode: r.scope_id }));
+    },
+
+    async loadMembership(ruleId) {
+      const rows = await serviceGet<{ brand_rule_id: string | null }[]>(
+        env,
+        `/rest/v1/rules?id=eq.${ruleId}&select=brand_rule_id`,
+      );
+      return rows[0]?.brand_rule_id ?? null;
+    },
+
+    storeBrandRule: (args) => serviceRpc(env, 'store_brand_rule', args),
+    storeMembers: (args) => serviceRpc(env, 'store_brand_rule_members', args),
+    activateMembers: (args) => serviceRpc(env, 'activate_brand_rule_members', args),
+    addException: (args) => serviceRpc(env, 'add_brand_rule_exception', args),
+    recheckMember: (args) => serviceRpc(env, 'recheck_member', args),
 
     async findDone(requestId): Promise<DoneRequest | null> {
       const rows = await serviceGet<

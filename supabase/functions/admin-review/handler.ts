@@ -10,6 +10,8 @@
  * - { action: 'publish_rules', request_id, based_on, version }: sends phones the rules that are active
  *   now, on the ingredient database they have
  * - { action: 'check_again', submission_id }: runs the suggestion's AI pre-check again (step 5.3)
+ * - the brand rules' actions (step 5.6b): write_brand_rule, store_members, activate_members,
+ *   add_exception and recheck_member, in brand-rules.ts
  *
  * Approving makes a rule live, so nothing the page says is taken on trust. The function reads the
  * suggestion, the product's current list, the active rules and the published ingredient database
@@ -51,16 +53,33 @@ import {
 } from '../../../packages/engine/src/rules/rules.ts';
 import { ingredientsOf, type ClaimedSubmission } from '../_shared/pre-check.ts';
 import type { QuotaResult, RpcResult } from '../_shared/supabase-rest.ts';
+import {
+  activateMembers,
+  addException,
+  recheckMember,
+  storeMembers,
+  writeBrandRule,
+  type BrandDeps,
+} from './brand-rules.ts';
+import {
+  answer,
+  bad,
+  BARCODE,
+  CHANGED,
+  DATA_ID,
+  error,
+  FAILED,
+  isObject,
+  isTexts,
+  json,
+  MAX_NOTE,
+  OTHER_REQUEST,
+  UUID,
+  type Body,
+} from './http.ts';
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const BARCODE = /^\d{14}$/;
-const DATA_ID = /^[a-z0-9_]{1,64}$/;
 const VERSION = /^[0-9a-f]{16}$/;
 const MAX_BODY = 100_000;
-const MAX_NOTE = 2000;
-const FAILED = 'That didn’t work. Try again in a moment.';
-const OTHER_REQUEST = 'That request was for something else.';
-const CHANGED = 'Something has changed since you opened this. Look at it again.';
 
 /**
  * Where the page may run: the owner's own machine, or their Codespace, on the page's port. It only
@@ -89,7 +108,7 @@ export interface DoneRequest {
   rule_ids: string[];
 }
 
-export interface Deps {
+export interface Deps extends BrandDeps {
   /** The signed-in caller's id, checked with Supabase Auth, or null. */
   verifyCaller(req: Request): Promise<string | null>;
   /** Whether the caller is the owner: is_admin(), as them. */
@@ -180,6 +199,16 @@ async function handle(req: Request, deps: Deps): Promise<Response> {
         return await publishRules(body, reviewer, deps);
       case 'check_again':
         return await checkAgain(body, reviewer, req, deps);
+      case 'write_brand_rule':
+        return await writeBrandRule(body, reviewer, deps);
+      case 'store_members':
+        return await storeMembers(body, reviewer, deps);
+      case 'activate_members':
+        return await activateMembers(body, reviewer, deps);
+      case 'add_exception':
+        return await addException(body, reviewer, deps);
+      case 'recheck_member':
+        return await recheckMember(body, reviewer, deps);
       default:
         return error(400, 'bad_request', 'Say what to do.');
     }
@@ -188,8 +217,6 @@ async function handle(req: Request, deps: Deps): Promise<Response> {
     return error(500, 'failed', FAILED);
   }
 }
-
-type Body = Record<string, unknown>;
 
 async function readBody(req: Request): Promise<Body | Response> {
   const text = await req.text();
@@ -353,6 +380,14 @@ async function recheckRule(body: Body, reviewer: string, deps: Deps): Promise<Re
     return json(200, { status: 'active', repeat: true });
   }
 
+  // A brand rule's product is checked again from its brand rule, with that rule's evidence.
+  if (await deps.loadMembership(id)) {
+    return error(
+      422,
+      'cannot_approve',
+      'It’s one of a brand rule’s products. Check it again from that brand rule, with its evidence.',
+    );
+  }
   const existing = await deps.loadRule(id);
   if (!existing) return error(404, 'not_found', 'That rule isn’t active any more.');
   const lookup = await deps.loadProduct(barcode);
@@ -602,47 +637,6 @@ function asStored(rules: readonly ApprovalRule[]) {
   }));
 }
 
-/** A database function's answer. Its own refusals have a message the page can show. */
-function answer(result: RpcResult): Response {
-  if (result.ok) return json(200, result.result);
-  console.error('The database refused:', result.code);
-  switch (result.code) {
-    case 'PT409':
-      return error(409, 'changed', result.message);
-    case 'P0002':
-      return error(404, 'not_found', result.message);
-    case '22023':
-      return error(422, 'cannot_approve', result.message);
-    case '42501':
-      return error(403, 'not_admin', 'Only the owner can do this.');
-    default:
-      return error(500, 'failed', FAILED);
-  }
-}
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function isTexts(value: unknown): value is string[] {
-  return Array.isArray(value) && value.every((v) => typeof v === 'string');
-}
-
 function nameOf(e: unknown): string {
   return e instanceof Error ? `${e.name}: ${e.message}` : 'unknown error';
-}
-
-function bad(message: string): Response {
-  return error(400, 'bad_request', message);
-}
-
-function json(status: number, body: unknown): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { 'Content-Type': 'application/json' },
-  });
-}
-
-function error(status: number, code: string, message: string): Response {
-  return json(status, { error: code, message });
 }
