@@ -343,6 +343,18 @@ Steps 5.6a to 5.6g come from the owner's decision on 2026-11-25, after storing 4
 
 - [ ] **6.1 TestFlight build** (Claude builds; you invite testers)
   - Invite 10–30 strict vegetarian, vegan and Jain testers.
+  - *Set up (2026-12-14):* the owner applied to the Apple Developer Program as an individual and paid; Apple hadn't confirmed the enrollment yet. The bundle ID is `com.palaksanghvi.isitfoods`, which can't change after the first upload. `apps/mobile/eas.json` has a `production` profile: store distribution, with EAS keeping the build number and raising it for each build. `apps/mobile/app.json` has:
+    - a placeholder icon (`assets/icon.png`, a check mark on the accent green) until step 7.1
+    - `usesNonExemptEncryption: false`: the app only uses HTTPS through iOS. The owner confirms this as the developer, since they're the one claiming the export exemption.
+    - the privacy manifest's reasons for the system APIs React Native and Expo's modules use
+  - *Building,* once Apple confirms the enrollment. The owner runs these from `apps/mobile`, signing in to Expo and Apple themselves:
+    1. `npx eas-cli build --platform ios --profile production`. The first build makes the signing certificate and profile.
+    2. `npx eas-cli submit --platform ios --latest`. The first submit makes the app's record in App Store Connect. Then `ascAppId` and `appleTeamId` go in `eas.json`'s `submit` profile.
+    3. Internal testing first: a TestFlight group of App Store Connect users (up to 100). It doesn't need Apple's review.
+  - *Before outside testers,* each of these must be done (found while setting up, from Apple's TestFlight help and App Review Guidelines). The owner can test alone before then.
+    - [ ] The privacy policy (step 7.2), linked from App Store Connect and from the app (guideline 5.1.1(i)).
+    - [ ] Label photos and suggestion evidence go to Claude, so the app says so and asks the shopper's permission before the first one is sent (guideline 5.1.2(i), on sharing personal data with a third-party AI).
+    - [ ] The test information for TestFlight App Review, which the first build for an external group goes through: a description of what to test, a feedback email and a contact for the reviewer.
   - *Done when:* the testers have the app installed.
 - [ ] **6.1b Label photo safeguards before outside testers** (Claude)
   - From the reviews of step 4.6 (Codex and a review agent, 2026-11-21):
