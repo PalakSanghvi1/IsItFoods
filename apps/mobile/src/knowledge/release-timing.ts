@@ -35,7 +35,7 @@ export interface TimingStorage {
 
 export interface ReleaseTiming {
   rules: number;
-  /** The answer a phone with no release downloads, in characters (all ASCII, so bytes). */
+  /** The answer a phone with no release downloads, in bytes as UTF-8, before any compression. */
   answerBytes: number;
   /** Parsing that answer, and the engine checking the release in it. */
   download: { parseMs: number; checkMs: number };
@@ -118,7 +118,7 @@ export async function timeRelease(
 
     return {
       rules: count,
-      answerBytes: answer.length,
+      answerBytes: utf8Bytes(answer),
       download: {
         parseMs: downloadParsed - downloadStart,
         checkMs: downloadChecked - downloadParsed,
@@ -134,4 +134,20 @@ export async function timeRelease(
   } finally {
     await storage.removeItem(TIMING_KEY);
   }
+}
+
+/** How many bytes text takes as UTF-8, as the API sends it. */
+export function utf8Bytes(text: string): number {
+  let bytes = 0;
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    if (code < 0x80) bytes += 1;
+    else if (code < 0x800) bytes += 2;
+    else if (code >= 0xd800 && code <= 0xdbff) {
+      // A pair of surrogates: one character of 4 bytes.
+      bytes += 4;
+      i++;
+    } else bytes += 3;
+  }
+  return bytes;
 }

@@ -1,7 +1,13 @@
 import { buildRelease, knowledgeBase, readRelease } from '@isitfoods/engine';
 import { describe, expect, it } from 'vitest';
 
-import { madeUpRules, timeRelease, TIMING_KEY, type TimingStorage } from './release-timing';
+import {
+  madeUpRules,
+  timeRelease,
+  TIMING_KEY,
+  utf8Bytes,
+  type TimingStorage,
+} from './release-timing';
 
 /** The phone's storage, in memory, remembering every key it was given. */
 function memoryStorage() {
@@ -84,5 +90,15 @@ describe('timeRelease', () => {
     };
     await expect(timeRelease(failing, () => 0, 10)).rejects.toThrow('couldn’t be read back');
     expect(items.size).toBe(0);
+  });
+});
+
+describe('utf8Bytes', () => {
+  it('counts text as the API sends it, curly quotes and all', () => {
+    for (const text of ['', 'plain', 'it’s', 'crème brûlée', '🧀 cheese']) {
+      expect(utf8Bytes(text)).toBe(Buffer.byteLength(text, 'utf8'));
+    }
+    const release = JSON.stringify(buildRelease(knowledgeBase, madeUpRules(5)));
+    expect(utf8Bytes(release)).toBe(Buffer.byteLength(release, 'utf8'));
   });
 });
