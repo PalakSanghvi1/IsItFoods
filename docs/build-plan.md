@@ -345,7 +345,7 @@ Steps 5.6a to 5.6g come from the owner's decision on 2026-11-25, after storing 4
 
 - [ ] **6.1 TestFlight build** (Claude builds; you invite testers)
   - Invite 10–30 strict vegetarian, vegan and Jain testers.
-  - *Set up (2026-12-14):* the owner applied to the Apple Developer Program as an individual and paid; Apple hadn't confirmed the enrollment yet. The bundle ID is `com.palaksanghvi.isitfoods`, which can't change after the first upload. `apps/mobile/eas.json` has a `production` profile: store distribution, with EAS keeping the build number and raising it for each build. `apps/mobile/app.json` has:
+  - *Set up (2026-12-14):* the owner applied to the Apple Developer Program as an individual and paid, and Apple confirmed the enrollment on 2026-12-15. The app is linked to the EAS project `@palaksanghvi/isitfoods` (`extra.eas.projectId` and `owner` in `app.json`, from `eas init`). The bundle ID is `com.palaksanghvi.isitfoods`, which can't change after the first upload. `apps/mobile/eas.json` has a `production` profile: store distribution, with EAS keeping the build number and raising it for each build. `apps/mobile/app.json` has:
     - a placeholder icon (`assets/icon.png`, a check mark on the accent green) until step 7.1
     - `usesNonExemptEncryption: false`: the app only uses HTTPS through iOS. The owner, who claims the export exemption as the developer, confirmed it on 2026-12-14.
     - the privacy manifest's reasons for the system APIs React Native and Expo's modules use
