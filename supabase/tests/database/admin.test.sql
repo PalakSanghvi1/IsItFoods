@@ -5,7 +5,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(385);
+select plan(441);
 
 -- The owner, someone else with a real account, an anonymous shopper, and an anonymous account that
 -- is in admins by mistake.
@@ -112,7 +112,11 @@ insert into calls values
   ($$select public.admin_mark_list_change_seen('80000000-0000-0000-0000-000000000001')$$),
   ($$select public.admin_review_word('zorblin', 'Zorblin', 'A misread.')$$),
   ($$select public.admin_unreview_word('70000000-0000-0000-0000-000000000001')$$),
-  ($$select public.admin_reviewed_words()$$);
+  ($select public.admin_reviewed_words()$),
+  ($select public.admin_brand_rule_products('{test brand}')$),
+  ($select public.admin_retire_member('30000000-0000-0000-0000-000000000001', 'No.')$),
+  ($select public.admin_retire_brand_rule('61000000-0000-0000-0000-000000000001', 'No.')$),
+  ($select public.admin_remove_brand_rule_exception('62000000-0000-0000-0000-000000000001', 'No.')$);
 grant select on table calls to anon, authenticated, service_role;
 
 -- And what only the Edge Function may call.
@@ -140,7 +144,22 @@ insert into service_calls values
   ($$select * from public.unchanged_list('00012345678905', '{}')$$),
   ($$select public.reviewed_evidence('00000000-0000-0000-0000-000000000001', null, '{}')$$),
   ($$select public.admin_note('a', 'b')$$),
-  ($$select public.product_names('00012345678905')$$);
+  ($select public.product_names('00012345678905')$),
+  ($select public.store_brand_rule('00000000-0000-0000-0000-000000000001', gen_random_uuid(), '{}',
+     '{}', '[]')$),
+  ($select public.store_brand_rule_members('00000000-0000-0000-0000-000000000001',
+     '61000000-0000-0000-0000-000000000001', '{}', '[]', '[]')$),
+  ($select public.activate_brand_rule_members('00000000-0000-0000-0000-000000000001',
+     '61000000-0000-0000-0000-000000000001', gen_random_uuid(), 1, '[]', '[]', null, '{}')$),
+  ($select public.add_brand_rule_exception('00000000-0000-0000-0000-000000000001',
+     '61000000-0000-0000-0000-000000000001', gen_random_uuid(), '{}', '[]', '[]', null)$),
+  ($select public.recheck_member('00000000-0000-0000-0000-000000000001',
+     '30000000-0000-0000-0000-000000000001', gen_random_uuid(), '{}', null, '{}')$),
+  ($select public.brand_product_facts('{00012345678905}')$),
+  ($select public.brand_rule_said('61000000-0000-0000-0000-000000000001')$),
+  ($select public.rules_states('{whey}')$),
+  ($select public.add_exception_row('61000000-0000-0000-0000-000000000001', '{}',
+     '00000000-0000-0000-0000-000000000001')$);
 grant select on table service_calls to anon, authenticated, service_role;
 
 -- 1. Nobody else
@@ -255,12 +274,28 @@ select throws_ok(
 select throws_ok(
   $$select public.add_rule(null, '00012345678905', gen_random_uuid(), '[]', '{}', '{}', null, '{}')$$,
   '42501', 'Only the owner can do this.', 'or nobody');
+-- The brand rules' functions (step 5.6b) too.
+select throws_ok(call, '42501', 'Only the owner can do this.', 'nobody else does this: ' || call)
+from (values
+  ($select public.store_brand_rule('00000000-0000-0000-0000-000000000002', gen_random_uuid(), '{}',
+     '{}', '[]')$),
+  ($select public.store_brand_rule_members('00000000-0000-0000-0000-000000000002',
+     '61000000-0000-0000-0000-000000000001', '{}', '[]', '[]')$),
+  ($select public.activate_brand_rule_members('00000000-0000-0000-0000-00000000000b',
+     '61000000-0000-0000-0000-000000000001', gen_random_uuid(), 1, '[]', '[]', null, '{}')$),
+  ($select public.add_brand_rule_exception('00000000-0000-0000-0000-000000000002',
+     '61000000-0000-0000-0000-000000000001', gen_random_uuid(), '{}', '[]', '[]', null)$),
+  ($select public.recheck_member(null, '30000000-0000-0000-0000-000000000001', gen_random_uuid(),
+     '{}', null, '{}')$)
+) v (call);
 select throws_ok(call, '42501', null, 'the service role can''t skip those checks: ' || call)
-  from service_calls where call like '%store_rules%';
+  from service_calls where call like '%store_rules%' or call like '%brand_rule_said%'
+    or call like '%rules_states%' or call like '%exception_row%';
 reset role;
 select is(
   has_function_privilege(role,
-    'public.store_rules(uuid, text, uuid, jsonb, jsonb, uuid, text, text)', 'execute'),
+    'public.store_rules(uuid, text, uuid, jsonb, jsonb, uuid, text, text, uuid, boolean, text)',
+    'execute'),
   false, 'nor can ' || role || ' run what they share, whatever it can write')
   from unnest('{anon,authenticated,service_role}'::text[]) role;
 
@@ -288,7 +323,8 @@ select throws_ok(
 select throws_ok(call, '42501', null, 'the owner''s session can''t run what the engine checks first: ' || call)
   from service_calls where call like '%approve_submission%' or call like '%recheck%'
     or call like '%add_rule%' or call like '%store_rules%' or call like '%publish_rules%'
-    or call like '%release_rules%';
+    or call like '%release_rules%' or call like '%brand_rule%' or call like '%brand_product%'
+    or call like '%rules_states%' or call like '%exception_row%';
 select results_eq('select bucket_id from storage.objects order by 1',
   array['evidence-photos', 'label-photos'], 'the owner sees evidence and label photos, and no others');
 select throws_ok(
