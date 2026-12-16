@@ -1057,18 +1057,16 @@ const cpuNow = {
   batch: Math.max(...batchTimes.map((t) => t.cpuMs)),
   activation: activation.cpuMs,
   publishing: publishing.cpuMs,
+  batchWithRules: extraBatch.cpuMs,
 };
 check(
   Object.values(cpuNow).every((ms) => ms < LIMITS.cpuMs),
-  'admin-review uses under 1 s of CPU for a batch with no rules published, making 5,000 active, and publishing them',
+  'admin-review uses under 1 s of CPU for a batch, with no rules published and with 5,000, making 5,000 active, and publishing them',
   cpuNow,
 );
-// Not yet: with 5,000 published, the engine checks every one of them again for each product of a
-// batch (checkApproval's validateRules), about 1 s of it in Node. Reported, until that's fixed.
-const overLimit = extraBatch.cpuMs >= LIMITS.cpuMs ? ', OVER the 1 s limit' : '';
 
 measured.push(
-  `store_members, 100 products, release with ${baseRules + SCALE} rules: CPU ${extraBatch.cpuMs} ms${overLimit}, wall ${extraBatch.wallMs} ms`,
+  `store_members, 100 products, release with ${baseRules + SCALE} rules: CPU ${extraBatch.cpuMs} ms, wall ${extraBatch.wallMs} ms`,
   `activate_members, ${SCALE} drafts: CPU ${activation.cpuMs} ms, wall ${activation.wallMs} ms`,
   `publish_rules, ${baseRules + SCALE} rules: CPU ${publishing.cpuMs} ms, wall ${publishing.wallMs} ms`,
   `admin_retire_brand_rule, ${SCALE} members: wall ${retireMs} ms`,

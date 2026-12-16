@@ -3,7 +3,7 @@ import { knowledgeBase } from '../knowledge-base';
 import { matchLabel } from '../matcher/match-label';
 import { parseLabel } from '../parser/parse-label';
 import { labelFingerprint } from '../rules/fingerprint';
-import type { SourceRule } from '../rules/rules';
+import { validateRules, type SourceRule } from '../rules/rules';
 import {
   approvalKey,
   checkApproval,
@@ -296,6 +296,99 @@ describe('checkApproval', () => {
     expect(checkApproval([CHEESE_ENZYMES], EMAIL, context({ text: '' })).problems).toContain(
       'We don’t have this product’s ingredient list.',
     );
+  });
+});
+
+describe('with rules the caller has checked already', () => {
+  /** Valid rules for other products' enzymes and flavors, as a brand rule's products have them. */
+  const others = Array.from({ length: 400 }, (_, i): SourceRule => {
+    const barcode = `0009999${String(i).padStart(7, '0')}`;
+    return activeRule({
+      id: `other-${i}`,
+      scopeId: barcode,
+      ...(i % 2 === 1 && { ingredient: 'natural_flavors', within: undefined }),
+      comesFrom: i % 3 === 0 ? ['slaughter'] : ['plant'],
+      verifiedLabels: [{ product: barcode, fingerprint: labelFingerprint(CRACKERS) }],
+    });
+  });
+  const anyCheese = { verifiedLabels: [{ product: '00098765432109', fingerprint: 'x' }] };
+  const broader = (id: string, scope: SourceRule['scope'], scopeId: string, within?: string) =>
+    activeRule({ id, scope, scopeId, within, ...anyCheese });
+  const member = activeRule({
+    comesFrom: ['fermentation_additive'],
+    verifiedLabels: [{ product: BARCODE, fingerprint: 'v2:old' }],
+  });
+  const product = { barcode: BARCODE, brand: 'b', productLine: 'l', manufacturer: 'm' };
+
+  it.each<[string, ApprovalRule[], Partial<ApprovalContext>]>([
+    ['one rule', [CHEESE_ENZYMES], {}],
+    ['two rules', [CHEESE_ENZYMES, MEAT_FLAVOR], {}],
+    ['two for one spot', [CHEESE_ENZYMES, { ...CHEESE_ENZYMES, comesFrom: ['plant'] }], {}],
+    ['a rule for its spot', [CHEESE_ENZYMES], { rules: [activeRule()] }],
+    ['a rule of its own elsewhere', [CHEESE_ENZYMES], { rules: [activeRule({ within: 'whey' })] }],
+    [
+      'a rule checked against an old list',
+      [MEAT_FLAVOR, CHEESE_ENZYMES],
+      { rules: [{ ...member, id: 'stale', within: undefined }] },
+    ],
+    [
+      'broader rules, its own and others',
+      [CHEESE_ENZYMES],
+      {
+        product,
+        rules: [
+          broader('its-brand', 'brand', 'b'),
+          broader('another-brand', 'brand', 'other', 'cheese'),
+          broader('its-line', 'product_line', 'l', 'cheese'),
+          broader('its-maker', 'manufacturer', 'm'),
+        ],
+      },
+    ],
+    [
+      'a rule for another market',
+      [CHEESE_ENZYMES],
+      { rules: [activeRule({ market: 'CA' })], product: { barcode: BARCODE, market: 'US' } },
+    ],
+    ['a rule checked again', [CHEESE_ENZYMES], { rules: [member], existing: member }],
+    [
+      'a broader rule, which can’t be, with another for its spot',
+      [{ ...CHEESE_ENZYMES, within: null }],
+      {
+        rules: [broader('x', 'brand', 'z'), broader('y', 'brand', 'z')],
+        existing: broader('x', 'brand', 'z'),
+      },
+    ],
+  ])('answers the same: %s', (_, proposed, overrides) => {
+    const { rules = [], ...rest } = overrides;
+    // Between the others, so an answer that depended on where they are would change.
+    const active = [...others.slice(0, 200), ...rules, ...others.slice(200)];
+    expect(validateRules(active, knowledgeBase)).toEqual([]);
+    const own = { ...EMAIL, own: { link: 'https://example.com', note: '' } };
+    const check = checkApproval(proposed, own, context({ ...rest, rules: active }));
+    expect(
+      checkApproval(proposed, own, context({ ...rest, rules: active, rulesValid: true })),
+    ).toEqual(check);
+    expect(check.rules.length).toBeGreaterThan(0);
+  });
+
+  it('still checks the new rule itself', () => {
+    const check = checkApproval([CHEESE_ENZYMES], EMAIL, {
+      ...context({ rules: others, rulesValid: true }),
+      list: { text: CRACKERS, fingerprint: '' },
+    });
+    expect(check.problems).toEqual([
+      'The rules don’t fit together: rule new-1: a label it was checked against has no barcode or ' +
+        'fingerprint.',
+    ]);
+  });
+
+  it('checks them all itself otherwise, and says what’s wrong with any', () => {
+    const rules = [...others, { ...others[0]!, id: 'renamed', ingredient: 'gone' }];
+    for (const rulesValid of [undefined, false]) {
+      expect(
+        checkApproval([CHEESE_ENZYMES], EMAIL, context({ rules, rulesValid })).problems,
+      ).toEqual(['The rules don’t fit together: rule renamed: unknown ingredient "gone".']);
+    }
   });
 });
 

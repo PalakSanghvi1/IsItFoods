@@ -112,6 +112,21 @@ describe('claimDirection', () => {
     expect(needsEvidence(agreeing)).toBe(false);
   });
 
+  it('compares with every different list, however many rules say the same', () => {
+    const lecithin = entry('lecithin');
+    const same = Array.from({ length: 5000 }, () => ['egg']);
+    const against = (ruleSources: string[][]) =>
+      claimDirection(lecithin, ['egg'], knowledgeBase.diets, ruleSources);
+    expect(against(same)).toEqual(against([['egg']]));
+    expect(against(same).safer).toEqual([]);
+    // The one that says something else counts, wherever it is among them.
+    expect(against([...same, ['slaughter']])).toEqual(against([['slaughter']]));
+    expect(against([['slaughter'], ...same]).safer).toEqual(['vegetarian']);
+    // So does one that only starts the same.
+    expect(against([...same, ['egg', 'slaughter']])).toEqual(against([['egg', 'slaughter']]));
+    expect(against([['egg', 'slaughter']])).not.toEqual(against([['egg']]));
+  });
+
   it('tries each combination of the settings involved', () => {
     // Safer when setting A is on and B is off; stricter when B is on.
     const diet: DietExclusions = {
