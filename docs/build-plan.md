@@ -323,7 +323,7 @@ Steps 5.6a to 5.6g come from the owner's decision on 2026-11-25, after storing 4
   - Keep the 5 newest releases of each format in both publishers, instead of 20 (decided 2026-12-14). Measure the bytes a release with 5,000 made-up product rules sends to a phone, time reading it on the iPhone, time a batch of members in `admin-review` against the Edge Function's CPU limit, and measure how much the rules, their indexes and the log grow at 5,000 members on a local Supabase.
   - Early, because the plan rests on phones getting one entry per product.
   - *Done when:* those are measured and recorded here, against limits the owner sets, and the database keeps 5 releases of each format.
-  - *Status:* built on 2026-12-15. Both publishers keep the 5 newest releases of each format: a migration redefines `publish_rules` with only that changed, `kb:publish` keeps 5 too, and pgTAP and `check-knowledge-base.ts` check that the 5 kept are the newest, with another format's left alone. Releases past 5 go at the next publish of either kind. `check-brand-rules.ts` measures a brand rule with 5,000 products in CI, on a local Supabase, and checks the limits below that CI measures, apart from the one not met; how, and every number, is in architecture.md, "Measured in step 5.6c". Codex reviewed the plan and the diff; its findings are in the PR. Not on the hosted project yet: `npm run db:push` when the owner says so.
+  - *Status:* built on 2026-12-15. Both publishers keep the 5 newest releases of each format: a migration redefines `publish_rules` with only that changed, `kb:publish` keeps 5 too, and pgTAP and `check-knowledge-base.ts` check that the 5 kept are the newest, with another format's left alone. Releases past 5 go at the next publish of either kind. `check-brand-rules.ts` measures a brand rule with 5,000 products in CI, on a local Supabase, and checks the limits below that CI measures; how, and every number, is in architecture.md, "Measured in step 5.6c". Codex reviewed the plan and the diff; its findings are in the PR. Not on the hosted project yet: `npm run db:push` when the owner says so.
   - *Measured,* against the limits proposed for the owner to approve:
 
     | What | Measured | Proposed limit |
@@ -333,12 +333,12 @@ Steps 5.6a to 5.6g come from the owner's decision on 2026-11-25, after storing 4
     | Reading it in Node (`readRelease`), a stand-in for the phone | 7 ms to parse, 53 ms to check | |
     | Reading the saved release at launch, on the iPhone in Expo Go | the owner times it (below) | 1 s |
     | `admin-review`'s CPU for a request, in CI's Node stand-in for the Edge Function's 2 s | a batch of 100 products: 344 ms at most; making 5,000 active: 40 ms; publishing them: 213 ms | 1 s |
-    | The same for a batch of 100 once 5,000 rules are published | 1,417 ms (970 on a faster runner) | 1 s: **not met** |
+    | The same for a batch of 100 once 5,000 rules are published | 329 ms (970 to 1,527 before the engine was changed) | 1 s |
     | The database, for each member with its line in the log | 850 bytes | 1 KB |
 
     - The local API sends the release uncompressed, though the request accepts gzip and brotli. Whether the hosted API compresses it isn't checked yet.
     - At 5,000 members the database needs about 11 MB (the members 4.2 MB, the space their drafts held 4.9 MB, 5 releases 2 MB) of the 21.7 MB left, against the 14 MB estimated.
-    - **Not met:** once thousands of rules for an ingredient are published, a batch of 100 uses 1 to 1.4 s of CPU, because the engine checks every active rule again for each product. It's a follow-up in the engine, before step 5.6d's page sends batches for a big brand (architecture.md says how).
+    - **Met since a follow-up** (2026-12-15): once thousands of rules for an ingredient were published, a batch of 100 used 1 to 1.5 s of CPU, because the engine checked every active rule again for each product. They're now checked once a batch, with the same answers (architecture.md says how). Not on the hosted project yet: `npx supabase functions deploy admin-review --use-api` when the owner says so.
   - *You, on the iPhone* (in Expo Go, which runs a development build, slower than TestFlight's):
     1. On the PC, in the repo: `npm run mobile`, then open the app in Expo Go.
     2. Open My diets and scroll to the bottom: "Release timing (development only)". Its first line says how long this launch took to read the saved release, with today's rules.
