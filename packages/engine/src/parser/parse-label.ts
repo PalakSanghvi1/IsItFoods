@@ -5,7 +5,8 @@
  * Known limits:
  * - "and" never splits ingredients, so "mono- and diglycerides" stays whole. A joined phrase such
  *   as "citric acid and ascorbic acid" is left for the matcher to split.
- * - A period followed by a space ends a sentence, so an abbreviation like "vit. b12" splits.
+ * - Outside brackets, a period followed by a space ends a sentence, so an abbreviation like
+ *   "vit. b12" splits.
  * - A country whose name is also another word ("Turkey", "Malta") is read as a place only straight
  *   after "product of" and the like, so "Product of USA, Turkey" keeps a turkey ingredient: when
  *   in doubt, an item stays an ingredient.
@@ -381,14 +382,15 @@ function separatorAt(text: string, i: number): number {
  * ingredient in them.
  *
  * Nor before words about the items around them, which would change what those mean: "or soybean oil"
- * and "one or more of" make a whole list options, and "contains soy" makes it a partial one.
+ * and "one or more of" make a whole list options, "contains soy" makes it a partial one, and "diluted
+ * with water and gelatin" would be set aside as a note.
  */
 function isPeriodForComma(text: string, i: number): boolean {
   if (text[i] !== '.') return false;
   const rest = text.slice(i + 1);
   if (!/^\s+[*†‡]?\p{L}/u.test(rest) || /^\s+no\.?\s*#?\d/i.test(rest)) return false;
   const next = rest.trimStart();
-  if (LEADING_OR.test(next) || ALTERNATIVES_HEADER.test(next)) return false;
+  if (LEADING_OR.test(next) || ALTERNATIVES_HEADER.test(next) || NOTE_ITEM.test(next)) return false;
   if (/^contain/i.test(next) && !PERCENT_HEADER.test(next)) return false;
   const word = /[\p{L}\p{N}]*$/u.exec(text.slice(Math.max(0, i - 40), i))![0].toLowerCase();
   if (word === '') return /[)\]}*†‡%®™]/.test(text.charAt(i - 1));

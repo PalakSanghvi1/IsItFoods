@@ -94,6 +94,13 @@ describe('parseLabel: lists and nesting', () => {
     ]);
   });
 
+  it("doesn't take what follows such a period as part of a purpose", () => {
+    // The gelatin was read as part of "to prevent caking", so the answer was Yes.
+    const coating = parseLabel('Coating (Corn Starch to prevent caking. Gelatin, Salt)');
+    expect(outline(coating.ingredients)).toEqual(['Coating(Corn Starch, Gelatin, Salt)']);
+    expect(coating.ingredients[0]!.children[0]!.purpose).toBe('to prevent caking');
+  });
+
   it('keeps initials, abbreviations and numbers inside brackets whole', () => {
     for (const text of [
       'L. Acidophilus',
@@ -121,6 +128,10 @@ describe('parseLabel: lists and nesting', () => {
     expect(outline(sub('Cheese (Milk, Enzymes. Contains Milk)').children)).toEqual([
       'Milk',
       'Enzymes. Contains Milk',
+    ]);
+    // Nothing is set aside as a note that could hide an ingredient.
+    expect(outline(sub('Filling (Vinegar. Diluted with water and gelatin)').children)).toEqual([
+      'Vinegar. Diluted with water and gelatin',
     ]);
   });
 
