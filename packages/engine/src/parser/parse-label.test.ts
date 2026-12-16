@@ -65,6 +65,65 @@ describe('parseLabel: lists and nesting', () => {
     ]);
   });
 
+  it('reads a period printed for a comma inside brackets', () => {
+    const sauce =
+      'Organic Macaroni (Wheat); Cheese Sauce Mix (Whey. Buttermilk. Organic Cheddar Cheese ' +
+      '[Organic Cultured Milk. Salt. Enzymes (Non-Animal)], Salt, Natural Flavor. Cultured Milk).';
+    expect(outline(parseLabel(sauce).ingredients)).toEqual([
+      'Organic Macaroni(Wheat)',
+      'Cheese Sauce Mix(Whey, Buttermilk, Organic Cheddar Cheese(Organic Cultured Milk, Salt, ' +
+        'Enzymes(Non-Animal)), Salt, Natural Flavor, Cultured Milk)',
+    ]);
+    const inside = (text: string) =>
+      outline(parseLabel(`Filling (${text})`).ingredients[0]!.children);
+    expect(inside('Ginger (Dried). Sea Salt. Garlic.')).toEqual([
+      'Ginger(Dried)',
+      'Sea Salt',
+      'Garlic',
+    ]);
+    expect(inside('Red 3. Green 3. Vitamin B12. *Sugar')).toEqual([
+      'Red 3',
+      'Green 3',
+      'Vitamin B12',
+      'Sugar',
+    ]);
+    expect(inside('Sugar. Contains 2% or less of: Salt, Yeast')).toEqual([
+      'Sugar',
+      'Salt',
+      'Yeast',
+    ]);
+  });
+
+  it('keeps initials, abbreviations and numbers inside brackets whole', () => {
+    for (const text of [
+      'L. Acidophilus',
+      'Lactobacillus Delbrueckii Subsp. Bulgaricus',
+      'Vit. B6',
+      'Org. Cane Sugar',
+      'Mono. and Diglycerides',
+      'FD&C Red No. 40',
+      'FD&C Red. No. 40',
+      'F.D. & C. Yellow',
+      'Vinegar 3. 5%',
+    ]) {
+      expect(outline(parseLabel(`Filling (${text}, Salt)`).ingredients)).toEqual([
+        `Filling(${text}, Salt)`,
+      ]);
+    }
+  });
+
+  it("doesn't let a period turn a whole list into options or a partial list", () => {
+    const sub = (text: string) => parseLabel(text).ingredients[0]!;
+    // The honey is an option to the sugar, not to the milk.
+    const coating = sub('Coating (Milk, Sugar. and/or Honey)');
+    expect(coating.childrenAreAlternatives).toBe(false);
+    expect(outline(coating.children)).toEqual(['Milk', 'Sugar. and/or Honey(Sugar | Honey)']);
+    expect(outline(sub('Cheese (Milk, Enzymes. Contains Milk)').children)).toEqual([
+      'Milk',
+      'Enzymes. Contains Milk',
+    ]);
+  });
+
   it('accepts semicolons as separators', () => {
     expect(outline(parseLabel('Water; Sugar; Salt').ingredients)).toEqual([
       'Water',

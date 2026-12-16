@@ -195,7 +195,7 @@ describe('matchLabel: qualifiers settle a source', () => {
   });
 });
 
-// Two of a brand's labels in USDA's data, one without a comma and one with periods for commas.
+// As on a label in USDA's data, where a comma went missing.
 describe('matchLabel: a source after a name with several ingredients', () => {
   const sources = (text: string) =>
     first(text).matches.map((m) => [m.ingredientId, m.qualifiers.some((q) => q.narrowed)]);
@@ -208,11 +208,6 @@ describe('matchLabel: a source after a name with several ingredients', () => {
     ]);
     expect(item.matches[1]!.mayComeFrom).toEqual(['fermentation_additive', 'plant']);
     expect(item.children.map((c) => c.status)).toEqual(['qualifier']);
-    // Periods for commas, in a cheese's own list.
-    const cheese = first('Cheddar Cheese [Cultured Milk. Salt. Enzymes (Non-Animal)]').children[0]!;
-    expect(cheese.matches.at(-1)!.ingredientId).toBe('enzymes');
-    expect(cheese.matches.at(-1)!.mayComeFrom).not.toContain('slaughter');
-    expect(cheese.children.map((c) => c.status)).toEqual(['qualifier']);
     expect(sources('Salt Enzymes (Microbial or Vegetable)').at(-1)).toEqual(['enzymes', true]);
   });
 
