@@ -9,16 +9,19 @@ import {
   isMarked,
   judgeContext,
   judgeProduct,
+  keptOut,
   marked,
   marksFromDrafts,
   memberProduct,
   notCovered,
   PAGE_SIZE,
   pageOf,
+  printedName,
   readProducts,
   readyOnes,
   sentException,
   splitStatement,
+  startFrom,
   stated,
   storedRule,
   withWords,
@@ -133,6 +136,30 @@ describe('what a brand rule says', () => {
     ).toEqual(['An exception is listed twice.']);
   });
 
+  it('can start from a product’s rule, with its evidence', () => {
+    const evidence = { id: 'e', file_path: null, link: 'https://example.com/', note: null };
+    const rule = ruleRow('hand', '00099999000016', { evidence, within_ingredient_id: 'cheese' });
+    expect(startFrom(rule)).toEqual({
+      search: '[Brand]',
+      typed: {
+        name: '',
+        brandTexts: [],
+        brandOwners: [],
+        spot: { ingredient: 'enzymes', within: 'cheese' },
+        comesFrom: ['fermentation_additive'],
+        evidence: {
+          kind: 'manufacturer_statement',
+          date: '2026-12-01',
+          link: 'https://example.com/',
+          note: '',
+        },
+        exceptions: [],
+      },
+    });
+    expect(startFrom({ ...rule, evidence_kind: 'label_qualifier' })).toBeNull();
+    expect(startFrom({ ...rule, evidence: null })).toBeNull();
+  });
+
   it('says what’s wrong with an exception', () => {
     const exception = { by: 'words', text: 'Reserve', why: 'evidence', note: 'Named.' } as const;
     expect(sentException({ ...exception, text: '' })).toMatch(/which product or words/);
@@ -183,6 +210,21 @@ describe('the brand’s products', () => {
     expect(spots).toContainEqual(
       expect.objectContaining({ ingredient: 'enzymes', within: 'cheese', products: 1 }),
     );
+  });
+
+  it('show what an exception keeps out, and the name they print', () => {
+    const products = readProducts(
+      [
+        cheddar,
+        product('00099999000023', 'Maker’s Reserve Cheddar'),
+        product('00099999000030', 'Reserve jerky', { brand_owner: '[Smokehouse]' }),
+      ],
+      kb,
+    );
+    const out = keptOut({ words: 'Reserve', why: 'evidence', note: 'Named.' }, products, REAL.rule);
+    expect(out.map((p) => p.barcode)).toEqual(['00099999000023']);
+    expect(printedName(products)).toBe('[Brand]');
+    expect(printedName([])).toBe('');
   });
 
   it('say what their answers become, with where the ingredient is', () => {

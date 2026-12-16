@@ -5,11 +5,13 @@
  * of what was on screen (memberKey). Plain and tested.
  */
 import {
+  BRAND_RULE_EVIDENCE_KINDS,
   brandEvidenceProblems,
   brandRuleProblems,
   brandTakesIn,
   checkMember,
   contentHash,
+  isException,
   memberRules,
   normalizeBarcode,
   readMember,
@@ -27,6 +29,7 @@ import {
 } from '@isitfoods/engine';
 import type { BrandRuleRow, ProductFacts, RuleRow } from '../api/types.ts';
 import type { SentException } from '../api/client.ts';
+import { reusableEvidence } from './more.ts';
 import { productTitle } from './queue.ts';
 import { presetName, sourceRule, spotsOn, type Spot } from './review.ts';
 
@@ -56,6 +59,37 @@ export interface Typed {
   comesFrom: string[];
   evidence: { kind: EvidenceKind | null; date: string; link: string; note: string };
   exceptions: TypedException[];
+}
+
+export const BLANK: Typed = {
+  name: '',
+  brandTexts: [],
+  brandOwners: [],
+  spot: null,
+  comesFrom: [],
+  evidence: { kind: null, date: '', link: '', note: '' },
+  exceptions: [],
+};
+
+/**
+ * A brand rule started from a product's rule whose evidence can be about the whole brand: what that
+ * rule says, and its evidence. Its names and makers are still the owner's to tick. Null for another
+ * kind of rule.
+ */
+export function startFrom(rule: RuleRow): { search: string; typed: Typed } | null {
+  const evidence = reusableEvidence(rule);
+  if (typeof evidence === 'string' || !BRAND_RULE_EVIDENCE_KINDS.includes(evidence.kind)) {
+    return null;
+  }
+  return {
+    search: rule.product?.brand ?? '',
+    typed: {
+      ...BLANK,
+      spot: { ingredient: rule.ingredient_id, within: rule.within_ingredient_id },
+      comesFrom: rule.comes_from,
+      evidence: { kind: evidence.kind, date: evidence.date, ...evidence.own },
+    },
+  };
 }
 
 /**
@@ -149,6 +183,19 @@ export function asException(sent: SentException): { barcode: string } | { words:
   return 'barcode' in sent ? { barcode: sent.barcode } : { words: sent.words };
 }
 
+/** The products an exception keeps out, of those the names and makers take in. */
+export function keptOut(
+  sent: SentException,
+  products: readonly BrandProductRead[],
+  names: Pick<BrandRule, 'brandTexts' | 'brandOwners'>,
+): BrandProductRead[] {
+  const all = { ...names, market: 'US', exceptions: [] };
+  return products.filter(
+    ({ read }) =>
+      isException(asException(sent), read.facts) && brandTakesIn(all, read.facts).takenIn,
+  );
+}
+
 const exceptionKey = (sent: SentException) =>
   'barcode' in sent ? sent.barcode : sent.words.toLowerCase();
 
@@ -200,6 +247,16 @@ export function readProducts(all: readonly ProductFacts[], kb: KnowledgeBase): B
     facts,
     read: readMember(memberProduct(facts), kb),
   }));
+}
+
+/** The brand's name as most of the products print it, to start its name with. */
+export function printedName(products: readonly BrandProductRead[]): string {
+  const counts = new Map<string, number>();
+  for (const { facts } of products) {
+    const brand = facts.product.brand?.trim();
+    if (brand) counts.set(brand, (counts.get(brand) ?? 0) + 1);
+  }
+  return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '';
 }
 
 export interface BrandSpot extends Spot {
