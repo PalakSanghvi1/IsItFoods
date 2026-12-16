@@ -6,6 +6,7 @@ import {
   type ApprovalEvidence,
   type ApprovalRule,
   type EvidenceKind,
+  type KnowledgeBase,
   type KnowledgeBaseRelease,
   type SourceRule,
 } from '@isitfoods/engine';
@@ -340,20 +341,47 @@ function RuleBox({
           </button>
         )}
       </div>
+      <Sources
+        ingredient={rule.ingredient}
+        comesFrom={rule.comesFrom}
+        kb={kb}
+        fixed={fixed}
+        change={(comesFrom) => change({ ...rule, comesFrom })}
+      />
+    </div>
+  );
+}
+
+/** Where an ingredient comes from, to tick: the places our database lists for it. */
+export function Sources({
+  ingredient,
+  comesFrom,
+  kb,
+  fixed = false,
+  change,
+}: {
+  ingredient: string;
+  comesFrom: readonly string[];
+  kb: KnowledgeBase;
+  fixed?: boolean;
+  change: (comesFrom: string[]) => void;
+}) {
+  const entry = kb.ingredients.find((i) => i.id === ingredient);
+  return (
+    <>
       <fieldset disabled={fixed}>
         <legend>It comes from these, and nothing else</legend>
         {(entry?.mayComeFrom ?? []).map((category) => (
           <label key={category} className="option">
             <input
               type="checkbox"
-              checked={rule.comesFrom.includes(category)}
+              checked={comesFrom.includes(category)}
               onChange={(event) =>
-                change({
-                  ...rule,
-                  comesFrom: event.target.checked
-                    ? [...rule.comesFrom, category]
-                    : rule.comesFrom.filter((c) => c !== category),
-                })
+                change(
+                  event.target.checked
+                    ? [...comesFrom, category]
+                    : comesFrom.filter((c) => c !== category),
+                )
               }
             />
             <span>{categoryLabel(category, kb)}</span>
@@ -366,11 +394,12 @@ function RuleBox({
           contains milk” doesn’t say that nothing else is in there.
         </p>
       )}
-    </div>
+    </>
   );
 }
 
-function EvidenceFields({
+export function EvidenceFields({
+  kinds = KINDS.map((k) => k.id),
   kind,
   setKind,
   date,
@@ -383,6 +412,8 @@ function EvidenceFields({
   own,
   setOwn,
 }: {
+  /** The kinds of evidence to choose from. */
+  kinds?: readonly EvidenceKind[];
   kind: EvidenceKind | null;
   setKind: (kind: EvidenceKind | null) => void;
   date: string;
@@ -452,7 +483,7 @@ function EvidenceFields({
             onChange={(event) => setKind((event.target.value || null) as EvidenceKind | null)}
           >
             <option value="">Choose</option>
-            {KINDS.map((k) => (
+            {KINDS.filter((k) => kinds.includes(k.id)).map((k) => (
               <option key={k.id} value={k.id}>
                 {k.label}
               </option>

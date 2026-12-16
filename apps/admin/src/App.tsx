@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ApiError,
   isAdmin,
+  loadBrandRules,
   loadLabelChanges,
   loadLists,
   loadQueue,
@@ -13,7 +14,14 @@ import {
   onSession,
   signOut,
 } from './api/client.ts';
-import type { LabelChanges, ListRow, QueueItem, ReviewedWord, RuleRow } from './api/types.ts';
+import type {
+  BrandRuleRow,
+  LabelChanges,
+  ListRow,
+  QueueItem,
+  ReviewedWord,
+  RuleRow,
+} from './api/types.ts';
 import { messageOf, Problem } from './components/pieces.tsx';
 import { APP_NAME } from './name.ts';
 import { labelChangesCount } from './model/label-changes.ts';
@@ -31,6 +39,8 @@ export interface AdminData {
   release: KnowledgeBaseRelease;
   queue: QueueItem[];
   rules: RuleRow[];
+  /** Null when the database doesn't have them yet. */
+  brandRules: BrandRuleRow[] | null;
   changes: LabelChanges;
   lists: ListRow[];
   /** Null when the database doesn't have reviews yet. */
@@ -60,15 +70,17 @@ function SignedIn({ email }: { email: string }) {
       const owner = await isAdmin();
       setAdmin(owner);
       if (!owner) return;
-      const [release, queue, rules, changes, lists, reviewed] = await Promise.all([
+      const [release, queue, rules, brandRules, changes, lists, reviewed] = await Promise.all([
         loadRelease(),
         loadQueue(),
         loadRules(),
+        loadBrandRules(),
         loadLabelChanges(),
         loadLists(),
         loadReviewedWords(),
       ]);
-      if (mine === asked.current) setData({ release, queue, rules, changes, lists, reviewed });
+      if (mine === asked.current)
+        setData({ release, queue, rules, brandRules, changes, lists, reviewed });
     } catch (e) {
       if (e instanceof ApiError && e.signedOut) await signOut();
       setError(messageOf(e));
@@ -190,7 +202,7 @@ function Section({
 }) {
   switch (section) {
     case 'rules':
-      return <Rules data={data} reload={reload} />;
+      return <Rules data={data} selected={item} reload={reload} />;
     case 'ingredients':
       return <Ingredients unknown={unknown} data={data} reload={reload} />;
     case 'changes':
@@ -208,7 +220,7 @@ function decoded(text: string): string | null {
   }
 }
 
-/** Where the page is, from its address: #queue, or #queue/<suggestion>. */
+/** Where the page is, from its address: #queue, #queue/<suggestion> or #rules/<brand rule>. */
 function useAddress(): { section: string; item: string | null } {
   const [hash, setHash] = useState(() => window.location.hash);
   useEffect(() => {

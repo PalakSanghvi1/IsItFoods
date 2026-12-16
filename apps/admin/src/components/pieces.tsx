@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { Verdict } from '@isitfoods/engine';
 import { loadPhoto, type Bucket } from '../api/client.ts';
 import type { Lookup } from '../api/types.ts';
+import { diffWords } from '../model/diff.ts';
 import { listOrigin, shownLink } from '../model/format.ts';
 import type { Tone } from '../model/queue.ts';
 
@@ -185,6 +186,25 @@ export function CurrentList({ lookup, children }: { lookup: Lookup; children?: R
       )}
     </div>
   );
+}
+
+/** One of two lists, with the words the other doesn't have. */
+export function Diff({
+  before,
+  after,
+  side,
+}: {
+  before: string;
+  after: string;
+  side: 'before' | 'after';
+}) {
+  return diffWords(before, after)
+    .filter((part) => part.only === null || part.only === side)
+    .map((part, i) => {
+      if (part.only === 'before') return <del key={i}>{part.text}</del>;
+      if (part.only === 'after') return <ins key={i}>{part.text}</ins>;
+      return <span key={i}>{part.text}</span>;
+    });
 }
 
 /** A note and a button that does something with it, like rejecting. */

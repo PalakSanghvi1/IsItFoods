@@ -495,7 +495,10 @@ export function marksFromDrafts(
 }
 
 /** Those whose name, size or barcode has every word typed. */
-export function withWords(all: readonly Judged[], typed: string): Judged[] {
+export function withWords<T extends Pick<Judged, 'title' | 'facts' | 'barcode'>>(
+  all: readonly T[],
+  typed: string,
+): T[] {
   const words = typed.toLowerCase().split(/\s+/).filter(Boolean);
   return all.filter((j) => {
     const text = `${j.title} ${j.facts.product.size ?? ''} ${j.barcode}`.toLowerCase();

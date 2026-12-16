@@ -506,6 +506,23 @@ textarea {
   padding: 8px 0;
 }
 
+/* Brand rules: their products, many to a page */
+
+.product-list > li {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--divider);
+}
+.product-list > li:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+details > summary {
+  cursor: pointer;
+}
+details[open] > summary {
+  margin-bottom: 8px;
+}
+
 /* Forms */
 
 .field {

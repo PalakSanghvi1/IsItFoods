@@ -163,9 +163,10 @@ export function MoreProducts({
         </button>
       </div>
       <p className="muted">
-        For others of the brand that this evidence is about too, other sizes included. Each gets a
-        rule of its own, checked against its own list, and one whose list changes later stops
-        counting.
+        For a few others of the brand that this evidence is about too, other sizes included. Each
+        gets a rule of its own, checked against its own list, and one whose list changes later stops
+        counting. When the evidence is about the whole brand, close this and write a brand rule from
+        it instead.
       </p>
       <div className="rule-box">
         <span className="label">What the evidence says</span>

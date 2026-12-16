@@ -9,6 +9,7 @@ import {
   judgeLabel,
   recheckMember,
   rulesForProduct,
+  type KnowledgeBase,
   type KnowledgeBaseRelease,
   type RuleEffect,
   type SourceRule,
@@ -66,12 +67,35 @@ export function coveredLine({ covered, automatic }: Counts): string {
   return automatic === 0 ? products : `${products} (${automatic} covered automatically)`;
 }
 
+/**
+ * What the count of products a brand rule could still cover rests on: the count is made again when
+ * this changes, and not each time the page loads.
+ */
+export function waitingKey(brand: BrandRuleRow, rules: readonly RuleRow[]): string {
+  return JSON.stringify([
+    brand.brand_texts,
+    brand.brand_owners,
+    brand.exceptions.map((x) => x.barcode ?? x.words),
+    rules
+      .filter((r) => r.status === 'active' && r.ingredient_id === brand.ingredient_id)
+      .map((r) => r.id)
+      .sort(),
+  ]);
+}
+
 /** The product rules with a card of their own: a brand rule's products are on its card. */
 export function productRules(rules: readonly RuleRow[]): RuleRow[] {
   return rules.filter((r) => (r.brand_rule_id ?? null) === null);
 }
 
 // One brand rule's products
+
+/** One of its products, with its list read by the engine. */
+export type ReadMemberRow = BrandRuleMember & { product: BrandProductRead };
+
+export function readMemberRow(row: BrandRuleMember, kb: KnowledgeBase): ReadMemberRow {
+  return { ...row, product: readProducts([row.facts], kb)[0]! };
+}
 
 export interface MemberView {
   ruleId: string;
@@ -103,7 +127,7 @@ export interface Recheck {
 
 /** Each of a brand rule's products, those with something to look at first. */
 export function memberViews(
-  members: readonly BrandRuleMember[],
+  members: readonly ReadMemberRow[],
   brand: BrandRuleRow,
   rules: readonly RuleRow[],
   release: KnowledgeBaseRelease,
@@ -111,13 +135,9 @@ export function memberViews(
 ): MemberView[] {
   const { rule } = storedRule(brand);
   const context = judgeContext(rules, brand.id, release, today);
-  const read = readProducts(
-    members.map((m) => m.facts),
-    release.knowledgeBase,
-  );
   return members
-    .map((m, i): MemberView => {
-      const product = read[i]!;
+    .map((m): MemberView => {
+      const { product } = m;
       const changed = m.facts.ingredients?.fingerprint !== m.checked_fingerprint;
       const taken = brandTakesIn(rule, product.read.facts);
       const row = rules.find((r) => r.id === m.rule_id && r.status === 'active');

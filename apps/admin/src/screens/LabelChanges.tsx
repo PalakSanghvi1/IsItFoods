@@ -3,11 +3,18 @@ import { namesFrom, printedBarcode } from '@isitfoods/engine';
 import { dismissLabel, markListChangeSeen, publishLabel, recheckRule } from '../api/client.ts';
 import type { LabelListChange, LabelPhotoWaiting, Recheck } from '../api/types.ts';
 import type { AdminData } from '../App.tsx';
-import { CurrentList, NoteForm, Photo, Pill, Problem, useAction } from '../components/pieces.tsx';
+import {
+  CurrentList,
+  Diff,
+  NoteForm,
+  Photo,
+  Pill,
+  Problem,
+  useAction,
+} from '../components/pieces.tsx';
 import { RuleEditor } from '../components/RuleEditor.tsx';
-import { diffWords } from '../model/diff.ts';
 import { dayMonthYear, listOrigin, todayUtc } from '../model/format.ts';
-import { listChanges, overdueNote } from '../model/label-changes.ts';
+import { listChanges, overdueNote, splitRechecks } from '../model/label-changes.ts';
 import { productTitle } from '../model/queue.ts';
 import { readProduct, sourceRule } from '../model/review.ts';
 
@@ -20,6 +27,7 @@ export function LabelChangesScreen({
 }) {
   const [notice, setNotice] = useState<{ text: string; ok: boolean } | null>(null);
   const { rechecks, photos } = data.changes;
+  const { own, brands } = splitRechecks(rechecks, data.rules);
   const { unseen, seen } = listChanges(data.changes);
   const overdue = overdueNote(data.changes);
   const done = async (text: string, ok = true) => {
@@ -60,7 +68,14 @@ export function LabelChangesScreen({
       )}
       <h2>Rules to check again</h2>
       {rechecks.length === 0 && <p className="empty">Every active rule matches its list.</p>}
-      {rechecks.map((r) => (
+      {brands.map(({ brandRuleId, products }) => (
+        <p key={brandRuleId} className="banner">
+          {data.brandRules?.find((b) => b.id === brandRuleId)?.name ?? 'A brand rule'}:{' '}
+          {products === 1 ? '1 product’s list has' : `${products} products’ lists have`} changed.{' '}
+          <a href={`#rules/${brandRuleId}`}>Check {products === 1 ? 'it' : 'them'} on its card</a>
+        </p>
+      ))}
+      {own.map((r) => (
         <RecheckCard key={`${r.rule_id}/${r.barcode}`} recheck={r} data={data} done={done} />
       ))}
       <h2>Label photos waiting</h2>
@@ -377,20 +392,3 @@ function ListChangeCard({
 }
 
 /** One side of two lists, with the words only it has marked. */
-function Diff({
-  before,
-  after,
-  side,
-}: {
-  before: string;
-  after: string;
-  side: 'before' | 'after';
-}) {
-  return diffWords(before, after)
-    .filter((part) => part.only === null || part.only === side)
-    .map((part, i) => {
-      if (part.only === 'before') return <del key={i}>{part.text}</del>;
-      if (part.only === 'after') return <ins key={i}>{part.text}</ins>;
-      return <span key={i}>{part.text}</span>;
-    });
-}
