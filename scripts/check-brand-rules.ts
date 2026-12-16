@@ -903,7 +903,9 @@ for (const usesAll of [false, true]) {
   const id = mixRun.brandRuleId ?? '';
   const card = storedRule(await cardRow(id)).rule.usesAll ?? false;
   const sentMix = await call(owner.token, await publish(await phone()));
-  const verdicts = vegetarian(await phone());
+  // As the page loads it again once it's published: the next one is judged with this release.
+  release = await phone();
+  const verdicts = vegetarian(release);
   check(
     covered?.covered === inMix.length &&
       card === usesAll &&
