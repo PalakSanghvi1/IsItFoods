@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import { BRAND_RULE_EVIDENCE_KINDS } from '@isitfoods/engine';
-import { brandNames, brandRuleDrafts } from '../api/client.ts';
+import { BRAND_RULE_EVIDENCE_KINDS, contentHash } from '@isitfoods/engine';
+import { brandNames, brandRuleDrafts, MOST_NAMES } from '../api/client.ts';
 import type { BrandName, BrandRuleRow } from '../api/types.ts';
 import type { AdminData } from '../App.tsx';
 import {
@@ -10,6 +10,7 @@ import {
   showFromTop,
   spotName,
   StatedFacts,
+  turns,
 } from '../components/brand-pieces.tsx';
 import { Problem, useAction } from '../components/pieces.tsx';
 import { EvidenceFields, Sources } from '../components/RuleEditor.tsx';
@@ -20,6 +21,7 @@ import {
   brandSpots,
   keptOut,
   printedName,
+  readProducts,
   sentException,
   spotKey,
   stated as readStated,
@@ -30,7 +32,7 @@ import {
 } from '../model/brand-rule.ts';
 import { newRun, type Done } from '../model/brand-run.ts';
 import { todayUtc } from '../model/format.ts';
-import { NotWanted } from '../model/in-turns.ts';
+import { inTurns, NotWanted } from '../model/in-turns.ts';
 import { BrandProducts, NotCovered, type Looked } from './BrandProducts.tsx';
 
 const NOTHING_LOOKED: Looked = { ticks: null, seen: new Map() };
@@ -53,7 +55,6 @@ export function WriteBrandRule({
   const today = todayUtc(new Date());
   const [typed, setTyped] = useState<Typed>(start?.typed ?? BLANK);
   const [rows, setRows] = useState<BrandName[] | null>(null);
-  const [found, setFound] = useState<{ names: string; products: BrandProductRead[] } | null>(null);
   const [looking, setLooking] = useState(false);
   // The approval, kept while they go back to change what the brand rule says.
   const [run] = useState(() => newRun(null, newId));
@@ -61,7 +62,7 @@ export function WriteBrandRule({
   const [running, setRunning] = useState(false);
   const [done, setDone] = useState<Done | null>(null);
   const change = (next: Partial<Typed>) => setTyped((t) => ({ ...t, ...next }));
-  const loadProducts = useProductLoader(data);
+  const loadProducts = useBrandProducts(data);
 
   // Only makers of the ticked names count, so unticking a name takes its makers with it.
   const makers = useMemo(
@@ -76,8 +77,8 @@ export function WriteBrandRule({
     () => readStated({ ...typed, brandOwners }, kb, today),
     [typed, brandOwners, kb, today],
   );
-  const names = JSON.stringify([...typed.brandTexts].sort());
-  const products = found?.names === names ? found.products : null;
+  const { found } = loadProducts;
+  const products = found?.names === sameNames(typed.brandTexts) ? found.products : null;
   const spots = useMemo(
     () => brandSpots(products ?? [], { brandTexts: typed.brandTexts, brandOwners }, kb),
     [products, typed.brandTexts, brandOwners, kb],
@@ -86,14 +87,16 @@ export function WriteBrandRule({
   const find = async () => {
     const all = await loadProducts.load(typed.brandTexts);
     if (all === null) return;
-    setFound({ names, products: all });
     setTyped((t) => (t.name.trim() === '' ? { ...t, name: printedName(all) } : t));
   };
   // Once any of it is stored, what it says can't change: only its products can be carried on with.
   const fixed = running || run.brandRuleId !== null;
+  // As it's stored, once it is: products left out by a try that stopped are its exceptions now.
+  const row = data.brandRules?.find((b) => b.id === run.brandRuleId);
+  const stored = useMemo(() => (row ? storedRule(row) : null), [row]);
   const shut = () => {
-    // What was stored before it stopped has a card of its own.
-    if (run.brandRuleId !== null && done === null) void reload();
+    // What was stored before it stopped has a card of its own, also when that answer was lost.
+    if (run.written !== null && done === null) void reload();
     close();
   };
 
@@ -157,13 +160,15 @@ export function WriteBrandRule({
         <Problem text={loadProducts.error} />
         <BrandProducts
           data={data}
-          stated={stated}
+          stated={stored ?? stated}
           exceptions={exceptions}
           products={products}
+          reading={loadProducts.reading}
           run={run}
           looked={looked}
           setLooked={setLooked}
           setRunning={setRunning}
+          reload={reload}
           refresh={async () => {
             await Promise.all([reload(), find()]);
           }}
@@ -365,20 +370,24 @@ export function CarryOn({
   const [running, setRunning] = useState(false);
   const [done, setDone] = useState<Done | null>(null);
   const [left, setLeft] = useState<{ barcode: string; key: string }[] | null>(null);
-  const [products, setProducts] = useState<BrandProductRead[] | null>(null);
-  const loadProducts = useProductLoader(data);
+  const loadProducts = useBrandProducts(data);
+  const products = loadProducts.found?.products ?? null;
   const { error, go } = useAction();
 
-  const find = async () => {
-    const all = await loadProducts.load(brand.brand_texts);
-    if (all !== null) setProducts(all);
-  };
+  const find = () => loadProducts.load(brand.brand_texts);
   const open = () =>
     go(async () => {
       const [drafts] = await Promise.all([brandRuleDrafts(brand.id), find()]);
       setLeft(drafts);
     });
   const opened = useRef(false);
+  useEffect(
+    () => () => {
+      // Leaving gives up on loading them, so coming back starts again.
+      opened.current = false;
+    },
+    [],
+  );
   useEffect(() => {
     if (opened.current) return;
     opened.current = true;
@@ -444,11 +453,13 @@ export function CarryOn({
           stated={stated}
           exceptions={[]}
           products={products}
+          reading={loadProducts.reading}
           drafts={left}
           run={run}
           looked={looked}
           setLooked={setLooked}
           setRunning={setRunning}
+          reload={reload}
           refresh={async () => {
             await Promise.all([reload(), find()]);
           }}
@@ -484,9 +495,16 @@ function Approved({
           Close
         </button>
       </div>
-      <p role="status" className="banner banner-ok">
-        Stored. It covers {productCount(done.covered)}. Phones get them once you publish.
-      </p>
+      {done.covered > 0 ? (
+        <p role="status" className="banner banner-ok">
+          Stored. It covers {productCount(done.covered)}. Phones get them once you publish.
+        </p>
+      ) : (
+        <p role="status" className="banner">
+          The brand rule is stored and in use, but it covers 0 products, for the reasons below. To
+          try again, retire it on its card and write it again.
+        </p>
+      )}
       {done.not.length > 0 && (
         <NotCovered not={done.not} titles={new Map(products.map((p) => [p.barcode, p.title]))} />
       )}
@@ -494,8 +512,23 @@ function Approved({
   );
 }
 
-/** Reads a brand's products, one read at a time: another, or leaving, gives up on the last. */
-function useProductLoader(data: AdminData) {
+/** The same for the same names, in whatever order they were ticked. */
+const sameNames = (names: readonly string[]) => JSON.stringify([...names].sort());
+
+/**
+ * A brand's products, with their lists read by the ingredient database in use. One load at a time:
+ * another, or leaving, gives up on the last.
+ */
+function useBrandProducts(data: AdminData) {
+  const kb = data.release.knowledgeBase;
+  // Each load of the page's data has its own copy of it, mostly the same one.
+  const version = useMemo(() => contentHash(JSON.stringify(kb)), [kb]);
+  const [found, setFound] = useState<{
+    names: string;
+    /** The ingredient database that read their lists. */
+    readWith: string;
+    products: BrandProductRead[];
+  } | null>(null);
   const [soFar, setSoFar] = useState<number | null>(null);
   const { error, go } = useAction();
   const asked = useRef(0);
@@ -505,6 +538,28 @@ function useProductLoader(data: AdminData) {
     },
     [],
   );
+  // Read with another one, they'd be judged unlike the function does, and refused as changed.
+  const reading = found !== null && found.readWith !== version;
+  useEffect(() => {
+    if (found === null || found.readWith === version) return;
+    let gone = false;
+    const again = async () => {
+      try {
+        const products = await inTurns(
+          found.products,
+          (p) => readProducts([p.facts], kb)[0]!,
+          turns(() => gone),
+        );
+        if (!gone) setFound({ ...found, readWith: version, products });
+      } catch (e) {
+        if (!(e instanceof NotWanted)) throw e;
+      }
+    };
+    void again();
+    return () => {
+      gone = true;
+    };
+  }, [found, version, kb]);
   const load = async (names: readonly string[]): Promise<BrandProductRead[] | null> => {
     const mine = ++asked.current;
     const stopped = () => mine !== asked.current;
@@ -512,7 +567,7 @@ function useProductLoader(data: AdminData) {
     setSoFar(0);
     await go(async () => {
       try {
-        all = await loadBrandProducts(names, data.release.knowledgeBase, {
+        all = await loadBrandProducts(names, kb, {
           loaded: (n) => {
             if (!stopped()) setSoFar(n);
           },
@@ -524,9 +579,10 @@ function useProductLoader(data: AdminData) {
     });
     if (stopped()) return null;
     setSoFar(null);
+    if (all !== null) setFound({ names: sameNames(names), readWith: version, products: all });
     return all;
   };
-  return { soFar, error, load };
+  return { found, reading, soFar, error, load };
 }
 
 function FindNames({
@@ -541,8 +597,14 @@ function FindNames({
   found: (rows: BrandName[]) => void;
 }) {
   const [typed, setTyped] = useState(start);
+  const [cut, setCut] = useState(false);
   const { busy, error, go } = useAction();
-  const find = () => go(async () => found(await brandNames(typed)));
+  const find = () =>
+    go(async () => {
+      const more = await brandNames(typed);
+      found(more);
+      setCut(more.length >= MOST_NAMES);
+    });
   // Started from a product's rule, which says the brand: looked for at once.
   const looked = useRef(start === '');
   useEffect(() => {
@@ -584,6 +646,12 @@ function FindNames({
       )}
       <Problem text={error} />
       {rows?.length === 0 && <p className="empty">No brand in our data has that name.</p>}
+      {cut && (
+        <p className="banner">
+          Only the {MOST_NAMES} names and makers with the most products are shown. If one of the
+          brand’s is missing, type more of its name.
+        </p>
+      )}
     </>
   );
 }

@@ -69,11 +69,13 @@ export function BrandProducts({
   stated,
   exceptions,
   products,
+  reading,
   drafts = [],
   run,
   looked,
   setLooked,
   setRunning,
+  reload,
   refresh,
   done,
 }: {
@@ -81,6 +83,8 @@ export function BrandProducts({
   stated: Stated;
   exceptions: SentException[];
   products: BrandProductRead[];
+  /** Their lists are being read again, with the ingredient database as it is now. */
+  reading: boolean;
   /** What a run that stopped left, ticked to start with. */
   drafts?: readonly { barcode: string; key: string }[];
   /** How far the approval has come, kept between tries. */
@@ -88,6 +92,8 @@ export function BrandProducts({
   looked: Looked;
   setLooked: (change: (before: Looked) => Looked) => void;
   setRunning: (running: boolean) => void;
+  /** Loads the rules again: all that's wanted once this page has been left. */
+  reload: () => Promise<void>;
   /** Loads the rules and the products again, after something changed. */
   refresh: () => Promise<void>;
   done: (result: Done) => Promise<void>;
@@ -96,7 +102,7 @@ export function BrandProducts({
   const { rules, release } = data;
   // A run that stopped has given it an id, and none of its products count yet.
   const context = useMemo(() => judgeContext(rules, null, release, today), [rules, release, today]);
-  const judged = useJudged(products, stated, context);
+  const judged = useJudged(reading ? null : products, stated, context);
   const ready = useMemo(() => readyOnes(judged ?? []), [judged]);
   const others = useMemo(() => notCovered(judged ?? []), [judged]);
   const ticks = useMemo(
@@ -119,8 +125,10 @@ export function BrandProducts({
     left.current = false;
     return () => {
       left.current = true;
+      // They may count already: only the rules as they are now tell.
+      if (run.activating !== null) void reload();
     };
-  }, []);
+  }, [run, reload]);
 
   const list = useRef<HTMLUListElement>(null);
   const shown = useMemo(() => withWords(ready, typed), [ready, typed]);
@@ -176,13 +184,15 @@ export function BrandProducts({
           stopped: () => left.current,
         },
       );
-      if (left.current) return;
-      if (result.covered > 0) return await done(result);
+      // It counts now, though nobody is here to see it: its card and Publish have to say so.
+      if (left.current) return await reload();
+      if (result.active) return await done(result);
       setNot(result.not);
       setProblem('None of them could be stored, so nothing counts yet. Look at them again.');
       await refresh();
     } catch (e) {
-      if (e instanceof Stopped || left.current) return;
+      // What it stored before it stopped has a card of its own.
+      if (e instanceof Stopped || left.current) return await reload();
       if (run.activating !== null) {
         setUnanswered(true);
         setProblem(`${messageOf(e)} They may be approved already: press “Carry on” to find out.`);

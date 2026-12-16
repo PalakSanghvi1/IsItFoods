@@ -45,6 +45,8 @@ const supabase = createClient(url, key, {
 /** A refusal or failure, with a message to show. `changed` means: look at it again. */
 export class ApiError extends Error {
   readonly changed: boolean;
+  /** What it was about isn't there any more. */
+  readonly gone: boolean;
   /** What was asked was refused and nothing was done. Anything else may have been. */
   readonly refused: boolean;
   readonly signedOut: boolean;
@@ -55,11 +57,19 @@ export class ApiError extends Error {
 
   constructor(
     message: string,
-    { changed = false, refused = false, signedOut = false, missing = false, slow = false } = {},
+    {
+      changed = false,
+      gone = false,
+      refused = false,
+      signedOut = false,
+      missing = false,
+      slow = false,
+    } = {},
   ) {
     super(message);
     this.name = 'ApiError';
     this.changed = changed;
+    this.gone = gone;
     this.refused = refused;
     this.signedOut = signedOut;
     this.missing = missing;
@@ -102,7 +112,10 @@ async function rpc<T>(name: string, args: Record<string, unknown> = {}): Promise
   if (status === 401) throw new ApiError('Sign in again.', { signedOut: true });
   // The functions' own refusals, whose messages are written to be shown.
   if (['PT409', 'P0002', '22023', '42501'].includes(error.code)) {
-    throw new ApiError(error.message, { changed: error.code === 'PT409' });
+    throw new ApiError(error.message, {
+      changed: error.code === 'PT409',
+      gone: error.code === 'P0002',
+    });
   }
   console.error(name, error.code, error.message);
   // The database stops what takes longer than 8 seconds.
@@ -163,6 +176,8 @@ export const brandProducts = (brand: string) =>
 
 // Brand rules
 
+/** How many names and makers one search answers with, at most: those with the most products. */
+export const MOST_NAMES = 200;
 /** The brand names in our data that have every word typed, with each one's makers. */
 export async function brandNames(search: string): Promise<BrandName[]> {
   try {
@@ -270,7 +285,11 @@ async function review<T>(body: Record<string, unknown>): Promise<T> {
   const message = (answer as { message?: unknown } | null)?.message;
   throw new ApiError(
     typeof message === 'string' ? message : `That didn’t work (HTTP ${res.status}). Try again.`,
-    { changed: res.status === 409, refused: res.status === 409 || res.status === 422 },
+    {
+      changed: res.status === 409,
+      gone: res.status === 404,
+      refused: res.status === 409 || res.status === 422,
+    },
   );
 }
 
@@ -315,7 +334,9 @@ export const storeMembers = (sent: {
   opened: boolean;
   left_out: string[];
 }) =>
-  review<{ products: { barcode: string; outcome: string; problems?: string[] }[] }>({
+  review<{
+    products: { barcode: string; outcome: string; why?: string; problems?: string[] }[];
+  }>({
     action: 'store_members',
     ...sent,
   });

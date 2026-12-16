@@ -38,6 +38,7 @@ class Backend implements RunRequests {
   written = new Map<string, string>();
   calls: string[] = [];
   outcomes = new Map<string, string>();
+  whys = new Map<string, string>();
   refusedLater: { barcode: string; why: string }[] = [];
   /** Throws before or after this call, counting from 1: after it, the work was done. */
   fail: { call: number; when: 'before' | 'after'; error?: unknown } | null = null;
@@ -63,7 +64,8 @@ class Backend implements RunRequests {
           this.outcomes.get(m.barcode) ?? (this.drafts_.has(m.barcode) ? 'again' : 'stored');
         if (outcome === 'stored' || outcome === 'again') this.drafts_.set(m.barcode, m.key);
         else this.drafts_.delete(m.barcode);
-        return { barcode: m.barcode, outcome };
+        const why = this.whys.get(m.barcode);
+        return { barcode: m.barcode, outcome, ...(why !== undefined && { why }) };
       }),
     }));
   drafts: RunRequests['drafts'] = () =>
@@ -144,7 +146,7 @@ describe('a run', () => {
   it('writes it, stores its products one batch at a time, and makes them count together', async () => {
     const backend = new Backend();
     const { go, said } = runner(backend);
-    expect(await go()).toEqual({ brandRuleId: 'rule-1', covered: 120, not: [] });
+    expect(await go()).toEqual({ brandRuleId: 'rule-1', active: true, covered: 120, not: [] });
     expect(backend.calls).toEqual([
       'write',
       'store 0+2',
@@ -160,13 +162,18 @@ describe('a run', () => {
   it('leaves products that weren’t stored out of what it makes count, and says why', async () => {
     const backend = new Backend();
     backend.outcomes.set(code(3), 'changed').set(code(60), 'has_rule');
+    // Left out by an earlier try, say: the function answers why apart.
+    backend.outcomes.set(code(61), 'not_taken_in');
+    backend.whys.set(code(61), 'exception');
     backend.refusedLater = [{ barcode: code(7), why: 'maker' }];
     expect(await runner(backend).go()).toEqual({
       brandRuleId: 'rule-1',
-      covered: 117,
+      active: true,
+      covered: 116,
       not: [
         { barcode: code(3), why: 'Its list changed since you looked.' },
         { barcode: code(60), why: 'It has a rule for this already.' },
+        { barcode: code(61), why: 'It’s an exception.' },
         { barcode: code(7), why: 'Its maker isn’t one you ticked.' },
       ],
     });
@@ -210,6 +217,30 @@ describe('a run', () => {
     backend.calls = [];
     expect(await go({ chosen: [], leftOut: [] })).toMatchObject({ covered: 120, not: [] });
     expect(backend.calls).toEqual(['activate']);
+  });
+
+  it('is done once the last request is answered, even if every product was refused then', async () => {
+    const backend = new Backend();
+    backend.refusedLater = choose(2).map((c) => ({ barcode: c.barcode, why: 'changed' }));
+    const { go, state } = runner(backend);
+    const sentWith = state.activateId;
+    // The brand rule is in use, so the page says so rather than offering to carry on.
+    expect(await go({ chosen: choose(2), leftOut: [] })).toEqual({
+      brandRuleId: 'rule-1',
+      active: true,
+      covered: 0,
+      not: choose(2).map((c) => ({
+        barcode: c.barcode,
+        why: 'Its list changed since you looked.',
+      })),
+    });
+    // Nothing is left to ask about, and that request wouldn't be sent again with other products.
+    expect(state.activating).toBeNull();
+    expect(state.activateId).not.toBe(sentWith);
+    backend.refusedLater = [];
+    backend.calls = [];
+    expect(await go({ chosen: choose(2), leftOut: [] })).toMatchObject({ covered: 2, not: [] });
+    expect(backend.calls).toEqual(['store 2+0', 'drafts', 'activate']);
   });
 
   it('stores them again after a refusal, with what’s on screen now', async () => {
@@ -270,6 +301,7 @@ describe('a run', () => {
     const backend = new Backend();
     for (const c of choose(2)) backend.outcomes.set(c.barcode, 'changed');
     expect(await runner(backend).go({ chosen: choose(2), leftOut: [] })).toMatchObject({
+      active: false,
       covered: 0,
       not: [{ barcode: code(0) }, { barcode: code(1) }],
     });

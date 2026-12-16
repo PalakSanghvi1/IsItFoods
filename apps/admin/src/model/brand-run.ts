@@ -30,7 +30,9 @@ export interface RunRequests {
     confirmed: string[];
     opened: boolean;
     left_out: string[];
-  }): Promise<{ products: { barcode: string; outcome: string; problems?: string[] }[] }>;
+  }): Promise<{
+    products: { barcode: string; outcome: string; why?: string; problems?: string[] }[];
+  }>;
   drafts(brandRuleId: string): Promise<{ barcode: string }[]>;
   drop(brandRuleId: string, barcodes: string[]): Promise<unknown>;
   activate(sent: {
@@ -79,6 +81,8 @@ export interface NotStored {
 
 export interface Done {
   brandRuleId: string;
+  /** The brand rule is in use: the last request was answered, even if it covers none of them. */
+  active: boolean;
   covered: number;
   /** Products that were ticked and aren't covered, and why. */
   not: NotStored[];
@@ -168,8 +172,12 @@ export async function runApproval(
         drafts,
         note,
       });
+      // Answered, so it's done: anything after this would be another approval.
+      state.activating = null;
+      state.activateId = id();
       return {
         brandRuleId,
+        active: true,
         covered: ids.length,
         not: [...not, ...refused.map((r) => ({ barcode: r.barcode, why: whyNot(r.why) }))],
       };
@@ -218,13 +226,13 @@ export async function runApproval(
   for (const batch of batchesOf(chosen, leftOut)) {
     go();
     const { products } = await requests.store({ brand_rule_id: brandRuleId, opened, ...batch });
-    for (const { barcode, outcome, problems } of products) {
+    for (const { barcode, outcome, why, problems } of products) {
       const key = keys.get(barcode);
       // Every other outcome left no draft, so it isn't one of those made active.
       if (key !== undefined && (outcome === 'stored' || outcome === 'again')) {
         stored.push({ barcode, key });
       } else {
-        not.push({ barcode, why: problems?.join(' ') || whyNot(outcome) });
+        not.push({ barcode, why: problems?.join(' ') || whyNot(why ?? outcome) });
       }
     }
     sent += batch.members.length;
@@ -239,7 +247,7 @@ export async function runApproval(
     .filter((b) => !ours.has(b));
   if (strays.length > 0) await requests.drop(brandRuleId, strays);
 
-  if (stored.length === 0) return { brandRuleId, covered: 0, not };
+  if (stored.length === 0) return { brandRuleId, active: false, covered: 0, not };
   go();
   return activate(draftsKey(stored), not);
 }
