@@ -181,13 +181,14 @@ function recheckOf(
   brand: BrandRuleRow,
   existing: SourceRule,
   { read }: BrandProductRead,
-  { active, release, today }: JudgeContext,
+  { active, rulesValid, release, today }: JudgeContext,
 ): Recheck {
   const { rule, evidence } = storedRule(brand);
   const on = new Set(read.ingredients);
   // As the function loads them: every active rule for the ingredients on the list.
   const result = recheckMember(rule, evidence, existing, read, {
     rules: active.filter((r) => on.has(r.ingredient)),
+    rulesValid,
     kb: release.knowledgeBase,
     release: release.version,
     today,

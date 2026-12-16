@@ -15,6 +15,7 @@ import {
   memberRules,
   normalizeBarcode,
   readMember,
+  validateRules,
   type BrandEvidence,
   type BrandRule,
   type EvidenceKind,
@@ -318,6 +319,8 @@ export interface Judged {
 export interface JudgeContext {
   /** Every active rule, by id, as the function loads them. */
   active: SourceRule[];
+  /** Nothing is wrong with them: checked once here, not again for each product (checkApproval). */
+  rulesValid: boolean;
   /** The ids of the brand rule's own active products. */
   members: ReadonlySet<string>;
   release: KnowledgeBaseRelease;
@@ -331,8 +334,10 @@ export function judgeContext(
   today: string,
 ): JudgeContext {
   const active = rules.filter((r) => r.status === 'active');
+  const sources = active.map(sourceRule).sort((a, b) => (a.id < b.id ? -1 : 1));
   return {
-    active: active.map(sourceRule).sort((a, b) => (a.id < b.id ? -1 : 1)),
+    active: sources,
+    rulesValid: validateRules(sources, release.knowledgeBase).length === 0,
     members: new Set(
       active
         .filter((r) => brandRuleId !== null && r.brand_rule_id === brandRuleId)
@@ -346,12 +351,13 @@ export function judgeContext(
 export function judgeProduct(
   product: BrandProductRead,
   { rule, evidence }: Stated,
-  { active, members, release, today }: JudgeContext,
+  { active, rulesValid, members, release, today }: JudgeContext,
 ): Judged {
   const kb = release.knowledgeBase;
   const { barcode, title, facts, read } = product;
   const result = checkMember(rule, evidence, read, {
     rules: memberRules(active, rule, read),
+    rulesValid,
     members,
     kb,
     release: release.version,

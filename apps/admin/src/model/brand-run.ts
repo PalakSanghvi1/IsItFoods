@@ -93,10 +93,7 @@ export interface Progress {
 /** The page went away: nothing more is sent, so nothing starts to count that nobody sees. */
 export class Stopped extends Error {}
 
-/**
- * Batches of this many products. The function takes 100, but checks every published rule again for
- * each product, so a batch takes longer the more rules there are (step 5.6c's follow-up).
- */
+/** Batches of this many products. The function takes 100: fewer keeps each request short. */
 const MAX_PRODUCTS = 50;
 const MAX_LEFT_OUT = 500;
 /** The function takes 100,000 characters, and statements name every place on a product's list. */
