@@ -6,7 +6,7 @@
  * anything twice. Plain and tested, with the requests passed in.
  */
 import { draftsKey } from '@isitfoods/engine';
-import type { SentException } from '../api/client.ts';
+import type { SentException } from '../api/types.ts';
 import { NOT_TAKEN_IN, type Judged, type Stated } from './brand-rule.ts';
 
 /** The requests, as api/client.ts makes them. */

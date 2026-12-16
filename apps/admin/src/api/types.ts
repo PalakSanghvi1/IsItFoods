@@ -167,6 +167,12 @@ export interface BrandName {
 /** Why an exception is one: the evidence names it, it's a look-alike, or the owner left it out. */
 export type ExceptionWhy = 'evidence' | 'look_alike' | 'left_out';
 
+/** An exception as it's sent: a product's barcode, or words in its name. */
+export type SentException = ({ barcode: string } | { words: string }) & {
+  why: ExceptionWhy;
+  note: string;
+};
+
 export interface BrandRuleExceptionRow {
   id: string;
   /** Either a product, by its stored barcode, or words in a product's name. */

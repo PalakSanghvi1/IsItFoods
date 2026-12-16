@@ -6,8 +6,8 @@ import {
   dropBrandRuleDrafts,
   storeMembers,
   writeBrandRule,
-  type SentException,
 } from '../api/client.ts';
+import type { SentException } from '../api/types.ts';
 import type { AdminData } from '../App.tsx';
 import {
   FoldedList,

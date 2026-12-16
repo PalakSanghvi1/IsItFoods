@@ -16,7 +16,7 @@ import type {
   BrandRuleDraft,
   BrandRuleMember,
   BrandRuleRow,
-  ExceptionWhy,
+  SentException,
   FoundProduct,
   LabelChanges,
   ListRow,
@@ -271,12 +271,6 @@ export const publishRules = (sent: { request_id: string; based_on: string; versi
 
 export const recheckRule = (id: string, barcode: string, sent: SentApproval) =>
   review<{ status: string }>({ action: 'recheck_rule', rule_id: id, barcode, ...sent });
-
-/** An exception as it's sent: a product's barcode, or words in its name. */
-export type SentException = ({ barcode: string } | { words: string }) & {
-  why: ExceptionWhy;
-  note: string;
-};
 
 /** A brand rule, stored as a draft until its products are approved (activateMembers). */
 export const writeBrandRule = (sent: {

@@ -20,8 +20,8 @@ import type {
   BrandRuleRow,
   ProductFacts,
   RuleRow,
+  SentException,
 } from '../api/types.ts';
-import type { SentException } from '../api/client.ts';
 import {
   asException,
   changesOf,

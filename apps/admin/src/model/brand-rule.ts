@@ -27,8 +27,7 @@ import {
   type RuleEffect,
   type SourceRule,
 } from '@isitfoods/engine';
-import type { BrandRuleRow, ProductFacts, RuleRow } from '../api/types.ts';
-import type { SentException } from '../api/client.ts';
+import type { BrandRuleRow, ProductFacts, RuleRow, SentException } from '../api/types.ts';
 import { joinAnd } from './format.ts';
 import { reusableEvidence } from './more.ts';
 import { productTitle } from './queue.ts';
