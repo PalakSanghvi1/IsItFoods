@@ -206,7 +206,10 @@ export function keptOut(
 const exceptionKey = (sent: SentException) =>
   'barcode' in sent ? sent.barcode : sent.words.toLowerCase();
 
-/** Some, not all, of the places our database lists, unless the maker uses them all, as the function checks. */
+/**
+ * Some, not all, of the places our database lists, as the function checks. That the maker uses all of
+ * them says something even when it's every one.
+ */
 function sourceProblems(rule: BrandRule, kb: KnowledgeBase): string[] {
   const offered = kb.ingredients.find((i) => i.id === rule.ingredient)?.mayComeFrom ?? [];
   if (rule.comesFrom.length === 0 || rule.usesAll) return [];

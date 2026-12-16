@@ -312,8 +312,8 @@ const EVIDENCE_NAMES: Record<EvidenceKind, string> = {
  * own evidence: "Checked by us for this brand: comes from other plants. Evidence: a statement from
  * the maker, Mar 2026." A rule naming more than one source says it "could come from" them, or that
  * the maker uses them all and doesn't say which is in this product, which makes it a No for a diet
- * that avoids one of them (decided 2026-12-16). With the name of the ingredient a rule is limited to (`within`), it says where: "Checked by us for
- * this product, in the cheese: ...".
+ * that avoids one of them (decided 2026-12-16). With the name of the ingredient a rule is limited to
+ * (`within`), it says where: "Checked by us for this product, in the cheese: ...".
  */
 export function checkedSentence(rule: RuleRef, withinName?: string): string {
   const scope = SCOPE_NAMES[rule.scope] ?? 'this product';

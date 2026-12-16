@@ -6,7 +6,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(31);
+select plan(33);
 
 insert into auth.users (id, aud, role, is_anonymous) values
   ('00000000-0000-0000-0000-000000000001', 'authenticated', 'authenticated', false);
@@ -120,6 +120,7 @@ select throws_ok(
   from (values
     ('{slaughter}', 'manufacturer_statement'),
     ('{slaughter,slaughter}', 'manufacturer_statement'),
+    ('{slaughter,null}', 'manufacturer_statement'),
     ('{slaughter,plant}', 'certification')) t (sources, kind);
 select throws_ok(
   format($$insert into public.brand_rules
@@ -140,6 +141,16 @@ select isnt(to_jsonb(public.rules_state('{enzymes}')),
 update public.rules set uses_all = true where id = pg_temp.rule('mix');
 select is(to_jsonb(public.rules_state('{enzymes}')),
   (select answer from answers where name = 'state'), 'and the same with it again');
+-- As 20261125030000_admin.sql worked it out, for a rule from before this one.
+update public.rules set status = 'retired' where id = pg_temp.rule('mix');
+select is(public.rules_state('{enzymes}'),
+  (select md5(jsonb_agg(jsonb_build_array(r.id, r.scope, r.scope_id, r.market, r.ingredient_id,
+      r.within_ingredient_id, r.comes_from, r.evidence_kind, r.evidence_date,
+      jsonb_build_array(jsonb_build_array(l.barcode, l.fingerprint))) order by r.id)::text)
+    from public.rules r join public.rule_labels l on l.rule_id = r.id
+    where r.id = pg_temp.rule('open')),
+  'a rule that doesn''t say it has the state it had');
+update public.rules set status = 'active' where id = pg_temp.rule('mix');
 
 -- 2. A brand rule, and its products
 

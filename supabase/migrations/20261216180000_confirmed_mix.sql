@@ -16,13 +16,15 @@ alter table public.rules
   add column uses_all boolean not null default false,
   add constraint rules_uses_all_is_the_makers_word check (
     not uses_all
-    or (comes_from[1] <> any (comes_from) and evidence_kind = 'manufacturer_statement'));
+    or (array_position(comes_from, null) is null and comes_from[1] <> any (comes_from)
+      and evidence_kind = 'manufacturer_statement'));
 
 alter table public.brand_rules
   add column uses_all boolean not null default false,
   add constraint brand_rules_uses_all_is_the_makers_word check (
     not uses_all
-    or (comes_from[1] <> any (comes_from) and evidence_kind = 'manufacturer_statement'));
+    or (array_position(comes_from, null) is null and comes_from[1] <> any (comes_from)
+      and evidence_kind = 'manufacturer_statement'));
 
 -- 2. A brand rule keeps its statement, and its products say the same
 
@@ -94,7 +96,9 @@ create trigger rules_members_say_what_their_brand_rule_says
 
 -- 3. Storing it
 
--- As in 20261125030000_admin.sql, with uses_all, so approving notices when it has changed.
+-- As in 20261125030000_admin.sql, and a rule that says it has "uses_all" at the end, so approving
+-- notices when that has changed. The state of rules that don't is as it was, so an approval or a
+-- brand rule's drafts from before this migration still go through.
 create or replace function public.rules_state(ingredients text[])
 returns text
 language sql
@@ -104,10 +108,11 @@ as $$
   select md5(coalesce(jsonb_agg(
     jsonb_build_array(
       r.id, r.scope, r.scope_id, r.market, r.ingredient_id, r.within_ingredient_id, r.comes_from,
-      r.uses_all, r.evidence_kind, r.evidence_date, (
+      r.evidence_kind, r.evidence_date, (
         select jsonb_agg(jsonb_build_array(l.barcode, l.fingerprint) order by l.barcode)
         from public.rule_labels l
         where l.rule_id = r.id))
+      || case when r.uses_all then '["uses_all"]'::jsonb else '[]'::jsonb end
     order by r.id)::text, ''))
   from public.rules r
   where r.status = 'active' and r.ingredient_id = any (rules_state.ingredients);
