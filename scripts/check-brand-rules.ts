@@ -15,6 +15,7 @@
 //   a product rule
 // - an approval that lost answers on the way is carried on with, as the page does (step 5.6d)
 // - retiring the brand rule at the same moment as a publish: phones get all of its products or none
+// - a brand rule whose maker uses several sources and won't say where is No on phones (step 5.7)
 //
 // CI runs it after check-admin.ts, which publishes the ingredient database's rules.
 //
@@ -38,10 +39,14 @@ import {
   buildRelease,
   contentHash,
   draftsKey,
+  judgeLabel,
   labelFingerprint,
+  matchLabel,
+  parseLabel,
   readMember,
   readRelease,
   RELEASE_FORMAT,
+  rulesForProduct,
   type KnowledgeBaseRelease,
   type SourceRule,
 } from '../packages/engine/src/index.ts';
@@ -864,6 +869,54 @@ const smallRetired = await rpc(owner.token, 'admin_retire_brand_rule', {
   note: 'Only a check.',
 });
 check(smallRetired.status === 200, 'and it’s retired', smallRetired);
+
+// A maker that uses several sources and won't say which product has which (step 5.7): written, approved
+// and published with the page's own code, it's No on phones, where leaving them open is Can't confirm.
+
+const inMix = smallProducts.slice(0, 3);
+const vegetarian = (from: KnowledgeBaseRelease) =>
+  inMix.map(({ barcode }) => {
+    const rules = rulesForProduct(from.rules, { barcode }, labelFingerprint(LISTS[1]!));
+    const label = matchLabel(parseLabel(LISTS[1]!), from.knowledgeBase);
+    return judgeLabel(label, { diet: 'vegetarian' }, rules, from.knowledgeBase).verdict;
+  });
+for (const usesAll of [false, true]) {
+  const mix = {
+    ...smallRule,
+    rule: {
+      ...smallRule.rule,
+      comesFrom: ['slaughter', 'fermentation_additive'],
+      ...(usesAll && { usesAll: true as const }),
+    },
+  };
+  const context = judgeContext(await rulesNow(), null, release, today);
+  const chosen = readyOnes(
+    readProducts(inMix, release.knowledgeBase).map((p) => judgeProduct(p, mix, context)),
+  );
+  const mixRun = newRun(null, () => crypto.randomUUID());
+  const covered = await runApproval(
+    { stated: mix, exceptions: [], chosen, leftOut: [], opened: true, note: null },
+    mixRun,
+    requests,
+    { id: () => crypto.randomUUID(), progress: () => {}, stopped: () => false },
+  );
+  const id = mixRun.brandRuleId ?? '';
+  const card = storedRule(await cardRow(id)).rule.usesAll ?? false;
+  const sentMix = await call(owner.token, await publish(await phone()));
+  const verdicts = vegetarian(await phone());
+  check(
+    covered?.covered === inMix.length &&
+      card === usesAll &&
+      sentMix.status === 200 &&
+      verdicts.every((v) => v === (usesAll ? 'no' : 'cant_confirm')),
+    usesAll
+      ? 'a brand whose maker uses animal and microbial enzymes, and won’t say where, is No on phones'
+      : 'a brand whose enzymes could be either is Can’t confirm on phones',
+    { covered, card, published: sentMix, verdicts },
+  );
+  await rpc(owner.token, 'admin_retire_brand_rule', { brand_rule: id, note: 'Only a check.' });
+}
+await call(owner.token, await publish(await phone()));
 
 // 10. A brand rule with 5,000 products (step 5.6c): made active through admin-review, published, and
 //    downloaded and read as a phone does, with what each takes in time and space.

@@ -11,12 +11,14 @@
 // project.
 import { spawnSync } from 'node:child_process';
 import process from 'node:process';
+import { isDeepStrictEqual } from 'node:util';
 import {
   buildRelease,
   knowledgeBase,
   readRelease,
   RELEASE_FORMAT,
   rulesForProduct,
+  type SourceRule,
 } from '@isitfoods/engine';
 import { databaseClient } from './database';
 
@@ -151,7 +153,15 @@ await db.query(
    values ('30000000-0000-0000-0000-000000000001', 'product', '00012345678905', 'enzymes', '{plant}',
      'manufacturer_statement', '2026-10-01', 'active', now());
    insert into public.rule_labels (rule_id, barcode, fingerprint)
-   values ('30000000-0000-0000-0000-000000000001', '00012345678905', 'abc');`,
+   values ('30000000-0000-0000-0000-000000000001', '00012345678905', 'abc');
+   -- One whose maker uses several sources (step 5.7).
+   insert into public.rules
+     (id, scope, scope_id, ingredient_id, comes_from, uses_all, evidence_kind, evidence_date, status,
+      verified_at)
+   values ('30000000-0000-0000-0000-000000000002', 'product', '00098765432109', 'enzymes',
+     '{slaughter,fermentation_additive}', true, 'manufacturer_statement', '2026-10-01', 'active', now());
+   insert into public.rule_labels (rule_id, barcode, fingerprint)
+   values ('30000000-0000-0000-0000-000000000002', '00098765432109', 'def');`,
 );
 // Older releases, in this format and another, to see which publishing keeps (step 5.6c).
 await db.query(
@@ -172,7 +182,7 @@ const before3 = await kept();
 
 const third = publish();
 check(
-  third.includes('1 active rules') && third.includes('Published version'),
+  third.includes('2 active rules') && third.includes('Published version'),
   'publishing after a rule is approved stores a new release',
   third,
 );
@@ -186,10 +196,13 @@ check(
   'and keeps the 5 newest in its format, leaving other formats’ as they are',
   after3,
 );
+// As publishing from the admin page would read them (publish_rules), so the two make the same release.
+const { rows: own } = await db.query<{ rules: SourceRule[] }>(
+  'select public.release_rules() as rules',
+);
 await db.query(
   `delete from public.knowledge_base_releases where version like 'old-%' or version like 'other-%'`,
 );
-await db.end();
 
 const changed = await update(bundled.version);
 const withRule = readRelease(changed.release);
@@ -197,6 +210,12 @@ check(
   changed.changed && changed.version !== bundled.version && withRule.problems.length === 0,
   'the app is told the ingredient database changed, and reads the new release',
   { changed: changed.changed, version: changed.version, problems: withRule.problems },
+);
+check(
+  isDeepStrictEqual(withRule.release?.rules, own[0]!.rules) &&
+    withRule.release?.rules.map((r) => r.usesAll).join() === ',true',
+  'with the rules as the database itself sends them, one saying the maker uses all its sources',
+  { release: withRule.release?.rules, database: own[0]?.rules },
 );
 const covering = rulesForProduct(
   withRule.release?.rules ?? [],
@@ -224,6 +243,12 @@ const anonymous = await fetch(`${api}/rest/v1/rpc/knowledge_base_update`, {
   body: JSON.stringify({ have: null, supported_format: RELEASE_FORMAT }),
 });
 check(anonymous.status === 401, 'without a session, nothing can be downloaded', anonymous.status);
+
+// The checks that follow expect only the first rule, here and on phones.
+await db.query(`delete from public.rules where id = '30000000-0000-0000-0000-000000000002'`);
+await db.end();
+const last = publish();
+check(last.includes('1 active rules'), 'a rule that’s gone leaves the next release', last);
 
 if (failures > 0) {
   console.error(`\n${failures} check(s) failed.`);
