@@ -145,6 +145,30 @@ describe('matchLabel: qualifiers settle a source', () => {
     expect(butter.warnings).toEqual(['"Vegan" contradicts Butter, so it was ignored']);
   });
 
+  it('reads words that rule each other out as one of them', () => {
+    const either = ['slaughter', 'fermentation_additive'];
+    for (const text of [
+      'Enzymes (Microbial/Animal)',
+      'Enzymes (Animal - Microbial)',
+      'Salt Enzymes (Microbial/Animal)',
+    ]) {
+      const enzymes = first(text).matches.at(-1)!;
+      expect([text, [...enzymes.mayComeFrom].sort()]).toEqual([text, [...either].sort()]);
+      expect(enzymes.qualifiers.every((q) => q.narrowed)).toBe(true);
+    }
+    const open = first('Enzymes (Non-Animal Animal)').matches[0]!;
+    expect(open.mayComeFrom).toContain('slaughter');
+    expect(open.qualifiers.map((q) => q.narrowed)).toEqual([false, false]);
+    expect(mayComeFrom('Enzymes (Vegetable Animal Microbial)')).toContain('slaughter');
+  });
+
+  it('doesn\'t let "animal" disappear when the spelling says otherwise', () => {
+    const item = first('Microbial/Animal Enzymes');
+    expect(ids(item)).toEqual(['microbial_enzymes']);
+    expect(item.status).toBe('partial');
+    expect(item.unrecognized).toEqual(['Animal']);
+  });
+
   it('lets a parenthetical complete a spelling', () => {
     const sugar = first('Sugar (Beet)');
     expect(ids(sugar)).toEqual(['beet_sugar']);
@@ -168,6 +192,58 @@ describe('matchLabel: qualifiers settle a source', () => {
       '  Soybeans: matched soy',
       '  Salt: matched salt',
     ]);
+  });
+});
+
+// Two of a brand's labels in USDA's data, one without a comma and one with periods for commas.
+describe('matchLabel: a source after a name with several ingredients', () => {
+  const sources = (text: string) =>
+    first(text).matches.map((m) => [m.ingredientId, m.qualifiers.some((q) => q.narrowed)]);
+
+  it('describes the ingredient right before it', () => {
+    const item = first('Salt Enzymes (Non-Animal)');
+    expect(sources('Salt Enzymes (Non-Animal)')).toEqual([
+      ['salt', false],
+      ['enzymes', true],
+    ]);
+    expect(item.matches[1]!.mayComeFrom).toEqual(['fermentation_additive', 'plant']);
+    expect(item.children.map((c) => c.status)).toEqual(['qualifier']);
+    // Periods for commas, in a cheese's own list.
+    const cheese = first('Cheddar Cheese [Cultured Milk. Salt. Enzymes (Non-Animal)]').children[0]!;
+    expect(cheese.matches.at(-1)!.ingredientId).toBe('enzymes');
+    expect(cheese.matches.at(-1)!.mayComeFrom).not.toContain('slaughter');
+    expect(cheese.children.map((c) => c.status)).toEqual(['qualifier']);
+    expect(sources('Salt Enzymes (Microbial or Vegetable)').at(-1)).toEqual(['enzymes', true]);
+  });
+
+  it('never settles the others in the name', () => {
+    const [flavors, enzymes] = first('Natural Flavors Enzymes (Non-Animal)').matches;
+    expect(flavors!.mayComeFrom).toContain('slaughter');
+    expect(flavors!.qualifiers).toEqual([]);
+    expect(enzymes!.mayComeFrom).not.toContain('slaughter');
+  });
+
+  it("stays unrecognized when it says nothing about the last one's source", () => {
+    for (const text of [
+      // Salt has no source to settle, so it could be about the enzymes.
+      'Enzymes Salt (Non-Animal)',
+      // Whey always has milk, so "vegetable" isn't about the whey.
+      'Enzymes Whey (Vegetable)',
+      // A mixture is never narrowed.
+      'Enzymes Natural Flavor (Vegetable)',
+      // It leaves every source open.
+      'Salt Enzymes (Microbial and Animal and Vegetable)',
+      'Salt Enzymes Zzyzx (Non-Animal)',
+    ]) {
+      const item = first(text);
+      expect([text, item.children.map((c) => c.status)]).toEqual([text, ['unknown']]);
+      expect([text, sources(text).some(([, narrowed]) => narrowed)]).toEqual([text, false]);
+    }
+  });
+
+  it('keeps a plant that could be a sub-ingredient an ingredient', () => {
+    const item = first('Vegetable Oil Corn Starch (Palm)');
+    expect(item.children.map((c) => c.status)).toEqual(['matched']);
   });
 });
 

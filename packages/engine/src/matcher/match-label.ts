@@ -263,10 +263,9 @@ function matchNode(node: ParsedIngredient, index: MatchIndex): MatchedIngredient
   }
 
   // Plain parentheticals that only describe the parent: "lecithin (soy)", "enzymes (microbial)".
-  // Only when the parent is one ingredient and every parenthetical describes it: in "soy sauce
-  // (water, wheat, soybeans, salt)" the wheat and soybeans are sub-ingredients. Options split from
-  // the name itself ("soy and/or sunflower lecithin") are left alone.
-  const target = analysis.matches.length === 1 ? analysis.matches[0] : undefined;
+  // Only when every parenthetical describes it: in "soy sauce (water, wheat, soybeans, salt)" the
+  // wheat and soybeans are sub-ingredients. Options split from the name itself ("soy and/or
+  // sunflower lecithin") are left alone.
   const leaves = node.children.map((child, k) =>
     child.children.length === 0 && children[k]!.status !== 'qualifier'
       ? analyze(child.text, index)
@@ -275,28 +274,48 @@ function matchNode(node: ParsedIngredient, index: MatchIndex): MatchedIngredient
   const allDescribe = leaves.every((a, k) =>
     a ? onlyQualifiers(a, index) !== undefined : children[k]!.status === 'qualifier',
   );
-  if (target && allDescribe && !node.optionsInName && !node.section) {
-    const described: { qualifiers: QualifierPiece[]; joined: boolean }[] = [];
-    leaves.forEach((a, k) => {
-      if (!a) return;
-      children[k] = describing(node.children[k]!);
-      const qualifiers = onlyQualifiers(a, index)!;
-      described.push({ qualifiers, joined: a.pieces.some((p) => p.kind === 'connector') });
-    });
+  if (allDescribe && !node.optionsInName && !node.section) {
+    const described = leaves.flatMap((a) =>
+      a
+        ? [
+            {
+              qualifiers: onlyQualifiers(a, index)!,
+              joined: a.pieces.some((p) => p.kind === 'connector'),
+            },
+          ]
+        : [],
+    );
     const single = described.length === 1 ? described[0] : undefined;
-    if (single && !single.joined) {
-      // "lecithin (organic soy)": each qualifier applies.
-      for (const q of single.qualifiers) target.groups.push(groupOf([q]));
-    } else {
-      // "lecithin (soy, sunflower)": it's one of them.
-      const all = described.flatMap((d) => d.qualifiers);
-      if (all.length > 0) target.groups.push(groupOf(all));
+    const all = described.flatMap((d) => d.qualifiers);
+    const groups =
+      single && !single.joined
+        ? // "lecithin (organic soy)": each qualifier applies.
+          all.map((q) => groupOf([q]))
+        : // "lecithin (soy, sunflower)": it's one of them.
+          all.length > 0
+          ? [groupOf(all)]
+          : [];
+    // With several ingredients in the name, "(soy)" could be a sub-ingredient of any of them.
+    const namesNothing = leaves.every((a) => !a || a.matches.length === 0);
+    const target =
+      analysis.matches.length === 1
+        ? analysis.matches[0]
+        : namesNothing
+          ? lastNamed(analysis, groups, index)
+          : undefined;
+    if (target) {
+      target.groups.push(...groups);
+      leaves.forEach((a, k) => {
+        if (a) children[k] = describing(node.children[k]!);
+      });
     }
   }
 
   const warnings: string[] = [];
-  const matches = analysis.matches.map((m) => finish(m, analysis.tokens, index, warnings));
   const unrecognized = unrecognizedWords(analysis);
+  const matches = analysis.matches.map((m) =>
+    finish(m, analysis.tokens, index, warnings, unrecognized),
+  );
   const status: MatchStatus =
     matches.length > 0
       ? unrecognized.length > 0
@@ -317,6 +336,24 @@ function matchNode(node: ParsedIngredient, index: MatchIndex): MatchedIngredient
     childrenAreAlternatives: node.childrenAreAlternatives,
     ...(node.optionsInName && { optionsInName: true }),
   };
+}
+
+/**
+ * The ingredient that a parenthetical describes when the name has several, because a comma is
+ * missing or was printed as a period: in "salt enzymes (non-animal)" it's the enzymes, the one right
+ * before it. Only when each qualifier says something about where that one comes from. Otherwise it
+ * could be about another ingredient in the name, and the parenthetical stays unrecognized.
+ */
+function lastNamed(a: Analysis, groups: Group[], index: MatchIndex): MatchPiece | undefined {
+  const last = a.pieces.filter(notNeutral).at(-1);
+  if (last?.kind !== 'match' || groups.length === 0) return undefined;
+  const entry = last.phrase.ingredient;
+  const may = entry.mayComeFrom ?? [];
+  const settlesSomething = (group: Group) => {
+    const { members, allowed, contradicts } = readGroup(group, entry, may, index);
+    return members.length === group.ids.length && !contradicts && allowed.length < may.length;
+  };
+  return groups.every(settlesSomething) ? last : undefined;
 }
 
 function describing(node: ParsedIngredient): MatchedIngredient {
@@ -680,36 +717,45 @@ function rawText(tokens: Token[], start: number, end: number): string {
 
 // --- Qualifiers ---
 
+/** `warnings` and `unrecognized` are the name's, and this adds to them. */
 function finish(
   piece: MatchPiece,
   tokens: Token[],
   index: MatchIndex,
   warnings: string[],
+  unrecognized: string[],
 ): IngredientMatch {
   const entry = piece.phrase.ingredient;
   const always = entry.alwaysContains ?? [];
-  let may = entry.mayComeFrom ?? [];
+  const every = entry.mayComeFrom ?? [];
+  let may = every;
   const qualifiers: AppliedQualifier[] = [];
+  /** What each group leaves on its own, and whether they can't all be true. */
+  const alone: { qualifier: AppliedQualifier; allowed: string[] }[] = [];
+  let disagree = false;
 
   for (const group of piece.groups) {
     const text = group.texts.join(' / ');
-    const members = group.ids
-      .map((id) => index.qualifiers.get(id)!)
-      .filter((q) => appliesTo(q, entry));
-    const allowed = may.filter((c) => members.some((q) => allows(q, c)));
-    // "pea milk": a qualifier that rules out what the ingredient always is, or every source it may
-    // have, means the spelling matched the wrong thing. It changes nothing.
-    const contradicts =
-      members.some((q) => always.some((c) => !allows(q, c))) ||
-      (members.length > 0 && may.length > 0 && allowed.length === 0);
-    let narrowed = false;
+    const { members, allowed, contradicts } = readGroup(group, entry, every, index);
+    const qualifier = { text, ids: [...new Set(group.ids)], narrowed: false };
+    qualifiers.push(qualifier);
     if (contradicts) {
-      warnings.push(`"${text}" contradicts ${entry.name}, so it was ignored`);
-    } else if (members.length > 0 && may.length > 0) {
-      narrowed = allowed.length < may.length;
-      may = allowed;
+      // Ignoring "vegan" in "vegan butter" is safe. Ignoring "animal" in "microbial/animal enzymes"
+      // would hide the one word that matters, so it counts as not read.
+      if (members.some((q) => q.onlyFrom?.includes('slaughter'))) unrecognized.push(text);
+      else warnings.push(`"${text}" contradicts ${entry.name}, so it was ignored`);
+    } else if (members.length > 0 && every.length > 0) {
+      const left = may.filter((c) => allowed.includes(c));
+      qualifier.narrowed = left.length < may.length;
+      alone.push({ qualifier, allowed });
+      if (left.length > 0) may = left;
+      else disagree = true;
     }
-    qualifiers.push({ text, ids: [...new Set(group.ids)], narrowed });
+  }
+  if (disagree) {
+    // "enzymes (microbial/animal)": they can't all be true, so it's one of them.
+    may = every.filter((c) => alone.some((a) => a.allowed.includes(c)));
+    for (const a of alone) a.qualifier.narrowed = may.length < every.length;
   }
 
   return {
@@ -720,6 +766,25 @@ function finish(
     mayComeFrom: [...may],
     qualifiers,
   };
+}
+
+/** What qualifiers say about an ingredient that could come from `may`. */
+function readGroup(
+  group: Group,
+  entry: Ingredient,
+  may: readonly string[],
+  index: MatchIndex,
+): { members: Qualifier[]; allowed: string[]; contradicts: boolean } {
+  const members = group.ids
+    .map((id) => index.qualifiers.get(id)!)
+    .filter((q) => appliesTo(q, entry));
+  const allowed = may.filter((c) => members.some((q) => allows(q, c)));
+  // "pea milk": a qualifier that rules out what the ingredient always is, or every source it may
+  // have, means the spelling matched the wrong thing. It changes nothing.
+  const contradicts =
+    members.some((q) => (entry.alwaysContains ?? []).some((c) => !allows(q, c))) ||
+    (members.length > 0 && may.length > 0 && allowed.length === 0);
+  return { members, allowed, contradicts };
 }
 
 function appliesTo(q: Qualifier, entry: Ingredient): boolean {

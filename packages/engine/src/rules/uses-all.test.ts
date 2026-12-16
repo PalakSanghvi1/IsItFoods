@@ -106,6 +106,15 @@ describe('a maker that uses several sources', () => {
     const settled = enzymes([rule({}, text)], VEGETARIAN, text);
     expect(settled.verdict).toBe('yes');
     expect(settled.matches[0]!.mayComeFrom).toEqual(['fermentation_additive']);
+    // Also where the list lost a comma, or has periods for commas.
+    for (const run of [
+      'Milk, vinegar, salt enzymes (non-animal).',
+      'Cheddar cheese [cultured milk. salt. enzymes (non-animal)].',
+    ]) {
+      expect([run, judge([rule({}, run)], VEGETARIAN, run).verdict]).toEqual([run, 'yes']);
+    }
+    const bare = 'Milk, vinegar, salt enzymes.';
+    expect(judge([rule({}, bare)], VEGETARIAN, bare).verdict).toBe('no');
   });
 
   it('stays open when the label names none of them, as the label and the rule disagree', () => {
