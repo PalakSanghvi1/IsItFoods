@@ -2,6 +2,7 @@ import { ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '../components/AppText';
+import { ReleaseTimingCard } from '../components/dev/ReleaseTimingCard';
 import { MyDiets } from '../components/my-diets/MyDiets';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { colors, spacing } from '../theme/tokens';
@@ -21,6 +22,7 @@ export default function DietsScreen() {
         <AppText variant="fine" color={colors.textMuted} style={styles.saved}>
           Saved on this phone
         </AppText>
+        {__DEV__ && <ReleaseTimingCard />}
       </ScrollView>
     </SafeAreaView>
   );

@@ -5,7 +5,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(462);
+select plan(463);
 
 -- The owner, someone else with a real account, an anonymous shopper, and an anonymous account that
 -- is in admins by mistake.
@@ -1221,11 +1221,19 @@ select is(
      'releases', (answer ->> 'releases')::int + 2) from answers where name = 'before publishing'),
   'and is the newest again, once');
 
--- The 20 newest are kept, in this format.
+-- The 5 newest are kept, in this format (step 5.6c), and another format's are left as they are.
 insert into public.knowledge_base_releases
   (version, format, release, ingredients, rules, published_at)
 select 'old-' || n, 1, '{"rules": []}', 3, 0, now() - n * interval '1 day'
 from generate_series(1, 25) n;
+insert into public.knowledge_base_releases
+  (version, format, release, ingredients, rules, published_at)
+select 'other-' || n, 2, '{"rules": []}', 3, 0, now() - n * interval '1 day'
+from generate_series(1, 6) n;
+insert into answers values ('newest four', (
+  select jsonb_agg(version order by version) from (
+    select r.version from public.knowledge_base_releases r where r.format = 1
+    order by r.published_at desc limit 4) newest));
 update public.rules set status = 'retired' where within_ingredient_id = 'cheese' and status = 'active';
 insert into answers values ('fewer', public.release_rules());
 set local role service_role;
@@ -1239,7 +1247,14 @@ select is(
   (select row(count(*) filter (where format = 1), count(*) filter (where format = 2),
      bool_or(version = 'cccccccccccccccc'), bool_or(version = 'old-25'))::text
    from public.knowledge_base_releases),
-  row(20, 1, true, false)::text, 'and only the 20 newest are kept, with other formats’ left alone');
+  row(5, 7, true, false)::text, 'and only 5 are kept, with other formats’ left alone');
+select is(
+  (select jsonb_agg(r.version order by r.version) from public.knowledge_base_releases r
+   where r.format = 1),
+  (select jsonb_agg(v order by v) from (
+     select jsonb_array_elements_text(answer) v from answers where name = 'newest four'
+     union all select 'cccccccccccccccc') kept),
+  'the new one and the 4 that were newest before it, by when they were published');
 
 -- 9. A brand's products, for using one rule's evidence for more of them
 
