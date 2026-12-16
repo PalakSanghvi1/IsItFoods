@@ -15,6 +15,7 @@ import {
   Pager,
   productCount,
   ProductLine,
+  showFromTop,
   useJudged,
 } from '../components/brand-pieces.tsx';
 import { messageOf, Problem } from '../components/pieces.tsx';
@@ -121,6 +122,7 @@ export function BrandProducts({
     };
   }, []);
 
+  const list = useRef<HTMLUListElement>(null);
   const shown = useMemo(() => withWords(ready, typed), [ready, typed]);
   const { items, page, of } = pageOf(shown, at);
   const onScreen = JSON.stringify(items.map((j) => [j.barcode, j.shownAs]));
@@ -268,16 +270,23 @@ export function BrandProducts({
             </span>
           </div>
           {shown.length === 0 && <p className="empty">None has that.</p>}
-          <ul className="stack product-list">
+          <ul className="stack product-list" ref={list}>
             {items.map((j) => (
               <Product key={j.barcode} judged={j} ticked={isMarked(ticks, j)} tick={tick} />
             ))}
           </ul>
-          <Pager page={page} of={of} go={setAt} />
+          <Pager
+            page={page}
+            of={of}
+            go={(to) => {
+              setAt(to);
+              showFromTop(list.current);
+            }}
+          />
         </fieldset>
       )}
       {others.map((group) => (
-        <details key={group.reason} className="rule-box">
+        <details key={group.reason} className="fold">
           <summary>
             Can’t be covered, {productCount(group.of.length)}: {group.reason}
           </summary>
@@ -427,7 +436,7 @@ function Product({
           <ProductLine title={j.title} facts={j.facts} />
           <br />
           <span className="small">
-            {j.changes.length > 0 ? j.changes.join(', ') : 'No answer changes'}
+            {j.changes.length > 0 ? j.changes.join('; ') : 'No answer changes'}
           </span>
           <br />
           <span className="small muted">{splitStatement(j.statement).where}</span>

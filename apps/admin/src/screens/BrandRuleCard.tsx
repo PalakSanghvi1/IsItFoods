@@ -17,6 +17,7 @@ import {
   Pager,
   productCount,
   ProductLine,
+  showFromTop,
   spotName,
   StatedFacts,
   turns,
@@ -72,7 +73,8 @@ export function BrandRuleCard({
   unpublished: number;
   /** The address is about this one, so its products are open. */
   selected: boolean;
-  stored: (notice: string) => void;
+  /** `gone`: its card leaves this list, so what came of it is brought into view. */
+  stored: (notice: string, gone?: boolean) => void;
   reload: () => Promise<void>;
 }) {
   const kb = data.release.knowledgeBase;
@@ -80,7 +82,7 @@ export function BrandRuleCard({
   const [open, setOpen] = useState(selected);
   const card = useRef<HTMLElement>(null);
   useEffect(() => {
-    if (selected) card.current?.scrollIntoView({ block: 'start' });
+    if (selected) showFromTop(card.current);
   }, [selected]);
   const { members, error, load } = useMembers(brand, data, open || doing === 'except');
   const counts = countsOf(brand.id, data.rules);
@@ -116,7 +118,11 @@ export function BrandRuleCard({
                   value:
                     counts.changed === 0
                       ? 'None'
-                      : `${productCount(counts.changed)} with another list now. They don’t count until they’re checked again.`,
+                      : `${productCount(counts.changed)} with another list now. ${
+                          counts.changed === 1
+                            ? 'It doesn’t count until it’s'
+                            : 'They don’t count until they’re'
+                        } checked again.`,
                 },
               ]
             : [
@@ -187,6 +193,7 @@ export function BrandRuleCard({
             const { retired } = await retireBrandRule(brand.id, note);
             stored(
               `${brand.name}’s brand rule is retired, with ${productCount(retired)}. Phones hear of it once you publish.`,
+              true,
             );
             await reload();
           }}
@@ -231,8 +238,9 @@ function Waiting({ judged }: { judged: Judged[] | 'failed' | null }) {
   return (
     <details>
       <summary>
-        {productCount(judged.length)} of the brand it could cover and doesn’t. Nothing about them
-        changes until then.
+        {productCount(judged.length)} it could cover and doesn’t, so{' '}
+        {judged.length === 1 ? 'its' : 'their'} answers stay as they are. Adding them comes with the
+        review queue’s cards.
       </summary>
       <ul className="small">
         {judged.map((j) => (
@@ -430,7 +438,7 @@ function AddException({
                     <ProductLine title={member.title} facts={member.facts} />
                     <br />
                     <span className="small">
-                      {back.length > 0 ? back.join(', ') : 'No answer changes'}
+                      {back.length > 0 ? back.join('; ') : 'No answer changes'}
                     </span>
                   </li>
                 ))}
@@ -473,6 +481,7 @@ function Members({
 }) {
   const [typed, setTyped] = useState('');
   const [at, setAt] = useState(0);
+  const list = useRef<HTMLUListElement>(null);
   const { items, page, of } = pageOf(withWords(members, typed), at);
   return (
     <div className="panel">
@@ -488,7 +497,7 @@ function Members({
         }}
       />
       {items.length === 0 && <p className="empty">None has that.</p>}
-      <ul className="stack product-list">
+      <ul className="stack product-list" ref={list}>
         {items.map((m) => (
           <Member
             key={`${m.ruleId}/${m.facts.ingredients?.fingerprint}`}
@@ -499,7 +508,14 @@ function Members({
           />
         ))}
       </ul>
-      <Pager page={page} of={of} go={setAt} />
+      <Pager
+        page={page}
+        of={of}
+        go={(to) => {
+          setAt(to);
+          showFromTop(list.current);
+        }}
+      />
       <OpenFoodFactsCredit />
     </div>
   );
@@ -586,7 +602,9 @@ function Member({
         </div>
       )}
       {m.recheck !== null && m.recheck.problems.length > 0 && (
-        <p className="banner">It can’t be checked again: {m.recheck.problems.join(' ')}</p>
+        <p className="banner">
+          It can’t be checked again, and doesn’t count any more: {m.recheck.problems.join(' ')}
+        </p>
       )}
       {!m.changed && <FoldedList facts={m.facts} />}
       {checking && m.recheck !== null && (
@@ -661,7 +679,7 @@ function CheckAgain({
           The evidence is from {dayMonthYear(brand.evidence.date)}
           {member.facts.ingredients &&
             `, and this list from ${dayMonthYear(member.facts.ingredients.source_date)}`}
-          . {changes.length > 0 ? changes.join(', ') : 'No answer changes'}.
+          . {changes.length > 0 ? changes.join('; ') : 'No answer changes'}.
         </p>
         <label className="option statement">
           <input
@@ -747,7 +765,7 @@ export function UnfinishedCard({
   brand: BrandRuleRow;
   data: AdminData;
   carryOn: () => void;
-  stored: (notice: string) => void;
+  stored: (notice: string, gone?: boolean) => void;
   reload: () => Promise<void>;
 }) {
   const kb = data.release.knowledgeBase;
@@ -783,7 +801,7 @@ export function UnfinishedCard({
           danger
           run={async (note) => {
             await retireBrandRule(brand.id, note);
-            stored(`${brand.name}’s unfinished brand rule is dropped.`);
+            stored(`${brand.name}’s unfinished brand rule is dropped.`, true);
             await reload();
           }}
           cancel={() => setDropping(false)}

@@ -230,7 +230,9 @@ describe('the brand’s products', () => {
   it('say what their answers become, with where the ingredient is', () => {
     const judged = judge(cheddar);
     expect(judged).toMatchObject({ state: 'ready', reason: null, needsOpened: true });
-    expect(judged.changes).toContain('Vegetarian: Yes (was Can’t confirm)');
+    expect(judged.changes).toEqual([
+      'Vegetarian, Jain (Standard) and Jain (Strict): Yes (was Can’t confirm)',
+    ]);
     expect(splitStatement(judged.statement).where).toBe('On the list: “enzymes”.');
     expect(splitStatement(judged.statement).says).toMatch(/^The enzymes come only from .+\.$/);
     expect(judged.key).toMatch(/^[0-9a-f]{16}$/);

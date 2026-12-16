@@ -29,6 +29,7 @@ import {
 } from '@isitfoods/engine';
 import type { BrandRuleRow, ProductFacts, RuleRow } from '../api/types.ts';
 import type { SentException } from '../api/client.ts';
+import { joinAnd } from './format.ts';
 import { reusableEvidence } from './more.ts';
 import { productTitle } from './queue.ts';
 import { presetName, sourceRule, spotsOn, type Spot } from './review.ts';
@@ -303,7 +304,7 @@ export interface Judged {
   ruleId: string | null;
   /** What its rule says, which the owner confirms. */
   statement: string;
-  /** What its answers become, "Vegan: Yes (was Can’t confirm)", for each diet it changes. */
+  /** What its answers become, for the diets it changes (changesOf). */
   changes: string[];
   /** Active rules its rule would meet, in words. */
   related: string[];
@@ -388,14 +389,18 @@ export function judgeProduct(
 
 const VERDICTS = { yes: 'Yes', cant_confirm: 'Can’t confirm', no: 'No', incomplete: 'Incomplete' };
 
-/** "Vegan: Yes (was Can’t confirm)", for each diet preset whose answer changes. */
+/**
+ * The diet presets whose answer changes, those that change alike together: "Vegetarian and Jain
+ * (Standard): Yes (was Can’t confirm)".
+ */
 export function changesOf(effects: readonly RuleEffect[], kb: KnowledgeBase): string[] {
-  return effects
-    .filter((e) => e.after !== e.before)
-    .map(
-      (e) =>
-        `${presetName(e.diet, e.preset, kb)}: ${VERDICTS[e.after]} (was ${VERDICTS[e.before]})`,
-    );
+  const alike = new Map<string, string[]>();
+  for (const e of effects) {
+    if (e.after === e.before) continue;
+    const change = `${VERDICTS[e.after]} (was ${VERDICTS[e.before]})`;
+    alike.set(change, [...(alike.get(change) ?? []), presetName(e.diet, e.preset, kb)]);
+  }
+  return [...alike].map(([change, presets]) => `${joinAnd(presets)}: ${change}`);
 }
 
 /** Why the brand's name alone doesn't make a product one of the brand rule's. */

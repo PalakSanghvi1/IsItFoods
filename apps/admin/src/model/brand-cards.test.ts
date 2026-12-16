@@ -82,7 +82,7 @@ describe('a brand rule’s card', () => {
       notTakenIn: null,
       recheck: {
         problems: [],
-        changes: expect.arrayContaining(['Vegetarian: Yes (was Can’t confirm)']),
+        changes: ['Vegetarian, Jain (Standard) and Jain (Strict): Yes (was Can’t confirm)'],
       },
     });
     expect(all[0]!.recheck!.key).toMatch(/^[0-9a-f]{16}$/);
@@ -99,9 +99,9 @@ describe('a brand rule’s card', () => {
 
   it('says what one’s answers go back to without it', () => {
     const [gouda, cheddar] = views();
-    expect(withoutItsRule(cheddar!, RULES, RELEASE)).toContain(
-      'Vegetarian: Can’t confirm (was Yes)',
-    );
+    expect(withoutItsRule(cheddar!, RULES, RELEASE)).toEqual([
+      'Vegetarian, Jain (Standard) and Jain (Strict): Can’t confirm (was Yes)',
+    ]);
     // It doesn't count now, so nothing changes.
     expect(withoutItsRule(gouda!, RULES, RELEASE)).toEqual([]);
   });

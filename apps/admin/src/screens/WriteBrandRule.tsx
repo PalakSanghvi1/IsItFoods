@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { BRAND_RULE_EVIDENCE_KINDS } from '@isitfoods/engine';
 import { brandNames, brandRuleDrafts } from '../api/client.ts';
 import type { BrandName, BrandRuleRow } from '../api/types.ts';
@@ -7,6 +7,7 @@ import {
   exceptionName,
   loadBrandProducts,
   productCount,
+  showFromTop,
   spotName,
   StatedFacts,
 } from '../components/brand-pieces.tsx';
@@ -96,9 +97,19 @@ export function WriteBrandRule({
     close();
   };
 
+  const card = useRef<HTMLElement>(null);
+  const step = done !== null ? 'done' : looking ? 'products' : 'says';
+  const before = useRef(step);
+  useEffect(() => {
+    // Each step starts at its top, wherever the last one ended.
+    if (before.current !== step) showFromTop(card.current);
+    before.current = step;
+  }, [step]);
+
   if (done !== null) {
     return (
       <Approved
+        card={card}
         done={done}
         name={'stated' in read ? read.stated.name : typed.name}
         products={products ?? []}
@@ -109,7 +120,7 @@ export function WriteBrandRule({
   if (looking && 'stated' in read && products !== null) {
     const { stated, exceptions } = read;
     return (
-      <section className="card">
+      <section className="card" ref={card}>
         <div className="between">
           <h2 className="wrap">
             {stated.name}: {spotName(stated.rule.ingredient, stated.rule.within, kb)}
@@ -166,7 +177,7 @@ export function WriteBrandRule({
   }
 
   return (
-    <section className="card">
+    <section className="card growing" ref={card}>
       <div className="between">
         <h2>Write a brand rule</h2>
         <button type="button" className="button button-small" onClick={shut}>
@@ -446,18 +457,20 @@ export function CarryOn({
 
 /** What came of an approval. */
 function Approved({
+  card,
   done,
   name,
   products,
   close,
 }: {
+  card?: RefObject<HTMLElement | null>;
   done: Done;
   name: string;
   products: readonly BrandProductRead[];
   close: () => void;
 }) {
   return (
-    <section className="card">
+    <section className="card" ref={card}>
       <div className="between">
         <h2 className="wrap">{name}</h2>
         <button type="button" className="button button-small" onClick={close}>

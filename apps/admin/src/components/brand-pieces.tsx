@@ -223,6 +223,11 @@ export function FoldedList({ facts }: { facts: ProductFacts }) {
   );
 }
 
+/** Brings what's new on the page into view: the start of a list, or of the next step. */
+export function showFromTop(element: HTMLElement | null) {
+  element?.scrollIntoView({ block: 'start' });
+}
+
 /** Which page of a long list, with the way to the others. */
 export function Pager({ page, of, go }: { page: number; of: number; go: (page: number) => void }) {
   if (of < 2) return null;

@@ -516,6 +516,18 @@ textarea {
   padding-bottom: 0;
   border-bottom: 0;
 }
+.fold {
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.panel .tile {
+  background: var(--surface);
+}
+/* A form that grows as it's filled in stays where it is, with what's new below. */
+.main:has(> .growing) {
+  overflow-anchor: none;
+}
 details > summary {
   cursor: pointer;
 }

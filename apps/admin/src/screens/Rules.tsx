@@ -69,7 +69,10 @@ export function Rules({
   const unfinished = brandRules.filter((b) => b.status === 'draft');
   const brands = brandRules.filter((b) => b.status === (retired ? 'retired' : 'active'));
   const shown = productRules(rules).filter((r) => (r.status === 'retired') === retired);
-  const stored = (text: string) => setNotice({ text, done: true });
+  const stored = (text: string, gone = false) => {
+    setNotice({ text, done: true });
+    if (gone) window.scrollTo({ top: 0 });
+  };
   const write = (next: Writing) => {
     setNotice(null);
     setWriting(next);
