@@ -186,8 +186,8 @@ export function BrandRuleCard({
       {doing === 'retire' && (
         <NoteForm
           label="Why it’s retired"
-          hint={`All ${productCount(counts.covered)} stop counting together on phones once you publish, and go back to what their labels and the database say.`}
-          action={`Retire it and its ${productCount(counts.covered)}`}
+          hint={`All ${productCount(counts.members)} stop counting together on phones once you publish, and go back to what their labels and the database say.`}
+          action={`Retire it and its ${productCount(counts.members)}`}
           danger
           run={async (note) => {
             const { retired } = await retireBrandRule(brand.id, note);

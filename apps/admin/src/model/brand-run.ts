@@ -64,8 +64,8 @@ export interface RunState {
   /** The stored draft's id, once it's known. */
   brandRuleId: string | null;
   activateId: string;
-  /** Sent to be made active, with no answer yet: which products, and why others weren't stored. */
-  activating: { chosen: string; drafts: string; not: NotStored[] } | null;
+  /** Sent to be made active, with no answer yet: which drafts, and why others weren't stored. */
+  activating: { drafts: string; not: NotStored[] } | null;
 }
 
 export function newRun(brandRuleId: string | null, id: () => string): RunState {
@@ -161,10 +161,9 @@ export async function runApproval(
   const go = () => {
     if (stopped()) throw new Stopped();
   };
-  const selection = draftsKey(chosen);
   const activate = async (drafts: string, not: NotStored[]): Promise<Done> => {
     const brandRuleId = state.brandRuleId!;
-    state.activating = { chosen: selection, drafts, not };
+    state.activating = { drafts, not };
     try {
       const { rule_ids: ids, refused } = await requests.activate({
         brand_rule_id: brandRuleId,
@@ -184,8 +183,9 @@ export async function runApproval(
     }
   };
 
-  // Its answer was lost: the same request again says what it did, or does it now.
-  if (state.activating?.chosen === selection && state.brandRuleId !== null) {
+  // Its answer was lost: the same request again says what it did, or does it now. It's for what was
+  // confirmed then, whatever the page shows since: once they count, they can't be ticked any more.
+  if (state.activating !== null && state.brandRuleId !== null) {
     return activate(state.activating.drafts, state.activating.not);
   }
 

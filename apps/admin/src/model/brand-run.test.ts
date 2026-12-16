@@ -201,6 +201,17 @@ describe('a run', () => {
     expect(backend.calls).toEqual(['activate']);
   });
 
+  it('asks again whatever the page shows by then: products that count can’t be ticked', async () => {
+    const backend = new Backend();
+    backend.fail = { call: 7, when: 'after' };
+    const { go } = runner(backend);
+    await expect(go()).rejects.toThrow();
+    backend.fail = null;
+    backend.calls = [];
+    expect(await go({ chosen: [], leftOut: [] })).toMatchObject({ covered: 120, not: [] });
+    expect(backend.calls).toEqual(['activate']);
+  });
+
   it('stores them again after a refusal, with what’s on screen now', async () => {
     const backend = new Backend();
     backend.fail = {

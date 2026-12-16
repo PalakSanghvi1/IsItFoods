@@ -57,17 +57,25 @@ const views = (brand = BRAND, members = MEMBERS) =>
 describe('a brand rule’s card', () => {
   it('counts its products, those that changed, and what isn’t approved', () => {
     const counts = countsOf(BRAND.id, RULES);
-    expect(counts).toEqual({ covered: 3, automatic: 1, changed: 1, drafts: 1, retired: 1 });
-    expect(coveredLine(counts)).toBe('3 products (1 covered automatically)');
+    expect(counts).toEqual({
+      members: 3,
+      covered: 2,
+      automatic: 1,
+      changed: 1,
+      drafts: 1,
+      retired: 1,
+    });
+    expect(coveredLine(counts)).toBe('2 products (1 covered automatically)');
     expect(coveredLine({ ...counts, covered: 1, automatic: 0 })).toBe('1 product');
   });
 
-  it('counts again what it could cover when an exception or a rule for the ingredient changes', () => {
-    const key = waitingKey(BRAND, RULES);
+  it('counts again what it could cover when an exception, a rule for the ingredient or the database changes', () => {
+    const key = waitingKey(BRAND, RULES, 'kb');
     const exception = { id: 'x', barcode: null, words: 'reserve' } as (typeof BRAND.exceptions)[0];
-    expect(waitingKey(BRAND, [...RULES].reverse())).toBe(key);
-    expect(waitingKey({ ...BRAND, exceptions: [exception] }, RULES)).not.toBe(key);
-    expect(waitingKey(BRAND, RULES.slice(1))).not.toBe(key);
+    expect(waitingKey(BRAND, [...RULES].reverse(), 'kb')).toBe(key);
+    expect(waitingKey({ ...BRAND, exceptions: [exception] }, RULES, 'kb')).not.toBe(key);
+    expect(waitingKey(BRAND, RULES.slice(1), 'kb')).not.toBe(key);
+    expect(waitingKey(BRAND, RULES, 'a newer one')).not.toBe(key);
   });
 
   it('keeps its products’ rules off the list of product rules', () => {

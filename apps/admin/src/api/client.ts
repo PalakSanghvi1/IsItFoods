@@ -16,7 +16,6 @@ import type {
   BrandRuleDraft,
   BrandRuleMember,
   BrandRuleRow,
-  SentException,
   FoundProduct,
   LabelChanges,
   ListRow,
@@ -25,6 +24,7 @@ import type {
   QueueItem,
   ReviewedWord,
   RuleRow,
+  SentException,
   Suggestion,
 } from './types.ts';
 
@@ -50,10 +50,12 @@ export class ApiError extends Error {
   readonly signedOut: boolean;
   /** The database doesn't have the function: the page is newer than it. */
   readonly missing: boolean;
+  /** The database stopped it for taking too long. */
+  readonly slow: boolean;
 
   constructor(
     message: string,
-    { changed = false, refused = false, signedOut = false, missing = false } = {},
+    { changed = false, refused = false, signedOut = false, missing = false, slow = false } = {},
   ) {
     super(message);
     this.name = 'ApiError';
@@ -61,10 +63,12 @@ export class ApiError extends Error {
     this.refused = refused;
     this.signedOut = signedOut;
     this.missing = missing;
+    this.slow = slow;
   }
 }
 
 const NO_ANSWER = 'No answer from Supabase. Check the connection and try again.';
+const TOO_SLOW = 'That took too long, so the database stopped it. Try again in a moment.';
 
 // Signing in
 
@@ -101,6 +105,8 @@ async function rpc<T>(name: string, args: Record<string, unknown> = {}): Promise
     throw new ApiError(error.message, { changed: error.code === 'PT409' });
   }
   console.error(name, error.code, error.message);
+  // The database stops what takes longer than 8 seconds.
+  if (error.code === '57014') throw new ApiError(TOO_SLOW, { slow: true });
   throw new ApiError(`That didn’t work (${error.code || status}). Try again in a moment.`, {
     missing: error.code === 'PGRST202',
   });
@@ -158,7 +164,17 @@ export const brandProducts = (brand: string) =>
 // Brand rules
 
 /** The brand names in our data that have every word typed, with each one's makers. */
-export const brandNames = (search: string) => rpc<BrandName[]>('admin_brand_names', { search });
+export async function brandNames(search: string): Promise<BrandName[]> {
+  try {
+    return await rpc<BrandName[]>('admin_brand_names', { search });
+  } catch (e) {
+    // A word on tens of thousands of packages, like "cheese", can take longer than it's given.
+    if (!(e instanceof ApiError && e.slow)) throw e;
+    throw new ApiError(
+      'That’s on too many products to look through. Type more of the brand’s name.',
+    );
+  }
+}
 
 const PAGE = 200;
 /** One page of the products whose brand is one of these names, in barcode order. */

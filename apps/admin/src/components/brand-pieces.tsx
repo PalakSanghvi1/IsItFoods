@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import {
+  contentHash,
   namesFrom,
   printedBarcode,
   type BrandRuleException,
@@ -98,8 +99,9 @@ export function useWaiting(
     const stopped = () => gone;
     const count = async () => {
       const today = todayUtc(new Date());
+      const kbVersion = contentHash(JSON.stringify(release.knowledgeBase));
       for (const brand of brands) {
-        const key = waitingKey(brand, rules);
+        const key = waitingKey(brand, rules, kbVersion);
         if (brand.status !== 'active' || counted.get(brand.id)?.key === key) continue;
         let judged: Judged[] | 'failed';
         try {

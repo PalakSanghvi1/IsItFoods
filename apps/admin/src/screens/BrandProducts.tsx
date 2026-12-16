@@ -389,9 +389,11 @@ export function BrandProducts({
           >
             {progress !== null
               ? `Storing ${progress.sent} of ${progress.of}…`
-              : run.brandRuleId !== null
-                ? `Carry on with ${productCount(chosen.length)}`
-                : `Approve ${productCount(chosen.length)}`}
+              : unanswered
+                ? 'Carry on'
+                : run.brandRuleId !== null
+                  ? `Carry on with ${productCount(chosen.length)}`
+                  : `Approve ${productCount(chosen.length)}`}
           </button>
           {busy && <span className="small muted">Stay on this page until it’s done.</span>}
         </div>

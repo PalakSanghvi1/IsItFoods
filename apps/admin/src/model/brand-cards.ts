@@ -36,10 +36,13 @@ import {
 import { sourceRule } from './review.ts';
 
 export interface Counts {
+  /** Its active products, those whose list changed too. */
+  members: number;
+  /** Those that count now: checked against the list they have. */
   covered: number;
   /** Of those covered, how many joined without a click (step 5.6g). */
   automatic: number;
-  /** Covered, but their list isn't the one they were checked against, so they don't count now. */
+  /** Members whose list isn't the one they were checked against, so they don't count now. */
   changed: number;
   /** Stored by a run that stopped, and not approved. */
   drafts: number;
@@ -49,10 +52,12 @@ export interface Counts {
 export function countsOf(brandRuleId: string, rules: readonly RuleRow[]): Counts {
   const its = rules.filter((r) => r.brand_rule_id === brandRuleId);
   const active = its.filter((r) => r.status === 'active');
+  const covered = active.filter((r) => !listChanged(r));
   return {
-    covered: active.length,
-    automatic: active.filter((r) => r.added_by === 'automatic').length,
-    changed: active.filter(listChanged).length,
+    members: active.length,
+    covered: covered.length,
+    automatic: covered.filter((r) => r.added_by === 'automatic').length,
+    changed: active.length - covered.length,
     drafts: its.filter((r) => r.status === 'draft').length,
     retired: its.filter((r) => r.status === 'retired').length,
   };
@@ -71,8 +76,14 @@ export function coveredLine({ covered, automatic }: Counts): string {
  * What the count of products a brand rule could still cover rests on: the count is made again when
  * this changes, and not each time the page loads.
  */
-export function waitingKey(brand: BrandRuleRow, rules: readonly RuleRow[]): string {
+export function waitingKey(
+  brand: BrandRuleRow,
+  rules: readonly RuleRow[],
+  /** Of the ingredient database it's judged with. Publishing rules alone doesn't change it. */
+  kbVersion: string,
+): string {
   return JSON.stringify([
+    kbVersion,
     brand.brand_texts,
     brand.brand_owners,
     brand.exceptions.map((x) => x.barcode ?? x.words),
