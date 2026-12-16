@@ -129,7 +129,7 @@ function Frame({
   const counts: Record<string, number> = {
     queue: data.queue.filter((s) => isOpen(s.status)).length,
     ingredients: unknown.filter((u) => u.review === null).length,
-    changes: labelChangesCount(data.changes),
+    changes: labelChangesCount(data.changes, data.rules),
   };
 
   return (
