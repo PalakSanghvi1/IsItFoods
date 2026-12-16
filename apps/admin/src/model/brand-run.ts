@@ -1,0 +1,283 @@
+/**
+ * One approval of a brand rule and its products, as the several requests it takes (admin-review's
+ * write_brand_rule, store_members and activate_members): the brand rule as a draft, its products as
+ * drafts a batch at a time, then all of them made to count together. Nothing counts until the last
+ * one, so a run that stops leaves only drafts, and running it again carries on without storing
+ * anything twice. Plain and tested, with the requests passed in.
+ */
+import { draftsKey } from '@isitfoods/engine';
+import type { SentException } from '../api/types.ts';
+import { NOT_TAKEN_IN, type Judged, type Stated } from './brand-rule.ts';
+
+/** The requests, as api/client.ts makes them. */
+export interface RunRequests {
+  write(sent: {
+    request_id: string;
+    brand_rule: {
+      name: string;
+      brand_texts: string[];
+      brand_owners: string[];
+      ingredient: string;
+      within: string | null;
+      comes_from: string[];
+    };
+    evidence: Stated['evidence'];
+    exceptions: SentException[];
+  }): Promise<{ brand_rule_id: string }>;
+  store(sent: {
+    brand_rule_id: string;
+    members: { barcode: string; key: string }[];
+    confirmed: string[];
+    opened: boolean;
+    left_out: string[];
+  }): Promise<{
+    products: { barcode: string; outcome: string; why?: string; problems?: string[] }[];
+  }>;
+  drafts(brandRuleId: string): Promise<{ barcode: string }[]>;
+  drop(brandRuleId: string, barcodes: string[]): Promise<unknown>;
+  activate(sent: {
+    brand_rule_id: string;
+    request_id: string;
+    drafts: string;
+    note: string | null;
+  }): Promise<{ rule_ids: string[]; refused: { barcode: string; why: string }[] }>;
+}
+
+/** What the owner approved. */
+export interface Approval {
+  stated: Stated;
+  exceptions: SentException[];
+  chosen: readonly Pick<Judged, 'barcode' | 'key' | 'statement'>[];
+  /** Products it could cover that aren't ticked: kept out, as the brand rule is being written. */
+  leftOut: readonly string[];
+  opened: boolean;
+  note: string | null;
+}
+
+/**
+ * What a run has done so far, kept by the page between tries: sending a request again with the same
+ * id does it once.
+ */
+export interface RunState {
+  /** The id the brand rule is written with, or a new one when what it says has changed since. */
+  writeId: string;
+  /** What it was sent with, to tell whether that has changed. */
+  written: string | null;
+  /** The stored draft's id, once it's known. */
+  brandRuleId: string | null;
+  activateId: string;
+  /** Sent to be made active, with no answer yet: which drafts, and why others weren't stored. */
+  activating: { drafts: string; not: NotStored[] } | null;
+}
+
+export function newRun(brandRuleId: string | null, id: () => string): RunState {
+  return { writeId: id(), written: null, brandRuleId, activateId: id(), activating: null };
+}
+
+export interface NotStored {
+  barcode: string;
+  why: string;
+}
+
+export interface Done {
+  brandRuleId: string;
+  /** The brand rule is in use: the last request was answered, even if it covers none of them. */
+  active: boolean;
+  covered: number;
+  /** Products that were ticked and aren't covered, and why. */
+  not: NotStored[];
+}
+
+export interface Progress {
+  /** Products sent so far, of those ticked. */
+  sent: number;
+  of: number;
+}
+
+/** The page went away: nothing more is sent, so nothing starts to count that nobody sees. */
+export class Stopped extends Error {}
+
+/** Batches of this many products. The function takes 100: fewer keeps each request short. */
+const MAX_PRODUCTS = 50;
+const MAX_LEFT_OUT = 500;
+/** The function takes 100,000 characters, and statements name every place on a product's list. */
+const MAX_CHARACTERS = 80_000;
+
+interface Batch {
+  members: { barcode: string; key: string }[];
+  confirmed: string[];
+  left_out: string[];
+}
+
+/**
+ * The requests that store the products. Those left out go first, so if the run stops, what's not
+ * decided yet is only what was ticked and not stored.
+ */
+export function batchesOf(
+  chosen: Approval['chosen'],
+  leftOut: readonly string[],
+  most = { products: MAX_PRODUCTS, characters: MAX_CHARACTERS },
+): Batch[] {
+  const batches: Batch[] = [];
+  let size = 0;
+  for (const { barcode, key, statement } of chosen) {
+    const last = batches.at(-1);
+    const added = 60 + (last?.confirmed.includes(statement) ? 0 : JSON.stringify(statement).length);
+    if (
+      last === undefined ||
+      last.members.length >= most.products ||
+      size + added > most.characters
+    ) {
+      batches.push({ members: [{ barcode, key }], confirmed: [statement], left_out: [] });
+      size = 60 + JSON.stringify(statement).length;
+      continue;
+    }
+    last.members.push({ barcode, key });
+    if (!last.confirmed.includes(statement)) last.confirmed.push(statement);
+    size += added;
+  }
+  const out: Batch[] = [];
+  for (let i = 0; i < leftOut.length; i += MAX_LEFT_OUT) {
+    out.push({ members: [], confirmed: [], left_out: leftOut.slice(i, i + MAX_LEFT_OUT) });
+  }
+  return [...out, ...batches];
+}
+
+/**
+ * Runs an approval, or carries on with one that stopped. `state` is changed as it goes. Throws what
+ * a request throws: the page says it and, when it was refused because things changed, loads them
+ * again.
+ */
+export async function runApproval(
+  approval: Approval,
+  state: RunState,
+  requests: RunRequests,
+  {
+    id,
+    progress,
+    stopped,
+  }: { id: () => string; progress: (p: Progress) => void; stopped: () => boolean },
+): Promise<Done> {
+  const { stated, exceptions, chosen, leftOut, opened, note } = approval;
+  const go = () => {
+    if (stopped()) throw new Stopped();
+  };
+  const activate = async (drafts: string, not: NotStored[]): Promise<Done> => {
+    const brandRuleId = state.brandRuleId!;
+    state.activating = { drafts, not };
+    try {
+      const { rule_ids: ids, refused } = await requests.activate({
+        brand_rule_id: brandRuleId,
+        request_id: state.activateId,
+        drafts,
+        note,
+      });
+      // Answered, so it's done: anything after this would be another approval.
+      state.activating = null;
+      state.activateId = id();
+      return {
+        brandRuleId,
+        active: true,
+        covered: ids.length,
+        not: [...not, ...refused.map((r) => ({ barcode: r.barcode, why: whyNot(r.why) }))],
+      };
+    } catch (e) {
+      // Refused: nothing was made active, so the products are stored again first.
+      if (isRefusal(e)) state.activating = null;
+      throw e;
+    }
+  };
+
+  // Its answer was lost: the same request again says what it did, or does it now. It's for what was
+  // confirmed then, whatever the page shows since: once they count, they can't be ticked any more.
+  if (state.activating !== null && state.brandRuleId !== null) {
+    return activate(state.activating.drafts, state.activating.not);
+  }
+
+  if (state.brandRuleId === null) {
+    const rule = {
+      name: stated.name,
+      brand_texts: stated.rule.brandTexts,
+      brand_owners: stated.rule.brandOwners,
+      ingredient: stated.rule.ingredient,
+      within: stated.rule.within ?? null,
+      comes_from: stated.rule.comesFrom,
+    };
+    const content = JSON.stringify([rule, stated.evidence, exceptions]);
+    // Changed since it was last sent, when its answer may have been lost: another brand rule.
+    if (state.written !== null && state.written !== content) state.writeId = id();
+    state.written = content;
+    const { brand_rule_id: stored } = await requests.write({
+      request_id: state.writeId,
+      brand_rule: rule,
+      evidence: stated.evidence,
+      exceptions,
+    });
+    state.brandRuleId = stored;
+  }
+  const brandRuleId = state.brandRuleId;
+
+  // One at a time: those left out change the brand rule's exceptions, which each batch checks.
+  const keys = new Map(chosen.map((c) => [c.barcode, c.key]));
+  const stored: { barcode: string; key: string }[] = [];
+  const not: NotStored[] = [];
+  let sent = 0;
+  progress({ sent, of: chosen.length });
+  for (const batch of batchesOf(chosen, leftOut)) {
+    go();
+    const { products } = await requests.store({ brand_rule_id: brandRuleId, opened, ...batch });
+    for (const { barcode, outcome, why, problems } of products) {
+      const key = keys.get(barcode);
+      // Every other outcome left no draft, so it isn't one of those made active.
+      if (key !== undefined && (outcome === 'stored' || outcome === 'again')) {
+        stored.push({ barcode, key });
+      } else {
+        not.push({ barcode, why: problems?.join(' ') || whyNot(why ?? outcome) });
+      }
+    }
+    sent += batch.members.length;
+    progress({ sent, of: chosen.length });
+  }
+
+  // A draft of an earlier try that the owner hasn't confirmed this time isn't made active.
+  go();
+  const ours = new Set(stored.map((s) => s.barcode));
+  const strays = (await requests.drafts(brandRuleId))
+    .map((d) => d.barcode)
+    .filter((b) => !ours.has(b));
+  if (strays.length > 0) await requests.drop(brandRuleId, strays);
+
+  if (stored.length === 0) return { brandRuleId, active: false, covered: 0, not };
+  go();
+  return activate(draftsKey(stored), not);
+}
+
+/** A refusal leaves everything as it was; after anything else, what was done isn't known. */
+const isRefusal = (e: unknown) =>
+  typeof e === 'object' && e !== null && 'refused' in e && e.refused === true;
+
+/** Why a product wasn't stored, or wasn't made active, in words. */
+export function whyNot(why: string): string {
+  switch (why) {
+    case 'changed':
+      return 'Its list changed since you looked.';
+    case 'not_found':
+      return 'It isn’t in our data any more.';
+    case 'member':
+      return 'This brand rule covers it already.';
+    case 'has_rule':
+      return 'It has a rule for this already.';
+    case 'no_list':
+      return 'We don’t have its ingredient list.';
+    case 'not_at_spot':
+      return 'It doesn’t have the ingredient there.';
+    case 'refused':
+      return 'The rules engine refused it.';
+    case 'not_taken_in':
+      return 'The brand rule doesn’t take it in.';
+    default:
+      return why in NOT_TAKEN_IN
+        ? NOT_TAKEN_IN[why as keyof typeof NOT_TAKEN_IN]
+        : 'It couldn’t be stored.';
+  }
+}

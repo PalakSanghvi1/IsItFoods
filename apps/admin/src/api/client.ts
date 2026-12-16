@@ -11,14 +11,20 @@ import {
 } from '@isitfoods/engine';
 import { createClient, type Session } from '@supabase/supabase-js';
 import type {
+  BrandName,
   BrandProducts,
+  BrandRuleDraft,
+  BrandRuleMember,
+  BrandRuleRow,
   FoundProduct,
   LabelChanges,
   ListRow,
   Lookup,
+  ProductFacts,
   QueueItem,
   ReviewedWord,
   RuleRow,
+  SentException,
   Suggestion,
 } from './types.ts';
 
@@ -39,26 +45,40 @@ const supabase = createClient(url, key, {
 /** A refusal or failure, with a message to show. `changed` means: look at it again. */
 export class ApiError extends Error {
   readonly changed: boolean;
+  /** What it was about isn't there any more. */
+  readonly gone: boolean;
   /** What was asked was refused and nothing was done. Anything else may have been. */
   readonly refused: boolean;
   readonly signedOut: boolean;
   /** The database doesn't have the function: the page is newer than it. */
   readonly missing: boolean;
+  /** The database stopped it for taking too long. */
+  readonly slow: boolean;
 
   constructor(
     message: string,
-    { changed = false, refused = false, signedOut = false, missing = false } = {},
+    {
+      changed = false,
+      gone = false,
+      refused = false,
+      signedOut = false,
+      missing = false,
+      slow = false,
+    } = {},
   ) {
     super(message);
     this.name = 'ApiError';
     this.changed = changed;
+    this.gone = gone;
     this.refused = refused;
     this.signedOut = signedOut;
     this.missing = missing;
+    this.slow = slow;
   }
 }
 
 const NO_ANSWER = 'No answer from Supabase. Check the connection and try again.';
+const TOO_SLOW = 'That took too long, so the database stopped it. Try again in a moment.';
 
 // Signing in
 
@@ -92,9 +112,14 @@ async function rpc<T>(name: string, args: Record<string, unknown> = {}): Promise
   if (status === 401) throw new ApiError('Sign in again.', { signedOut: true });
   // The functions' own refusals, whose messages are written to be shown.
   if (['PT409', 'P0002', '22023', '42501'].includes(error.code)) {
-    throw new ApiError(error.message, { changed: error.code === 'PT409' });
+    throw new ApiError(error.message, {
+      changed: error.code === 'PT409',
+      gone: error.code === 'P0002',
+    });
   }
   console.error(name, error.code, error.message);
+  // The database stops what takes longer than 8 seconds.
+  if (error.code === '57014') throw new ApiError(TOO_SLOW, { slow: true });
   throw new ApiError(`That didn’t work (${error.code || status}). Try again in a moment.`, {
     missing: error.code === 'PGRST202',
   });
@@ -111,6 +136,16 @@ export const loadLists = () => rpc<ListRow[]>('admin_lists');
 export async function loadReviewedWords(): Promise<ReviewedWord[] | null> {
   try {
     return await rpc<ReviewedWord[]>('admin_reviewed_words');
+  } catch (e) {
+    if (e instanceof ApiError && e.missing) return null;
+    throw e;
+  }
+}
+
+/** The brand rules, or null before the database has their page's functions: npm run db:push. */
+export async function loadBrandRules(): Promise<BrandRuleRow[] | null> {
+  try {
+    return await rpc<BrandRuleRow[]>('admin_brand_rules');
   } catch (e) {
     if (e instanceof ApiError && e.missing) return null;
     throw e;
@@ -138,6 +173,52 @@ export const searchProducts = (search: string) =>
 /** The products of exactly this brand, with their lists. */
 export const brandProducts = (brand: string) =>
   rpc<BrandProducts>('admin_brand_products', { brand });
+
+// Brand rules
+
+/** How many names and makers one search answers with, at most: those with the most products. */
+export const MOST_NAMES = 200;
+/** The brand names in our data that have every word typed, with each one's makers. */
+export async function brandNames(search: string): Promise<BrandName[]> {
+  try {
+    return await rpc<BrandName[]>('admin_brand_names', { search });
+  } catch (e) {
+    // A word on tens of thousands of packages, like "cheese", can take longer than it's given.
+    if (!(e instanceof ApiError && e.slow)) throw e;
+    throw new ApiError(
+      'That’s on too many products to look through. Type more of the brand’s name.',
+    );
+  }
+}
+
+const PAGE = 200;
+/** One page of the products whose brand is one of these names, in barcode order. */
+export const brandRuleProducts = (names: readonly string[], after: string | null) =>
+  rpc<{ products: ProductFacts[]; next: string | null }>('admin_brand_rule_products', {
+    brand_names: names,
+    after_barcode: after,
+    max_rows: PAGE,
+  });
+/** One page of a brand rule's products, in barcode order. */
+export const brandRuleMembers = (id: string, after: string | null) =>
+  rpc<{ members: BrandRuleMember[]; next: string | null }>('admin_brand_rule_members', {
+    brand_rule: id,
+    after_barcode: after,
+    max_rows: PAGE,
+  });
+export const brandRuleDrafts = (id: string) =>
+  rpc<BrandRuleDraft[]>('admin_brand_rule_drafts', {
+    brand_rule: id,
+    release_format: RELEASE_FORMAT,
+  });
+export const dropBrandRuleDrafts = (id: string, barcodes: readonly string[] | null) =>
+  rpc<number>('admin_drop_brand_rule_drafts', { brand_rule: id, barcodes });
+export const retireBrandRule = (id: string, note: string) =>
+  rpc<{ retired: number }>('admin_retire_brand_rule', { brand_rule: id, note });
+export const retireMember = (rule: string, note: string) =>
+  rpc<null>('admin_retire_member', { rule, note });
+export const removeException = (id: string, note: string) =>
+  rpc<null>('admin_remove_brand_rule_exception', { exception_id: id, note });
 
 export const decide = (id: string, decision: 'rejected' | 'needs_info' | 'done', note: string) =>
   rpc<null>('admin_decide', { submission: id, decision, note });
@@ -204,7 +285,11 @@ async function review<T>(body: Record<string, unknown>): Promise<T> {
   const message = (answer as { message?: unknown } | null)?.message;
   throw new ApiError(
     typeof message === 'string' ? message : `That didn’t work (HTTP ${res.status}). Try again.`,
-    { changed: res.status === 409, refused: res.status === 409 || res.status === 422 },
+    {
+      changed: res.status === 409,
+      gone: res.status === 404,
+      refused: res.status === 409 || res.status === 422,
+    },
   );
 }
 
@@ -221,6 +306,71 @@ export const publishRules = (sent: { request_id: string; based_on: string; versi
 
 export const recheckRule = (id: string, barcode: string, sent: SentApproval) =>
   review<{ status: string }>({ action: 'recheck_rule', rule_id: id, barcode, ...sent });
+
+/** A brand rule, stored as a draft until its products are approved (activateMembers). */
+export const writeBrandRule = (sent: {
+  request_id: string;
+  brand_rule: {
+    name: string;
+    brand_texts: string[];
+    brand_owners: string[];
+    ingredient: string;
+    within: string | null;
+    comes_from: string[];
+  };
+  evidence: { kind: string; date: string; link: string | null; note: string | null };
+  exceptions: SentException[];
+}) =>
+  review<{ status: string; brand_rule_id: string; repeat: boolean }>({
+    action: 'write_brand_rule',
+    ...sent,
+  });
+
+/** A batch of a brand rule's products, stored as drafts, each as the owner saw it (memberKey). */
+export const storeMembers = (sent: {
+  brand_rule_id: string;
+  members: { barcode: string; key: string }[];
+  confirmed: string[];
+  opened: boolean;
+  left_out: string[];
+}) =>
+  review<{
+    products: { barcode: string; outcome: string; why?: string; problems?: string[] }[];
+  }>({
+    action: 'store_members',
+    ...sent,
+  });
+
+/** Makes a brand rule's drafts count, all together. `drafts` is the engine's draftsKey. */
+export const activateMembers = (sent: {
+  brand_rule_id: string;
+  request_id: string;
+  drafts: string;
+  note: string | null;
+}) =>
+  review<{ rule_ids: string[]; refused: { barcode: string; why: string }[] }>({
+    action: 'activate_members',
+    ...sent,
+  });
+
+/** An exception for a brand rule in use, which retires the products it names (`retire`). */
+export const addException = (sent: {
+  brand_rule_id: string;
+  request_id: string;
+  exception: SentException;
+  retire: string[];
+  note: string | null;
+}) => review<{ retired: string[] }>({ action: 'add_exception', ...sent });
+
+/** Checks a brand rule's product against its changed list, with the brand rule's evidence. */
+export const recheckMember = (sent: {
+  rule_id: string;
+  request_id: string;
+  confirmed: string[];
+  opened: boolean;
+  key: string;
+  note: string | null;
+}) => review<{ status: string }>({ action: 'recheck_member', ...sent });
 
 /** Runs the AI pre-check again. `skipped`: a run is going, or it's been decided. */
 export const checkAgain = (id: string) =>

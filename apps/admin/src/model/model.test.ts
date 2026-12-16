@@ -364,14 +364,14 @@ describe('lists shoppers’ photos changed', () => {
       photos: [{} as LabelChanges['photos'][number]],
       list_changes: [change({}), change({ id: 'two', seen_at: '2026-11-25T11:00:00Z' })],
     });
-    expect(labelChangesCount(these)).toBe(2);
+    expect(labelChangesCount(these, [])).toBe(2);
     expect(listChanges(these).unseen.map((c) => c.id)).toEqual(['one']);
     expect(listChanges(these).seen.map((c) => c.id)).toEqual(['two']);
   });
 
   it('has none from a database without them', () => {
     expect(listChanges(changes({}))).toEqual({ unseen: [], seen: [] });
-    expect(labelChangesCount(changes({}))).toBe(0);
+    expect(labelChangesCount(changes({}), [])).toBe(0);
     expect(overdueNote(changes({}))).toBeNull();
   });
 

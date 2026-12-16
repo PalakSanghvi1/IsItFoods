@@ -66,6 +66,51 @@ export function nextRelease(
   return { version: next.version, problems: readRelease(next).problems };
 }
 
+/** What isn't on phones yet for one brand rule's products. */
+export interface BrandChanges extends Publication {
+  brandRuleId: string;
+}
+
+/**
+ * The same changes, with those of each brand rule's products together, so a brand with hundreds is
+ * one line. `others` are the rules in none, and any that aren't here any more.
+ */
+export function byBrandRule(
+  changes: Publication,
+  rows: readonly RuleRow[],
+): { brands: BrandChanges[]; others: Publication } {
+  const brandOf = new Map(rows.map((r) => [r.id, r.brand_rule_id ?? null]));
+  const brands = new Map<string, BrandChanges>();
+  const others: Publication = { toAdd: [], toChange: [], toRemove: [] };
+  for (const kind of ['toAdd', 'toChange', 'toRemove'] as const) {
+    for (const id of changes[kind]) {
+      const brandRuleId = brandOf.get(id) ?? null;
+      if (brandRuleId === null) {
+        others[kind].push(id);
+        continue;
+      }
+      const its = brands.get(brandRuleId) ?? { brandRuleId, toAdd: [], toChange: [], toRemove: [] };
+      its[kind].push(id);
+      brands.set(brandRuleId, its);
+    }
+  }
+  return { brands: [...brands.values()], others };
+}
+
+/** "187 products more, 2 checked again, 1 fewer". */
+export function brandChangesLine({ toAdd, toChange, toRemove }: Publication): string {
+  const more = [
+    { count: toAdd.length, word: 'more' },
+    { count: toChange.length, word: 'checked again' },
+    { count: toRemove.length, word: 'fewer' },
+  ].filter(({ count }) => count > 0);
+  return more
+    .map(({ count, word }, i) =>
+      i === 0 ? `${count} ${count === 1 ? 'product' : 'products'} ${word}` : `${count} ${word}`,
+    )
+    .join(', ');
+}
+
 function rules(count: number): string {
   return count === 1 ? '1 rule' : `${count} rules`;
 }

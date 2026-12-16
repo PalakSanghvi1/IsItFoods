@@ -1,5 +1,7 @@
 // Checks a brand rule's members (build plan step 5.6b) end to end, against the real API of a local
-// Supabase, with the admin-review function's handler run in Node and this script in the page's place:
+// Supabase, with the admin-review function's handler run in Node and this script in the page's place.
+// It judges the products and runs an approval with the admin page's own code (apps/admin/src/model),
+// so what the page sends and what the function expects can't drift apart:
 //
 // - the owner writes a brand rule, pages through more than 500 of the brand's products while more
 //   are added, and confirms them in batches while an import changes some lists, with one batch and
@@ -11,6 +13,7 @@
 // - a member is retired with its exception, an exception retires the members it names, a member is
 //   checked again with the brand rule's evidence, and a member can't be retired or checked again as
 //   a product rule
+// - an approval that lost answers on the way is carried on with, as the page does (step 5.6d)
 // - retiring the brand rule at the same moment as a publish: phones get all of its products or none
 //
 // CI runs it after check-admin.ts, which publishes the ingredient database's rules.
@@ -33,25 +36,39 @@ import {
 } from 'node:zlib';
 import {
   buildRelease,
-  checkMember,
   contentHash,
   draftsKey,
   labelFingerprint,
-  memberRules,
   readMember,
   readRelease,
-  recheckMember,
   RELEASE_FORMAT,
   type KnowledgeBaseRelease,
   type SourceRule,
 } from '../packages/engine/src/index.ts';
-import type { RuleRow } from '../apps/admin/src/api/types.ts';
-import { nextRelease } from '../apps/admin/src/model/publication.ts';
+import type {
+  BrandName,
+  BrandRuleMember,
+  BrandRuleRow,
+  RuleRow,
+} from '../apps/admin/src/api/types.ts';
+import { countsOf, memberViews, readMemberRow } from '../apps/admin/src/model/brand-cards.ts';
 import {
-  memberProduct,
-  type ProductFacts,
-  type StoredBrandRule,
-} from '../supabase/functions/admin-review/brand-rules.ts';
+  judgeContext,
+  judgeProduct,
+  readProducts,
+  readyOnes,
+  storedRule,
+  type Judged,
+} from '../apps/admin/src/model/brand-rule.ts';
+import {
+  newRun,
+  runApproval,
+  type Approval,
+  type RunRequests,
+} from '../apps/admin/src/model/brand-run.ts';
+import { everyPage } from '../apps/admin/src/model/in-turns.ts';
+import { nextRelease } from '../apps/admin/src/model/publication.ts';
+import type { ProductFacts } from '../supabase/functions/admin-review/brand-rules.ts';
 import { handleAdminReview, type Deps } from '../supabase/functions/admin-review/handler.ts';
 import { supabaseDeps } from '../supabase/functions/admin-review/supabase-rest.ts';
 import { databaseClient } from './database';
@@ -221,7 +238,6 @@ async function call(token: string | null, body: Record<string, unknown>) {
 
 const today = new Date().toISOString().slice(0, 10);
 /** The newest release, as a phone that has none downloads it. */
-/** The newest release, as a phone that has none downloads it. */
 const phone = async () =>
   readRelease(
     (
@@ -234,6 +250,20 @@ const phone = async () =>
     ).release,
   ).release!;
 let release: KnowledgeBaseRelease = await deps.loadRelease();
+
+// What the page loads
+const rulesNow = async () => (await rpc(owner.token, 'admin_rules')).body as RuleRow[];
+const cardRow = async (id: string) =>
+  ((await rpc(owner.token, 'admin_brand_rules')).body as BrandRuleRow[]).find((b) => b.id === id)!;
+const membersOf = async (id: string) =>
+  (
+    await everyPage(async (after) => {
+      const page = (
+        await rpc(owner.token, 'admin_brand_rule_members', { brand_rule: id, after_barcode: after })
+      ).body as { members: BrandRuleMember[]; next: string | null };
+      return { rows: page.members, next: page.next };
+    })
+  ).map((m) => readMemberRow(m, release.knowledgeBase));
 
 // 1. Nobody else
 
@@ -294,45 +324,21 @@ check(
   'the owner writes a brand rule, stored as a draft once, though it’s sent twice',
   [written, writtenAgain],
 );
-const brand = (await deps.loadBrandRule(brandRuleId))!;
-
+const brand = await cardRow(brandRuleId);
 // 3. Every product it takes in, a page at a time, judged as the page judges them
 
-interface Judged {
-  barcode: string;
-  key: string;
-  statement: string;
-  needsOpened: boolean;
-}
-
 /** What the page shows for these products: those the brand rule could take, and why not the rest. */
-async function judge(products: readonly ProductFacts[], rule: StoredBrandRule) {
-  const read = products.map((f) => readMember(memberProduct(f), release.knowledgeBase));
-  const ingredients = [...new Set([...read.flatMap((r) => r.ingredients), rule.rule.ingredient])];
-  const active = await deps.loadRules(ingredients.sort());
-  const members = new Set((await deps.loadMembers(rule.id)).map((m) => m.id));
-  const ready: Judged[] = [];
-  const not: Record<string, string> = {};
-  for (const product of read) {
-    const result = checkMember(rule.rule, rule.evidence, product, {
-      rules: memberRules(active, rule.rule, product),
-      members,
-      kb: release.knowledgeBase,
-      release: release.version,
-      today,
-    });
-    if (result.state === 'ready') {
-      ready.push({
-        barcode: product.facts.barcode,
-        key: result.key,
-        statement: result.check.rules[0]!.statement,
-        needsOpened: result.check.needsConfirmedEvidence,
-      });
-    } else {
-      not[product.facts.barcode] = result.state;
-    }
-  }
-  return { ready, not };
+async function judge(products: readonly ProductFacts[], row: BrandRuleRow) {
+  const context = judgeContext(await rulesNow(), row.id, release, today);
+  const judged = readProducts(products, release.knowledgeBase).map((p) =>
+    judgeProduct(p, storedRule(row), context),
+  );
+  return {
+    ready: judged.filter((j) => j.state === 'ready'),
+    not: Object.fromEntries(
+      judged.filter((j) => j.state !== 'ready').map((j) => [j.barcode, j.state]),
+    ),
+  };
 }
 
 const seen: ProductFacts[] = [];
@@ -492,7 +498,6 @@ check(
 
 // 6. Its members reach phones as product rules
 
-const rulesNow = async () => (await rpc(owner.token, 'admin_rules')).body as RuleRow[];
 const publish = async (from: KnowledgeBaseRelease) => ({
   action: 'publish_rules',
   request_id: crypto.randomUUID(),
@@ -627,23 +632,23 @@ const asRule = await call(owner.token, {
   note: null,
 });
 check(asRule.status === 422, 'a member isn’t checked again as a product rule', asRule);
-const [facts] = await deps.loadBrandProducts([CHECKED_AGAIN], true);
-const product = readMember(memberProduct(facts!), release.knowledgeBase);
-const result = recheckMember(brand.rule, brand.evidence, again, product, {
-  rules: await deps.loadRules(product.ingredients),
-  kb: release.knowledgeBase,
-  release: release.version,
+const view = memberViews(
+  await membersOf(brandRuleId),
+  await cardRow(brandRuleId),
+  await rulesNow(),
+  release,
   today,
-});
+).find((m) => m.barcode === CHECKED_AGAIN);
+const { recheck } = view ?? {};
 const rechecked =
-  result.state === 'ready' &&
+  recheck?.problems.length === 0 &&
   (await call(owner.token, {
     action: 'recheck_member',
     rule_id: again.id,
     request_id: crypto.randomUUID(),
-    confirmed: result.check.rules.map((r) => r.statement),
+    confirmed: [recheck.statement],
     opened: true,
-    key: result.key,
+    key: recheck.key,
     note: 'Same maker, new recipe.',
   }));
 const { rows: label } = await db.query<{ fingerprint: string; same: boolean }>(
@@ -656,9 +661,10 @@ const { rows: label } = await db.query<{ fingerprint: string; same: boolean }>(
 check(
   rechecked !== false &&
     rechecked.status === 200 &&
+    view?.changed === true &&
     isDeepStrictEqual(label, [{ fingerprint: labelFingerprint(CHANGED_LIST), same: true }]),
   'a member whose list changed is checked again with the brand rule’s own evidence',
-  { state: result.state, rechecked, label },
+  { view: view && { changed: view.changed, recheck }, rechecked, label },
 );
 
 // 8. Retiring the brand rule at the same moment as a publish
@@ -707,7 +713,159 @@ check(
   republished.status,
 );
 
-// 9. A brand rule with 5,000 products (step 5.6c): made active through admin-review, published, and
+// 9. An approval that stops on the way, as the page runs it and carries on with it (step 5.6d)
+
+const SMALL = Array.from({ length: 130 }, (_, i) => `00999300${String(i).padStart(6, '0')}`);
+await db.query(
+  `with added as (
+     insert into public.products (barcode, name, brand_name, brand_owner)
+     select c, 'Small Dairy cheese crackers ' || right(c, 3), 'SMALL DAIRY', 'Small Dairy Inc'
+     from unnest($1::text[]) c
+     returning id, barcode)
+   insert into public.ingredient_snapshots (product_id, source, source_date, raw_text, fingerprint)
+   select id, 'usda', '2026-04-01', $2, $3 from added`,
+  [SMALL, LISTS[1], labelFingerprint(LISTS[1]!)],
+);
+release = await phone();
+const names = (await rpc(owner.token, 'admin_brand_names', { search: 'small dai' }))
+  .body as BrandName[];
+check(
+  isDeepStrictEqual(
+    names.map(({ brand: name, maker, products }) => [name, maker, products]),
+    [['small dairy', 'small dairy inc', SMALL.length]],
+  ),
+  'the brand’s names are found, with their makers and how many products each has',
+  names,
+);
+
+/** The page's requests. Each action's nth one, counted over every try, loses its answer. */
+const lose = new Map([
+  ['write_brand_rule', 1],
+  ['store_members', 4],
+  ['activate_members', 1],
+]);
+const made = new Map<string, number>();
+async function asPage<T>(action: string, sent: object): Promise<T> {
+  const nth = (made.get(action) ?? 0) + 1;
+  made.set(action, nth);
+  const answer = await call(owner.token, { action, ...sent });
+  if (answer.status !== 200) {
+    throw Object.assign(new Error(JSON.stringify(answer.body)), {
+      refused: answer.status === 409 || answer.status === 422,
+    });
+  }
+  if (lose.get(action) === nth) throw new Error(`lost ${action}`);
+  return answer.body as T;
+}
+const requests: RunRequests = {
+  write: (sent) => asPage('write_brand_rule', sent),
+  store: (sent) => asPage('store_members', sent),
+  activate: (sent) => asPage('activate_members', sent),
+  drafts: async (id) =>
+    (
+      await rpc(owner.token, 'admin_brand_rule_drafts', {
+        brand_rule: id,
+        release_format: RELEASE_FORMAT,
+      })
+    ).body as { barcode: string }[],
+  drop: async (id, dropped) =>
+    (await rpc(owner.token, 'admin_drop_brand_rule_drafts', { brand_rule: id, barcodes: dropped }))
+      .body,
+};
+const smallProducts = (
+  (await rpc(owner.token, 'admin_brand_rule_products', {
+    brand_names: ['small dairy'],
+    after_barcode: null,
+    max_rows: 500,
+  })) as { body: { products: ProductFacts[] } }
+).body.products;
+const smallRule = {
+  name: 'Small Dairy',
+  rule: {
+    ...storedRule(brand).rule,
+    brandTexts: ['small dairy'],
+    brandOwners: ['small dairy inc'],
+    exceptions: [],
+  },
+  evidence: storedRule(brand).evidence,
+};
+const smallReady = async (id: string | null): Promise<Judged[]> => {
+  const context = judgeContext(await rulesNow(), id, release, today);
+  return readyOnes(
+    readProducts(smallProducts, release.knowledgeBase).map((p) =>
+      judgeProduct(p, smallRule, context),
+    ),
+  );
+};
+const smallShown = await smallReady(null);
+const approvalOf = (chosen: Judged[]): Approval => ({
+  stated: smallRule,
+  exceptions: [],
+  chosen,
+  leftOut: smallShown.filter((j) => !chosen.includes(j)).map((j) => j.barcode),
+  opened: true,
+  note: null,
+});
+const run = newRun(null, () => crypto.randomUUID());
+const tries: string[] = [];
+let finished = null;
+// The last try has one product fewer than the one before stored, which isn't made active then.
+for (const ticked of [
+  smallShown.slice(2),
+  smallShown.slice(2),
+  smallShown.slice(3),
+  smallShown.slice(3),
+]) {
+  try {
+    finished = await runApproval(approvalOf(ticked), run, requests, {
+      id: () => crypto.randomUUID(),
+      progress: () => {},
+      stopped: () => false,
+    });
+    tries.push('done');
+  } catch (e) {
+    const { covered, drafts } = countsOf(run.brandRuleId ?? '', await rulesNow());
+    tries.push(
+      `${e instanceof Error ? e.message : String(e)}, ${drafts} stored, ${covered} covered`,
+    );
+  }
+}
+const smallMembers = await membersOf(run.brandRuleId ?? '');
+const smallRow = await cardRow(run.brandRuleId ?? '');
+check(
+  isDeepStrictEqual(tries, [
+    'lost write_brand_rule, 0 stored, 0 covered',
+    'lost store_members, 128 stored, 0 covered',
+    'lost activate_members, 0 stored, 127 covered',
+    'done',
+  ]) &&
+    finished?.covered === 127 &&
+    finished.not.length === 0 &&
+    isDeepStrictEqual(
+      smallMembers.map((m) => m.product.barcode),
+      smallShown
+        .slice(3)
+        .map((j) => j.barcode)
+        .sort(),
+    ) &&
+    smallRow.status === 'active' &&
+    isDeepStrictEqual(
+      smallRow.exceptions.map((x) => x.barcode).sort(),
+      smallShown
+        .slice(0, 3)
+        .map((j) => j.barcode)
+        .sort(),
+    ),
+  'an approval that lost three answers is finished by trying again: nothing counts before the last step, or twice',
+  { tries, finished, members: smallMembers.length, exceptions: smallRow.exceptions.length },
+);
+const smallRetired = await rpc(owner.token, 'admin_retire_brand_rule', {
+  brand_rule: run.brandRuleId,
+  note: 'Only a check.',
+});
+check(smallRetired.status === 200, 'and it’s retired', smallRetired);
+
+// 10. A brand rule with 5,000 products (step 5.6c): made active through admin-review, published, and
 //    downloaded and read as a phone does, with what each takes in time and space.
 
 const SCALE = 5_000;
@@ -994,7 +1152,7 @@ check(
 // Another batch of 100 once the 5,000 are published, when every request to admin-review loads and
 // checks a release that big, and the rules for the batch's ingredients include all 5,000.
 release = await phone();
-const scaleBrand = (await deps.loadBrandRule(scaleId))!;
+const scaleBrand = await cardRow(scaleId);
 const extraShown = await judge(
   await deps.loadBrandProducts(scaleCodes.slice(SCALE), true),
   scaleBrand,

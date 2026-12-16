@@ -1,10 +1,17 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { namesFrom, type KnowledgeBase, type SourceRule } from '@isitfoods/engine';
 import { ApiError, publishRules } from '../api/client.ts';
-import type { RuleRow } from '../api/types.ts';
+import type { BrandRuleRow, RuleRow } from '../api/types.ts';
 import type { AdminData } from '../App.tsx';
 import { Pill, Problem, useAction } from '../components/pieces.tsx';
-import { nextRelease, publication, whatChanged } from '../model/publication.ts';
+import {
+  brandChangesLine,
+  byBrandRule,
+  nextRelease,
+  publication,
+  whatChanged,
+  type BrandChanges,
+} from '../model/publication.ts';
 import { productTitle } from '../model/queue.ts';
 
 /** The rules phones don't have as they are here, and the button that sends them. */
@@ -19,9 +26,22 @@ export function Publish({
   reload: () => Promise<void>;
 }) {
   const { release, rules } = data;
-  const { toAdd, toChange, toRemove } = publication(rules, release.rules);
-  if (toAdd.length + toChange.length + toRemove.length === 0) return null;
-  const next = nextRelease(rules, release);
+  // Worked out once for each time the rules are loaded: there can be thousands.
+  const {
+    changes: all,
+    brands,
+    others,
+  } = useMemo(() => {
+    const changes = publication(rules, release.rules);
+    return { changes, ...byBrandRule(changes, rules) };
+  }, [rules, release]);
+  const anything = all.toAdd.length + all.toChange.length + all.toRemove.length > 0;
+  const next = useMemo(
+    () => (anything ? nextRelease(rules, release) : null),
+    [anything, rules, release],
+  );
+  if (next === null) return null;
+  const { toAdd, toChange, toRemove } = others;
   const kb = release.knowledgeBase;
   const rows = new Map(rules.map((r) => [r.id, r]));
   const line = (id: string) => {
@@ -38,6 +58,16 @@ export function Publish({
     <section className="card">
       <h2>Not on phones yet</h2>
       <ul className="stack">
+        {brands.map((changed) => (
+          <BrandLine
+            key={changed.brandRuleId}
+            changed={changed}
+            brand={data.brandRules?.find((b) => b.id === changed.brandRuleId) ?? null}
+            rows={rows}
+            kb={kb}
+            changes={changes}
+          />
+        ))}
         {toAdd.map((id) => (
           <Line key={id} label="Add" {...line(id)} />
         ))}
@@ -134,6 +164,60 @@ function Line({
     <li className="wrap">
       <Pill tone="neutral">{label}</Pill> {text}
       {notes.length > 0 && <span className="small muted"> {notes.join(' ')}</span>}
+    </li>
+  );
+}
+
+/** A brand rule's products in one line, with each of them on demand. */
+function BrandLine({
+  changed,
+  brand,
+  rows,
+  kb,
+  changes,
+}: {
+  changed: BrandChanges;
+  brand: BrandRuleRow | null;
+  rows: ReadonlyMap<string, RuleRow>;
+  kb: KnowledgeBase;
+  changes: (id: string) => string[];
+}) {
+  const [open, setOpen] = useState(false);
+  const { toAdd, toChange, toRemove } = changed;
+  const stale = [...toAdd, ...toChange].filter((id) => isStale(rows.get(id)!)).length;
+  const product = (id: string) => {
+    const row = rows.get(id)!;
+    return { text: productTitle(row.product, row.scope_id), stale: isStale(row) };
+  };
+  return (
+    <li className="wrap">
+      <Pill tone="neutral">Brand rule</Pill>{' '}
+      {brand !== null &&
+        `${brand.name}: ${fact(brand.ingredient_id, brand.within_ingredient_id, brand.comes_from, kb)}. `}
+      <strong>{brandChangesLine(changed)}</strong>
+      {stale > 0 && (
+        <span className="small muted">
+          {' '}
+          {stale} of them {stale === 1 ? 'has' : 'have'} another list now, and{' '}
+          {stale === 1 ? 'doesn’t' : 'don’t'} count until checked again.
+        </span>
+      )}
+      <details onToggle={(event) => setOpen(event.currentTarget.open)}>
+        <summary className="small">The products</summary>
+        {open && (
+          <ul className="stack product-list">
+            {toAdd.map((id) => (
+              <Line key={id} label="Add" {...product(id)} />
+            ))}
+            {toChange.map((id) => (
+              <Line key={id} label="Change" {...product(id)} changed={changes(id)} />
+            ))}
+            {toRemove.map((id) => (
+              <Line key={id} label="Take away" text={product(id).text} stale={false} />
+            ))}
+          </ul>
+        )}
+      </details>
     </li>
   );
 }

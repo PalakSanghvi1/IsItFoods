@@ -506,6 +506,35 @@ textarea {
   padding: 8px 0;
 }
 
+/* Brand rules: their products, many to a page */
+
+.product-list > li {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--divider);
+}
+.product-list > li:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.fold {
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.panel .tile {
+  background: var(--surface);
+}
+/* A form that grows as it's filled in stays where it is, with what's new below. */
+.main:has(> .growing) {
+  overflow-anchor: none;
+}
+details > summary {
+  cursor: pointer;
+}
+details[open] > summary {
+  margin-bottom: 8px;
+}
+
 /* Forms */
 
 .field {

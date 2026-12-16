@@ -117,6 +117,8 @@ export interface Suggestion {
 }
 
 export type RuleStatus = 'draft' | 'active' | 'retired';
+/** How a product joined its brand rule. */
+export type AddedBy = 'approved' | 'automatic' | 'folded';
 
 export interface RuleRow {
   id: string;
@@ -134,18 +136,116 @@ export interface RuleRow {
   created_at: string;
   updated_at: string;
   submission_id: string | null;
+  /** The brand rule it's in, and how it joined. Not there until the database has step 5.6d. */
+  brand_rule_id?: string | null;
+  added_by?: AddedBy | null;
   labels: {
     barcode: string;
     fingerprint: string;
     checked_at: string;
     current_fingerprint: string | null;
   }[];
+  /** Null for a brand rule's product whose evidence is the brand rule's own (admin_brand_rules). */
   evidence: {
     id: string;
     file_path: string | null;
     link: string | null;
     note: string | null;
   } | null;
+}
+
+/** admin_brand_names' rows: a brand's name in our data with one maker, in lower case. */
+export interface BrandName {
+  brand: string;
+  /** Null where USDA names no maker. */
+  maker: string | null;
+  products: number;
+  /** Up to three of the products' names. */
+  examples: string[];
+}
+
+/** Why an exception is one: the evidence names it, it's a look-alike, or the owner left it out. */
+export type ExceptionWhy = 'evidence' | 'look_alike' | 'left_out';
+
+/** An exception as it's sent: a product's barcode, or words in its name. */
+export type SentException = ({ barcode: string } | { words: string }) & {
+  why: ExceptionWhy;
+  note: string;
+};
+
+export interface BrandRuleExceptionRow {
+  id: string;
+  /** Either a product, by its stored barcode, or words in a product's name. */
+  barcode: string | null;
+  words: string | null;
+  why: ExceptionWhy;
+  note: string;
+  added_at: string;
+  product: ProductNames | null;
+}
+
+/** A brand rule, as admin_brand_rules answers it. Its products are the rules that point at it. */
+export interface BrandRuleRow {
+  id: string;
+  name: string;
+  brand_texts: string[];
+  brand_owners: string[];
+  market: string;
+  ingredient_id: string;
+  within_ingredient_id: string | null;
+  comes_from: string[];
+  status: RuleStatus;
+  approved_at: string | null;
+  created_at: string;
+  updated_at: string;
+  evidence: {
+    id: string;
+    kind: EvidenceKind;
+    date: string;
+    file_path: string | null;
+    link: string | null;
+    note: string | null;
+  };
+  exceptions: BrandRuleExceptionRow[];
+}
+
+/** A product as our sources describe it (brand_product_facts): what a brand rule matches it by. */
+export interface ProductFacts {
+  barcode: string;
+  found: boolean;
+  market: string;
+  name: string | null;
+  brand_name: string | null;
+  brand_owner: string | null;
+  off: { name: string | null; brands: string | null } | null;
+  product: ProductNames & {
+    size: string | null;
+    brand_id: string | null;
+    product_line_id: string | null;
+    manufacturer_id: string | null;
+  };
+  ingredients: { text: string; source: string; source_date: string; fingerprint: string } | null;
+}
+
+/** One of a brand rule's products, with the list it was checked against. */
+export interface BrandRuleMember {
+  rule_id: string;
+  added_by: AddedBy;
+  checked_at: string;
+  checked_fingerprint: string;
+  checked_text: string | null;
+  facts: ProductFacts;
+}
+
+/** A product of a brand rule that isn't approved yet, left by a run that stopped. */
+export interface BrandRuleDraft {
+  rule_id: string;
+  barcode: string;
+  /** What the owner was looking at (the engine's memberKey). */
+  key: string;
+  release: string;
+  current_release: boolean;
+  stored_at: string;
 }
 
 export interface Recheck {
