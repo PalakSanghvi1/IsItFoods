@@ -16,6 +16,7 @@ import { claimDirection, overallDirection, type Direction } from '../judge/sourc
 import type { KnowledgeBase } from '../knowledge-base/types.ts';
 import type { MatchedLabel } from '../matcher/match-label.ts';
 import {
+  coversProduct,
   EVIDENCE_KINDS,
   rulesForProduct,
   validateRules,
@@ -55,7 +56,15 @@ export interface ApprovalContext {
   /** Every place on it (labelPlaces). */
   places: LabelPlace[];
   /** The active rules for the ingredients on the list, whatever their scope, by id. */
-  rules: SourceRule[];
+  rules: readonly SourceRule[];
+  /**
+   * `rules` are some or all of a set that validateRules found nothing wrong with, with this `kb`. Any
+   * part of such a set has nothing wrong with it either, so only those that can meet the new rules
+   * are looked at again, and the answer is the same. For a caller with many products and thousands of
+   * rules, which checks the rules once for them all. Left out or false, every rule is checked here,
+   * and what's wrong with any of them is a problem.
+   */
+  rulesValid?: boolean;
   kb: KnowledgeBase;
   /** Today, as YYYY-MM-DD. */
   today: string;
@@ -101,7 +110,7 @@ export function checkApproval(
   const { product, label, places, kb, existing, list } = context;
   const names = say.namesFrom(kb);
   const problems: string[] = [];
-  const active = context.rules.filter((r) => r.id !== existing?.id);
+  const active = existing ? context.rules.filter((r) => r.id !== existing.id) : context.rules;
   if (proposed.length === 0) problems.push('There’s no rule to approve.');
   if (proposed.length > MAX_RULES) problems.push(`Approve at most ${MAX_RULES} rules at once.`);
   if (list.text.trim() === '') problems.push('We don’t have this product’s ingredient list.');
@@ -113,6 +122,13 @@ export function checkApproval(
   }
 
   const candidates = proposed.map((rule, i) => asSourceRule(rule, i, evidence, context));
+  // The active rules the new ones can meet. A brand rule can have thousands of others, each for another
+  // product: once they're known to be valid, all they say about this one is in `ruleSources`.
+  const nearby = context.rulesValid
+    ? active.filter(
+        (r) => coversProduct(r, product) || candidates.some((c) => c.id === r.id || sameSpot(c, r)),
+      )
+    : active;
   const entries = new Map(kb.ingredients.map((i) => [i.id, i]));
   const checked: CheckedRule[] = [];
 
@@ -136,7 +152,7 @@ export function checkApproval(
     const reached = placesReached(places, rule.ingredient, rule.within ?? undefined);
     if (reached.length === 0) problems.push(`There’s no ${spot} on this product’s list.`);
 
-    const others = [...active, ...candidates.filter((c) => c !== candidate)];
+    const others = [...nearby, ...candidates.filter((c) => c !== candidate)];
     const impact = ruleImpact(candidate, others, product, label, list.fingerprint, kb);
     if (impact.labelDisagrees) problems.push(say.labelDisagrees(candidate, names));
     if (others.some((o) => sameSpot(o, candidate))) {
@@ -172,7 +188,7 @@ export function checkApproval(
       saferFor: direction.safer,
       stricterFor: direction.stricter,
       related: impact.related
-        .filter(({ rule: other }) => active.includes(other))
+        .filter(({ rule: other }) => nearby.includes(other))
         .map(({ kind, rule: other }) => ({
           kind,
           ruleId: other.id,
@@ -183,7 +199,7 @@ export function checkApproval(
 
   const judged = problems.length === 0;
   if (judged) {
-    for (const problem of validateRules([...active, ...candidates], kb)) {
+    for (const problem of validateRules([...nearby, ...candidates], kb)) {
       problems.push(`The rules don’t fit together: ${problem}.`);
     }
   }
@@ -196,7 +212,7 @@ export function checkApproval(
   return {
     problems: [...new Set(problems)],
     rules: checked,
-    effects: judged ? effectsOf(active, candidates, context) : [],
+    effects: judged ? effectsOf(nearby, candidates, context) : [],
     needsConfirmedEvidence,
   };
 }

@@ -80,7 +80,7 @@ export function claimDirection(
   const result: ClaimDirection = { safer: [], stricter: [] };
   if (comesFrom.length === 0) return result;
   const alwaysContains = entry.alwaysContains ?? [];
-  const baselines = [entry.mayComeFrom ?? [], ...ruleSources];
+  const baselines = distinctLists([entry.mayComeFrom ?? [], ...ruleSources]);
   const involved = new Set([...alwaysContains, ...baselines.flat(), ...comesFrom]);
 
   for (const diet of diets) {
@@ -110,6 +110,20 @@ export function claimDirection(
     if (stricter) result.stricter.push(diet.id);
   }
   return result;
+}
+
+/**
+ * Each list once, in the order they came. A brand rule's products are thousands of rules that all say
+ * the same, and comparing a claim with one of them says as much as comparing it with each. The same
+ * categories in another order count as another list, which costs a comparison and changes nothing.
+ */
+function distinctLists(lists: readonly (readonly string[])[]): (readonly string[])[] {
+  const kept: (readonly string[])[] = [];
+  for (const list of lists) {
+    const known = kept.some((k) => k.length === list.length && k.every((c, i) => c === list[i]));
+    if (!known) kept.push(list);
+  }
+  return kept;
 }
 
 /**

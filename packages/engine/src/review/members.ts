@@ -72,6 +72,8 @@ export type MemberCheck =
 export interface MemberContext {
   /** The active rules for the ingredients on the product's list, whatever their scope. */
   rules: readonly SourceRule[];
+  /** They're some or all of a set that validateRules found nothing wrong with (ApprovalContext). */
+  rulesValid?: boolean;
   /** The ids of the brand rule's own active members. */
   members: ReadonlySet<string>;
   kb: KnowledgeBase;
@@ -164,7 +166,8 @@ export function checkMember(
       list,
       label,
       places: product.places,
-      rules: [...context.rules],
+      rules: context.rules,
+      rulesValid: context.rulesValid,
       kb: context.kb,
       today: context.today,
       listChanged: false,
@@ -209,7 +212,8 @@ export function recheckMember(
       list,
       label,
       places: product.places,
-      rules: [...context.rules],
+      rules: context.rules,
+      rulesValid: context.rulesValid,
       kb: context.kb,
       today: context.today,
       listChanged: true,
