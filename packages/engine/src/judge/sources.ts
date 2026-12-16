@@ -11,7 +11,9 @@
 export type SourceVerdict = 'yes' | 'cant_confirm' | 'no';
 
 /**
- * - No: it always contains something the diet excludes, or every place it can come from is.
+ * - No: it always contains something the diet excludes, or every place it can come from is, or
+ *   (`usesAll`) the maker uses every one of them, one of them is, and they don't say which is in
+ *   this product. Asking again won't settle that one (decided 2026-12-16).
  * - Can't confirm: some of the places it can come from are excluded.
  * - Yes: nothing it involves is excluded.
  */
@@ -19,10 +21,12 @@ export function sourceVerdict(
   alwaysContains: readonly string[],
   mayComeFrom: readonly string[],
   excluded: ReadonlySet<string>,
+  usesAll = false,
 ): SourceVerdict {
   if (alwaysContains.some((c) => excluded.has(c))) return 'no';
   const excludedMaybe = mayComeFrom.filter((c) => excluded.has(c));
   if (mayComeFrom.length > 0 && excludedMaybe.length === mayComeFrom.length) return 'no';
+  if (usesAll && excludedMaybe.length > 0) return 'no';
   return excludedMaybe.length > 0 ? 'cant_confirm' : 'yes';
 }
 
@@ -30,6 +34,15 @@ export function sourceVerdict(
 export interface SourceEntry {
   alwaysContains?: readonly string[];
   mayComeFrom?: readonly string[];
+}
+
+/**
+ * What a claim or a rule says about where an ingredient comes from: one of these sources, or
+ * (`usesAll`) the maker uses every one of them. A `SourceRule` is one as it is.
+ */
+export interface SaidSources {
+  comesFrom: readonly string[];
+  usesAll?: boolean;
 }
 
 /** A diet, as far as what it excludes goes: always, and with each setting that's on. */
@@ -60,8 +73,8 @@ const STRICTNESS: Record<SourceVerdict, number> = { yes: 0, cant_confirm: 1, no:
  * the ingredient's verdict with its database list against its verdict with the claim's
  * categories.
  *
- * - What it's compared with: the database's list, and each active rule's sources for the
- *   ingredient (`ruleSources`), since a rule may already have replaced the list for some products.
+ * - What it's compared with: the database's list, and what each active rule says about the
+ *   ingredient (`rules`), since a rule may already have replaced the list for some products.
  *   A claim is safer if it's safer against any of them. A list a qualifier or the allergen
  *   statement narrowed for one product is part of the database's list, and with a claim of one
  *   category that never turns a safer claim into a stricter-only one; tied rules' sources
@@ -73,15 +86,21 @@ const STRICTNESS: Record<SourceVerdict, number> = { yes: 0, cant_confirm: 1, no:
  */
 export function claimDirection(
   entry: SourceEntry,
-  comesFrom: readonly string[],
+  claim: SaidSources,
   diets: readonly DietExclusions[],
-  ruleSources: readonly (readonly string[])[] = [],
+  rules: readonly SaidSources[] = [],
 ): ClaimDirection {
   const result: ClaimDirection = { safer: [], stricter: [] };
-  if (comesFrom.length === 0) return result;
+  if (claim.comesFrom.length === 0) return result;
   const alwaysContains = entry.alwaysContains ?? [];
-  const baselines = distinctLists([entry.mayComeFrom ?? [], ...ruleSources]);
-  const involved = new Set([...alwaysContains, ...baselines.flat(), ...comesFrom]);
+  const baselines = distinct([{ comesFrom: entry.mayComeFrom ?? [] }, ...rules]);
+  const involved = new Set([
+    ...alwaysContains,
+    ...baselines.flatMap((b) => b.comesFrom),
+    ...claim.comesFrom,
+  ]);
+  const strictness = (said: SaidSources, excluded: ReadonlySet<string>) =>
+    STRICTNESS[sourceVerdict(alwaysContains, said.comesFrom, excluded, said.usesAll)];
 
   for (const diet of diets) {
     const settings = diet.settings
@@ -98,9 +117,9 @@ export function claimDirection(
         settings.forEach((categories, i) => {
           if (on & (2 ** i)) for (const c of categories) excluded.add(c);
         });
-        const after = STRICTNESS[sourceVerdict(alwaysContains, comesFrom, excluded)];
+        const after = strictness(claim, excluded);
         for (const baseline of baselines) {
-          const before = STRICTNESS[sourceVerdict(alwaysContains, baseline, excluded)];
+          const before = strictness(baseline, excluded);
           if (after < before) safer = true;
           if (after > before) stricter = true;
         }
@@ -113,15 +132,22 @@ export function claimDirection(
 }
 
 /**
- * Each list once, in the order they came. A brand rule's products are thousands of rules that all say
- * the same, and comparing a claim with one of them says as much as comparing it with each. The same
- * categories in another order count as another list, which costs a comparison and changes nothing.
+ * Each thing said once, in the order they came. A brand rule's products are thousands of rules that
+ * all say the same, and comparing a claim with one of them says as much as comparing it with each.
+ * The same categories in another order count as something else, which costs a comparison and changes
+ * nothing.
  */
-function distinctLists(lists: readonly (readonly string[])[]): (readonly string[])[] {
-  const kept: (readonly string[])[] = [];
-  for (const list of lists) {
-    const known = kept.some((k) => k.length === list.length && k.every((c, i) => c === list[i]));
-    if (!known) kept.push(list);
+function distinct(all: readonly SaidSources[]): SaidSources[] {
+  const kept: SaidSources[] = [];
+  for (const said of all) {
+    const { comesFrom, usesAll = false } = said;
+    const known = kept.some(
+      (k) =>
+        (k.usesAll ?? false) === usesAll &&
+        k.comesFrom.length === comesFrom.length &&
+        k.comesFrom.every((c, i) => c === comesFrom[i]),
+    );
+    if (!known) kept.push(said);
   }
   return kept;
 }

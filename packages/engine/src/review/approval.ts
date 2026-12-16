@@ -19,6 +19,7 @@ import {
   coversProduct,
   EVIDENCE_KINDS,
   rulesForProduct,
+  usesAllProblems,
   validateRules,
   type EvidenceKind,
   type Product,
@@ -33,6 +34,8 @@ export interface ApprovalRule {
   ingredient: string;
   within: string | null;
   comesFrom: string[];
+  /** The maker uses every one of them, and doesn't say which is in this product (`SourceRule`). */
+  usesAll?: true;
 }
 
 /** What the rules rest on. */
@@ -123,7 +126,7 @@ export function checkApproval(
 
   const candidates = proposed.map((rule, i) => asSourceRule(rule, i, evidence, context));
   // The active rules the new ones can meet. A brand rule can have thousands of others, each for another
-  // product: once they're known to be valid, all they say about this one is in `ruleSources`.
+  // product: once they're known to be valid, all they say about this one is in `sameIngredient`.
   const nearby = context.rulesValid
     ? active.filter(
         (r) => coversProduct(r, product) || candidates.some((c) => c.id === r.id || sameSpot(c, r)),
@@ -146,7 +149,9 @@ export function checkApproval(
       problems.push(`Pick where the ${spot} can come from, from the places our database lists.`);
       return;
     }
-    if (sameSet(sources, offered)) {
+    if (rule.usesAll) {
+      problems.push(...usesAllProblems(sources, evidence.kind));
+    } else if (sameSet(sources, offered)) {
       problems.push(`That’s every place the ${spot} can come from, so the rule would say nothing.`);
     }
     const reached = placesReached(places, rule.ingredient, rule.within ?? undefined);
@@ -159,10 +164,9 @@ export function checkApproval(
       problems.push(`There’s already an active rule for the ${spot}. Retire it first.`);
     }
 
-    const ruleSources = active
-      .filter((r) => r.ingredient === rule.ingredient)
-      .map((r) => r.comesFrom);
-    const direction = claimDirection(entry, sources, kb.diets, ruleSources);
+    const said = { comesFrom: sources, ...(rule.usesAll && { usesAll: rule.usesAll }) };
+    const sameIngredient = active.filter((r) => r.ingredient === rule.ingredient);
+    const direction = claimDirection(entry, said, kb.diets, sameIngredient);
     const overall = overallDirection(direction);
     // Checking a rule again keeps what it says.
     if (overall === 'no_change' && existing === null) {
@@ -172,10 +176,10 @@ export function checkApproval(
     }
     const several = entry.mixture === true || entry.composite === true;
     checked.push({
-      rule: { ingredient: rule.ingredient, within: rule.within, comesFrom: sources },
+      rule: { ingredient: rule.ingredient, within: rule.within, ...said },
       statement: say.ruleStatement(
         rule,
-        sources,
+        said,
         offered.filter((c) => !sources.includes(c)),
         reached,
         {
@@ -300,6 +304,7 @@ function asSourceRule(
     ingredient: rule.ingredient,
     ...(rule.within !== null && { within: rule.within }),
     comesFrom: rule.comesFrom,
+    ...(rule.usesAll && { usesAll: rule.usesAll }),
     verifiedLabels: [
       ...(existing?.verifiedLabels.filter((l) => l.product !== product.barcode) ?? []),
       { product: product.barcode, fingerprint: list.fingerprint },

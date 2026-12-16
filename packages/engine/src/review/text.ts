@@ -3,6 +3,7 @@
  * database's own words. The only text from Claude is its reading of the evidence, which appears
  * as the evidence's words ("It names “Cheddar Crackers” only").
  */
+import type { SaidSources } from '../judge/sources.ts';
 import type { KnowledgeBase } from '../knowledge-base/types.ts';
 import type { SourceRule } from '../rules/rules.ts';
 import type { RelationKind } from './effects.ts';
@@ -25,19 +26,26 @@ export interface Names {
   inSentence(id: string): string;
   /** Category labels inside a sentence, joined: "meat, fish & slaughter by-products or eggs". */
   sources(ids: readonly string[]): string;
+  /**
+   * What a rule says about where an ingredient comes from, after "from": its sources as above, or
+   * all of them, when the maker uses every one.
+   */
+  said(rule: SaidSources): string;
 }
 
 export function namesFrom(kb: KnowledgeBase): Names {
   const entries = new Map(kb.ingredients.map((i) => [i.id, i.name]));
   const labels = new Map(kb.categories.map((c) => [c.id, c.label]));
   const entry = (id: string) => (entries.get(id) ?? id).replace(/\s*\([^()]*\)$/, '');
+  const words = (ids: readonly string[]) => ids.map((id) => lowerFirst(labels.get(id) ?? id));
   return {
     entry,
     inSentence: (id) => lowerFirst(entry(id)),
-    sources: (ids) => {
-      const words = ids.map((id) => lowerFirst(labels.get(id) ?? id));
-      return joinOr(words);
-    },
+    sources: (ids) => joinOr(words(ids)),
+    said: ({ comesFrom, usesAll }) =>
+      usesAll
+        ? `${joinAnd(words(comesFrom))} (the maker uses all of these and doesn’t say which)`
+        : joinOr(words(comesFrom)),
   };
 }
 
@@ -251,7 +259,7 @@ export function labelDisagrees(rule: SourceRule, names: Names): string {
 export function relation(kind: RelationKind, rule: SourceRule, names: Names): string {
   const where = rule.within ? ` in the ${names.inSentence(rule.within)}` : '';
   const name = names.inSentence(rule.ingredient);
-  const says = `${SCOPES[rule.scope]} that says the ${name}${where} ${come(name)} from ${names.sources(rule.comesFrom)}`;
+  const says = `${SCOPES[rule.scope]} that says the ${name}${where} ${come(name)} from ${names.said(rule)}`;
   switch (kind) {
     case 'disagrees':
       return `Conflicts with a rule for ${says}. Retire one of them.`;
@@ -328,11 +336,12 @@ export function spot(rule: { ingredient: string; within: string | null }, names:
 /**
  * What a rule says, for the owner to confirm: where the ingredient comes from, what that leaves
  * out, and every place on the list it counts for. A rule replaces the whole list of places the
- * ingredient can come from, so for a mixture it says that nothing else is in it.
+ * ingredient can come from, so for a mixture it says that nothing else is in it. One that says the
+ * maker uses them all says what that makes of it, since nothing else on the page would.
  */
 export function ruleStatement(
   rule: { ingredient: string; within: string | null },
-  comesFrom: readonly string[],
+  { comesFrom, usesAll }: SaidSources,
   ruledOut: readonly string[],
   reached: readonly LabelPlace[],
   /** It can hold several sources at once, and (contained) the rule only says one is in there. */
@@ -343,6 +352,13 @@ export function ruleStatement(
   const start = upperFirst(`the ${spot(rule, names)}`);
   const places = [...new Set(reached.map(placeName))];
   const at = places.length > 0 ? ` On the list: ${joinAnd(places)}.` : '';
+  if (usesAll) {
+    const others = ruledOut.length === 0 ? '' : ` Nothing from ${names.sources(ruledOut)}.`;
+    return (
+      `${start} ${come(name)} from ${names.said({ comesFrom, usesAll })}.${others}` +
+      ` It’s a No for any diet that avoids one of them.${at}`
+    );
+  }
   if (contained) {
     return `${start} ${include(name)} ${names.sources(comesFrom)}, whatever else is in there.${at}`;
   }

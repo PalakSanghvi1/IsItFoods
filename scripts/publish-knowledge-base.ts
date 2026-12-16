@@ -289,12 +289,13 @@ async function activeRules(db: pg.Client): Promise<SourceRule[]> {
     ingredient_id: string;
     within_ingredient_id: string | null;
     comes_from: string[];
+    uses_all: boolean;
     evidence_kind: SourceRule['evidence']['kind'];
     evidence_date: string;
     labels: { product: string; fingerprint: string }[];
   }>(
     `select r.id::text, r.scope, r.scope_id, r.market, r.ingredient_id, r.within_ingredient_id,
-       r.comes_from, r.evidence_kind, to_char(r.evidence_date, 'YYYY-MM-DD') as evidence_date,
+       r.comes_from, r.uses_all, r.evidence_kind, to_char(r.evidence_date, 'YYYY-MM-DD') as evidence_date,
        coalesce(
          jsonb_agg(jsonb_build_object('product', l.barcode, 'fingerprint', l.fingerprint)
            order by l.barcode) filter (where l.rule_id is not null),
@@ -313,6 +314,7 @@ async function activeRules(db: pg.Client): Promise<SourceRule[]> {
     ingredient: r.ingredient_id,
     ...(r.within_ingredient_id ? { within: r.within_ingredient_id } : {}),
     comesFrom: r.comes_from,
+    ...(r.uses_all ? { usesAll: true as const } : {}),
     verifiedLabels: r.labels,
     evidence: { kind: r.evidence_kind, date: r.evidence_date },
   }));

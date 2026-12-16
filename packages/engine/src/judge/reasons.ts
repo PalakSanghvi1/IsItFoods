@@ -37,13 +37,16 @@ export interface RuleRef {
   /** The ingredient id it's limited to, like the cheese whose enzymes it settles. */
   within?: string;
   comesFrom: CategoryRef[];
+  /** The maker uses every one of them, and doesn't say which is in this product. */
+  usesAll?: true;
   evidence: { kind: EvidenceKind; date: string };
 }
 
 /**
  * Why one database entry got its verdict:
  * - `contains`: it always contains an excluded category (No).
- * - `may_come_from`: some of its possible sources are excluded (Can't confirm), or all are (No).
+ * - `may_come_from`: some of its possible sources are excluded (Can't confirm), or all are, or the
+ *   maker uses them all and doesn't say which is in this product (No).
  * - `fits`: nothing it contains or may come from is excluded (Yes).
  * - `override`: the shopper's own override for it decided.
  */
@@ -53,7 +56,7 @@ export interface EntryReason {
   ingredient: IngredientRef;
   /** What decided it: the excluded categories for No and Can't confirm, all of them for Yes. */
   categories: CategoryRef[];
-  /** For Can't confirm: the possible sources that would fit. */
+  /** The possible sources that would fit, for Can't confirm and a No because the maker uses all. */
   fittingSources?: CategoryRef[];
   override?: 'allow' | 'avoid';
   /** Verified rules that settled where it comes from. */
@@ -144,6 +147,7 @@ export function references(
         scopeId: rule.scopeId,
         ...(rule.within && { within: rule.within }),
         comesFrom: rule.comesFrom.map(category),
+        ...(rule.usesAll && { usesAll: rule.usesAll }),
         evidence: rule.evidence,
       };
     },

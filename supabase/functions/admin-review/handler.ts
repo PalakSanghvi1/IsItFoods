@@ -397,6 +397,7 @@ async function recheckRule(body: Body, reviewer: string, deps: Deps): Promise<Re
         ingredient: existing.ingredient,
         within: existing.within ?? null,
         comesFrom: existing.comesFrom,
+        ...(existing.usesAll && { usesAll: existing.usesAll }),
       },
     ],
     { ...sent.evidence, photo: false, link: false, note: false },
@@ -531,7 +532,8 @@ export function rulesSeen(
   const sources = new Map<string, Map<string, string[]>>();
   for (const rule of active) {
     if (covering.includes(rule) || rule.id === existing?.id) continue;
-    const said = [...rule.comesFrom].sort();
+    // With 'uses_all' at the end for one that says the maker uses every one of them.
+    const said = [...[...rule.comesFrom].sort(), ...(rule.usesAll ? ['uses_all'] : [])];
     const seen = sources.get(rule.ingredient) ?? new Map<string, string[]>();
     seen.set(said.join(), said);
     sources.set(rule.ingredient, seen);
@@ -619,21 +621,23 @@ function readRules(value: unknown): ApprovalRule[] | null {
   const rules: ApprovalRule[] = [];
   for (const item of value as unknown[]) {
     if (!isObject(item)) return null;
-    const { ingredient, within, comesFrom } = item;
+    const { ingredient, within, comesFrom, usesAll } = item;
     if (typeof ingredient !== 'string' || !DATA_ID.test(ingredient)) return null;
     if (within !== null && (typeof within !== 'string' || !DATA_ID.test(within))) return null;
     if (!isTexts(comesFrom) || !comesFrom.every((c) => DATA_ID.test(c))) return null;
-    rules.push({ ingredient, within, comesFrom });
+    if (usesAll !== undefined && usesAll !== true) return null;
+    rules.push({ ingredient, within, comesFrom, ...(usesAll && { usesAll }) });
   }
   return rules;
 }
 
 /** Rules as the database functions take them. */
 function asStored(rules: readonly ApprovalRule[]) {
-  return rules.map(({ ingredient, within, comesFrom }) => ({
+  return rules.map(({ ingredient, within, comesFrom, usesAll }) => ({
     ingredient,
     within,
     comes_from: comesFrom,
+    ...(usesAll && { uses_all: true }),
   }));
 }
 

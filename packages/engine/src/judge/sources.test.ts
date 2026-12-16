@@ -14,7 +14,7 @@ const entry = (id: string) => {
   return found;
 };
 const direction = (id: string, comesFrom: string[]) =>
-  claimDirection(entry(id), comesFrom, knowledgeBase.diets);
+  claimDirection(entry(id), { comesFrom }, knowledgeBase.diets);
 
 describe('sourceVerdict', () => {
   const excluded = new Set(['slaughter', 'egg']);
@@ -104,11 +104,14 @@ describe('claimDirection', () => {
     // Against the database's list, egg lecithin can only be stricter. But where a rule says it
     // comes from slaughter by-products, egg would make it Yes for a vegetarian who eats eggs.
     const lecithin = entry('lecithin');
-    const withRule = claimDirection(lecithin, ['egg'], knowledgeBase.diets, [['slaughter']]);
+    const egg = { comesFrom: ['egg'] };
+    const withRule = claimDirection(lecithin, egg, knowledgeBase.diets, [
+      { comesFrom: ['slaughter'] },
+    ]);
     expect(withRule.safer).toEqual(['vegetarian']);
     expect(needsEvidence(withRule)).toBe(true);
     // A rule that agrees with the claim changes nothing: it's still stricter than the database.
-    const agreeing = claimDirection(lecithin, ['egg'], knowledgeBase.diets, [['egg']]);
+    const agreeing = claimDirection(lecithin, egg, knowledgeBase.diets, [egg]);
     expect(needsEvidence(agreeing)).toBe(false);
   });
 
@@ -116,7 +119,12 @@ describe('claimDirection', () => {
     const lecithin = entry('lecithin');
     const same = Array.from({ length: 5000 }, () => ['egg']);
     const against = (ruleSources: string[][]) =>
-      claimDirection(lecithin, ['egg'], knowledgeBase.diets, ruleSources);
+      claimDirection(
+        lecithin,
+        { comesFrom: ['egg'] },
+        knowledgeBase.diets,
+        ruleSources.map((comesFrom) => ({ comesFrom })),
+      );
     expect(against(same)).toEqual(against([['egg']]));
     expect(against(same).safer).toEqual([]);
     // The one that says something else counts, wherever it is among them.
@@ -134,11 +142,11 @@ describe('claimDirection', () => {
       excluded: [],
       settings: [{ categories: ['a'] }, { categories: ['b'] }, { categories: ['unrelated'] }],
     };
-    expect(claimDirection({ mayComeFrom: ['a', 'c'] }, ['b'], [diet])).toEqual({
+    expect(claimDirection({ mayComeFrom: ['a', 'c'] }, { comesFrom: ['b'] }, [diet])).toEqual({
       safer: ['test'],
       stricter: ['test'],
     });
-    expect(claimDirection({ mayComeFrom: ['a', 'c'] }, ['c'], [diet])).toEqual({
+    expect(claimDirection({ mayComeFrom: ['a', 'c'] }, { comesFrom: ['c'] }, [diet])).toEqual({
       safer: ['test'],
       stricter: [],
     });
@@ -151,7 +159,7 @@ describe('claimDirection', () => {
       excluded: [],
       settings: categories.map((c) => ({ categories: [c] })),
     };
-    const d = claimDirection({ mayComeFrom: categories }, ['c0'], [diet]);
+    const d = claimDirection({ mayComeFrom: categories }, { comesFrom: ['c0'] }, [diet]);
     expect(d).toEqual({ safer: ['test'], stricter: ['test'] });
     expect(needsEvidence(d)).toBe(true);
   });

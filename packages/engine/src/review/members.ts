@@ -20,7 +20,13 @@ import {
 } from '../rules/brand.ts';
 import { contentHash } from '../rules/fingerprint.ts';
 import { isDate, type Product, type SourceRule } from '../rules/rules.ts';
-import { checkApproval, isWebLink, type ApprovalCheck, type ApprovalEvidence } from './approval.ts';
+import {
+  checkApproval,
+  isWebLink,
+  type ApprovalCheck,
+  type ApprovalEvidence,
+  type ApprovalRule,
+} from './approval.ts';
 import { labelPlaces, placesReached, type LabelPlace } from './places.ts';
 
 /** The brand rule's evidence as the owner wrote it: what it is, its date, and its link and note. */
@@ -158,22 +164,18 @@ export function checkMember(
     return { state: 'not_at_spot' };
   }
 
-  const check = checkApproval(
-    [{ ingredient: rule.ingredient, within: rule.within ?? null, comesFrom: rule.comesFrom }],
-    approvalEvidence(evidence),
-    {
-      product: product.product,
-      list,
-      label,
-      places: product.places,
-      rules: context.rules,
-      rulesValid: context.rulesValid,
-      kb: context.kb,
-      today: context.today,
-      listChanged: false,
-      existing: null,
-    },
-  );
+  const check = checkApproval([memberSays(rule)], approvalEvidence(evidence), {
+    product: product.product,
+    list,
+    label,
+    places: product.places,
+    rules: context.rules,
+    rulesValid: context.rulesValid,
+    kb: context.kb,
+    today: context.today,
+    listChanged: false,
+    existing: null,
+  });
   const key = memberKey(check, list, context.release, evidence, product.product.barcode);
   return check.problems.length > 0
     ? { state: 'refused', check, key, problems: check.problems }
@@ -204,26 +206,32 @@ export function recheckMember(
   }
   const { list, label } = product;
   if (list === null || label === null) return { state: 'no_list' };
-  const check = checkApproval(
-    [{ ingredient: rule.ingredient, within: rule.within ?? null, comesFrom: rule.comesFrom }],
-    approvalEvidence(evidence),
-    {
-      product: product.product,
-      list,
-      label,
-      places: product.places,
-      rules: context.rules,
-      rulesValid: context.rulesValid,
-      kb: context.kb,
-      today: context.today,
-      listChanged: true,
-      existing: member,
-    },
-  );
+  const check = checkApproval([memberSays(rule)], approvalEvidence(evidence), {
+    product: product.product,
+    list,
+    label,
+    places: product.places,
+    rules: context.rules,
+    rulesValid: context.rulesValid,
+    kb: context.kb,
+    today: context.today,
+    listChanged: true,
+    existing: member,
+  });
   const key = memberKey(check, list, context.release, evidence, product.product.barcode);
   return check.problems.length > 0
     ? { state: 'refused', check, key, problems: check.problems }
     : { state: 'ready', check, key };
+}
+
+/** What a brand rule says of each of its products, as the rule to approve for one. */
+function memberSays(rule: BrandRule): ApprovalRule {
+  return {
+    ingredient: rule.ingredient,
+    within: rule.within ?? null,
+    comesFrom: rule.comesFrom,
+    ...(rule.usesAll && { usesAll: rule.usesAll }),
+  };
 }
 
 /**

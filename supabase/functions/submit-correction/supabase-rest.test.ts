@@ -27,11 +27,13 @@ afterEach(() => {
 });
 
 describe('loadSources', () => {
-  it('reads every active rule, a page at a time, and counts each set of sources once', async () => {
+  it('reads every active rule, a page at a time, and counts each thing said once', async () => {
     // 2,500 active rules for lecithin, 1,000 a page as on Supabase. Only the last page says egg.
     const sets = [['plant', 'egg'], ['egg', 'plant'], ['plant']];
+    // One says the maker uses both, which isn't the same as leaving both open.
     const rules = Array.from({ length: 2500 }, (_, i) => ({
       comes_from: i === 2499 ? ['egg'] : sets[i % 3]!,
+      uses_all: i === 1500,
     }));
     const calls = network((url) => {
       if (url.pathname.endsWith('/ingredients')) {
@@ -43,10 +45,12 @@ describe('loadSources', () => {
       return json(page, { 'Content-Range': `${offset}-${offset + page.length - 1}/2500` });
     });
     const sources = await supabaseDeps(ENV).loadSources('lecithin');
-    expect(sources?.ruleSources.map((r) => [...r].sort().join(','))).toEqual([
-      'egg,plant',
-      'plant',
-      'egg',
+    const said = sources?.rules.map((r) => [[...r.comesFrom].sort().join(','), r.usesAll ?? false]);
+    expect(said).toEqual([
+      ['egg,plant', false],
+      ['plant', false],
+      ['egg,plant', true],
+      ['egg', false],
     ]);
     const pages = calls.filter((u) => u.pathname.endsWith('/rules'));
     expect(pages.map((u) => u.searchParams.get('offset'))).toEqual(['0', '1000', '2000']);
@@ -59,10 +63,12 @@ describe('loadSources', () => {
         return json([{ always_contains: [], may_come_from: ['plant', 'egg'] }]);
       }
       if (url.pathname.endsWith('/diets')) return json([]);
-      return json(url.searchParams.get('offset') === '0' ? [{ comes_from: ['egg'] }] : []);
+      return json(
+        url.searchParams.get('offset') === '0' ? [{ comes_from: ['egg'], uses_all: false }] : [],
+      );
     });
     const sources = await supabaseDeps(ENV).loadSources('lecithin');
-    expect(sources?.ruleSources).toEqual([['egg']]);
+    expect(sources?.rules).toEqual([{ comesFrom: ['egg'] }]);
     expect(calls.filter((u) => u.pathname.endsWith('/rules'))).toHaveLength(2);
   });
 });

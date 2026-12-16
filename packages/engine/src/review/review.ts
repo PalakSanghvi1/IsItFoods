@@ -847,10 +847,9 @@ function suggestRule(
 ): SuggestedRule {
   const { claim, kb, list, product } = context;
   const entry = kb.ingredients.find((i) => i.id === draft.ingredient) ?? {};
-  const ruleSources = context.rules
-    .filter((r) => r.ingredient === draft.ingredient)
-    .map((r) => r.comesFrom);
-  const direction = claimDirection(entry, draft.comesFrom, kb.diets, ruleSources);
+  // A mix is never drafted as one the maker uses all of (`usesAll`): only the owner says that.
+  const sameIngredient = context.rules.filter((r) => r.ingredient === draft.ingredient);
+  const direction = claimDirection(entry, draft, kb.diets, sameIngredient);
   const suggested: SuggestedRule = {
     rule: {
       scope: 'product',

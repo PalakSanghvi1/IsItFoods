@@ -28,6 +28,7 @@ export type {
   ClaimDirection,
   DietExclusions,
   Direction,
+  SaidSources,
   SourceEntry,
   SourceVerdict,
 } from './judge/sources';
@@ -55,6 +56,7 @@ export {
   RULE_SCOPES,
   ruleRank,
   rulesForProduct,
+  saysTheSame,
   validateRules,
 } from './rules/rules';
 export type { EvidenceKind, Product, ProductRules, RuleScope, SourceRule } from './rules/rules';

@@ -8,7 +8,7 @@
  * against its own list, so the engine never sees a brand rule, and its `brand` scope stays as it is.
  */
 import type { KnowledgeBase } from '../knowledge-base/types.ts';
-import { isDate, type EvidenceKind } from './rules.ts';
+import { isDate, usesAllProblems, type EvidenceKind } from './rules.ts';
 
 /**
  * The only evidence that can make a brand rule: a maker's statement (a company representative's
@@ -39,6 +39,8 @@ export interface BrandRule {
   ingredient: string;
   within?: string;
   comesFrom: string[];
+  /** The maker uses every one of them and doesn't say which product has which (`SourceRule`). */
+  usesAll?: true;
   evidence: { kind: EvidenceKind; date: string };
   exceptions: BrandRuleException[];
 }
@@ -205,6 +207,7 @@ export function brandRuleProblems(rule: BrandRule, kb: KnowledgeBase): string[] 
   for (const c of rule.comesFrom) {
     if (!categories.has(c)) problems.push(`Unknown source "${c}".`);
   }
+  if (rule.usesAll) problems.push(...usesAllProblems(rule.comesFrom, rule.evidence.kind));
   if (rule.brandTexts.length === 0) problems.push('Pick at least one of the brand’s names.');
   for (const [list, what] of [
     [rule.brandTexts, 'Brand names'],
