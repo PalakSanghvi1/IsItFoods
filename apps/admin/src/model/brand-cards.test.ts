@@ -97,9 +97,38 @@ describe('a brand rule’s card', () => {
     expect(all[1]).toMatchObject({ changed: false, recheck: null });
   });
 
+  it('doesn’t list one that’s been retired since they were loaded', () => {
+    const rules = RULES.map((r) => (r.id === 'gouda' ? { ...r, status: 'retired' as const } : r));
+    const rows = MEMBERS.map((m) => readMemberRow(m, kb));
+    const now = memberViews(rows, BRAND, rules, RELEASE, TODAY);
+    expect(now.map((m) => m.ruleId)).toEqual(['cheddar', 'swiss']);
+  });
+
+  it('says which other rules one’s would meet, before it’s checked again', () => {
+    const line = '00000000-0000-4000-8000-000000000001';
+    const gouda = member('gouda', 'Gouda', NEW_LIST);
+    gouda.facts.product.product_line_id = line;
+    const broader = ruleRow('line', line, { scope: 'product_line', comes_from: ['slaughter'] });
+    const [seen] = memberViews(
+      [readMemberRow(gouda, kb)],
+      BRAND,
+      [...RULES, broader],
+      RELEASE,
+      TODAY,
+    );
+    expect(seen!.recheck!.related).toEqual([
+      expect.stringContaining(
+        'It would take over, for this product, from a rule for this product line',
+      ),
+    ]);
+  });
+
   it('says when it wouldn’t take one in any more, which can’t be checked again', () => {
     const now = { ...BRAND, brand_owners: ['[other maker]'] };
-    expect(views(now)[0]).toMatchObject({
+    const gouda = (all: ReturnType<typeof views>) => all.find((m) => m.ruleId === 'gouda');
+    expect(gouda(views())!.recheck).not.toBeNull();
+    expect(gouda(views(now))).toMatchObject({
+      changed: true,
       notTakenIn: 'Its maker isn’t one you ticked.',
       recheck: null,
     });

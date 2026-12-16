@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { namesFrom, type EvidenceKind, type RuleScope } from '@isitfoods/engine';
-import { retireRule } from '../api/client.ts';
+import { ApiError, retireRule } from '../api/client.ts';
 import type { BrandRuleRow, RuleRow } from '../api/types.ts';
 import type { AdminData } from '../App.tsx';
 import { useWaiting } from '../components/brand-pieces.tsx';
@@ -11,7 +11,7 @@ import { dayMonthYear } from '../model/format.ts';
 import { reusableEvidence } from '../model/more.ts';
 import { byBrandRule, publication } from '../model/publication.ts';
 import { productTitle } from '../model/queue.ts';
-import { BrandRuleCard, UnfinishedCard } from './BrandRuleCard.tsx';
+import { BrandRuleCard, UnfinishedCard, type Attempt } from './BrandRuleCard.tsx';
 import { MoreProducts } from './MoreProducts.tsx';
 import { NewRule } from './NewRule.tsx';
 import { Publish } from './Publish.tsx';
@@ -72,6 +72,19 @@ export function Rules({
   const stored = (text: string, gone = false) => {
     setNotice({ text, done: true });
     if (gone) window.scrollTo({ top: 0 });
+  };
+  // Said up here, since what it was about can be gone from its card once that's loaded again.
+  const attempt: Attempt = async (work) => {
+    try {
+      await work();
+    } catch (e) {
+      if (e instanceof ApiError && (e.changed || e.gone || e.refused)) {
+        setNotice({ text: e.message, done: false });
+        window.scrollTo({ top: 0 });
+        await reload();
+      }
+      throw e;
+    }
   };
   const write = (next: Writing) => {
     setNotice(null);
@@ -137,7 +150,13 @@ export function Rules({
         />
       )}
       {writing?.kind === 'carry_on' && (
-        <CarryOn data={data} brand={writing.brand} reload={reload} close={() => setWriting(null)} />
+        <CarryOn
+          data={data}
+          // As it is now: products left out by a try that stopped are its exceptions.
+          brand={brandRules.find((b) => b.id === writing.brand.id) ?? writing.brand}
+          reload={reload}
+          close={() => setWriting(null)}
+        />
       )}
       {writing?.kind === 'rule' && (
         <NewRule
@@ -162,6 +181,7 @@ export function Rules({
             brand={brand}
             data={data}
             carryOn={() => write({ kind: 'carry_on', brand })}
+            attempt={attempt}
             stored={stored}
             reload={reload}
           />
@@ -186,6 +206,7 @@ export function Rules({
               waiting={waiting.get(brand.id) ?? null}
               unpublished={unpublished.brands.get(brand.id) ?? 0}
               selected={selected === brand.id}
+              attempt={attempt}
               stored={stored}
               reload={reload}
             />
@@ -343,6 +364,7 @@ function RuleCard({
           rule={rule}
           evidence={reusable}
           data={data}
+          canWriteBrandRule={start !== null && writeBrandRule !== null}
           close={() => setDoing(null)}
           stored={stored}
           reload={reload}

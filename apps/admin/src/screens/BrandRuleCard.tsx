@@ -55,6 +55,12 @@ const WHY = {
 
 type Doing = 'retire' | 'except' | 'drop' | null;
 
+/**
+ * Runs a change to a brand rule or one of its products. When it's refused, what's on screen isn't
+ * how things are: they're loaded again, so the same thing isn't refused each time.
+ */
+export type Attempt = (work: () => Promise<void>) => Promise<void>;
+
 /** A brand rule in use: what it says, what it covers, and what can be done about it. */
 export function BrandRuleCard({
   brand,
@@ -62,6 +68,7 @@ export function BrandRuleCard({
   waiting,
   unpublished,
   selected,
+  attempt,
   stored,
   reload,
 }: {
@@ -73,6 +80,7 @@ export function BrandRuleCard({
   unpublished: number;
   /** The address is about this one, so its products are open. */
   selected: boolean;
+  attempt: Attempt;
   /** `gone`: its card leaves this list, so what came of it is brought into view. */
   stored: (notice: string, gone?: boolean) => void;
   reload: () => Promise<void>;
@@ -141,8 +149,20 @@ export function BrandRuleCard({
         </p>
       )}
 
-      <Exceptions label="Exceptions" rows={kept} active={active} reload={reload} />
-      <Exceptions label="Left out by you" rows={leftOut} active={active} reload={reload} />
+      <Exceptions
+        label="Exceptions"
+        rows={kept}
+        active={active}
+        attempt={attempt}
+        reload={reload}
+      />
+      <Exceptions
+        label="Left out by you"
+        rows={leftOut}
+        active={active}
+        attempt={attempt}
+        reload={reload}
+      />
 
       {active && doing === null && (
         <div className="row">
@@ -175,11 +195,13 @@ export function BrandRuleCard({
         <Sure
           text={`Drop the ${productCount(counts.drafts)} that weren’t approved? They count for nothing now.`}
           action="Drop them"
-          run={async () => {
-            await dropBrandRuleDrafts(brand.id, null);
-            await reload();
-            setDoing(null);
-          }}
+          run={() =>
+            attempt(async () => {
+              await dropBrandRuleDrafts(brand.id, null);
+              await reload();
+              setDoing(null);
+            })
+          }
           cancel={() => setDoing(null)}
         />
       )}
@@ -189,26 +211,38 @@ export function BrandRuleCard({
           hint={`All ${productCount(counts.members)} stop counting together on phones once you publish, and go back to what their labels and the database say.`}
           action={`Retire it and its ${productCount(counts.members)}`}
           danger
-          run={async (note) => {
-            const { retired } = await retireBrandRule(brand.id, note);
-            stored(
-              `${brand.name}’s brand rule is retired, with ${productCount(retired)}. Phones hear of it once you publish.`,
-              true,
-            );
-            await reload();
-          }}
+          run={(note) =>
+            attempt(async () => {
+              const { retired } = await retireBrandRule(brand.id, note);
+              stored(
+                `${brand.name}’s brand rule is retired, with ${productCount(retired)}. Phones hear of it once you publish.`,
+                true,
+              );
+              await reload();
+            })
+          }
           cancel={() => setDoing(null)}
         />
       )}
-      <Problem text={open || doing === 'except' ? error : null} />
-      {(open || doing === 'except') && members === null && (
-        <p className="muted" role="status">
-          {error === null ? 'Loading its products…' : ''}
-          {error !== null && (
+      {(open || doing === 'except') && error !== null && (
+        <>
+          <Problem
+            text={
+              members === null
+                ? error
+                : `Its products couldn’t be loaded again, so they’re shown as they were. ${error}`
+            }
+          />
+          <div className="row">
             <button type="button" className="button button-small" onClick={load}>
               Try again
             </button>
-          )}
+          </div>
+        </>
+      )}
+      {(open || doing === 'except') && error === null && members === null && (
+        <p className="muted" role="status">
+          Loading its products…
         </p>
       )}
       {doing === 'except' && members !== null && (
@@ -216,6 +250,7 @@ export function BrandRuleCard({
           brand={brand}
           data={data}
           members={members}
+          attempt={attempt}
           done={async (text) => {
             stored(text);
             await reload();
@@ -225,7 +260,13 @@ export function BrandRuleCard({
         />
       )}
       {open && members !== null && (
-        <Members brand={brand} members={members} stored={stored} reload={reload} />
+        <Members
+          brand={brand}
+          members={members}
+          attempt={attempt}
+          stored={stored}
+          reload={reload}
+        />
       )}
     </section>
   );
@@ -299,11 +340,13 @@ function Exceptions({
   label,
   rows,
   active,
+  attempt,
   reload,
 }: {
   label: string;
   rows: readonly BrandRuleExceptionRow[];
   active: boolean;
+  attempt: Attempt;
   reload: () => Promise<void>;
 }) {
   if (rows.length === 0) return null;
@@ -314,7 +357,7 @@ function Exceptions({
       </summary>
       <ul className="stack product-list">
         {rows.map((x) => (
-          <Exception key={x.id} row={x} active={active} reload={reload} />
+          <Exception key={x.id} row={x} active={active} attempt={attempt} reload={reload} />
         ))}
       </ul>
     </details>
@@ -324,10 +367,12 @@ function Exceptions({
 function Exception({
   row,
   active,
+  attempt,
   reload,
 }: {
   row: BrandRuleExceptionRow;
   active: boolean;
+  attempt: Attempt;
   reload: () => Promise<void>;
 }) {
   const [taking, setTaking] = useState(false);
@@ -358,10 +403,12 @@ function Exception({
           label="Why it isn’t an exception"
           hint="No product is covered by this. Those it kept out wait for you to look at them."
           action="Take the exception out"
-          run={async (note) => {
-            await removeException(row.id, note);
-            await reload();
-          }}
+          run={(note) =>
+            attempt(async () => {
+              await removeException(row.id, note);
+              await reload();
+            })
+          }
           cancel={() => setTaking(false)}
         />
       )}
@@ -374,12 +421,14 @@ function AddException({
   brand,
   data,
   members,
+  attempt,
   done,
   cancel,
 }: {
   brand: BrandRuleRow;
   data: AdminData;
   members: readonly MemberView[];
+  attempt: Attempt;
   done: (notice: string) => Promise<void>;
   cancel: () => void;
 }) {
@@ -407,20 +456,22 @@ function AddException({
       onSubmit={(event) => {
         event.preventDefault();
         if (typeof sent === 'string' || busy) return;
-        void go(async () => {
-          const { retired } = await addException({
-            brand_rule_id: brand.id,
-            request_id: requestId,
-            exception: sent,
-            retire: named.map((n) => n.member.ruleId).sort(),
-            note: null,
-          });
-          await done(
-            retired.length === 0
-              ? 'The exception is stored.'
-              : `The exception is stored, and ${productCount(retired.length)} retired. Phones hear of it once you publish.`,
-          );
-        });
+        void go(() =>
+          attempt(async () => {
+            const { retired } = await addException({
+              brand_rule_id: brand.id,
+              request_id: requestId,
+              exception: sent,
+              retire: named.map((n) => n.member.ruleId).sort(),
+              note: null,
+            });
+            await done(
+              retired.length === 0
+                ? 'The exception is stored.'
+                : `The exception is stored, and ${productCount(retired.length)} retired. Phones hear of it once you publish.`,
+            );
+          }),
+        );
       }}
     >
       <h3>Add an exception</h3>
@@ -471,11 +522,13 @@ function AddException({
 function Members({
   brand,
   members,
+  attempt,
   stored,
   reload,
 }: {
   brand: BrandRuleRow;
   members: readonly MemberView[];
+  attempt: Attempt;
   stored: (notice: string) => void;
   reload: () => Promise<void>;
 }) {
@@ -496,13 +549,16 @@ function Members({
           setAt(0);
         }}
       />
-      {items.length === 0 && <p className="empty">None has that.</p>}
+      {items.length === 0 && (
+        <p className="empty">{members.length === 0 ? 'It covers none now.' : 'None has that.'}</p>
+      )}
       <ul className="stack product-list" ref={list}>
         {items.map((m) => (
           <Member
             key={`${m.ruleId}/${m.facts.ingredients?.fingerprint}`}
             brand={brand}
             member={m}
+            attempt={attempt}
             stored={stored}
             reload={reload}
           />
@@ -526,11 +582,13 @@ const ADDED = { approved: '', automatic: 'covered automatically', folded: '' };
 function Member({
   brand,
   member: m,
+  attempt,
   stored,
   reload,
 }: {
   brand: BrandRuleRow;
   member: MemberView;
+  attempt: Attempt;
   stored: (notice: string) => void;
   reload: () => Promise<void>;
 }) {
@@ -573,8 +631,10 @@ function Member({
       </div>
       {m.notTakenIn !== null && (
         <p className="banner">
-          The brand rule wouldn’t take it in now. {m.notTakenIn} It still counts on phones while its
-          list is the same, until you retire it.
+          The brand rule wouldn’t take it in now. {m.notTakenIn}{' '}
+          {m.changed
+            ? 'Its list has changed too, so it doesn’t count any more, and it can’t be checked again. Retire it.'
+            : 'It still counts on phones while its list is the same, until you retire it.'}
         </p>
       )}
       {m.changed && (
@@ -611,9 +671,11 @@ function Member({
         <CheckAgain
           brand={brand}
           member={m}
+          attempt={attempt}
           done={async () => {
             stored(`${m.title} is checked against its new list. Phones get it once you publish.`);
             await reload();
+            setChecking(false);
           }}
           cancel={() => setChecking(false)}
         />
@@ -624,11 +686,13 @@ function Member({
           hint="It becomes an exception, so it doesn’t come back. It stops counting on phones once you publish."
           action="Retire this product"
           danger
-          run={async (note) => {
-            await retireMember(m.ruleId, note);
-            stored(`${m.title} is retired. Phones hear of it once you publish.`);
-            await reload();
-          }}
+          run={(note) =>
+            attempt(async () => {
+              await retireMember(m.ruleId, note);
+              stored(`${m.title} is retired. Phones hear of it once you publish.`);
+              await reload();
+            })
+          }
           cancel={() => setRetiring(false)}
         />
       )}
@@ -640,15 +704,17 @@ function Member({
 function CheckAgain({
   brand,
   member,
+  attempt,
   done,
   cancel,
 }: {
   brand: BrandRuleRow;
   member: MemberView;
+  attempt: Attempt;
   done: () => Promise<void>;
   cancel: () => void;
 }) {
-  const { statement, changes, needsOpened, key } = member.recheck!;
+  const { statement, changes, related, needsOpened, key } = member.recheck!;
   const [requestId] = useState(() => crypto.randomUUID());
   const [saidFor, setSaidFor] = useState<string | null>(null);
   const [openedFor, setOpenedFor] = useState<string | null>(null);
@@ -661,17 +727,19 @@ function CheckAgain({
       onSubmit={(event) => {
         event.preventDefault();
         if (!ready || busy) return;
-        void go(async () => {
-          await recheckMember({
-            rule_id: member.ruleId,
-            request_id: requestId,
-            confirmed: [statement],
-            opened: needsOpened && openedFor === key,
-            key,
-            note: null,
-          });
-          await done();
-        });
+        void go(() =>
+          attempt(async () => {
+            await recheckMember({
+              rule_id: member.ruleId,
+              request_id: requestId,
+              confirmed: [statement],
+              opened: needsOpened && openedFor === key,
+              key,
+              note: null,
+            });
+            await done();
+          }),
+        );
       }}
     >
       <fieldset className="panel-fields" disabled={busy}>
@@ -681,6 +749,11 @@ function CheckAgain({
             `, and this list from ${dayMonthYear(member.facts.ingredients.source_date)}`}
           . {changes.length > 0 ? changes.join('; ') : 'No answer changes'}.
         </p>
+        {related.map((text) => (
+          <p key={text} className="small muted">
+            {text}
+          </p>
+        ))}
         <label className="option statement">
           <input
             type="checkbox"
@@ -759,12 +832,14 @@ export function UnfinishedCard({
   brand,
   data,
   carryOn,
+  attempt,
   stored,
   reload,
 }: {
   brand: BrandRuleRow;
   data: AdminData;
   carryOn: () => void;
+  attempt: Attempt;
   stored: (notice: string, gone?: boolean) => void;
   reload: () => Promise<void>;
 }) {
@@ -804,11 +879,13 @@ export function UnfinishedCard({
           }
           action="Drop it"
           danger
-          run={async (note) => {
-            await retireBrandRule(brand.id, note);
-            stored(`${brand.name}’s unfinished brand rule is dropped.`, true);
-            await reload();
-          }}
+          run={(note) =>
+            attempt(async () => {
+              await retireBrandRule(brand.id, note);
+              stored(`${brand.name}’s unfinished brand rule is dropped.`, true);
+              await reload();
+            })
+          }
           cancel={() => setDropping(false)}
         />
       )}

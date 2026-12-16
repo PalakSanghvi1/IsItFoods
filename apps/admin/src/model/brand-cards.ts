@@ -131,12 +131,17 @@ export interface Recheck {
   statement: string;
   /** What its answers become, from what they are while it doesn't count. */
   changes: string[];
+  /** Active rules its rule would meet, in words. */
+  related: string[];
   needsOpened: boolean;
   /** What's on screen, for the function to compare (memberKey). */
   key: string;
 }
 
-/** Each of a brand rule's products, those with something to look at first. */
+/**
+ * Each of a brand rule's products, those with something to look at first. `members` can be older than
+ * `rules`, when loading them again failed: one that's been retired since isn't among them.
+ */
 export function memberViews(
   members: readonly ReadMemberRow[],
   brand: BrandRuleRow,
@@ -146,12 +151,13 @@ export function memberViews(
 ): MemberView[] {
   const { rule } = storedRule(brand);
   const context = judgeContext(rules, brand.id, release, today);
+  const active = new Map(rules.filter((r) => r.status === 'active').map((r) => [r.id, r]));
   return members
+    .filter((m) => active.has(m.rule_id))
     .map((m): MemberView => {
       const { product } = m;
       const changed = m.facts.ingredients?.fingerprint !== m.checked_fingerprint;
       const taken = brandTakesIn(rule, product.read.facts);
-      const row = rules.find((r) => r.id === m.rule_id && r.status === 'active');
       return {
         ruleId: m.rule_id,
         barcode: product.barcode,
@@ -163,8 +169,8 @@ export function memberViews(
         changed,
         notTakenIn: taken.takenIn ? null : NOT_TAKEN_IN[taken.why],
         recheck:
-          changed && taken.takenIn && row
-            ? recheckOf(brand, sourceRule(row), product, context)
+          changed && taken.takenIn
+            ? recheckOf(brand, sourceRule(active.get(m.rule_id)!), product, context)
             : null,
         read: product,
       };
@@ -195,12 +201,14 @@ function recheckOf(
   });
   if (!('check' in result)) {
     const problems = ['We don’t have its ingredient list.'];
-    return { problems, statement: '', changes: [], needsOpened: false, key: '' };
+    return { problems, statement: '', changes: [], related: [], needsOpened: false, key: '' };
   }
+  const [said] = result.check.rules;
   return {
     problems: result.check.problems,
-    statement: result.check.rules[0]?.statement ?? '',
+    statement: said?.statement ?? '',
     changes: changesOf(result.check.effects, release.knowledgeBase),
+    related: said?.related.map((r) => r.text) ?? [],
     needsOpened: result.check.needsConfirmedEvidence,
     key: result.key,
   };
