@@ -5,7 +5,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(463);
+select plan(472);
 
 -- The owner, someone else with a real account, an anonymous shopper, and an anonymous account that
 -- is in admins by mistake.
@@ -114,6 +114,9 @@ insert into calls values
   ($$select public.admin_unreview_word('70000000-0000-0000-0000-000000000001')$$),
   ($$select public.admin_reviewed_words()$$),
   ($$select public.admin_brand_rule_products('{test brand}')$$),
+  ($$select public.admin_brand_names('Test')$$),
+  ($$select public.admin_brand_rules()$$),
+  ($$select public.admin_brand_rule_members('61000000-0000-0000-0000-000000000001')$$),
   ($$select public.admin_retire_member('30000000-0000-0000-0000-000000000001', 'No.')$$),
   ($$select public.admin_retire_brand_rule('61000000-0000-0000-0000-000000000001', 'No.')$$),
   ($$select public.admin_remove_brand_rule_exception('62000000-0000-0000-0000-000000000001', 'No.')$$),
