@@ -4,7 +4,7 @@ import { matchLabel } from '../matcher/match-label';
 import { parseLabel } from '../parser/parse-label';
 import type { BrandProduct, BrandRule } from '../rules/brand';
 import { contentHash, labelFingerprint, tidySpacing } from '../rules/fingerprint';
-import type { SourceRule } from '../rules/rules';
+import { validateRules, type SourceRule } from '../rules/rules';
 import { checkApproval, type ApprovalCheck } from './approval';
 import {
   brandEvidenceProblems,
@@ -356,6 +356,95 @@ describe('checkMember', () => {
     expect(result.state === 'refused' && result.problems).toContain(
       'That’s every place the enzymes in the cheese can come from, so the rule would say nothing.',
     );
+  });
+});
+
+describe('next to thousands of other products’ rules', () => {
+  /** Active rules for other products' enzymes in their cheese, as a big brand rule's members are. */
+  const others = (comesFrom: string[], count = 5000) =>
+    Array.from({ length: count }, (_, i): SourceRule => {
+      const barcode = `0009999${String(i).padStart(7, '0')}`;
+      return productRule({
+        id: `50000000-0000-0000-0000-${String(i).padStart(12, '0')}`,
+        scopeId: barcode,
+        comesFrom,
+        verifiedLabels: [{ product: barcode, fingerprint: labelFingerprint(SHREDDED) }],
+      });
+    });
+  const thousands = others(RULE.comesFrom);
+  const brandWide = productRule({
+    id: 'brand-wide',
+    scope: 'brand',
+    scopeId: 'sargento',
+    within: undefined,
+    comesFrom: ['slaughter'],
+    verifiedLabels: [{ product: OTHER_BARCODE, fingerprint: 'v2:other' }],
+  });
+  const own = productRule({ id: 'own', within: undefined, comesFrom: ['plant'] });
+  const sargento = (text?: string) => {
+    const read = product(text);
+    return { ...read, product: { ...read.product, brand: 'sargento' } };
+  };
+
+  it.each([
+    ['ready', sargento(), []],
+    ['ready', sargento(TWO_CHEESES), []],
+    ['ready', sargento(), [brandWide, own]],
+    ['has_rule', sargento(), [productRule()]],
+    ['refused', sargento('Cheese (milk, salt, animal enzymes).'), []],
+    ['not_at_spot', sargento(SARGENTO_LIST), []],
+  ])('a product’s answer is the same as without them: %s', (state, read, rules) => {
+    const active = [...rules, ...thousands];
+    expect(validateRules(active)).toEqual([]);
+    const check = (over: Partial<MemberContext>) =>
+      checkMember(RULE, EVIDENCE, read, context(over));
+    const alone = check({ rules });
+    expect(alone.state).toBe(state);
+    expect(check({ rules: active, rulesValid: true })).toEqual(alone);
+    // And the same as when each product's check goes through every rule itself.
+    expect(check({ rules: active })).toEqual(alone);
+  });
+
+  it('so is a member’s that’s checked again', () => {
+    const member = productRule({ verifiedLabels: [{ product: BARCODE, fingerprint: 'v2:old' }] });
+    const again = (over: Partial<MemberContext>) =>
+      recheckMember(RULE, EVIDENCE, member, sargento(), context(over));
+    const alone = again({ rules: [member, brandWide] });
+    expect(alone.state).toBe('ready');
+    const active = [member, brandWide, ...thousands];
+    expect(again({ rules: active, rulesValid: true })).toEqual(alone);
+    expect(again({ rules: active })).toEqual(alone);
+  });
+
+  it('still compares what it says with where other products’ rules say it comes from', () => {
+    // Stricter than the database's list; safer than rules that say slaughter.
+    const egg: BrandRule = { ...RULE, ingredient: 'lecithin', comesFrom: ['egg'] };
+    const read = product('Cheese (milk, lecithin).');
+    const slaughter = others(['slaughter']).map((r) => ({ ...r, ingredient: 'lecithin' }));
+    const check = (over: Partial<MemberContext>) =>
+      ready(checkMember(egg, EVIDENCE, read, context(over))).check;
+    expect(check({}).rules[0]!.direction).toBe('stricter');
+    expect(check({}).needsConfirmedEvidence).toBe(false);
+    const met = check({ rules: slaughter, rulesValid: true });
+    expect(met.rules[0]!.direction).toBe('mixed');
+    expect(met.needsConfirmedEvidence).toBe(true);
+    expect(met).toEqual(check({ rules: slaughter }));
+  });
+
+  it('doesn’t check the others again for each product', () => {
+    // Checking a rule reads its evidence; nothing else about another product's rule does.
+    let reads = 0;
+    const watched = thousands.map((rule) => ({
+      ...rule,
+      get evidence() {
+        reads++;
+        return rule.evidence;
+      },
+    }));
+    ready(checkMember(RULE, EVIDENCE, product(), context({ rules: watched, rulesValid: true })));
+    expect(reads).toBe(0);
+    ready(checkMember(RULE, EVIDENCE, product(), context({ rules: watched })));
+    expect(reads).toBeGreaterThanOrEqual(watched.length);
   });
 });
 

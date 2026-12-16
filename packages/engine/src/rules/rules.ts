@@ -77,15 +77,8 @@ export function rulesForProduct(
   product: Product,
   fingerprint: string,
 ): ProductRules {
-  const market = product.market ?? 'US';
-  const scopeIds: Record<RuleScope, string | undefined> = {
-    product: product.barcode,
-    product_line: product.productLine,
-    brand: product.brand,
-    manufacturer: product.manufacturer,
-  };
   const covering = rules
-    .filter((r) => r.market === market && scopeIds[r.scope] === r.scopeId)
+    .filter((r) => coversProduct(r, product))
     .sort((a, b) => ruleRank(a) - ruleRank(b));
   const own = (r: SourceRule) => r.verifiedLabels.filter((l) => l.product === product.barcode);
   const isChecked = (r: SourceRule) => own(r).some((l) => l.fingerprint === fingerprint);
@@ -96,6 +89,23 @@ export function rulesForProduct(
     stale: covering.filter(isStale),
     checked: applying.filter(isChecked).map((r) => r.id),
   };
+}
+
+/** Whether a rule is in one of a product's scopes and its market, whatever list it was checked on. */
+export function coversProduct(rule: SourceRule, product: Product): boolean {
+  if (rule.market !== (product.market ?? 'US')) return false;
+  switch (rule.scope) {
+    case 'product':
+      return rule.scopeId === product.barcode;
+    case 'product_line':
+      return rule.scopeId === product.productLine;
+    case 'brand':
+      return rule.scopeId === product.brand;
+    case 'manufacturer':
+      return rule.scopeId === product.manufacturer;
+    default:
+      return false;
+  }
 }
 
 /** Lower is more specific: by scope, then a rule for one spot ("within") before a general one. */

@@ -883,6 +883,76 @@ describe('storing a batch of products', () => {
     expect(stored!.details).toEqual(logged(looked(crackers, context), true, [HAND_RULE]));
   });
 
+  it('checks the active rules once a batch, however many products there are', async () => {
+    // Checking a rule reads its evidence's date; nothing else about another product's rule does.
+    let reads = 0;
+    const elsewhere = Array.from({ length: 1000 }, (_, i): SourceRule => {
+      const barcode = `0009999${String(i).padStart(7, '0')}`;
+      return {
+        id: `50000000-0000-0000-0000-${String(i).padStart(12, '0')}`,
+        scope: 'product',
+        scopeId: barcode,
+        market: 'US',
+        ingredient: 'enzymes',
+        within: 'cheese',
+        comesFrom: ['fermentation_additive'],
+        verifiedLabels: [{ product: barcode, fingerprint: PRINT }],
+        evidence: {
+          kind: 'manufacturer_statement',
+          get date() {
+            reads++;
+            return '2026-10-20';
+          },
+        },
+      };
+    });
+    const readsFor = async (products: ProductFacts[]) => {
+      const d = deps({ loadRules: async () => elsewhere });
+      reads = 0;
+      const { status } = await send(batch({ members: products.map((f) => shown(f)) }), d.all);
+      expect(status).toBe(200);
+      // Each as it's judged without the others' rules.
+      expect(d.spies.storeMembers.mock.calls[0]![0].members).toEqual(
+        products.map((f) =>
+          expect.objectContaining({ key: shown(f).key, details: logged(looked(f), true) }),
+        ),
+      );
+      return reads;
+    };
+    const one = await readsFor([crackers]);
+    expect(one).toBeGreaterThanOrEqual(elsewhere.length);
+    expect(await readsFor([crackers, twists])).toBe(one);
+  });
+
+  it('refuses the products of an ingredient with an active rule that isn’t valid', async () => {
+    const broken: SourceRule = {
+      id: HAND_RULE,
+      scope: 'product',
+      scopeId: B9,
+      market: 'US',
+      ingredient: 'enzymes',
+      comesFrom: ['no_such_source'],
+      verifiedLabels: [{ product: B9, fingerprint: PRINT }],
+      evidence: { kind: 'manufacturer_statement', date: '2026-01-01' },
+    };
+    const d = deps({ loadRules: async () => [broken] });
+    const context = { rules: [broken] };
+    const { status, body } = await send(
+      batch({ members: [shown(crackers, context), shown(twists, context)] }),
+      d.all,
+    );
+    expect(status).toBe(200);
+    expect(body!.products).toEqual(
+      [CRACKERS, TWISTS].map((barcode) => ({
+        barcode,
+        outcome: 'refused',
+        problems: [
+          `The rules don’t fit together: rule ${HAND_RULE}: unknown category "no_such_source".`,
+        ],
+      })),
+    );
+  });
+
   it('stores nothing until the owner confirms what each rule says', async () => {
     const d = deps();
     for (const confirmed of [[], statements(looked(crackers)), ['The enzymes come from plants.']]) {

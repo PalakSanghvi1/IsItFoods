@@ -43,6 +43,7 @@ import {
 import { RELEASE_FORMAT } from '../../../packages/engine/src/release/release.ts';
 import {
   EVIDENCE_KINDS,
+  validateRules,
   type EvidenceKind,
   type SourceRule,
 } from '../../../packages/engine/src/rules/rules.ts';
@@ -313,6 +314,9 @@ export async function storeMembers(
   // Before the rules themselves, so a rule that changes in between is noticed.
   const rulesState = await deps.rulesState(ingredients);
   const active = await deps.loadRules(ingredients);
+  // Checked once for the batch, not again for each product: a brand rule can have thousands. If
+  // something is wrong with one, checkApproval goes through them itself and says so.
+  const rulesValid = validateRules(active, kb).length === 0;
   const memberIds = new Set((await deps.loadMembers(id)).map((m) => m.id));
   const now = today(deps);
 
@@ -327,6 +331,7 @@ export async function storeMembers(
     }
     const result = checkMember(brand.rule, brand.evidence, product, {
       rules: memberRules(active, brand.rule, product),
+      rulesValid,
       members: memberIds,
       kb,
       release: release.version,
