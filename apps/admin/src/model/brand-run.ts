@@ -20,6 +20,7 @@ export interface RunRequests {
       ingredient: string;
       within: string | null;
       comes_from: string[];
+      uses_all?: true;
     };
     evidence: Stated['evidence'];
     exceptions: SentException[];
@@ -202,6 +203,7 @@ export async function runApproval(
       ingredient: stated.rule.ingredient,
       within: stated.rule.within ?? null,
       comes_from: stated.rule.comesFrom,
+      ...(stated.rule.usesAll && { uses_all: true as const }),
     };
     const content = JSON.stringify([rule, stated.evidence, exceptions]);
     // Changed since it was last sent, when its answer may have been lost: another brand rule.

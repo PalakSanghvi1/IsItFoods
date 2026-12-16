@@ -71,6 +71,7 @@ export function candidates(
     ingredient: rule.ingredient_id,
     within: rule.within_ingredient_id,
     comesFrom: rule.comes_from,
+    ...(rule.uses_all && { usesAll: true }),
   };
   const said = { ...evidence, photo: false, link: false, note: false };
   const found: Candidate[] = [];

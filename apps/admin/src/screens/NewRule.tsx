@@ -15,7 +15,7 @@ import {
   waitingFor,
 } from '../model/products.ts';
 import { productTitle, suggestionTitle } from '../model/queue.ts';
-import { readProduct } from '../model/review.ts';
+import { readProduct, saidBy } from '../model/review.ts';
 
 /** A rule without a suggestion: find the product, then write it on evidence of the owner's own. */
 export function NewRule({
@@ -235,7 +235,7 @@ function Chosen({
                 {names.entry(r.ingredient_id)}
                 {r.within_ingredient_id !== null &&
                   ` (in ${names.inSentence(r.within_ingredient_id)})`}
-                : {names.sources(r.comes_from)}
+                : {saidBy(r, kb)}
                 {r.labels.some((l) => l.current_fingerprint !== l.fingerprint) &&
                   ', checked against an older list'}
               </li>

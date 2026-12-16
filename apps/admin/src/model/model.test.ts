@@ -209,6 +209,16 @@ describe('publication', () => {
     expect(whatChanged(a, { ...released, comesFrom: ['dairy'] }, kb)).toEqual([
       'On phones it comes from milk & dairy.',
     ]);
+    const both = { comes_from: ['slaughter', 'fermentation_additive'] };
+    const mix = row('a', { ...both, uses_all: true });
+    expect(whatChanged(mix, sourceRule(row('a', both)), kb)).toEqual([
+      'On phones it comes from meat, fish & slaughter by-products; or purified additives made by fermentation.',
+    ]);
+    expect(whatChanged(row('a', both), sourceRule(mix), kb)).toEqual([
+      expect.stringContaining('the maker uses all of these'),
+    ]);
+    expect(publication([mix], [sourceRule(row('a', both))]).toChange).toEqual(['a']);
+    expect(publication([mix], [sourceRule(mix)]).toChange).toEqual([]);
     const brand = (barcodes: string[]) =>
       row('b', {
         scope: 'brand',

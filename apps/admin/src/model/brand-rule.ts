@@ -58,6 +58,8 @@ export interface Typed {
   brandOwners: string[];
   spot: { ingredient: string; within: string | null } | null;
   comesFrom: string[];
+  /** The maker uses every one of them, and doesn't say which product has which. */
+  usesAll: boolean;
   evidence: { kind: EvidenceKind | null; date: string; link: string; note: string };
   exceptions: TypedException[];
 }
@@ -68,6 +70,7 @@ export const BLANK: Typed = {
   brandOwners: [],
   spot: null,
   comesFrom: [],
+  usesAll: false,
   evidence: { kind: null, date: '', link: '', note: '' },
   exceptions: [],
 };
@@ -88,6 +91,7 @@ export function startFrom(rule: RuleRow): { search: string; typed: Typed } | nul
       ...BLANK,
       spot: { ingredient: rule.ingredient_id, within: rule.within_ingredient_id },
       comesFrom: rule.comes_from,
+      usesAll: rule.uses_all ?? false,
       evidence: { kind: evidence.kind, date: evidence.date, ...evidence.own },
     },
   };
@@ -130,6 +134,7 @@ export function stated(
     ingredient: spot.ingredient,
     ...(spot.within !== null && { within: spot.within }),
     comesFrom: typed.comesFrom,
+    ...(typed.usesAll && { usesAll: true }),
     evidence: { kind, date: evidence.date },
     exceptions: sent.map(asException),
   };
@@ -154,6 +159,7 @@ export function storedRule(row: BrandRuleRow): Stated {
       ingredient: row.ingredient_id,
       ...(row.within_ingredient_id !== null && { within: row.within_ingredient_id }),
       comesFrom: row.comes_from,
+      ...(row.uses_all && { usesAll: true }),
       evidence: { kind, date },
       exceptions: row.exceptions.map((x) =>
         x.barcode !== null ? { barcode: x.barcode } : { words: x.words ?? '' },
@@ -200,10 +206,10 @@ export function keptOut(
 const exceptionKey = (sent: SentException) =>
   'barcode' in sent ? sent.barcode : sent.words.toLowerCase();
 
-/** Some, not all, of the places our database lists, as the function checks. */
+/** Some, not all, of the places our database lists, unless the maker uses them all, as the function checks. */
 function sourceProblems(rule: BrandRule, kb: KnowledgeBase): string[] {
   const offered = kb.ingredients.find((i) => i.id === rule.ingredient)?.mayComeFrom ?? [];
-  if (rule.comesFrom.length === 0) return [];
+  if (rule.comesFrom.length === 0 || rule.usesAll) return [];
   return offered.every((c) => rule.comesFrom.includes(c))
     ? ['That’s every place it can come from, so the brand rule would say nothing.']
     : [];

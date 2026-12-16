@@ -317,6 +317,7 @@ export const writeBrandRule = (sent: {
     ingredient: string;
     within: string | null;
     comes_from: string[];
+    uses_all?: true;
   };
   evidence: { kind: string; date: string; link: string | null; note: string | null };
   exceptions: SentException[];

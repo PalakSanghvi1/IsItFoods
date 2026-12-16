@@ -13,6 +13,7 @@ import {
   type BrandChanges,
 } from '../model/publication.ts';
 import { productTitle } from '../model/queue.ts';
+import { saidBy } from '../model/review.ts';
 
 /** The rules phones don't have as they are here, and the button that sends them. */
 export function Publish({
@@ -193,7 +194,7 @@ function BrandLine({
     <li className="wrap">
       <Pill tone="neutral">Brand rule</Pill>{' '}
       {brand !== null &&
-        `${brand.name}: ${fact(brand.ingredient_id, brand.within_ingredient_id, brand.comes_from, kb)}. `}
+        `${brand.name}: ${fact(brand.ingredient_id, brand.within_ingredient_id, saidBy(brand, kb), kb)}. `}
       <strong>{brandChangesLine(changed)}</strong>
       {stale > 0 && (
         <span className="small muted">
@@ -229,15 +230,15 @@ function ruleText(row: RuleRow, kb: KnowledgeBase): string {
     row.scope === 'product'
       ? productTitle(row.product, row.scope_id)
       : `${row.scope} ${row.scope_id}`;
-  return `${where}: ${fact(row.ingredient_id, row.within_ingredient_id, row.comes_from, kb)}`;
+  return `${where}: ${fact(row.ingredient_id, row.within_ingredient_id, saidBy(row, kb), kb)}`;
 }
 
 function releasedText(rule: SourceRule, kb: KnowledgeBase): string {
-  return `${rule.scopeId}: ${fact(rule.ingredient, rule.within ?? null, rule.comesFrom, kb)}`;
+  return `${rule.scopeId}: ${fact(rule.ingredient, rule.within ?? null, namesFrom(kb).said(rule), kb)}`;
 }
 
-function fact(ingredient: string, within: string | null, comesFrom: string[], kb: KnowledgeBase) {
+function fact(ingredient: string, within: string | null, from: string, kb: KnowledgeBase) {
   const names = namesFrom(kb);
   const inside = within === null ? '' : ` (in ${names.inSentence(within)})`;
-  return `${names.entry(ingredient)}${inside} from ${names.sources(comesFrom)}`;
+  return `${names.entry(ingredient)}${inside} from ${from}`;
 }

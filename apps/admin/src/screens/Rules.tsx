@@ -11,6 +11,7 @@ import { dayMonthYear } from '../model/format.ts';
 import { reusableEvidence } from '../model/more.ts';
 import { byBrandRule, publication } from '../model/publication.ts';
 import { productTitle } from '../model/queue.ts';
+import { saidBy } from '../model/review.ts';
 import { BrandRuleCard, UnfinishedCard, type Attempt } from './BrandRuleCard.tsx';
 import { MoreProducts } from './MoreProducts.tsx';
 import { NewRule } from './NewRule.tsx';
@@ -285,7 +286,7 @@ function RuleCard({
             label: 'Scope',
             value: `${SCOPES[rule.scope]}: ${rule.scope === 'product' ? productTitle(rule.product, rule.scope_id) : rule.scope_id} (${rule.market})`,
           },
-          { label: 'Fact', value: `Comes from ${names.sources(rule.comes_from)}` },
+          { label: 'Fact', value: `Comes from ${saidBy(rule, data.release.knowledgeBase)}` },
           {
             label: 'Evidence',
             value: (
