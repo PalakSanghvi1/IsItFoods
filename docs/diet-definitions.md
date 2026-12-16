@@ -188,7 +188,8 @@ Rules 1, 2 and 5 are handled by the matcher in `packages/engine/src/matcher`, wh
    - It never narrows a mixture: natural and artificial flavors, spices, seasoning blends, sweetened chocolate, caramel, pasta, prepared mustard and a few others. In "natural flavor (soy)", the soy is an allergen note, not the only source.
    - Plant names like corn, soy, rice and palm are both ingredients and qualifiers. On its own, "corn" is corn. Right before another ingredient, as in "corn maltodextrin", it says where that ingredient comes from.
    - A plant's name says where something comes from, not how it was made. "Rice sugar" can still be filtered through bone char, and "olive extract" can still be carried in alcohol.
-   - A qualifier that contradicts the ingredient, like "vegan butter", is ignored and flagged, because it means the spelling matched the wrong thing.
+   - A qualifier that contradicts the ingredient, like "vegan butter", is ignored and flagged, because it means the spelling matched the wrong thing. "Animal" is never ignored: "microbial/animal enzymes" is Incomplete.
+   - Qualifiers that can't all be true, like "enzymes (microbial/animal)", mean one of them, so the ingredient can still come from either.
    - Descriptors like "natural", "nonfat", "pasteurized" and the nut trade's "R/S" (roasted and salted; "R-S" and "R S" read the same) don't change the source. "Flavor" isn't one: "butter flavor" is read as butter plus natural flavors.
 3. **Sub-ingredients in parentheses, or after a section header, are checked one by one** and replace the parent when they're complete. For example, "cheese (milk, salt, cultures, microbial enzymes)".
 4. **"And/or" lists and "contains one or more of" lists are alternatives.** "Lard and/or soybean oil" may come from `slaughter` or `plant`.

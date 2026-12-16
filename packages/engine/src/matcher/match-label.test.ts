@@ -145,6 +145,30 @@ describe('matchLabel: qualifiers settle a source', () => {
     expect(butter.warnings).toEqual(['"Vegan" contradicts Butter, so it was ignored']);
   });
 
+  it('reads words that rule each other out as one of them', () => {
+    const either = ['slaughter', 'fermentation_additive'];
+    for (const text of [
+      'Enzymes (Microbial/Animal)',
+      'Enzymes (Animal - Microbial)',
+      'Salt Enzymes (Microbial/Animal)',
+    ]) {
+      const enzymes = first(text).matches.at(-1)!;
+      expect([text, [...enzymes.mayComeFrom].sort()]).toEqual([text, [...either].sort()]);
+      expect(enzymes.qualifiers.every((q) => q.narrowed)).toBe(true);
+    }
+    const open = first('Enzymes (Non-Animal Animal)').matches[0]!;
+    expect(open.mayComeFrom).toContain('slaughter');
+    expect(open.qualifiers.map((q) => q.narrowed)).toEqual([false, false]);
+    expect(mayComeFrom('Enzymes (Vegetable Animal Microbial)')).toContain('slaughter');
+  });
+
+  it('doesn\'t let "animal" disappear when the spelling says otherwise', () => {
+    const item = first('Microbial/Animal Enzymes');
+    expect(ids(item)).toEqual(['microbial_enzymes']);
+    expect(item.status).toBe('partial');
+    expect(item.unrecognized).toEqual(['Animal']);
+  });
+
   it('lets a parenthetical complete a spelling', () => {
     const sugar = first('Sugar (Beet)');
     expect(ids(sugar)).toEqual(['beet_sugar']);

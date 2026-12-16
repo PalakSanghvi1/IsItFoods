@@ -312,8 +312,10 @@ function matchNode(node: ParsedIngredient, index: MatchIndex): MatchedIngredient
   }
 
   const warnings: string[] = [];
-  const matches = analysis.matches.map((m) => finish(m, analysis.tokens, index, warnings));
   const unrecognized = unrecognizedWords(analysis);
+  const matches = analysis.matches.map((m) =>
+    finish(m, analysis.tokens, index, warnings, unrecognized),
+  );
   const status: MatchStatus =
     matches.length > 0
       ? unrecognized.length > 0
@@ -715,28 +717,45 @@ function rawText(tokens: Token[], start: number, end: number): string {
 
 // --- Qualifiers ---
 
+/** `warnings` and `unrecognized` are the name's, and this adds to them. */
 function finish(
   piece: MatchPiece,
   tokens: Token[],
   index: MatchIndex,
   warnings: string[],
+  unrecognized: string[],
 ): IngredientMatch {
   const entry = piece.phrase.ingredient;
   const always = entry.alwaysContains ?? [];
-  let may = entry.mayComeFrom ?? [];
+  const every = entry.mayComeFrom ?? [];
+  let may = every;
   const qualifiers: AppliedQualifier[] = [];
+  /** What each group leaves on its own, and whether they can't all be true. */
+  const alone: { qualifier: AppliedQualifier; allowed: string[] }[] = [];
+  let disagree = false;
 
   for (const group of piece.groups) {
     const text = group.texts.join(' / ');
-    const { members, allowed, contradicts } = readGroup(group, entry, may, index);
-    let narrowed = false;
+    const { members, allowed, contradicts } = readGroup(group, entry, every, index);
+    const qualifier = { text, ids: [...new Set(group.ids)], narrowed: false };
+    qualifiers.push(qualifier);
     if (contradicts) {
-      warnings.push(`"${text}" contradicts ${entry.name}, so it was ignored`);
-    } else if (members.length > 0 && may.length > 0) {
-      narrowed = allowed.length < may.length;
-      may = allowed;
+      // Ignoring "vegan" in "vegan butter" is safe. Ignoring "animal" in "microbial/animal enzymes"
+      // would hide the one word that matters, so it counts as not read.
+      if (members.some((q) => q.onlyFrom?.includes('slaughter'))) unrecognized.push(text);
+      else warnings.push(`"${text}" contradicts ${entry.name}, so it was ignored`);
+    } else if (members.length > 0 && every.length > 0) {
+      const left = may.filter((c) => allowed.includes(c));
+      qualifier.narrowed = left.length < may.length;
+      alone.push({ qualifier, allowed });
+      if (left.length > 0) may = left;
+      else disagree = true;
     }
-    qualifiers.push({ text, ids: [...new Set(group.ids)], narrowed });
+  }
+  if (disagree) {
+    // "enzymes (microbial/animal)": they can't all be true, so it's one of them.
+    may = every.filter((c) => alone.some((a) => a.allowed.includes(c)));
+    for (const a of alone) a.qualifier.narrowed = may.length < every.length;
   }
 
   return {
