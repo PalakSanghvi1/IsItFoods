@@ -362,6 +362,12 @@ Steps 5.6a to 5.6g come from the owner's decision on 2026-11-25, after storing 4
   - A product with exactly a member's list, the same name as words, maker and company prefix as a member the owner approved, and the same effects, is covered without a click (decided 2026-12-14). It happens when the owner opens the queue, the rules or "Publish to phones", only on brand rules the owner turned it on for (it's off until they do), with the engine's check run on it, and is logged as `cover_matches`.
   - Not built: a brand rule for named products only. That waits until adding exceptions one by one gets tiresome (decided 2026-12-14).
   - *Done when:* tests cover another size being covered, and going to the queue instead: BelGioioso's Asiago (its Vegetarian Parmesan's list), the Unilever Skippy jars (another maker), and the Tillamook cheddar (a store barcode).
+- [ ] **5.7 When the maker uses several sources** (Claude)
+  - A maker that confirms it uses, say, both animal and microbial enzymes, and won't say which product has which, is No for a diet that avoids one of them, not Can't confirm (the owner's decision, 2026-12-16): asking again won't settle it. Can't confirm stays for what nobody has answered yet.
+  - A fact of its own on a product rule or a brand rule (`usesAll`), so rules that only leave several sources open don't change. The owner picks it in the admin app's rule editors once two sources are ticked, and the result screen says why.
+  - Before the owner writes a brand rule for such a brand, since a brand rule can't be edited once it's stored.
+  - *Done when:* the owner writes one, publishes it, and sees No with its reason on their iPhone.
+  - *Status:* built on 2026-12-16. Rolling it out takes `npm run db:push`, then deploying `admin-review` and `submit-correction`, then the admin page, then a new TestFlight build. A phone without that build shows Can't confirm.
 
 ## Phase 6: Beta
 
