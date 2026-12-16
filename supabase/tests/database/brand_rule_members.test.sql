@@ -327,7 +327,7 @@ select is(
   (select (to_jsonb(r) - '{id,created_at,updated_at,brand_rule_id,evidence_id}'::text[])
    from public.rules r where r.id = pg_temp.rule_of('00046100000011')),
   '{"scope": "product", "scope_id": "00046100000011", "market": "US", "ingredient_id": "enzymes",
-    "within_ingredient_id": null, "comes_from": ["slaughter"],
+    "within_ingredient_id": null, "comes_from": ["slaughter"], "uses_all": false,
     "evidence_kind": "manufacturer_statement", "evidence_date": "2026-11-25", "status": "draft",
     "verified_by": "00000000-0000-0000-0000-000000000001", "verified_at": null,
     "submission_id": null, "added_by": "approved"}'::jsonb,

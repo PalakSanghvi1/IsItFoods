@@ -75,9 +75,11 @@ $$;
 
 -- 1. A product's rule
 
+-- One statement each: the second is checked against the rules with the first.
 insert into answers values
   ('mix', to_jsonb(pg_temp.add('00099910000011', '60000000-0000-0000-0000-000000000001',
-    '{"uses_all": true}'))),
+    '{"uses_all": true}')));
+insert into answers values
   ('open', to_jsonb(pg_temp.add('00099910000028', '60000000-0000-0000-0000-000000000002')));
 create function pg_temp.rule(called text) returns uuid language sql as $$
   select (answer #>> '{}')::uuid from answers where name = called;
@@ -108,7 +110,8 @@ select throws_ok(
 select throws_ok(
   format($$select pg_temp.add('00099910000035', '60000000-0000-0000-0000-000000000003',
     '{"uses_all": true}', %L)$$, kind),
-  '22023', null, 'and not on ' || kind)
+  '22023', 'Only a statement from the maker can say it uses all of these, and at least two.',
+  'and not on ' || kind)
   from unnest('{certification,label_qualifier,community_report}'::text[]) kind;
 
 -- The table refuses it too, whatever wrote it.

@@ -542,7 +542,7 @@ select is((select answer - 'rule_ids' from answers where name = 'approved'),
 select is(
   (select (to_jsonb(r) - '{id,created_at,updated_at,verified_at}'::text[]) from public.rules r),
   '{"scope": "product", "scope_id": "00012345678905", "market": "US", "ingredient_id": "whey",
-    "within_ingredient_id": null, "comes_from": ["fermentation_additive"],
+    "within_ingredient_id": null, "comes_from": ["fermentation_additive"], "uses_all": false,
     "evidence_kind": "manufacturer_statement", "evidence_date": "2026-10-20",
     "evidence_id": "40000000-0000-0000-0000-000000000001", "status": "active",
     "verified_by": "00000000-0000-0000-0000-000000000001",
@@ -892,7 +892,7 @@ select is(
   (select (to_jsonb(r) - '{id,created_at,updated_at,verified_at,evidence_id}'::text[])
    from public.rules r, answers a where a.name = 'added' and a.answer -> 'rule_ids' ? r.id::text),
   '{"scope": "product", "scope_id": "00012345678905", "market": "US", "ingredient_id": "whey",
-    "within_ingredient_id": null, "comes_from": ["fermentation_additive"],
+    "within_ingredient_id": null, "comes_from": ["fermentation_additive"], "uses_all": false,
     "evidence_kind": "manufacturer_statement", "evidence_date": "2026-10-20", "status": "active",
     "verified_by": "00000000-0000-0000-0000-000000000001", "submission_id": null,
     "brand_rule_id": null, "added_by": null}'::jsonb,

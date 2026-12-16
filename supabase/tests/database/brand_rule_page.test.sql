@@ -161,7 +161,8 @@ select is(
    from answers where name = 'rules'),
   '{"id": "61000000-0000-0000-0000-000000000001", "name": "Meadowlark", "brand_texts": ["meadowlark"],
     "brand_owners": ["meadowlark dairy inc"], "market": "US", "ingredient_id": "enzymes",
-    "within_ingredient_id": null, "comes_from": ["fermentation_additive"], "status": "active"}'::jsonb,
+    "within_ingredient_id": null, "comes_from": ["fermentation_additive"], "uses_all": false,
+    "status": "active"}'::jsonb,
   'and what it says');
 select is((select answer #> '{0,exceptions}' from answers where name = 'rules'), '[]'::jsonb,
   'or no exceptions');
