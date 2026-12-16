@@ -585,17 +585,22 @@ How it runs:
 - **Stored** (`pg_column_size`), the release takes 400 KB, so 2 MB for 5, half the estimate.
 - **`admin-review`'s CPU,** timed as this process's CPU while its handler runs in Node: a stand-in for the Edge Function's 2 seconds, which don't count waiting for the database. Deno isn't Node and Supabase's machines aren't GitHub's, so it's an estimate. GitHub's runners vary too: a second run, on a faster one, took about 30% less each time (in brackets below).
   - A batch of 100 products (`store_members`) with no rules published: 231 ms median, 344 ms at most, over 5 batches (171 and 236), about 300 ms wall.
-  - **The same batch once the 5,000 are published: 1,417 ms (970), 2 s wall, over the proposed limit or at it.** Profiled in Node: for each product, `checkApproval` checks every active rule again (`validateRules` on all 5,000), about 1 s of it, and `claimDirection` compares the claim with every other rule for the ingredient, all 5,000, about 0.1 s. Rules for other products can't make a product's rule disagree, and 5,000 rules with the same sources say no more than one does, so both can be done once a batch, or with the rules for the product's spot and each distinct set of sources only. That changes the engine, with tests, so it's a follow-up, before step 5.6d's page sends batches for a big brand. Until then, smaller batches cost less in proportion, since most of it is per product.
+  - **The same batch once the 5,000 are published: 329 ms, 0.8 s wall** (194 ms median with none published, in the same run). As first measured it was 970 to 1,527 ms over four runs, over the proposed limit or at it, so the engine was changed (below).
   - Making 5,000 drafts active (`activate_members`): 40 ms of CPU (31), 0.9 s wall, most of it the database.
   - Publishing 5,001 rules (`publish_rules`): 213 ms of CPU (168), 0.6 s wall. The function sends the database every rule it checked (1.7 MB), which the hosted gateway may limit; not checked.
   - Retiring the brand rule with 5,000 products: 173 ms wall.
+- **Keeping a batch cheap with thousands of rules** (2026-12-15). For each product, `checkApproval` checked every active rule again (`validateRules`), about 1 s a batch at 5,000, and `claimDirection` compared the claim with each one's sources, about 0.1 s. Neither can say anything new a second time: another product's rule can't disagree with this product's, and 5,000 rules with the same sources say no more than one does.
+  - `claimDirection` compares with each different list of sources once. Every active rule for the ingredient still counts, other products' included.
+  - `checkApproval` and `checkMember` take `rulesValid`: the caller has checked the active rules, all together, and found nothing wrong. Then only those that can meet the new rule are looked at again: the ones that cover the product, or have its id or spot. Left out, every rule is checked for each product as before, so the answer never depends on the caller remembering.
+  - `store_members` checks the active rules once a batch. If one isn't valid, it passes false, and each product with that ingredient is refused for it, as before. Publishing checks the whole set too, so that isn't expected.
+  - The answers are the same: the engine's tests compare them with and without 5,000 other products' rules, and the old engine and the new one agreed on 64,000 random cases. A test also counts how often each rule is checked, and CI fails if the batch uses 1 s or more.
 - **The database** grows by 850 bytes a member, against the 1.5 KB estimated:
   - `rules` 2,216 KB (1,328 KB of rows, 888 KB of indexes) and `rule_labels` 1,400 KB (1,000 KB and 400 KB): 741 bytes a member. They share the brand rule's evidence row. Folded rules (step 5.6f) keep the evidence rows they have, so folding adds nothing.
   - The log: one row for the approval, 3.07 MB of text stored in 529 KB, so about 100 bytes a member. Publishing them adds a row of 216 KB, with the 5,000 ids.
   - Drafts: 5,000 in `brand_rule_drafts` take 4.9 MB, and `rules` and `rule_labels` hold them as drafts meanwhile. Making them active empties the table, but it keeps the space for the next drafts until a `VACUUM FULL`, so it's a high-water mark of about 1 KB a draft.
   - In all, the database grew 4.2 MB when they were made active.
 - **So at 5,000 members,** about 4.2 MB, plus the drafts' 4.9 MB, plus 2 MB of releases: about 11 MB of the 21.7 MB left on the free plan, against the 14 MB estimated. Measured locally: the hosted database's indexes and free space differ, so the next read-only look at its size checks it.
-- **Proposed limits,** for the owner to approve. `check-brand-rules.ts` checks those CI measures (the release's size, the database's growth and `admin-review`'s CPU), apart from the one not met, which it reports. The iPhone's is the owner's to time:
+- **Proposed limits,** for the owner to approve. `check-brand-rules.ts` checks those CI measures (the release's size, the database's growth and `admin-review`'s CPU). The iPhone's is the owner's to time:
 
   | What | Measured | Proposed limit |
   |---|---|---|
@@ -603,7 +608,7 @@ How it runs:
   | Each release stored | 0.40 MB | 0.5 MB |
   | Reading the saved release at launch, on the iPhone in Expo Go | the owner times it | 1 s |
   | `admin-review` CPU, in CI's Node stand-in, for each request | 344 ms (batch, nothing published), 40 ms (making 5,000 active), 213 ms (publishing them) | 1 s, half the Edge Function's 2 s |
-  | The same for a batch of 100 with 5,000 rules published | 1,417 ms (970 on a faster runner) | 1 s: not met, a follow-up |
+  | The same for a batch of 100 with 5,000 rules published | 329 ms (970 to 1,527 before the engine was changed) | 1 s |
   | The database, a member with its line in the log | 850 bytes | 1 KB |
 
 **As built in step 5.6a** (2026-12-14). The tables and `brand.ts` follow the plan above, with these additions and differences:
@@ -637,6 +642,7 @@ How it runs:
 - **For the page (step 5.6d):**
   - Send the batches one at a time. A batch's `left_out` exceptions change the brand rule's exceptions, so a batch sent alongside it would be refused for seeing the old ones.
   - Work out `draftsKey` from the products that came back `stored` or `again` only. Every other product sent, whatever its outcome, has no draft any more: the batch dropped it.
+  - Check the active rules once (`validateRules`) and pass `rulesValid` to `checkMember` and `recheckMember`, as `store_members` does, or each product's check goes through every rule.
   - To carry on where a run stopped, read `admin_brand_rule_drafts` with the release format the page reads.
 - **Not built yet:** the page (step 5.6d), `brand_rule_seen` and the queue (step 5.6e), folding (step 5.6f) and automatic coverage (step 5.6g).
 
