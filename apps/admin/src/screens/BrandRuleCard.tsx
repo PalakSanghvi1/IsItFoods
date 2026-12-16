@@ -780,8 +780,9 @@ export function UnfinishedCard({
         <Pill tone="new">Not approved yet</Pill>
       </div>
       <p>
-        Its approval stopped on {dayMonthYear(brand.created_at)}, with {productCount(drafts)}{' '}
-        stored. Nothing of it counts, here or on phones, until you carry on.
+        Its approval stopped on {dayMonthYear(brand.created_at)},{' '}
+        {drafts === 0 ? 'before any product was stored' : `with ${productCount(drafts)} stored`}.
+        Nothing of it counts, here or on phones, until you carry on.
       </p>
       {!dropping && (
         <div className="row">
@@ -796,7 +797,11 @@ export function UnfinishedCard({
       {dropping && (
         <NoteForm
           label="Why it’s dropped"
-          hint={`The brand rule and the ${productCount(drafts)} stored for it go. None of them ever counted.`}
+          hint={
+            drafts === 0
+              ? 'It never counted.'
+              : `The brand rule and the ${productCount(drafts)} stored for it go. None of them ever counted.`
+          }
           action="Drop it"
           danger
           run={async (note) => {

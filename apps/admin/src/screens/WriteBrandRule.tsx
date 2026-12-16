@@ -189,6 +189,13 @@ export function WriteBrandRule({
         the products it takes in, and approve them together. Each is checked against its own list.
       </p>
 
+      {start !== null && (
+        <p className="banner">
+          Started from a product’s rule: what it says and its evidence are filled in below, once
+          you’ve found the brand’s products. That product keeps its own rule.
+        </p>
+      )}
+
       <div className="panel">
         <h3>The brand</h3>
         <FindNames
@@ -535,6 +542,14 @@ function FindNames({
 }) {
   const [typed, setTyped] = useState(start);
   const { busy, error, go } = useAction();
+  const find = () => go(async () => found(await brandNames(typed)));
+  // Started from a product's rule, which says the brand: looked for at once.
+  const looked = useRef(start === '');
+  useEffect(() => {
+    if (looked.current) return;
+    looked.current = true;
+    void find();
+  });
   return (
     <>
       <form
@@ -542,7 +557,7 @@ function FindNames({
         role="search"
         onSubmit={(event) => {
           event.preventDefault();
-          if (!busy) void go(async () => found(await brandNames(typed)));
+          if (!busy) void find();
         }}
       >
         <input

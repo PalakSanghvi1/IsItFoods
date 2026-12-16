@@ -290,6 +290,13 @@ export function BrandProducts({
           <summary>
             Can’t be covered, {productCount(group.of.length)}: {group.reason}
           </summary>
+          {group.of[0]?.state === 'has_rule' && (
+            <p className="small muted">
+              {group.of.length === 1 ? 'It keeps that rule' : 'They keep those rules'}, under
+              Product rules or on another brand rule’s card. A product has one rule for each
+              ingredient and where it is.
+            </p>
+          )}
           <ul className="stack product-list">
             {group.of.map((j) => (
               <li key={j.barcode} className="wrap">
