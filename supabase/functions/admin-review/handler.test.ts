@@ -31,6 +31,14 @@ const ENZYMES: ApprovalRule = {
   within: 'cheese',
   comesFrom: ['fermentation_additive'],
 };
+/** It could be either. */
+const OPEN: ApprovalRule = {
+  ingredient: 'enzymes',
+  within: 'cheese',
+  comesFrom: ['slaughter', 'fermentation_additive'],
+};
+/** The maker uses both, and doesn't say which is in this product. */
+const MIX: ApprovalRule = { ...OPEN, usesAll: true };
 const EMAIL = { kind: 'manufacturer_statement' as const, date: '2026-10-20', own: null };
 
 const SENT_PHOTO = { id: EVIDENCE, file_path: 'a/b.jpg', link: null, note: null };
@@ -429,6 +437,8 @@ describe('approving', () => {
       { rules: [] },
       { rules: [{ ...ENZYMES, comesFrom: [1] }] },
       { rules: [{ ...ENZYMES, within: 'cheese,id.gt.0' }] },
+      { rules: [{ ...MIX, usesAll: 'yes' }] },
+      { rules: [{ ...MIX, usesAll: false }] },
       { evidence: null },
       { evidence: { ...EMAIL, kind: 'rumor' } },
       { evidence: { ...EMAIL, own: {} } },
@@ -572,6 +582,33 @@ describe('a rule without a suggestion', () => {
     expect(status).toBe(409);
     expect(answer).toMatchObject({ error: 'changed' });
     expectNothingDone(d);
+  });
+
+  it('stores that the maker uses all of the sources, and only when it’s said', async () => {
+    const d = deps();
+    expect((await send(body({ rules: [MIX], ...own([MIX]) }), d.all)).status).toBe(200);
+    expect(d.spies.addRule.mock.calls[0]![0]).toMatchObject({
+      approved: [
+        {
+          ingredient: 'enzymes',
+          within: 'cheese',
+          comes_from: ['slaughter', 'fermentation_additive'],
+          uses_all: true,
+        },
+      ],
+    });
+    expect((await send(body({ rules: [OPEN], ...own([OPEN]) }), d.all)).status).toBe(200);
+    expect(d.spies.addRule.mock.calls[1]![0].approved).toEqual([
+      {
+        ingredient: 'enzymes',
+        within: 'cheese',
+        comes_from: ['slaughter', 'fermentation_additive'],
+      },
+    ]);
+    // The owner ticked one, and the other was sent.
+    expect((await send(body({ rules: [MIX], ...own([OPEN]) }), d.all)).status).toBe(409);
+    expect((await send(body({ rules: [OPEN], ...own([MIX]) }), d.all)).status).toBe(409);
+    expect(d.spies.addRule).toHaveBeenCalledTimes(2);
   });
 
   it('refuses another product’s ticks, even with the same list', async () => {
@@ -756,6 +793,20 @@ describe('checking a rule again', () => {
       checked: { fingerprint: PRINT, rules_state: 'state-1' },
     });
     expect(d.spies.approve).not.toHaveBeenCalled();
+  });
+
+  it('keeps that the maker uses all of the sources', async () => {
+    const was: SourceRule = { ...existing, comesFrom: MIX.comesFrom, usesAll: true };
+    const d = deps({ loadRule: async () => was, loadRules: async () => [was] });
+    const judged = seen(
+      [MIX],
+      { ...evidence, photo: false, link: false, note: false },
+      { rules: [was], existing: was, listChanged: true },
+    );
+    expect((await send(body(judged), d.all)).status).toBe(200);
+    expect(d.spies.recheckRule.mock.calls[0]![0]).toMatchObject({
+      details: { statements: [expect.stringContaining('the maker uses all of these')] },
+    });
   });
 
   it('refuses the evidence it had, and a rule that isn’t active', async () => {
@@ -1003,6 +1054,17 @@ describe('what the log keeps of the rules judged with', () => {
       sugar: [['plant']],
     });
     expect(JSON.stringify(seen)).not.toContain('v2:other');
+  });
+
+  it('tells the maker using all of them from leaving them open', () => {
+    const both = { comesFrom: ['slaughter', 'fermentation_additive'] };
+    const others = [elsewhere('a', 1, both), elsewhere('b', 2, { ...both, usesAll: true })];
+    expect(rulesSeen(others, product, PRINT, null).sources).toEqual({
+      enzymes: [
+        ['fermentation_additive', 'slaughter'],
+        ['fermentation_additive', 'slaughter', 'uses_all'],
+      ],
+    });
   });
 
   it('leaves out the rule being checked again, as the check does', () => {

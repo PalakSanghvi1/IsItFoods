@@ -119,7 +119,7 @@ export function claimOptions(
 ): ClaimOption[] {
   const entry = kb.ingredients.find((i) => i.id === entryId);
   if (!entry) return [];
-  const ruleSources = rules.filter((r) => r.ingredient === entry.id).map((r) => r.comesFrom);
+  const said = rules.filter((r) => r.ingredient === entry.id);
   const label = entryLabel(entry);
   const choices = dietChoices(prefs, kb);
   return sourceAnswers(entry, kb).map(({ category, text, detail }) => {
@@ -141,7 +141,7 @@ export function claimOptions(
         verdict: judgeLabel(label, choice, { rules: [rule], stale: [] }, kb).verdict,
       };
     });
-    const direction = claimDirection(entry, [category], kb.diets, ruleSources);
+    const direction = claimDirection(entry, { comesFrom: [category] }, kb.diets, said);
     return {
       category,
       label: text,

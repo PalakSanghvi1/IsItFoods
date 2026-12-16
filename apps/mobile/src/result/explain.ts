@@ -185,7 +185,15 @@ function entrySentence(entry: EntryReason, spots?: Record<string, string>): stri
   // A verified rule says where it comes from in this product, which replaces what it could come
   // from in general. What it always contains, and the shopper's override, still decide first.
   if (entry.rules?.length && (entry.kind === 'may_come_from' || entry.kind === 'fits')) {
-    return entry.rules.map((r) => checkedSentence(r, spots?.[r.id])).join(' ');
+    const checked = entry.rules.map((r) => checkedSentence(r, spots?.[r.id])).join(' ');
+    // A maker that uses several sources doesn't say which is in here, but the label can.
+    const said = entry.labelQualifiers ?? [];
+    return entry.rules.some((r) => r.usesAll) && said.length > 0
+      ? `${checked} This label says ${joinWords(
+          said.map((q) => `“${q}”`),
+          'and',
+        )}.`
+      : checked;
   }
   switch (entry.kind) {
     case 'contains':
@@ -302,14 +310,17 @@ const EVIDENCE_NAMES: Record<EvidenceKind, string> = {
 /**
  * What a verified rule says, filled from the ingredient database's category names and the rule's
  * own evidence: "Checked by us for this brand: comes from other plants. Evidence: a statement from
- * the maker, Mar 2026." A rule naming more than one source says it "could come from" them. With
- * the name of the ingredient a rule is limited to (`within`), it says where: "Checked by us for
- * this product, in the cheese: ...".
+ * the maker, Mar 2026." A rule naming more than one source says it "could come from" them, or that
+ * the maker uses them all and doesn't say which is in this product, which makes it a No for a diet
+ * that avoids one of them (decided 2026-12-16). With the name of the ingredient a rule is limited to
+ * (`within`), it says where: "Checked by us for this product, in the cheese: ...".
  */
 export function checkedSentence(rule: RuleRef, withinName?: string): string {
   const scope = SCOPE_NAMES[rule.scope] ?? 'this product';
   const where = withinName ? `${scope}, in the ${withinName.toLowerCase()}` : scope;
-  const sources = `${rule.comesFrom.length === 1 ? 'comes' : 'could come'} from ${joinLabels(rule.comesFrom, 'or')}`;
+  const sources = rule.usesAll
+    ? `the maker uses ${rule.comesFrom.length === 2 ? 'both ' : ''}${joinLabels(rule.comesFrom, 'and')}, and doesn’t say which is in this product`
+    : `${rule.comesFrom.length === 1 ? 'comes' : 'could come'} from ${joinLabels(rule.comesFrom, 'or')}`;
   const when = monthYear(rule.evidence.date);
   const evidence = `${EVIDENCE_NAMES[rule.evidence.kind] ?? 'our records'}${when ? `, ${when}` : ''}`;
   return `Checked by us for ${where}: ${sources}. Evidence: ${evidence}.`;
@@ -669,6 +680,7 @@ export function entryChecks(
           scopeId: r.scopeId,
           ...(r.within && { within: r.within }),
           comesFrom: r.comesFrom.map((id) => ({ id, label: labels.get(id) ?? id })),
+          ...(r.usesAll && { usesAll: r.usesAll }),
           evidence: r.evidence,
         },
         ...(withinName !== undefined && { withinName }),

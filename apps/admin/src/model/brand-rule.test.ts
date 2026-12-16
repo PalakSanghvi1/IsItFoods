@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildRelease, knowledgeBase as kb } from '@isitfoods/engine';
 import { memberProduct as theirs } from '../../../../supabase/functions/admin-review/brand-rules.ts';
-import type { BrandName } from '../api/types.ts';
+import type { BrandName, RuleRow } from '../api/types.ts';
 import { BRAND, CRACKERS, product, ruleRow, SALSA } from './brand-fixtures.ts';
 import { makerChoices, nameChoices, withFound } from './brand-names.ts';
 import {
@@ -76,6 +76,7 @@ describe('what a brand rule says', () => {
     brandOwners: ['[maker] inc'],
     spot: { ingredient: 'enzymes', within: null },
     comesFrom: ['fermentation_additive'],
+    usesAll: false,
     evidence: {
       kind: 'manufacturer_statement',
       date: '2026-12-01',
@@ -87,6 +88,36 @@ describe('what a brand rule says', () => {
       { by: 'barcode', text: '0 99999 00001 6', why: 'look_alike', note: 'Not theirs.' },
     ],
   };
+
+  it('says the maker uses all of the sources only when that’s what was picked', () => {
+    const said = (changes: Partial<Typed>) => stated({ ...typed, ...changes }, kb, TODAY);
+    const both = { comesFrom: ['slaughter', 'fermentation_additive'] };
+    const mix = said({ ...both, usesAll: true });
+    expect('stated' in mix && mix.stated.rule).toMatchObject({ ...both, usesAll: true });
+    const open = said(both);
+    expect('stated' in open && open.stated.rule).not.toHaveProperty('usesAll');
+    // Every place there is says nothing when they're left open, and something when it uses them all.
+    const every = { comesFrom: ['slaughter', 'fermentation_additive', 'plant'] };
+    expect(said(every).problems).toEqual([expect.stringContaining('would say nothing')]);
+    expect(said({ ...every, usesAll: true }).problems).toEqual([]);
+    expect(said({ usesAll: true }).problems).toEqual([expect.stringContaining('at least two')]);
+  });
+
+  it('is the stored one as it was written, and starts from a product’s rule as it is', () => {
+    const uses_all = true;
+    const comes_from = ['slaughter', 'fermentation_additive'];
+    expect(storedRule({ ...BRAND, comes_from, uses_all }).rule.usesAll).toBe(true);
+    expect(storedRule({ ...BRAND, comes_from, uses_all: false }).rule).not.toHaveProperty(
+      'usesAll',
+    );
+    // From a database without the column yet.
+    expect(storedRule({ ...BRAND, comes_from }).rule).not.toHaveProperty('usesAll');
+    const evidence = { id: 'e', file_path: null, link: null, note: 'Both, they say.' };
+    const from = (row: Partial<RuleRow>) =>
+      startFrom(ruleRow('a', '00099999000016', { comes_from, evidence, ...row }))!.typed;
+    expect(from({ uses_all })).toMatchObject({ comesFrom: comes_from, usesAll: true });
+    expect(from({})).toMatchObject({ comesFrom: comes_from, usesAll: false });
+  });
 
   it('is trimmed as the database keeps it, so each product’s key is the function’s', () => {
     const result = stated(typed, kb, TODAY);
@@ -147,6 +178,7 @@ describe('what a brand rule says', () => {
         brandOwners: [],
         spot: { ingredient: 'enzymes', within: 'cheese' },
         comesFrom: ['fermentation_additive'],
+        usesAll: false,
         evidence: {
           kind: 'manufacturer_statement',
           date: '2026-12-01',

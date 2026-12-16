@@ -18,12 +18,14 @@ import {
   attentionCount,
   checkedSentence,
   CHECKED_BY_US,
+  emailDraft,
   entryChecks,
   headline,
   highlightLabel,
   itemReason,
   itemRules,
   monthYear,
+  settleSteps,
   STALE_CHECK,
   whyItems,
 } from './explain';
@@ -179,6 +181,42 @@ describe('what the result says about a checked fact', () => {
     expect(attentionCount(verdict, items)).toBe('1 thing to check');
   });
 
+  it('says the maker uses them all, which is a No with nothing left to ask', () => {
+    const mix = rule({ comesFrom: ['slaughter', 'plant'], usesAll: true });
+    const { verdict, items, judgement } = result(LIST, only('vegetarian'), facts([mix]));
+    expect(verdict).toBe('no');
+    expect(itemReason(items[0]!)).toBe(
+      'Checked by us for this product: the maker uses both meat, fish & slaughter by-products and other plants, and doesn’t say which is in this product. Evidence: a statement from the maker, Mar 2026.',
+    );
+    expect(headline(verdict, items, judgement.diet).summary).toBe('Contains natural flavors.');
+    expect(attentionCount(verdict, items)).toBeNull();
+    expect(settleSteps(items)).toEqual([]);
+    expect(emailDraft('Test cola', judgement.diet, items)).toBeNull();
+  });
+
+  it('names each of three or more it uses', () => {
+    const mix = rule({ comesFrom: ['slaughter', 'plant', 'dairy'], usesAll: true });
+    const { items } = result(LIST, only('vegetarian'), facts([mix]));
+    expect(itemReason(items[0]!)).toContain(
+      'the maker uses meat, fish & slaughter by-products; other plants; and milk & dairy, and doesn’t say which is in this product.',
+    );
+  });
+
+  it('adds what the label says when that settles which it is', () => {
+    const list = 'Milk, salt, enzymes (microbial).';
+    const mix = rule({
+      ingredient: 'enzymes',
+      comesFrom: ['slaughter', 'fermentation_additive'],
+      usesAll: true,
+      verifiedLabels: [{ product: BARCODE, fingerprint: labelFingerprint(list) }],
+    });
+    const { verdict, items } = result(list, only('vegetarian'), facts([mix]));
+    expect(verdict).toBe('yes');
+    expect(itemReason(items.find((i) => /enzymes/i.test(i.name))!)).toMatch(
+      /This label says “microbial”\.$/,
+    );
+  });
+
   it('gives the checked fact as the reason for a No it causes', () => {
     const meat = rule({
       comesFrom: ['slaughter'],
@@ -286,6 +324,17 @@ describe('entryChecks', () => {
       'Checked by us for this product, in the cheese: comes from purified additives made by fermentation. Evidence: a statement from the maker, Mar 2026.',
     );
     expect(entryChecks('cheese', judgements, [enzymes], kb)).toEqual([]);
+  });
+
+  it('says the maker uses them all, as the result does', () => {
+    const mix: SourceRule = {
+      ...enzymes,
+      comesFrom: ['slaughter', 'fermentation_additive'],
+      usesAll: true,
+    };
+    const { judgements } = checkLabel(CHEESY, only('vegetarian'), kb, facts([mix]));
+    const [check] = entryChecks('enzymes', judgements, [mix], kb);
+    expect(checkedSentence(check!.rule, check!.withinName)).toContain('the maker uses both');
   });
 
   it('finds nothing once the list has changed', () => {

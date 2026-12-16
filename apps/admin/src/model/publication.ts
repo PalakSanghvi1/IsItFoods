@@ -7,6 +7,7 @@ import {
   namesFrom,
   printedBarcode,
   readRelease,
+  saysTheSame,
   type KnowledgeBase,
   type KnowledgeBaseRelease,
   type SourceRule,
@@ -125,8 +126,8 @@ export function whatChanged(row: RuleRow, released: SourceRule, kb: KnowledgeBas
   const spot = (r: SourceRule) =>
     JSON.stringify([r.scope, r.scopeId, r.market, r.ingredient, r.within ?? null]);
   if (spot(now) !== spot(released)) changed.push('It’s for something else than on phones.');
-  if (now.comesFrom.join() !== released.comesFrom.join()) {
-    changed.push(`On phones it comes from ${namesFrom(kb).sources(released.comesFrom)}.`);
+  if (!saysTheSame(now, released)) {
+    changed.push(`On phones it comes from ${namesFrom(kb).said(released)}.`);
   }
   const had = new Map(released.verifiedLabels.map((l) => [l.product, l.fingerprint]));
   const has = new Map(now.verifiedLabels.map((l) => [l.product, l.fingerprint]));
@@ -161,6 +162,7 @@ function content(rule: SourceRule): string {
     rule.ingredient,
     rule.within ?? null,
     rule.comesFrom,
+    rule.usesAll ?? false,
     rule.verifiedLabels.map((l) => `${l.product}=${l.fingerprint}`).sort(),
     rule.evidence.kind,
     rule.evidence.date,

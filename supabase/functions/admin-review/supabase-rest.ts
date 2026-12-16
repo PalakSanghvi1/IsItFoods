@@ -33,6 +33,7 @@ interface BrandRuleRow {
   ingredient_id: string;
   within_ingredient_id: string | null;
   comes_from: string[];
+  uses_all: boolean;
   evidence_kind: EvidenceKind;
   evidence_date: string;
   evidence: { link: string | null; note: string | null } | null;
@@ -100,7 +101,7 @@ export function supabaseDeps(env: SupabaseEnv): Omit<Deps, 'checkAgain' | 'now'>
       const rows = await serviceGet<BrandRuleRow[]>(
         env,
         `/rest/v1/brand_rules?id=eq.${id}&select=id,name,status,brand_texts,brand_owners,market,` +
-          'ingredient_id,within_ingredient_id,comes_from,evidence_kind,evidence_date,' +
+          'ingredient_id,within_ingredient_id,comes_from,uses_all,evidence_kind,evidence_date,' +
           'evidence(link,note)',
       );
       const row = rows[0];
@@ -122,6 +123,7 @@ export function supabaseDeps(env: SupabaseEnv): Omit<Deps, 'checkAgain' | 'now'>
           ingredient: row.ingredient_id,
           ...(row.within_ingredient_id !== null && { within: row.within_ingredient_id }),
           comesFrom: row.comes_from,
+          ...(row.uses_all && { usesAll: true }),
           evidence: { kind: row.evidence_kind, date: row.evidence_date },
           exceptions: exceptions.map((x) =>
             x.barcode !== null ? { barcode: x.barcode } : { words: x.words ?? '' },

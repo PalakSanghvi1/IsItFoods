@@ -47,7 +47,10 @@ export interface MatchVerdict {
   mayComeFrom: string[];
   /** Categories it always contains that the diet excludes. Any of these makes it No. */
   excludedAlways: string[];
-  /** Possible sources the diet excludes: Can't confirm, or No when that's every possible source. */
+  /**
+   * Possible sources the diet excludes: Can't confirm, or No when that's every possible source, or
+   * when the maker uses them all (`usesAll`).
+   */
   excludedMaybe: string[];
   /** Possible sources ruled out because the US allergen statement doesn't list milk or egg. */
   ruledOut: string[];
@@ -62,6 +65,8 @@ export interface MatchVerdict {
   labelQualifiers?: string[];
   /** The rules and the label's qualifiers name no source in common, so all of them count. */
   ruleDisagrees?: true;
+  /** The rules say the maker uses every one of these sources, and not which is in this product. */
+  usesAll?: true;
   /**
    * Rules for this spot checked against a different version of this product's label, by rule id.
    * They don't count, and no broader rule takes over from them unless it was checked against
@@ -328,7 +333,7 @@ function judgeIngredient(
 function judgeMatch(m: IngredientMatch, context: Context, within: string[]): MatchVerdict {
   const override = context.overrides[m.ingredientId];
   const { rules, stale } = settlingRules(m.ingredientId, within, context);
-  const { sources, labelQualifiers, disagrees } = sourcesWithRules(m, rules);
+  const { sources, labelQualifiers, disagrees, usesAll } = sourcesWithRules(m, rules);
   // The allergen statement can rule out possible sources, but never every one of them. Nor does it
   // settle a label and a rule that disagree: "animal lecithin" with a rule that says plant, or "soy
   // lecithin" with a rule that says egg, is a contradiction for someone to check, not a Yes.
@@ -342,7 +347,7 @@ function judgeMatch(m: IngredientMatch, context: Context, within: string[]): Mat
     ? override === 'allow'
       ? 'yes'
       : 'no'
-    : sourceVerdict(m.alwaysContains, may, context.excluded);
+    : sourceVerdict(m.alwaysContains, may, context.excluded, usesAll);
 
   return {
     ingredientId: m.ingredientId,
@@ -356,6 +361,7 @@ function judgeMatch(m: IngredientMatch, context: Context, within: string[]): Mat
     ...(rules.length > 0 && { rules: rules.map((r) => r.id) }),
     ...(labelQualifiers && { labelQualifiers }),
     ...(disagrees && { ruleDisagrees: true as const }),
+    ...(usesAll && { usesAll }),
     ...(stale.length > 0 && { staleRules: stale.map((r) => r.id) }),
   };
 }
@@ -394,15 +400,20 @@ function settlingRules(
  * truth: "soy" in "soy lecithin", "animal" in "enzymes (animal)". When one narrowed the list, each
  * rule keeps only the sources the label allows. When a rule names none of them, the label and the
  * rule disagree, and all their sources count, so it's Yes only if the diet allows all of them.
+ *
+ * `usesAll` is that the maker uses every one of the sources left. It takes every one of the rules to
+ * say so, since tied rules that don't agree leave the ingredient open, and so does a label that
+ * disagrees. A label that narrows a mix to one source settles it: "enzymes (microbial)" is microbial.
  */
 function sourcesWithRules(
   m: IngredientMatch,
   rules: SourceRule[],
-): { sources: string[]; labelQualifiers?: string[]; disagrees?: true } {
+): { sources: string[]; labelQualifiers?: string[]; disagrees?: true; usesAll?: true } {
   if (rules.length === 0) return { sources: m.mayComeFrom };
   const fromRules = [...new Set(rules.flatMap((r) => r.comesFrom))];
+  const mix = rules.every((r) => r.usesAll === true) && { usesAll: true as const };
   const narrowing = m.qualifiers.filter((q) => q.narrowed);
-  if (narrowing.length === 0) return { sources: fromRules };
+  if (narrowing.length === 0) return { sources: fromRules, ...mix };
 
   const label = m.mayComeFrom;
   const kept = rules.map((r) => r.comesFrom.filter((c) => label.includes(c)));
@@ -413,7 +424,7 @@ function sourcesWithRules(
   return {
     sources,
     ...(changed && { labelQualifiers: narrowing.map((q) => q.text) }),
-    ...(disagrees && { disagrees: true as const }),
+    ...(disagrees ? { disagrees: true as const } : mix),
   };
 }
 

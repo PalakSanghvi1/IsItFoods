@@ -6,7 +6,7 @@
 import { judgeLabel, type IngredientVerdict, type MatchVerdict } from '../judge/judge-label.ts';
 import type { KnowledgeBase } from '../knowledge-base/types.ts';
 import type { MatchedLabel } from '../matcher/match-label.ts';
-import { rulesForProduct, type Product, type SourceRule } from '../rules/rules.ts';
+import { rulesForProduct, saysTheSame, type Product, type SourceRule } from '../rules/rules.ts';
 import type { Verdict } from '../verdict.ts';
 
 /** A diet preset's verdict for the product, without the rule and with it. */
@@ -19,7 +19,7 @@ export interface RuleEffect {
 
 /**
  * How an active rule relates to the suggested one, where the suggested one reaches:
- * - `disagrees`: equally specific, with other sources. Both would count, so the ingredient can't
+ * - `disagrees`: equally specific, and says something else. Both would count, so the ingredient can't
  *   be more certain than the two together. Publishing refuses two rules for one spot that disagree.
  * - `overridden`: a more specific rule with other sources, so the suggested one doesn't count there.
  * - `overrides`: a broader rule with other sources, which the suggested one takes over from.
@@ -73,8 +73,10 @@ export function ruleImpact(
     if (!other || (known && KINDS.indexOf(known.kind) <= KINDS.indexOf(kind))) return;
     related.set(id, { kind, rule: other });
   };
-  const saysTheSame = (id: string) =>
-    sameSet(others.find((r) => r.id === id)?.comesFrom ?? [], rule.comesFrom);
+  const same = (id: string) => {
+    const other = others.find((r) => r.id === id);
+    return other !== undefined && saysTheSame(other, rule);
+  };
 
   for (const diet of kb.diets) {
     for (const preset of diet.presets) {
@@ -91,11 +93,11 @@ export function ruleImpact(
         const counts = then.includes(rule.id);
         for (const id of then) {
           if (id === rule.id) continue;
-          if (counts) relate(id, saysTheSame(id) ? 'same' : 'disagrees');
-          else relate(id, saysTheSame(id) ? 'agrees' : 'overridden');
+          if (counts) relate(id, same(id) ? 'same' : 'disagrees');
+          else relate(id, same(id) ? 'agrees' : 'overridden');
         }
         for (const id of now) {
-          if (!then.includes(id)) relate(id, saysTheSame(id) ? 'agrees' : 'overrides');
+          if (!then.includes(id)) relate(id, same(id) ? 'agrees' : 'overrides');
         }
         for (const id of [...(matchesBefore[i]?.staleRules ?? []), ...(match.staleRules ?? [])]) {
           relate(id, 'stale');
@@ -106,7 +108,7 @@ export function ruleImpact(
   }
   // Publishing refuses two rules for one spot that disagree, whether or not either counts now.
   for (const other of others) {
-    if (sameSpot(other, rule) && !saysTheSame(other.id)) relate(other.id, 'disagrees');
+    if (sameSpot(other, rule) && !saysTheSame(other, rule)) relate(other.id, 'disagrees');
   }
   return {
     effects,

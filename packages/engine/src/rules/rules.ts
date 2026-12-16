@@ -34,6 +34,13 @@ export interface SourceRule {
    * list, but a qualifier printed on the label still counts (see `judgeLabel`).
    */
   comesFrom: string[];
+  /**
+   * The maker uses every one of the sources in `comesFrom`, and doesn't say which is in this product.
+   * So it's No for a diet that excludes any of them: asking again won't settle it. Without it, the
+   * sources are only those nobody has ruled out, and the ingredient can stay Can't confirm. Left out
+   * rather than false, so a rule without it is the same as before there was one.
+   */
+  usesAll?: true;
   /** The labels it was checked against, by barcode. */
   verifiedLabels: { product: string; fingerprint: string }[];
   evidence: { kind: EvidenceKind; date: string };
@@ -138,6 +145,13 @@ export function validateRules(
     for (const c of rule.comesFrom) {
       if (!categories.has(c)) problems.push(`${where}: unknown category "${c}"`);
     }
+    if (rule.usesAll !== undefined) {
+      if (rule.usesAll !== true) problems.push(`${where}: usesAll is true or left out`);
+      if (new Set(rule.comesFrom).size < 2)
+        problems.push(`${where}: says the maker uses all of its sources, but names only one`);
+      if (rule.evidence.kind !== 'manufacturer_statement')
+        problems.push(`${where}: only the maker can say it uses all of these sources`);
+    }
     if (!EVIDENCE_KINDS.includes(rule.evidence.kind)) {
       problems.push(`${where}: unknown evidence "${rule.evidence.kind}"`);
     }
@@ -158,12 +172,38 @@ export function validateRules(
       '|',
     );
     const other = facts.get(key);
-    if (other && [...other.comesFrom].sort().join() !== [...rule.comesFrom].sort().join()) {
+    if (other && !saysTheSame(other, rule)) {
       problems.push(`rules ${other.id} and ${rule.id} disagree about ${rule.ingredient}`);
     }
     facts.set(key, rule);
   }
   return problems;
+}
+
+/**
+ * What's wrong with saying the maker uses all of these sources (`usesAll`), in words the admin page
+ * can show. `kind` is null while the evidence isn't filled in yet, which is said apart.
+ */
+export function usesAllProblems(comesFrom: readonly string[], kind: EvidenceKind | null): string[] {
+  const problems: string[] = [];
+  if (new Set(comesFrom).size < 2) {
+    problems.push(
+      'Tick every source the maker uses, at least two, or say it could be any of them.',
+    );
+  }
+  if (kind !== null && kind !== 'manufacturer_statement') {
+    problems.push('Only a statement from the maker can say it uses all of these.');
+  }
+  return problems;
+}
+
+/** Whether two rules say the same about where an ingredient comes from, in any order. */
+export function saysTheSame(
+  a: Pick<SourceRule, 'comesFrom' | 'usesAll'>,
+  b: Pick<SourceRule, 'comesFrom' | 'usesAll'>,
+): boolean {
+  const sources = (r: typeof a) => [...new Set(r.comesFrom)].sort().join();
+  return sources(a) === sources(b) && (a.usesAll ?? false) === (b.usesAll ?? false);
 }
 
 /** A real date as YYYY-MM-DD, as the database gives it. */

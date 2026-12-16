@@ -129,6 +129,8 @@ export interface RuleRow {
   ingredient_id: string;
   within_ingredient_id: string | null;
   comes_from: string[];
+  /** The maker uses every one of them (`SourceRule.usesAll`). Not there until the database has it. */
+  uses_all?: boolean;
   evidence_kind: EvidenceKind;
   evidence_date: string;
   status: RuleStatus;
@@ -194,6 +196,8 @@ export interface BrandRuleRow {
   ingredient_id: string;
   within_ingredient_id: string | null;
   comes_from: string[];
+  /** The maker uses every one of them. Not there until the database has it. */
+  uses_all?: boolean;
   status: RuleStatus;
   approved_at: string | null;
   created_at: string;

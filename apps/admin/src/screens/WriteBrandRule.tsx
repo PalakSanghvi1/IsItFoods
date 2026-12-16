@@ -283,7 +283,9 @@ export function WriteBrandRule({
               change={(spot) =>
                 change({
                   spot,
-                  comesFrom: spot?.ingredient === typed.spot?.ingredient ? typed.comesFrom : [],
+                  ...(spot?.ingredient === typed.spot?.ingredient
+                    ? { comesFrom: typed.comesFrom, usesAll: typed.usesAll }
+                    : { comesFrom: [], usesAll: false }),
                 })
               }
             />
@@ -291,8 +293,11 @@ export function WriteBrandRule({
               <Sources
                 ingredient={typed.spot.ingredient}
                 comesFrom={typed.comesFrom}
+                usesAll={typed.usesAll}
                 kb={kb}
-                change={(comesFrom) => change({ comesFrom })}
+                change={(comesFrom, usesAll) =>
+                  change({ comesFrom, usesAll: usesAll && comesFrom.length > 1 })
+                }
               />
             )}
           </div>

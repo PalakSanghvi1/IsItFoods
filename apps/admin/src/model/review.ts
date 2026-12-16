@@ -34,6 +34,7 @@ export function sourceRule(row: RuleRow): SourceRule {
     ingredient: row.ingredient_id,
     ...(row.within_ingredient_id !== null && { within: row.within_ingredient_id }),
     comesFrom: row.comes_from,
+    ...(row.uses_all && { usesAll: true }),
     verifiedLabels: row.labels.map((l) => ({ product: l.barcode, fingerprint: l.fingerprint })),
     evidence: { kind: row.evidence_kind, date: row.evidence_date },
   };
@@ -196,6 +197,22 @@ export function spotsOn(places: readonly LabelPlace[], kb: KnowledgeBase): Spot[
     }
   }
   return [...spots.values()];
+}
+
+/**
+ * Where an ingredient comes from as the editors have it: what's ticked, and that the maker uses them
+ * all, which takes at least two.
+ */
+export function saidSources(
+  comesFrom: string[],
+  usesAll: boolean,
+): Pick<ApprovalRule, 'comesFrom' | 'usesAll'> {
+  return { comesFrom, ...(usesAll && comesFrom.length > 1 && { usesAll: true }) };
+}
+
+/** What a stored rule says about where its ingredient comes from, after "from". */
+export function saidBy(row: Pick<RuleRow, 'comes_from' | 'uses_all'>, kb: KnowledgeBase): string {
+  return namesFrom(kb).said({ comesFrom: row.comes_from, usesAll: row.uses_all });
 }
 
 /** The rules to start the editor with: the suggested ones, or the claim itself, or an empty one. */

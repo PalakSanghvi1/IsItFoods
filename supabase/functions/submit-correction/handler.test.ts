@@ -29,13 +29,13 @@ const photoPath = (extension: string) =>
   );
 
 /** The ingredient's sources and the diets, from the bundled ingredient database. */
-function sourcesOf(id: string, ruleSources: string[][] = []): Sources | null {
+function sourcesOf(id: string, rules: Sources['rules'] = []): Sources | null {
   const entry = knowledgeBase.ingredients.find((i) => i.id === id);
   if (!entry) return null;
   return {
     alwaysContains: entry.alwaysContains ?? [],
     mayComeFrom: entry.mayComeFrom ?? [],
-    ruleSources,
+    rules,
     diets: knowledgeBase.diets,
   };
 }
@@ -148,7 +148,9 @@ describe('handleSubmitCorrection', () => {
   it('compares the claim with active rules too', async () => {
     // Egg lecithin can only be stricter than the database's list, but not than a rule saying it
     // comes from slaughter by-products.
-    const { deps } = fakeDeps({ loadSources: async (id) => sourcesOf(id, [['slaughter']]) });
+    const { deps } = fakeDeps({
+      loadSources: async (id) => sourcesOf(id, [{ comesFrom: ['slaughter'] }]),
+    });
     const res = await answer(await handleSubmitCorrection(request(STRICTER), deps));
     expect(res.status).toBe(422);
   });
@@ -259,7 +261,7 @@ describe('handleSubmitCorrection', () => {
     // Stored without evidence; a rule added since would make the same claim need some.
     const { deps } = fakeDeps({
       findStored: async () => ({ ...FIRST, unused_photos: [] }),
-      loadSources: vi.fn(async (id: string) => sourcesOf(id, [['slaughter']])),
+      loadSources: vi.fn(async (id: string) => sourcesOf(id, [{ comesFrom: ['slaughter'] }])),
     });
     const res = await answer(await handleSubmitCorrection(request(STRICTER), deps));
     expect(res).toEqual({ status: 200, body: FIRST });

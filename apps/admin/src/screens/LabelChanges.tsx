@@ -112,7 +112,7 @@ function RecheckCard({
         <div className="stack">
           <h2 className="wrap">
             {names.entry(rule.ingredient)}
-            {within}: {names.sources(rule.comesFrom)}
+            {within}: {names.said(rule)}
           </h2>
           <span className="muted">{productTitle(lookup.product, recheck.barcode)}</span>
         </div>
@@ -167,6 +167,7 @@ function RecheckCard({
                 ingredient: rule.ingredient,
                 within: rule.within ?? null,
                 comesFrom: rule.comesFrom,
+                ...(rule.usesAll && { usesAll: rule.usesAll }),
               },
             ],
             kind: rule.evidence.kind,

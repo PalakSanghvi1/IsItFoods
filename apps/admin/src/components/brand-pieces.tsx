@@ -151,7 +151,7 @@ export function StatedFacts({
           value:
             rule.brandOwners.length > 0 ? quoted(rule.brandOwners) : 'Only products without one',
         },
-        { label: 'Fact', value: `Comes from ${namesFrom(kb).sources(rule.comesFrom)}` },
+        { label: 'Fact', value: `Comes from ${namesFrom(kb).said(rule)}` },
         {
           label: 'Evidence',
           value: (

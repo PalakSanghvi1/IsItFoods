@@ -48,6 +48,7 @@ import {
   overallDirection,
   type DietExclusions,
   type Direction,
+  type SaidSources,
 } from '../../../packages/engine/src/judge/sources.ts';
 import type { QuotaResult, RpcResult } from '../_shared/supabase-rest.ts';
 
@@ -90,8 +91,8 @@ const FAILED = "Couldn't send your suggestion right now. Try again in a moment."
 export interface Sources {
   alwaysContains: string[];
   mayComeFrom: string[];
-  /** Each active rule's sources for the ingredient, whatever its scope. */
-  ruleSources: string[][];
+  /** What each active rule says about the ingredient, whatever its scope. */
+  rules: SaidSources[];
   diets: DietExclusions[];
 }
 
@@ -205,7 +206,12 @@ export async function handleSubmitCorrection(req: Request, deps: Deps): Promise<
     if (!sources.mayComeFrom.includes(input.comesFrom)) {
       return error(400, 'bad_claim', 'Pick one of the places the ingredient can come from.');
     }
-    direction = claimDirection(sources, [input.comesFrom], sources.diets, sources.ruleSources);
+    direction = claimDirection(
+      sources,
+      { comesFrom: [input.comesFrom] },
+      sources.diets,
+      sources.rules,
+    );
   }
   const hasEvidence = input.photo !== null || input.link !== null || input.note !== null;
   if (!hasEvidence && (direction === null || needsEvidence(direction))) {

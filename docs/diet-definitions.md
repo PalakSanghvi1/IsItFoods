@@ -13,8 +13,8 @@ Each diet lists the categories it excludes. Some exclusions are fixed and some a
 
 | Verdict | When |
 |---|---|
-| **No** | An "always" category is excluded, or every "may" option is excluded |
-| **Can't confirm** | Some "may" options are excluded and some aren't |
+| **No** | An "always" category is excluded, or every "may" option is excluded, or the maker uses several sources, one of them is excluded, and they won't say which is in this product |
+| **Can't confirm** | Some "may" options are excluded and some aren't, and nobody has a real answer yet |
 | **Yes** | Nothing excluded |
 | **Incomplete** | Something in it isn't in the ingredient database |
 
@@ -195,6 +195,16 @@ Rules 1, 2 and 5 are handled by the matcher in `packages/engine/src/matcher`, wh
 6. **US allergen statements count as evidence.** US law requires milk, egg, fish, and shellfish to be declared even inside flavors and enzymes. So a US label with no "Contains: Milk, Egg" rules out dairy and egg in "natural flavors". It can't rule out meat, which isn't an allergen.
 7. **US "spices" can't include onion or garlic.** It can include dried ginger, turmeric, or horseradish. Outside the US, treat "spices" as possibly containing onion or garlic. Indian "spices & condiments" and masala blends are read that way (decided 2026-11-22).
 8. **An unrecognized ingredient makes the product Incomplete** and goes to the admin queue. The AI never guesses an ingredient's status.
+
+## When the maker uses several sources
+
+Decided by the owner on 2026-12-16. A maker can confirm that it uses, say, both animal and microbial enzymes, and not say which product has which. Can't confirm is for what someone can still email or call about. This has been asked and answered, so it's **No** for a diet that avoids one of those sources.
+
+- **It takes the maker's own word** that it uses each of them. A verified rule says so (`usesAll`), on a statement from the maker.
+- **A rule that only leaves several sources open stays Can't confirm.** "Free of milk and eggs" doesn't say that a flavor's other possible sources are all in it.
+- **A maker that won't say anything stays Can't confirm**, since nothing says it uses something the diet avoids.
+- **The label still counts.** "Enzymes (microbial)" is microbial, whatever else the maker uses.
+- The app gives the reason: "the maker uses both ... and ..., and doesn't say which is in this product".
 
 ## Evidence that can settle a "Can't confirm"
 

@@ -66,14 +66,15 @@ export interface RuleRow {
   ingredient_id: string;
   within_ingredient_id: string | null;
   comes_from: string[];
+  uses_all: boolean;
   evidence_kind: EvidenceKind;
   evidence_date: string;
   rule_labels: { barcode: string; fingerprint: string }[];
 }
 
 export const RULE_COLUMNS =
-  'id,scope,scope_id,market,ingredient_id,within_ingredient_id,comes_from,evidence_kind,' +
-  'evidence_date,rule_labels(barcode,fingerprint)';
+  'id,scope,scope_id,market,ingredient_id,within_ingredient_id,comes_from,uses_all,' +
+  'evidence_kind,evidence_date,rule_labels(barcode,fingerprint)';
 
 /** A rule as the engine judges with it. */
 export function sourceRule(r: RuleRow): SourceRule {
@@ -85,6 +86,7 @@ export function sourceRule(r: RuleRow): SourceRule {
     ingredient: r.ingredient_id,
     ...(r.within_ingredient_id !== null && { within: r.within_ingredient_id }),
     comesFrom: r.comes_from,
+    ...(r.uses_all && { usesAll: true }),
     verifiedLabels: r.rule_labels.map((l) => ({ product: l.barcode, fingerprint: l.fingerprint })),
     evidence: { kind: r.evidence_kind, date: r.evidence_date },
   };

@@ -171,7 +171,7 @@ export async function writeBrandRule(
   if (typeof requestId !== 'string' || !UUID.test(requestId)) return bad('Send a request_id.');
   if (!isObject(sent)) return bad('Say what the brand rule is.');
   const { name, brand_texts: texts, brand_owners: owners, ingredient, within } = sent;
-  const comesFrom = sent.comes_from;
+  const { comes_from: comesFrom, uses_all: usesAll } = sent;
   if (typeof name !== 'string' || !isTexts(texts) || !isTexts(owners)) {
     return bad('Say the brand’s name, its names in our data and its makers.');
   }
@@ -180,7 +180,8 @@ export async function writeBrandRule(
     !DATA_ID.test(ingredient) ||
     (within !== null && (typeof within !== 'string' || !DATA_ID.test(within))) ||
     !isTexts(comesFrom) ||
-    !comesFrom.every((c) => DATA_ID.test(c))
+    !comesFrom.every((c) => DATA_ID.test(c)) ||
+    (usesAll !== undefined && usesAll !== true)
   ) {
     return bad('Say which ingredient, where, and where it comes from.');
   }
@@ -198,6 +199,7 @@ export async function writeBrandRule(
     ingredient,
     ...(within !== null && { within }),
     comesFrom,
+    ...(usesAll && { usesAll }),
     evidence: { kind: said.kind, date: said.date },
     exceptions: kept.map(({ exception }) => exception),
   };
@@ -227,6 +229,7 @@ export async function writeBrandRule(
         ingredient,
         within,
         comes_from: comesFrom,
+        ...(usesAll && { uses_all: true }),
       },
       evidence: said,
       exceptions: kept.map(({ exception, why, note }) => ({ ...exception, why, note })),
@@ -234,7 +237,10 @@ export async function writeBrandRule(
   );
 }
 
-/** Where it says the ingredient comes from is some, not all, of the places our database lists. */
+/**
+ * Where it says the ingredient comes from is some, not all, of the places our database lists. That
+ * the maker uses all of them says something even when it's every one.
+ */
 function sourceProblems(rule: BrandRule, release: KnowledgeBaseRelease): string[] {
   const entry = release.knowledgeBase.ingredients.find((i) => i.id === rule.ingredient);
   if (!entry) return [];
@@ -242,7 +248,7 @@ function sourceProblems(rule: BrandRule, release: KnowledgeBaseRelease): string[
   if (!rule.comesFrom.every((c) => offered.includes(c))) {
     return ['Pick where it comes from, from the places our database lists.'];
   }
-  if (offered.every((c) => rule.comesFrom.includes(c))) {
+  if (!rule.usesAll && offered.every((c) => rule.comesFrom.includes(c))) {
     return ['That’s every place it can come from, so the brand rule would say nothing.'];
   }
   return [];

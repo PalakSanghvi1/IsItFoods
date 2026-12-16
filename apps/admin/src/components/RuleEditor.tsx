@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import {
   approvalKey,
   checkApproval,
@@ -17,6 +17,7 @@ import {
   approvalContext,
   categoryLabel,
   presetName,
+  saidSources,
   spotsOn,
   type ReadProduct,
   type Spot,
@@ -318,7 +319,9 @@ function RuleBox({
               change({
                 ingredient: spot.ingredient,
                 within: spot.within,
-                comesFrom: spot.ingredient === rule.ingredient ? rule.comesFrom : [],
+                ...(spot.ingredient === rule.ingredient
+                  ? saidSources(rule.comesFrom, rule.usesAll ?? false)
+                  : { comesFrom: [] }),
               });
             }}
           >
@@ -344,28 +347,41 @@ function RuleBox({
       <Sources
         ingredient={rule.ingredient}
         comesFrom={rule.comesFrom}
+        usesAll={rule.usesAll ?? false}
         kb={kb}
         fixed={fixed}
-        change={(comesFrom) => change({ ...rule, comesFrom })}
+        change={(comesFrom, usesAll) =>
+          change({
+            ingredient: rule.ingredient,
+            within: rule.within,
+            ...saidSources(comesFrom, usesAll),
+          })
+        }
       />
     </div>
   );
 }
 
-/** Where an ingredient comes from, to tick: the places our database lists for it. */
+/**
+ * Where an ingredient comes from, to tick: the places our database lists for it. With more than one,
+ * whether that's because nobody ruled the others out, or because the maker says it uses them all.
+ */
 export function Sources({
   ingredient,
   comesFrom,
+  usesAll,
   kb,
   fixed = false,
   change,
 }: {
   ingredient: string;
   comesFrom: readonly string[];
+  usesAll: boolean;
   kb: KnowledgeBase;
   fixed?: boolean;
-  change: (comesFrom: string[]) => void;
+  change: (comesFrom: string[], usesAll: boolean) => void;
 }) {
+  const group = useId();
   const entry = kb.ingredients.find((i) => i.id === ingredient);
   return (
     <>
@@ -381,6 +397,7 @@ export function Sources({
                   event.target.checked
                     ? [...comesFrom, category]
                     : comesFrom.filter((c) => c !== category),
+                  usesAll,
                 )
               }
             />
@@ -393,6 +410,39 @@ export function Sources({
           This can hold several of these at once. Tick everything the evidence doesn’t rule out. “It
           contains milk” doesn’t say that nothing else is in there.
         </p>
+      )}
+      {comesFrom.length > 1 && (
+        <fieldset disabled={fixed}>
+          <legend>What the evidence says about the ones you ticked</legend>
+          <label className="option">
+            <input
+              type="radio"
+              name={group}
+              checked={!usesAll}
+              onChange={() => change([...comesFrom], false)}
+            />
+            <span>
+              It could be any of them: the others are ruled out, and these aren’t.
+              <br />
+              <span className="small muted">
+                Can’t confirm, for a diet that avoids only some of them.
+              </span>
+            </span>
+          </label>
+          <label className="option">
+            <input
+              type="radio"
+              name={group}
+              checked={usesAll}
+              onChange={() => change([...comesFrom], true)}
+            />
+            <span>
+              The maker says it uses all of them, and won’t say which product has which.
+              <br />
+              <span className="small muted">No, for a diet that avoids any of them.</span>
+            </span>
+          </label>
+        </fieldset>
       )}
     </>
   );

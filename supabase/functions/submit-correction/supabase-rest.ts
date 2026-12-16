@@ -36,21 +36,24 @@ export function supabaseDeps(env: SupabaseEnv): Omit<Deps, 'startPreCheck'> {
         get<{ id: string; excluded: string[]; diet_settings: { categories: string[] }[] }[]>(
           '/rest/v1/diets?select=id,excluded,diet_settings(categories)&order=position',
         ),
-        serviceGetAll<{ comes_from: string[] }>(
+        serviceGetAll<{ comes_from: string[]; uses_all: boolean }>(
           env,
-          `/rest/v1/rules?ingredient_id=eq.${id}&status=eq.active&select=comes_from&order=id`,
+          `/rest/v1/rules?ingredient_id=eq.${id}&status=eq.active&select=comes_from,uses_all&order=id`,
         ),
       ]);
       const entry = entries[0];
       if (!entry) return null;
-      // Many rules share their sources; each set counts once.
-      const ruleSources = new Map(
-        rules.map((r) => [[...r.comes_from].sort().join(','), r.comes_from]),
+      // Many rules say the same; each counts once.
+      const said = new Map(
+        rules.map((r) => [
+          JSON.stringify([[...r.comes_from].sort(), r.uses_all]),
+          { comesFrom: r.comes_from, ...(r.uses_all && { usesAll: true }) },
+        ]),
       );
       return {
         alwaysContains: entry.always_contains,
         mayComeFrom: entry.may_come_from,
-        ruleSources: [...ruleSources.values()],
+        rules: [...said.values()],
         diets: diets.map((d) => ({ id: d.id, excluded: d.excluded, settings: d.diet_settings })),
       };
     },

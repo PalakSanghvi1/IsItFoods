@@ -423,6 +423,18 @@ describe('writing a brand rule', () => {
     ]);
   });
 
+  it('takes one that says the maker uses all of the sources, even every one there is', async () => {
+    const d = deps();
+    const both = { comes_from: ['slaughter', 'fermentation_additive'], uses_all: true };
+    const every = { comes_from: ['slaughter', 'fermentation_additive', 'plant'], uses_all: true };
+    expect((await send(ruleWith(both), d.all)).status).toBe(200);
+    expect((await send(ruleWith(every), d.all)).status).toBe(200);
+    expect(d.spies.storeBrandRule.mock.calls.map(([args]) => args)).toMatchObject([
+      { rule: { ...RULE_SENT, ...both } },
+      { rule: { ...RULE_SENT, ...every } },
+    ]);
+  });
+
   it('takes the evidence as a note alone, or a link alone', async () => {
     const d = deps();
     for (const evidence of [
@@ -481,6 +493,19 @@ describe('writing a brand rule', () => {
       /from the places our database lists/,
     ],
     ['nowhere', ruleWith({ comes_from: [] }), /Say where the ingredient comes from/],
+    ['a mix of one source', ruleWith({ uses_all: true }), /at least two/],
+    [
+      'a mix on a certification',
+      writing({
+        brand_rule: {
+          ...RULE_SENT,
+          comes_from: ['slaughter', 'fermentation_additive'],
+          uses_all: true,
+        },
+        evidence: { ...EVIDENCE_SENT, kind: 'certification' },
+      }),
+      /Only a statement from the maker can say it uses all of these/,
+    ],
     [
       'an exception without a note',
       writing({ exceptions: [{ barcode: B9, why: 'evidence', note: ' ' }] }),
@@ -537,6 +562,8 @@ describe('writing a brand rule', () => {
       ruleWith({ within: 1 }),
       ruleWith({ comes_from: 'plant' }),
       ruleWith({ comes_from: ['Plant'] }),
+      ruleWith({ uses_all: 'true' }),
+      ruleWith({ uses_all: false }),
       writing({ evidence: null }),
       evidenceWith({ kind: 'rumor' }),
       evidenceWith({ date: 20261020 }),
