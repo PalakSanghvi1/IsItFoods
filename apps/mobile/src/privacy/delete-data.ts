@@ -44,7 +44,7 @@ export interface Outcome {
 export const DELETED: Outcome = {
   title: 'Your data is deleted',
   detail:
-    'Your old ID and everything you sent us under it are gone from our server. The app carries on with a new ID.',
+    'Your old ID, your photos, our record of them and your suggestions are gone from our server, apart from what we said stays. The app carries on with a new ID.',
 };
 
 /**
