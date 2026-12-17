@@ -5,6 +5,7 @@ import { phraseKey } from './normalize';
 
 const match = (text: string) => matchLabel(parseLabel(text)).ingredients;
 const first = (text: string) => match(text)[0]!;
+const last = (text: string) => match(text).at(-1)!;
 const ids = (item: MatchedIngredient) => item.matches.map((m) => m.ingredientId);
 /** The first match's "may come from" list, after qualifiers. */
 const mayComeFrom = (text: string) => first(text).matches[0]!.mayComeFrom;
@@ -152,7 +153,7 @@ describe('matchLabel: qualifiers settle a source', () => {
       'Enzymes (Animal - Microbial)',
       'Salt Enzymes (Microbial/Animal)',
     ]) {
-      const enzymes = first(text).matches.at(-1)!;
+      const enzymes = last(text).matches.at(-1)!;
       expect([text, [...enzymes.mayComeFrom].sort()]).toEqual([text, [...either].sort()]);
       expect(enzymes.qualifiers.every((q) => q.narrowed)).toBe(true);
     }
@@ -198,21 +199,31 @@ describe('matchLabel: qualifiers settle a source', () => {
 // As on a label in USDA's data, where a comma went missing.
 describe('matchLabel: a source after a name with several ingredients', () => {
   const sources = (text: string) =>
-    first(text).matches.map((m) => [m.ingredientId, m.qualifiers.some((q) => q.narrowed)]);
+    match(text)
+      .flatMap((i) => i.matches)
+      .map((m) => [m.ingredientId, m.qualifiers.some((q) => q.narrowed)]);
 
   it('describes the ingredient right before it', () => {
-    const item = first('Salt Enzymes (Non-Animal)');
-    expect(sources('Salt Enzymes (Non-Animal)')).toEqual([
-      ['salt', false],
-      ['enzymes', true],
-    ]);
-    expect(item.matches[1]!.mayComeFrom).toEqual(['fermentation_additive', 'plant']);
-    expect(item.children.map((c) => c.status)).toEqual(['qualifier']);
+    for (const [text, before] of [
+      ['Salt Enzymes (Non-Animal)', 'salt'],
+      // Cheese can describe what follows, so this stays one name.
+      ['Cheddar Cheese Enzymes (Non-Animal)', 'cheese'],
+    ] as const) {
+      expect(sources(text)).toEqual([
+        [before, false],
+        ['enzymes', true],
+      ]);
+      const enzymes = last(text);
+      expect(enzymes.matches.at(-1)!.mayComeFrom).toEqual(['fermentation_additive', 'plant']);
+      expect(enzymes.children.map((c) => c.status)).toEqual(['qualifier']);
+    }
     expect(sources('Salt Enzymes (Microbial or Vegetable)').at(-1)).toEqual(['enzymes', true]);
   });
 
   it('never settles the others in the name', () => {
-    const [flavors, enzymes] = first('Natural Flavors Enzymes (Non-Animal)').matches;
+    const [flavors, enzymes] = match('Natural Flavors Enzymes (Non-Animal)').flatMap(
+      (i) => i.matches,
+    );
     expect(flavors!.mayComeFrom).toContain('slaughter');
     expect(flavors!.qualifiers).toEqual([]);
     expect(enzymes!.mayComeFrom).not.toContain('slaughter');
@@ -230,7 +241,7 @@ describe('matchLabel: a source after a name with several ingredients', () => {
       'Salt Enzymes (Microbial and Animal and Vegetable)',
       'Salt Enzymes Zzyzx (Non-Animal)',
     ]) {
-      const item = first(text);
+      const item = last(text);
       expect([text, item.children.map((c) => c.status)]).toEqual([text, ['unknown']]);
       expect([text, sources(text).some(([, narrowed]) => narrowed)]).toEqual([text, false]);
     }
@@ -239,6 +250,76 @@ describe('matchLabel: a source after a name with several ingredients', () => {
   it('keeps a plant that could be a sub-ingredient an ingredient', () => {
     const item = first('Vegetable Oil Corn Starch (Palm)');
     expect(item.children.map((c) => c.status)).toEqual(['matched']);
+  });
+});
+
+describe('matchLabel: a missing comma', () => {
+  const names = (text: string) => match(text).map((i) => i.text);
+
+  it('reads two complete names in a row as two ingredients', () => {
+    expect(summary(match('Vinegar, SALT ENZYMES (NON-ANIMAL).'))).toEqual([
+      'Vinegar: matched vinegar',
+      'SALT: matched salt',
+      'ENZYMES: matched enzymes',
+      '  NON-ANIMAL: qualifier',
+    ]);
+    expect(summary(match('Cheddar (Milk, Cheese Cultures Salt  Enzymes)'))).toEqual([
+      'Cheddar: matched cheese',
+      '  Milk: matched milk_derivatives',
+      '  Cheese Cultures: matched cultures',
+      '  Salt: matched salt',
+      '  Enzymes: matched enzymes',
+    ]);
+    expect(names('Niacin Reduced Iron Thiamine Mononitrate Riboflavin Folic Acid')).toEqual([
+      'Niacin',
+      'Reduced Iron',
+      'Thiamine Mononitrate',
+      'Riboflavin',
+      'Folic Acid',
+    ]);
+  });
+
+  it('keeps the words that describe an ingredient with it', () => {
+    expect(names('Sea Salt Microbial Enzymes')).toEqual(['Sea Salt', 'Microbial Enzymes']);
+    expect(names('Salt Soy Lecithin Natural Flavor')).toEqual([
+      'Salt',
+      'Soy Lecithin',
+      'Natural Flavor',
+    ]);
+    expect(names('Garlic Salt Enzymes')).toEqual(['Garlic Salt', 'Enzymes']);
+  });
+
+  it('keeps names that only look like two ingredients whole', () => {
+    for (const text of [
+      'Garlic Salt',
+      'Sea Salt Caramel',
+      'Salt Water',
+      'Corn Sugar Vinegar',
+      'Salt Spice Blend',
+      'Rennet Enzymes',
+      'Rennet Casein',
+      'Lactase Enzyme',
+      'Wheat Flour',
+      'Sodium Bicarbonate',
+      // Something else joins them.
+      'Salt and Enzymes',
+      'Salt/Enzymes',
+      'Salt-Enzymes',
+      // Not read in full, so nothing is certain about it.
+      'Salt Enzymes Zzyzx',
+    ]) {
+      expect(names(text)).toEqual([text]);
+    }
+  });
+
+  it('never makes one option two', () => {
+    const oneOf = first('Vegetable Oil (One or More of: Salt Enzymes, Sugar)');
+    expect(oneOf.childrenAreAlternatives).toBe(true);
+    expect(oneOf.children.map((c) => c.text)).toEqual(['Salt Enzymes', 'Sugar']);
+    expect(first('Salt Enzymes or Sugar').children.map((c) => c.text)).toEqual([
+      'Salt Enzymes',
+      'Sugar',
+    ]);
   });
 });
 

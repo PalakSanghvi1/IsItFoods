@@ -322,6 +322,45 @@ describe('the highlighted ingredient list', () => {
     ]);
   });
 
+  it('puts back a comma the list lost, where two ingredients were read', () => {
+    const shown = (text: string) =>
+      highlightLabel(text, judge(text).vegetarian.verdict)
+        .map((s) => s.text)
+        .join('');
+    expect(shown('MILK, VINEGAR, SALT ENZYMES (NON-ANIMAL).')).toBe(
+      'MILK, VINEGAR, SALT, ENZYMES (NON-ANIMAL).',
+    );
+    expect(
+      shown('SAUCE MIX (WHEY. BUTTERMILK. CHEESE [MILK. SALT. ENZYMES]. NATURAL FLAVOR), SALT.'),
+    ).toBe('SAUCE MIX (WHEY, BUTTERMILK, CHEESE [MILK, SALT, ENZYMES], NATURAL FLAVOR), SALT.');
+  });
+
+  it('marks only the ingredient that decided it, not the one it ran into', () => {
+    const text = 'Milk, salt enzymes, sugar.';
+    expect(highlightLabel(text, judge(text).vegetarian.verdict).slice(0, 2)).toEqual([
+      { text: 'Milk, salt, ' },
+      { text: 'enzymes', mark: 'cant_confirm' },
+    ]);
+  });
+
+  it('leaves other periods and spaces as printed', () => {
+    for (const text of [
+      // A sentence ends, and the next part starts.
+      'Water, salt. Contains 2% or less of: sugar.',
+      'Cake (water, sugar. Filling: salt).',
+      // Initials.
+      'Milk, live active cultures: S. thermophilus, L. bulgaricus.',
+      'Yogurt (milk, L. acidophilus).',
+      'Garlic salt, sea salt caramel.',
+    ]) {
+      expect(
+        highlightLabel(text, judge(text).vegetarian.verdict)
+          .map((s) => s.text)
+          .join(''),
+      ).toBe(text);
+    }
+  });
+
   it('keeps every character of the list', () => {
     const segments = highlightLabel(CRACKERS, judge(CRACKERS).jain.verdict);
     expect(segments.map((s) => s.text).join('')).toBe(CRACKERS);
