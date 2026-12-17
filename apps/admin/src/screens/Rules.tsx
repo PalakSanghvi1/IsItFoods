@@ -190,7 +190,7 @@ export function Rules({
               again={() => news.again(brand.id)}
               unpublished={unpublished.brands.get(brand.id) ?? 0}
               selected={selected === brand.id}
-              attempt={attempt}
+              attempt={(work) => attempt(work, () => news.again(brand.id))}
               say={say}
               reload={reload}
             />

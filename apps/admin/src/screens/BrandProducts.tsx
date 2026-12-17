@@ -20,7 +20,7 @@ import {
   useJudged,
 } from '../components/brand-pieces.tsx';
 import { messageOf, Problem, useAction } from '../components/pieces.tsx';
-import { isShown, lookedAt } from '../model/brand-news.ts';
+import { isShown } from '../model/brand-news.ts';
 import {
   isMarked,
   judgeContext,
@@ -37,6 +37,7 @@ import {
   type Stated,
 } from '../model/brand-rule.ts';
 import {
+  approvalOf,
   runApproval,
   Stopped,
   type Done,
@@ -67,9 +68,17 @@ export interface Looked {
 export interface Adding {
   brandRuleId: string;
   /** "Not this one": an exception, so the product doesn't come back. */
-  except: (product: Judged, why: ExceptionWhy, note: string) => Promise<void>;
+  except: (
+    product: Judged,
+    why: ExceptionWhy,
+    note: string,
+    /** The same for each try, so one whose answer was lost is stored once. */
+    requestId: string,
+  ) => Promise<void>;
   /** Puts products away without covering any: they come back when their list changes. */
   putAway: (these: readonly Judged[]) => Promise<void>;
+  /** Its changed products are being checked again: that changes what these are judged with. */
+  wait: boolean;
 }
 
 /**
@@ -122,7 +131,14 @@ export function BrandProducts({
     () => judgeContext(rules, inUse, release, today),
     [rules, inUse, release, today],
   );
-  const judged = useJudged(reading ? null : products, stated, context);
+  // While they're judged again, as after anything else is done, the last ones stay on screen with
+  // what's typed beside them, and only approving waits.
+  const fresh = useJudged(reading ? null : products, stated, context);
+  const [last, setLast] = useState(fresh);
+  if (fresh !== null && fresh !== last) setLast(fresh);
+  const judged = fresh ?? last;
+  const checking = fresh === null;
+  const waits = checking || adding?.wait === true;
   const ready = useMemo(() => readyOnes(judged ?? []), [judged]);
   // Once it's in use, a product it covers by now, as after an approval, is nothing to look at.
   const others = useMemo(
@@ -153,6 +169,8 @@ export function BrandProducts({
       if (run.activating !== null) void reload();
     };
   }, [run, reload]);
+  // What's around it doesn't wait for a page that's gone.
+  useEffect(() => () => setRunning(false), [setRunning]);
 
   const list = useRef<HTMLUListElement>(null);
   const shown = useMemo(() => withWords(ready, typed), [ready, typed]);
@@ -177,6 +195,7 @@ export function BrandProducts({
     unseen === 0 &&
     saidFor === key &&
     (!needsOpened || openedFor === key) &&
+    !waits &&
     !busy;
 
   const tick = (these: readonly Judged[], on: boolean) =>
@@ -190,15 +209,15 @@ export function BrandProducts({
     setRunning(true);
     try {
       const result = await runApproval(
-        {
+        approvalOf({
           stated,
           exceptions,
           chosen,
-          leftOut: adding === null ? leftOut.map((j) => j.barcode) : [],
-          putAway: adding === null ? [] : leftOut.map(lookedAt),
+          notTicked: leftOut,
+          inUse: adding !== null,
           opened: needsOpened && openedFor === key,
-          note: note.trim() || null,
-        },
+          note,
+        }),
         run,
         REQUESTS,
         {
@@ -230,7 +249,8 @@ export function BrandProducts({
     } finally {
       if (!left.current) {
         setProgress(null);
-        setRunning(false);
+        // Without an answer yet, what's around a brand rule in use waits until it's carried on with.
+        if (adding === null || run.activating === null) setRunning(false);
       }
     }
   };
@@ -361,7 +381,7 @@ export function BrandProducts({
         chosen.length === 0 &&
         ready.length > 0 &&
         unseen === 0 &&
-        !unanswered && <PutAway ready={ready} putAway={adding.putAway} />}
+        !unanswered && <PutAway ready={ready} putAway={adding.putAway} wait={waits} />}
       {chosen.length > 0 && unseen === 0 && (
         <fieldset className="panel-fields rule-box" disabled={busy || unanswered}>
           <h3>What you’re approving: {productCount(chosen.length)}</h3>
@@ -445,6 +465,11 @@ export function BrandProducts({
                     : `Approve ${productCount(chosen.length)}`}
           </button>
           {busy && <span className="small muted">Stay on this page until it’s done.</span>}
+          {waits && !busy && !unanswered && (
+            <span className="small muted" role="status">
+              {checking ? 'Checking them again…' : 'Waits for the lists being checked below.'}
+            </span>
+          )}
         </div>
       )}
     </>
@@ -513,7 +538,7 @@ function Product({
       </div>
       <FoldedList facts={j.facts} />
       {except !== null && excepting && (
-        <NotThisOne run={(why, note) => except(j, why, note)} cancel={() => setExcepting(false)} />
+        <NotThisOne run={(...said) => except(j, ...said)} cancel={() => setExcepting(false)} />
       )}
     </li>
   );
@@ -530,9 +555,10 @@ function NotThisOne({
   run,
   cancel,
 }: {
-  run: (why: ExceptionWhy, note: string) => Promise<void>;
+  run: (why: ExceptionWhy, note: string, requestId: string) => Promise<void>;
   cancel: () => void;
 }) {
+  const [requestId] = useState(() => crypto.randomUUID());
   const [why, setWhy] = useState<ExceptionWhy>('evidence');
   const [note, setNote] = useState('');
   const { busy, error, go } = useAction();
@@ -542,7 +568,7 @@ function NotThisOne({
       className="panel"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!busy && note.trim() !== '') void go(() => run(why, note.trim()));
+        if (!busy && note.trim() !== '') void go(() => run(why, note.trim(), requestId));
       }}
     >
       <div className="tiles">
@@ -595,7 +621,15 @@ function NotThisOne({
 }
 
 /** With none ticked: all of them are looked at, and none is this brand rule's for now. */
-function PutAway({ ready, putAway }: { ready: readonly Judged[]; putAway: Adding['putAway'] }) {
+function PutAway({
+  ready,
+  putAway,
+  wait,
+}: {
+  ready: readonly Judged[];
+  putAway: Adding['putAway'];
+  wait: boolean;
+}) {
   const { busy, error, go } = useAction();
   return (
     <div className="stack">
@@ -608,7 +642,7 @@ function PutAway({ ready, putAway }: { ready: readonly Judged[]; putAway: Adding
         <button
           type="button"
           className="button"
-          disabled={busy}
+          disabled={busy || wait}
           onClick={() => void go(() => putAway(ready))}
         >
           {busy ? 'Working…' : ready.length === 1 ? 'Put it away' : `Put all ${ready.length} away`}

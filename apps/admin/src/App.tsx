@@ -221,7 +221,16 @@ function Section({
     case 'ingredients':
       return <Ingredients unknown={unknown} data={data} reload={reload} />;
     case 'changes':
-      return <LabelChangesScreen data={data} reload={reload} />;
+      return (
+        <LabelChangesScreen
+          data={data}
+          reload={async () => {
+            await reload();
+            // A label published there can be a new product's.
+            news.allAgain();
+          }}
+        />
+      );
     default:
       return <Queue data={data} news={news} unknown={unknown} selected={item} reload={reload} />;
   }

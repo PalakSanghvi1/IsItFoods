@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { keepMember } from '../api/client.ts';
 import type { BrandRuleRow } from '../api/types.ts';
 import type { AdminData } from '../App.tsx';
@@ -15,7 +15,7 @@ import { Problem } from '../components/pieces.tsx';
 import { memberViews, type MemberView } from '../model/brand-cards.ts';
 import { pageOf, storedRule } from '../model/brand-rule.ts';
 import { todayUtc } from '../model/format.ts';
-import { AllStillHold, Member, useChecks } from './BrandMembers.tsx';
+import { AllStillHold, Member, useChecks, type Checks } from './BrandMembers.tsx';
 import { NewProducts } from './NewProducts.tsx';
 
 /**
@@ -30,6 +30,8 @@ export function BrandNewsDetail({
   attempt,
   say,
   reload,
+  running,
+  setRunning,
 }: {
   brand: BrandRuleRow;
   data: AdminData;
@@ -39,10 +41,18 @@ export function BrandNewsDetail({
   attempt: Attempt;
   say: Say;
   reload: () => Promise<void>;
+  /** An approval of its new products is being stored, so the rest of the card waits. */
+  running: boolean;
+  /** Says which brand rule's approval is being stored, or null when none is. */
+  setRunning: (brandRuleId: string | null) => void;
 }) {
   const kb = data.release.knowledgeBase;
   const stated = useMemo(() => storedRule(brand), [brand]);
-  const [running, setRunning] = useState(false);
+  const checks = useChecks({ say, reload, again });
+  const setMine = useCallback(
+    (now: boolean) => setRunning(now ? brand.id : null),
+    [setRunning, brand.id],
+  );
   const { rules, release } = data;
   const today = todayUtc(new Date());
   const { news } = state;
@@ -59,7 +69,7 @@ export function BrandNewsDetail({
     say(`${m.title} is kept. Nothing changes on phones.`);
     again();
   };
-  const shared = { brand, attempt, say, reload };
+  const shared = { brand, checks, attempt, say, reload };
   return (
     <section className="card split-detail">
       <div className="between">
@@ -79,7 +89,8 @@ export function BrandNewsDetail({
           </div>
         </>
       )}
-      {news !== null && news.ready > 0 && (
+      {/* Until an approval is done, whatever is read meanwhile. */}
+      {news !== null && (news.ready > 0 || running) && (
         <>
           <h3>New products</h3>
           <p className="muted">
@@ -94,7 +105,8 @@ export function BrandNewsDetail({
             attempt={attempt}
             say={say}
             reload={reload}
-            setRunning={setRunning}
+            wait={checks.progress !== null}
+            setRunning={setMine}
           />
         </>
       )}
@@ -132,6 +144,7 @@ function Members({
   members,
   keep,
   brand,
+  checks,
   attempt,
   say,
   reload,
@@ -139,13 +152,13 @@ function Members({
   members: readonly MemberView[];
   keep?: (m: MemberView) => () => Promise<void>;
   brand: BrandRuleRow;
+  checks: Checks;
   attempt: Attempt;
   say: Say;
   reload: () => Promise<void>;
 }) {
   const [at, setAt] = useState(0);
   const list = useRef<HTMLUListElement>(null);
-  const checks = useChecks({ say, reload });
   const { items, page, of } = pageOf(members, at);
   return (
     <>

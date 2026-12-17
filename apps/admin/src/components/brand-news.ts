@@ -23,6 +23,11 @@ export interface AllNews {
   of: (brandRuleId: string) => NewsState;
   /** Reads it again, as after an answer that says it isn't how things are. */
   again: (brandRuleId: string) => void;
+  /**
+   * Reads every brand rule's again: an import, or a label photo, can have changed products that
+   * nothing on this page knows of.
+   */
+  allAgain: () => void;
 }
 
 const NOT_READ: NewsState = { news: null, stale: true, failed: null };
@@ -41,6 +46,7 @@ export function useBrandNews(
     ReadonlyMap<string, { key: string; news: BrandNews | null; failed: string | null }>
   >(new Map());
   const [asked, setAsked] = useState<ReadonlyMap<string, number>>(new Map());
+  const [round, setRound] = useState(0);
   const active = useMemo(
     () => (brandRules ?? []).filter((b) => b.status === 'active'),
     [brandRules],
@@ -51,8 +57,10 @@ export function useBrandNews(
   );
   const keys = useMemo(
     () =>
-      new Map(active.map((b) => [b.id, `${newsKey(b, rules, judged)}/${asked.get(b.id) ?? 0}`])),
-    [active, rules, judged, asked],
+      new Map(
+        active.map((b) => [b.id, `${newsKey(b, rules, judged)}/${asked.get(b.id) ?? 0}/${round}`]),
+      ),
+    [active, rules, judged, asked, round],
   );
   // What's been read, or couldn't be, so each is read once.
   const read = useRef(new Map<string, string>());
@@ -112,6 +120,7 @@ export function useBrandNews(
   const again = useCallback((brandRuleId: string) => {
     setAsked((a) => new Map([...a, [brandRuleId, (a.get(brandRuleId) ?? 0) + 1]]));
   }, []);
+  const allAgain = useCallback(() => setRound((r) => r + 1), []);
   return useMemo(
     () => ({
       of: (id) => {
@@ -122,7 +131,8 @@ export function useBrandNews(
         return { news, stale, failed: stale ? null : failed };
       },
       again,
+      allAgain,
     }),
-    [known, keys, again],
+    [known, keys, again, allAgain],
   );
 }

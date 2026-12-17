@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { draftsKey } from '@isitfoods/engine';
-import { BRAND } from './brand-fixtures.ts';
-import { storedRule } from './brand-rule.ts';
+import { draftsKey, labelFingerprint } from '@isitfoods/engine';
+import { BRAND, CHEESE, product } from './brand-fixtures.ts';
+import { storedRule, type Judged } from './brand-rule.ts';
 import {
+  approvalOf,
   batchesOf,
   checkAgain,
   newRun,
@@ -75,9 +76,13 @@ class Backend implements RunRequests {
   drop: RunRequests['drop'] = (_, barcodes) =>
     this.answering(`drop ${barcodes.join()}`, () => barcodes.map((b) => this.drafts_.delete(b)));
   away: string[] = [];
+  /** Products whose list changed since they were looked at. */
+  changedSince: string[] = [];
   putAway: RunRequests['putAway'] = (_, products) =>
     this.answering(`put away ${products.length}`, () => {
-      this.away.push(...products.map((p) => p.barcode));
+      const codes = products.map((p) => p.barcode);
+      this.away.push(...codes.filter((c) => !this.changedSince.includes(c)));
+      return { changed: codes.filter((c) => this.changedSince.includes(c)) };
     });
   activate: RunRequests['activate'] = (sent) =>
     this.answering('activate', () => {
@@ -246,7 +251,7 @@ describe('a run', () => {
         why: 'Its list changed since you looked.',
       })),
       putAway: 0,
-      stillWaiting: false,
+      stillWaiting: 0,
     });
     // Nothing is left to ask about, and that request wouldn't be sent again with other products.
     expect(state.activating).toBeNull();
@@ -341,7 +346,7 @@ describe('covering more products with a brand rule in use', () => {
       covered: 3,
       not: [],
       putAway: 1,
-      stillWaiting: false,
+      stillWaiting: 0,
     });
     expect(backend.calls).toEqual(['store 3+0', 'drafts', 'activate', 'put away 1']);
     expect(backend.away).toEqual([code(900)]);
@@ -377,7 +382,44 @@ describe('covering more products with a brand rule in use', () => {
     expect(await runner(backend, MORE, 'rule-9').go()).toMatchObject({
       covered: 3,
       putAway: 0,
-      stillWaiting: true,
+      stillWaiting: 1,
+    });
+  });
+
+  it('doesn’t count one whose list changed as put away', async () => {
+    const backend = new Backend();
+    backend.changedSince = [code(900)];
+    const putAway = [...MORE.putAway!, { barcode: code(901), fingerprint: 'v2:b' }];
+    expect(await runner(backend, { ...MORE, putAway }, 'rule-9').go()).toMatchObject({
+      covered: 3,
+      putAway: 1,
+      stillWaiting: 1,
+    });
+  });
+
+  it('is for a brand rule in use: those not ticked aren’t exceptions', () => {
+    const judged = (n: number) =>
+      ({ barcode: code(n), facts: product(code(n), 'Cheese') }) as unknown as Judged;
+    const approved = (inUse: boolean) =>
+      approvalOf({
+        stated: APPROVAL.stated,
+        exceptions: APPROVAL.exceptions,
+        chosen: [judged(1)],
+        notTicked: [judged(2)],
+        inUse,
+        opened: true,
+        note: '  ',
+      });
+    expect(approved(true)).toMatchObject({
+      exceptions: [],
+      leftOut: [],
+      putAway: [{ barcode: code(2), fingerprint: labelFingerprint(CHEESE) }],
+      note: null,
+    });
+    expect(approved(false)).toMatchObject({
+      exceptions: APPROVAL.exceptions,
+      leftOut: [code(2)],
+      putAway: [],
     });
   });
 });
@@ -447,7 +489,11 @@ describe('checking changed products again', () => {
 
   it('stops without an answer, and asks with the same id the next time', async () => {
     const { go, sent } = checking({ 'rule-2': lose });
-    expect(await go()).toEqual({ checked: 1, not: [], stopped: 'No answer.' });
+    expect(await go()).toEqual({
+      checked: 1,
+      not: [],
+      stopped: { title: 'Cheese 2', why: 'No answer.' },
+    });
     expect(sent).toHaveLength(2);
     await go();
     expect(sent.filter((s) => s.rule_id === 'rule-2').map((s) => s.request_id)).toEqual([

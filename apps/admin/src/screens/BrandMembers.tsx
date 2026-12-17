@@ -23,7 +23,16 @@ function toCheck(m: MemberView): ToCheck | null {
  * Checks products against their new lists, and says what came of it at the top of the page. Kept
  * beside the list, so one whose answer was lost is done once when it's tried again.
  */
-export function useChecks({ say, reload }: { say: Say; reload: () => Promise<void> }) {
+export function useChecks({
+  say,
+  reload,
+  again,
+}: {
+  say: Say;
+  reload: () => Promise<void>;
+  /** Reads the brand rule's news again, when it isn't how the page showed it. */
+  again: () => void;
+}) {
   const [progress, setProgress] = useState<Progress | null>(null);
   const ids = useRef(new Map<string, string>());
   const left = useRef(false);
@@ -43,17 +52,25 @@ export function useChecks({ say, reload }: { say: Say; reload: () => Promise<voi
         stopped: () => left.current,
       });
       const only = items.length === 1 ? items[0]!.title : productCount(checked);
+      const well = not.length === 0 && stopped === null;
       say(
         [
-          checked > 0
-            ? `${only} ${checked === 1 ? 'is' : 'are'} checked against ${checked === 1 ? 'its new list' : 'their new lists'}. Phones get ${checked === 1 ? 'it' : 'them'} once you publish.`
-            : 'Nothing is checked.',
+          ...(checked > 0
+            ? [
+                `${only} ${checked === 1 ? 'is' : 'are'} checked against ${checked === 1 ? 'its new list' : 'their new lists'}. Phones get ${checked === 1 ? 'it' : 'them'} once you publish.`,
+              ]
+            : []),
           ...not.map((n) => `${n.title}: ${n.why}`),
-          ...(stopped === null ? [] : [`It stopped there: ${stopped}`]),
+          ...(stopped === null
+            ? []
+            : [
+                `It stopped at ${stopped.title}: ${stopped.why} It may be checked all the same: it’s still listed if it isn’t.`,
+              ]),
         ].join(' '),
-        { done: not.length === 0 && stopped === null },
+        { done: well },
       );
       await reload();
+      if (!well) again();
     } catch (e) {
       // What was checked before the page was left shows when it's opened again.
       if (!(e instanceof Stopped)) throw e;
@@ -65,7 +82,7 @@ export function useChecks({ say, reload }: { say: Say; reload: () => Promise<voi
   return { check, progress };
 }
 
-type Checks = ReturnType<typeof useChecks>;
+export type Checks = ReturnType<typeof useChecks>;
 
 /** One of a brand rule's products, and what can be done about it. */
 export function Member({

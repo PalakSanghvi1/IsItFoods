@@ -67,7 +67,7 @@ import type {
   RuleRow,
 } from '../apps/admin/src/api/types.ts';
 import { countsOf, memberViews, readMemberRow } from '../apps/admin/src/model/brand-cards.ts';
-import { isWaiting, lookedAt, newsLines, readNews } from '../apps/admin/src/model/brand-news.ts';
+import { isWaiting, newsLines, readNews } from '../apps/admin/src/model/brand-news.ts';
 import {
   judgeContext,
   judgeProduct,
@@ -77,6 +77,7 @@ import {
   type Judged,
 } from '../apps/admin/src/model/brand-rule.ts';
 import {
+  approvalOf,
   checkAgain,
   newRun,
   runApproval,
@@ -791,7 +792,7 @@ const requests: RunRequests = {
   putAway: async (id, products) => {
     const answer = await rpc(owner.token, 'admin_put_away_products', { brand_rule: id, products });
     if (answer.status !== 200) throw new Error(JSON.stringify(answer.body));
-    return answer.body;
+    return answer.body as { changed: string[] };
   },
 };
 const smallProducts = (
@@ -820,7 +821,7 @@ const smallReady = async (id: string | null): Promise<Judged[]> => {
   );
 };
 const smallShown = await smallReady(null);
-const approvalOf = (chosen: Judged[]): Approval => ({
+const smallApproval = (chosen: Judged[]): Approval => ({
   stated: smallRule,
   exceptions: [],
   chosen,
@@ -839,7 +840,7 @@ for (const ticked of [
   smallShown.slice(3),
 ]) {
   try {
-    finished = await runApproval(approvalOf(ticked), run, requests, {
+    finished = await runApproval(smallApproval(ticked), run, requests, {
       id: () => crypto.randomUUID(),
       progress: () => {},
       stopped: () => false,
@@ -988,7 +989,7 @@ const before = [
   food(SWISS!, 'Swiss'),
   food(BUTTERY!, 'Salted Butter', BUTTER),
 ];
-const quiet = usdaImport(before);
+usdaImport(before);
 
 release = await phone();
 const newsRule = {
@@ -1017,7 +1018,15 @@ const firstOnes = readyOnes(
 );
 const newsRun = newRun(null, () => crypto.randomUUID());
 const first = await runApproval(
-  { stated: newsRule, exceptions: [], chosen: firstOnes, leftOut: [], opened: true, note: null },
+  approvalOf({
+    stated: newsRule,
+    exceptions: [],
+    chosen: firstOnes,
+    notTicked: [],
+    inUse: false,
+    opened: true,
+    note: '',
+  }),
   newsRun,
   requests,
   runHooks,
@@ -1063,16 +1072,22 @@ async function queueReads(judged = 'this engine') {
 const barcodesOf = (these: { barcode: string }[]) => these.map((t) => t.barcode).sort();
 const looked = (these: LookedAt[]) => these.map((t) => t.barcode);
 
+const quiet = usdaImport(before);
 const atFirst = await queueReads();
 const atFirstAgain = await queueReads();
 check(
   first.covered === 3 &&
-    !quiet.includes('News Dairy') &&
+    quiet.includes('Brand rules with new products: none of') &&
     !isWaiting(atFirst.news) &&
     isDeepStrictEqual(looked(atFirst.notAtSpot), [stored14(BUTTERY!)]) &&
     atFirstAgain.notAtSpot.length === 0,
   'a brand rule with nothing new has no card, and a product without the ingredient is read once',
-  { first, lines: atFirst.lines, notAtSpot: [atFirst.notAtSpot, atFirstAgain.notAtSpot] },
+  {
+    first,
+    quiet: quiet.slice(-200),
+    lines: atFirst.lines,
+    notAtSpot: [atFirst.notAtSpot, atFirstAgain.notAtSpot],
+  },
 );
 check(
   isDeepStrictEqual(looked((await queueReads('another engine')).notAtSpot), [stored14(BUTTERY!)]),
@@ -1132,7 +1147,7 @@ check(
 );
 
 // "Not this one" for the curds, the feta covered, and the brie not ticked.
-const isNot = (n: number) => found.ready.find((j) => j.barcode === stored14(n))!;
+const shownAs = (n: number) => found.ready.find((j) => j.barcode === stored14(n))!;
 const notThisOne = await call(owner.token, {
   action: 'add_exception',
   brand_rule_id: newsId,
@@ -1142,15 +1157,16 @@ const notThisOne = await call(owner.token, {
   note: null,
 });
 const more = await runApproval(
-  {
+  // As the page makes it from what's ticked and what isn't.
+  approvalOf({
     stated: storedRule(found.row),
     exceptions: [],
-    chosen: [isNot(FETA!)],
-    leftOut: [],
-    putAway: [lookedAt(isNot(BRIE!))],
+    chosen: [shownAs(FETA!)],
+    notTicked: [shownAs(BRIE!)],
+    inUse: true,
     opened: true,
-    note: null,
-  },
+    note: '',
+  }),
   newRun(newsId, () => crypto.randomUUID()),
   requests,
   runHooks,
@@ -1159,7 +1175,8 @@ const covered = await queueReads();
 check(
   notThisOne.status === 200 &&
     more.covered === 1 &&
-    !more.stillWaiting &&
+    more.putAway === 1 &&
+    more.stillWaiting === 0 &&
     covered.ready.length === 0 &&
     covered.news.putAway === 1 &&
     isDeepStrictEqual(covered.lines, LINES.slice(1)),

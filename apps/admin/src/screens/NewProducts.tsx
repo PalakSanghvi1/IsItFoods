@@ -24,6 +24,7 @@ export function NewProducts({
   attempt,
   say,
   reload,
+  wait,
   setRunning,
 }: {
   brand: BrandRuleRow;
@@ -34,6 +35,8 @@ export function NewProducts({
   attempt: Attempt;
   say: Say;
   reload: () => Promise<void>;
+  /** Its changed products are being checked again, so approving waits. */
+  wait: boolean;
   /** An approval is being stored, so what's around it waits. */
   setRunning: (running: boolean) => void;
 }) {
@@ -48,11 +51,12 @@ export function NewProducts({
 
   const adding: Adding = {
     brandRuleId: brand.id,
-    except: (j, why, note) =>
+    wait,
+    except: (j, why, note, requestId) =>
       attempt(async () => {
         await addException({
           brand_rule_id: brand.id,
-          request_id: newId(),
+          request_id: requestId,
           exception: { barcode: j.barcode, why, note },
           retire: [],
           note: null,
@@ -92,7 +96,7 @@ export function NewProducts({
       done={async (result) => {
         const titles = new Map(products.map((p) => [p.barcode, p.title]));
         say(whatCame(brand.name, result, titles), {
-          done: result.covered > 0 && result.not.length === 0 && !result.stillWaiting,
+          done: result.covered > 0 && result.not.length === 0 && result.stillWaiting === 0,
           gone: true,
         });
         await refresh();
@@ -118,8 +122,10 @@ function whatCame(name: string, done: Done, titles: ReadonlyMap<string, string>)
       `${productCount(done.putAway)} you didn’t tick ${done.putAway === 1 ? 'is' : 'are'} put away.`,
     );
   }
-  if (done.stillWaiting) {
-    said.push('Those you didn’t tick couldn’t be put away, so they’re still waiting.');
+  if (done.stillWaiting > 0) {
+    said.push(
+      `${productCount(done.stillWaiting)} you didn’t tick couldn’t be put away, so look again.`,
+    );
   }
   return said.join(' ');
 }

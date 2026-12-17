@@ -85,7 +85,7 @@ async function brandRuleNews(client: pg.Client): Promise<string[]> {
   const of = brands.length === 1 ? '1 brand rule' : `${brands.length} brand rules`;
   if (waiting.length === 0) return [`Brand rules with new products: none of ${of}.`];
   return [
-    `Brand rules with new products: ${waiting.length} of ${of}. Look at them in the admin page’s review queue:`,
+    `Brand rules with new products: ${waiting.length} of ${of}. Look at them in the admin page’s review queue (press Refresh there if it’s open):`,
     ...waiting,
   ];
 }

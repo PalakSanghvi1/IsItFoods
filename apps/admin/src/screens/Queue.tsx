@@ -4,7 +4,7 @@ import type { AdminData } from '../App.tsx';
 import type { AllNews } from '../components/brand-news.ts';
 import { spotName } from '../components/brand-pieces.tsx';
 import { Notice, useNotice } from '../components/notice.tsx';
-import { Pill } from '../components/pieces.tsx';
+import { Pill, useAction } from '../components/pieces.tsx';
 import { isWaiting, newsLines } from '../model/brand-news.ts';
 import { storedRule } from '../model/brand-rule.ts';
 import { joinAnd, shortAge } from '../model/format.ts';
@@ -42,10 +42,15 @@ export function Queue({
   const [decided, setDecided] = useState(false);
   const kb = data.release.knowledgeBase;
   const { notice, say, attempt, clear } = useNotice(reload);
+  const refreshing = useAction();
+  // The brand rule whose new products are being approved: its card stays until that's done.
+  const [running, setRunning] = useState<string | null>(null);
   const inUse = (data.brandRules ?? []).filter((b) => b.status === 'active');
   const brands = inUse.flatMap((brand) => {
     const { news: waiting } = news.of(brand.id);
-    return isWaiting(waiting) ? [{ brand, news: waiting }] : [];
+    return isWaiting(waiting) || (waiting !== null && running === brand.id)
+      ? [{ brand, news: waiting }]
+      : [];
   });
   // Nothing waiting isn't said of a brand rule until it's been looked at.
   const failed = inUse.filter((b) => news.of(b.id).failed !== null);
@@ -110,19 +115,34 @@ export function Queue({
             </button>
           ))}
         </div>
-        <button
-          type="button"
-          className="filter"
-          aria-pressed={decided}
-          onClick={() => {
-            setDecided(!decided);
-            setLast(null);
-            clear();
-            window.location.hash = 'queue';
-          }}
-        >
-          Decided
-        </button>
+        <div className="row">
+          <button
+            type="button"
+            className="filter"
+            disabled={refreshing.busy || running !== null}
+            onClick={() =>
+              void refreshing.go(async () => {
+                await reload();
+                news.allAgain();
+              })
+            }
+          >
+            {refreshing.busy ? 'Refreshing…' : 'Refresh'}
+          </button>
+          <button
+            type="button"
+            className="filter"
+            aria-pressed={decided}
+            onClick={() => {
+              setDecided(!decided);
+              setLast(null);
+              clear();
+              window.location.hash = 'queue';
+            }}
+          >
+            Decided
+          </button>
+        </div>
       </div>
       <div className="split">
         <div className="split-list">
@@ -158,9 +178,11 @@ export function Queue({
             data={data}
             state={news.of(open.brand.id)}
             again={() => news.again(open.brand.id)}
-            attempt={attempt}
+            attempt={(work) => attempt(work, () => news.again(open.brand.id))}
             say={say}
             reload={reload}
+            running={running === open.brand.id}
+            setRunning={setRunning}
           />
         )}
         {open?.kind === 'new' && (

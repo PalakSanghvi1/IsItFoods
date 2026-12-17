@@ -43,7 +43,7 @@ import {
 import { dayMonthYear, todayUtc } from '../model/format.ts';
 import { everyPage, inTurns, NotWanted } from '../model/in-turns.ts';
 import { brandCardKey, productTitle } from '../model/queue.ts';
-import { Member, useChecks } from './BrandMembers.tsx';
+import { Member, useChecks, type Checks } from './BrandMembers.tsx';
 import { NewProducts } from './NewProducts.tsx';
 import { ExceptionFields } from './WriteBrandRule.tsx';
 
@@ -84,6 +84,7 @@ export function BrandRuleCard({
   const kb = data.release.knowledgeBase;
   const [doing, setDoing] = useState<Doing>(null);
   const [running, setRunning] = useState(false);
+  const checks = useChecks({ say, reload, again });
   const [open, setOpen] = useState(false);
   const card = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -225,6 +226,7 @@ export function BrandRuleCard({
             attempt={attempt}
             say={say}
             reload={reload}
+            wait={checks.progress !== null}
             setRunning={setRunning}
           />
         </div>
@@ -298,7 +300,16 @@ export function BrandRuleCard({
         />
       )}
       {open && members !== null && (
-        <Members brand={brand} members={members} attempt={attempt} say={say} reload={reload} />
+        <fieldset className="panel-fields" disabled={running}>
+          <Members
+            brand={brand}
+            members={members}
+            checks={checks}
+            attempt={attempt}
+            say={say}
+            reload={reload}
+          />
+        </fieldset>
       )}
     </section>
   );
@@ -618,12 +629,14 @@ function AddException({
 function Members({
   brand,
   members,
+  checks,
   attempt,
   say,
   reload,
 }: {
   brand: BrandRuleRow;
   members: readonly MemberView[];
+  checks: Checks;
   attempt: Attempt;
   say: Say;
   reload: () => Promise<void>;
@@ -631,7 +644,6 @@ function Members({
   const [typed, setTyped] = useState('');
   const [at, setAt] = useState(0);
   const list = useRef<HTMLUListElement>(null);
-  const checks = useChecks({ say, reload });
   const { items, page, of } = pageOf(withWords(members, typed), at);
   return (
     <div className="panel">

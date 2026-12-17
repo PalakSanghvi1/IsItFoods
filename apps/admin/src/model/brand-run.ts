@@ -9,6 +9,7 @@
  */
 import { draftsKey } from '@isitfoods/engine';
 import type { LookedAt, SentException } from '../api/types.ts';
+import { lookedAt } from './brand-news.ts';
 import { NOT_TAKEN_IN, type Judged, type Stated } from './brand-rule.ts';
 
 /** The requests, as api/client.ts makes them. */
@@ -44,7 +45,8 @@ export interface RunRequests {
     drafts: string;
     note: string | null;
   }): Promise<{ rule_ids: string[]; refused: { barcode: string; why: string }[] }>;
-  putAway(brandRuleId: string, products: readonly LookedAt[]): Promise<unknown>;
+  /** `changed`: those whose list isn't the one that was looked at, which stay. */
+  putAway(brandRuleId: string, products: readonly LookedAt[]): Promise<{ changed: string[] }>;
 }
 
 /** What the owner approved. */
@@ -58,6 +60,38 @@ export interface Approval {
   putAway?: readonly LookedAt[];
   opened: boolean;
   note: string | null;
+}
+
+/**
+ * What the owner approves, from what's on screen. The products it could cover that aren't ticked
+ * become exceptions while the brand rule is being written, and are put away once it's in use.
+ */
+export function approvalOf({
+  stated,
+  exceptions,
+  chosen,
+  notTicked,
+  inUse,
+  opened,
+  note,
+}: {
+  stated: Stated;
+  exceptions: SentException[];
+  chosen: readonly Judged[];
+  notTicked: readonly Judged[];
+  inUse: boolean;
+  opened: boolean;
+  note: string;
+}): Approval {
+  return {
+    stated,
+    exceptions: inUse ? [] : exceptions,
+    chosen,
+    leftOut: inUse ? [] : notTicked.map((j) => j.barcode),
+    putAway: inUse ? notTicked.map(lookedAt) : [],
+    opened,
+    note: note.trim() || null,
+  };
 }
 
 /**
@@ -97,8 +131,8 @@ export interface Done {
   not: NotStored[];
   /** How many that weren't ticked are put away now. */
   putAway: number;
-  /** Those to put away couldn't be, so they're still waiting. */
-  stillWaiting: boolean;
+  /** How many of those to put away weren't, so they're still waiting. */
+  stillWaiting: number;
 }
 
 export interface Progress {
@@ -176,13 +210,13 @@ export async function runApproval(
     if (stopped()) throw new Stopped();
   };
   // Last, so a run that stops hides nothing. If it fails, they only come up again.
-  const didPutAway = async (brandRuleId: string, products: readonly LookedAt[]) => {
-    if (products.length === 0) return true;
+  const putThemAway = async (brandRuleId: string, products: readonly LookedAt[]) => {
+    if (products.length === 0) return 0;
     try {
-      await requests.putAway(brandRuleId, products);
-      return true;
+      const { changed } = await requests.putAway(brandRuleId, products);
+      return products.length - changed.length;
     } catch {
-      return false;
+      return 0;
     }
   };
   const activate = async (
@@ -208,14 +242,14 @@ export async function runApproval(
     // Answered, so it's done: anything after this would be another approval.
     state.activating = null;
     state.activateId = id();
-    const isAway = await didPutAway(brandRuleId, away);
+    const gone = await putThemAway(brandRuleId, away);
     return {
       brandRuleId,
       active: true,
       covered: answer.rule_ids.length,
       not: [...not, ...answer.refused.map((r) => ({ barcode: r.barcode, why: whyNot(r.why) }))],
-      putAway: isAway ? away.length : 0,
-      stillWaiting: !isAway,
+      putAway: gone,
+      stillWaiting: away.length - gone,
     };
   };
 
@@ -281,7 +315,7 @@ export async function runApproval(
   if (strays.length > 0) await requests.drop(brandRuleId, strays);
 
   if (stored.length === 0) {
-    const stillWaiting = putAway.length > 0;
+    const stillWaiting = putAway.length;
     return { brandRuleId, active: false, covered: 0, not, putAway: 0, stillWaiting };
   }
   go();
@@ -304,8 +338,11 @@ export interface Checked {
   checked: number;
   /** Those that were refused, and why. */
   not: { title: string; why: string }[];
-  /** Why it stopped before the rest, or null when it went through them all. */
-  stopped: string | null;
+  /**
+   * The one without an answer, and why, or null when it went through them all. It can be checked all
+   * the same, and the rest aren't.
+   */
+  stopped: { title: string; why: string } | null;
 }
 
 /**
@@ -349,7 +386,7 @@ export async function checkAgain(
       result.checked++;
     } catch (e) {
       const why = e instanceof Error ? e.message : 'That didn’t work.';
-      if (!isRefusal(e)) return { ...result, stopped: why };
+      if (!isRefusal(e)) return { ...result, stopped: { title: one.title, why } };
       result.not.push({ title: one.title, why });
     }
   }
