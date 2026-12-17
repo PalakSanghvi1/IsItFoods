@@ -118,8 +118,7 @@ export function readLabelAnswer(value: unknown): LabelRead {
 
 /**
  * What confirming a read did: `published`, it's the product's list for everyone now; `pending`,
- * it waits for another shopper's photo of the same list, or the owner's review, because it
- * changes the product's list (or is its first).
+ * it waits for the owner's review, because it changes the product's list (or is its first).
  */
 export type ConfirmStatus = 'published' | 'pending';
 

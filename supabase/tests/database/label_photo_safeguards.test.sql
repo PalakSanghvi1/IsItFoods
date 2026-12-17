@@ -7,7 +7,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(94);
+select plan(91);
 
 -- Two anonymous shoppers and the owner, set up as the database owner.
 
@@ -185,7 +185,7 @@ values
   ('22000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-00000000000a', '00012345678929',
    'read', '2', '[]', 0, 'Oats', 'oats', 'r/older.jpg', repeat('f', 64),
    now() - interval '2 hours', null, null, null, null),
-  -- Waiting for a second photo for a month, and one the owner turned down.
+  -- Waiting for the owner for a month, and one the owner turned down.
   ('22000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-00000000000a', '00012345678929',
    'read', '2', '[]', 0, 'Corn', 'corn', 'r/waiting.jpg', repeat('c', 64),
    now() - interval '30 days', now() - interval '30 days', null, null, null),
@@ -227,7 +227,7 @@ select is(pg_temp.repeat_of('00012345678929', 'Oats', 'oats', repeat('0', 64)), 
   'one not confirmed for over an hour isn''t, so the shopper has time to confirm what they get');
 select is(pg_temp.repeat_of('00012345678929', 'Corn', 'corn', repeat('0', 64)),
   '22000000-0000-0000-0000-000000000003'::uuid,
-  'a list waiting for a second photo is');
+  'a list waiting for the owner is');
 select is(pg_temp.repeat_of('00012345678929', 'Wheat', 'wheat', repeat('0', 64)), null::uuid,
   'but not past the 180 days it can count, when a new photo is new evidence');
 select is(pg_temp.repeat_of('00012345678929', 'Barley', 'barley', repeat('d', 64)), null::uuid,
@@ -251,7 +251,7 @@ select is(pg_temp.repeat_of('00012345678912', 'Millet', 'millet', repeat('9', 64
   'and once another list has replaced it, the photo is new evidence again');
 reset role;
 
--- 4. Confirming, and the lists shoppers' photos change
+-- 4. Confirming, and the lists shoppers' photos changed
 
 insert into public.products (id, barcode, name)
   values ('10000000-0000-0000-0000-000000000001', '00012345678905', 'Crackers');
@@ -262,13 +262,11 @@ insert into public.label_reads
   (id, user_id, barcode, outcome, prompt_version, attempts, cost_usd, raw_text, fingerprint,
    photo_path, photo_sha256, created_at, confirmed_at)
 values
-  -- The crackers' changed list from two shoppers, and the same list again from the first.
+  -- The crackers' changed list from two shoppers.
   ('23000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000a', '00012345678905',
    'read', '2', '[]', 0, 'Wheat flour, salt, gelatin', 'new-print', 'c/a.jpg', repeat('a', 64), now(), null),
   ('23000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-00000000000b', '00012345678905',
    'read', '2', '[]', 0, 'Wheat flour, salt, gelatin', 'new-print', 'c/b.jpg', repeat('b', 64), now(), null),
-  ('23000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-00000000000a', '00012345678905',
-   'read', '2', '[]', 0, 'Wheat flour, salt, gelatin', 'new-print', 'c/c.jpg', repeat('c', 64), now(), null),
   -- A first list for a product we don't have, from two shoppers.
   ('23000000-0000-0000-0000-000000000004', '00000000-0000-0000-0000-00000000000a', '00012345678943',
    'read', '2', '[]', 0, 'Peas', 'peas', 'p/a.jpg', repeat('4', 64), now(), null),
@@ -292,41 +290,39 @@ set local role service_role;
 set local request.jwt.claims to '{"role": "service_role"}';
 select is(
   public.confirm_label_read('23000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000a') ->> 'status',
-  'pending', 'a changed list waits for a second photo');
-select is((select count(*)::integer from public.label_list_changes), 0, 'and changes nothing yet');
+  'pending', 'a changed list waits for the owner');
 select is(
   public.confirm_label_read('23000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-00000000000b') ->> 'status',
-  'published', 'another shopper''s photo of it publishes it');
-select is(
-  (select row(barcode, before_text, before_fingerprint, before_source, before_source_date,
-     after_text, after_fingerprint, read_id, second_read_id, seen_at)::text
-   from public.label_list_changes),
-  row('00012345678905'::text, 'Wheat flour, salt'::text, 'usda-print'::text, 'usda'::text,
-      current_date - 200, 'Wheat flour, salt, gelatin'::text, 'new-print'::text,
-      '23000000-0000-0000-0000-000000000002'::uuid, '23000000-0000-0000-0000-000000000001'::uuid,
-      null::timestamptz)::text,
-  'and the owner is told, with the list shoppers saw before');
-select is(
-  public.confirm_label_read('23000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-00000000000a') ->> 'status',
-  'published', 'a photo of the list shoppers see now is published at once');
-select is((select count(*)::integer from public.label_list_changes), 1,
-  'and isn''t a change for the owner');
+  'pending', 'also once another shopper''s photo says the same');
 select is(
   public.confirm_label_read('23000000-0000-0000-0000-000000000004', '00000000-0000-0000-0000-00000000000a') ->> 'status',
-  'pending', 'a first list waits too');
-select lives_ok(
-  $$select public.confirm_label_read('23000000-0000-0000-0000-000000000005', '00000000-0000-0000-0000-00000000000b')$$,
-  'until another shopper''s photo');
+  'pending', 'a first list waits');
 select is(
-  (select row(before_text, before_fingerprint, before_source, after_text)::text
-   from public.label_list_changes where barcode = '00012345678943'),
-  row(null::text, null::text, null::text, 'Peas'::text)::text,
-  'a product''s first list is a change too, from none');
+  public.confirm_label_read('23000000-0000-0000-0000-000000000005', '00000000-0000-0000-0000-00000000000b') ->> 'status',
+  'pending', 'whoever else photographs it');
+select is((select count(*)::integer from public.ingredient_snapshots where source = 'label_photo'
+   and photo_path in ('c/a.jpg', 'c/b.jpg', 'p/a.jpg', 'p/b.jpg')), 0,
+  'and none of them is a list shoppers see');
+select throws_ok(
+  $$insert into public.label_list_changes (barcode, after_text, after_fingerprint)
+    values ('00012345678905', 'x', 'x')$$,
+  '42501', null, 'the backend can''t record a change made without the owner any more');
 select throws_ok(
   $$select public.confirm_label_read('23000000-0000-0000-0000-000000000006', '00000000-0000-0000-0000-00000000000a')$$,
   '22023', 'This read is too old to save. Take a new photo.',
   'a read too old to confirm says so first, as its photo may be gone');
 reset role;
+
+-- Changes two shoppers' photos made before the owner approved each list (until 2026-12-17) are still
+-- the owner's to look at.
+insert into public.label_list_changes
+  (barcode, read_id, second_read_id, before_text, before_fingerprint, before_source, before_source_date,
+   after_text, after_fingerprint)
+values
+  ('00012345678905', '23000000-0000-0000-0000-000000000002', '23000000-0000-0000-0000-000000000001',
+   'Wheat flour, salt', 'usda-print', 'usda', current_date - 200, 'Wheat flour, salt, gelatin', 'new-print'),
+  ('00012345678943', '23000000-0000-0000-0000-000000000005', '23000000-0000-0000-0000-000000000004',
+   null, null, null, null, 'Peas', 'peas');
 
 -- The owner sees them.
 set local role authenticated;
@@ -342,8 +338,8 @@ select is(
    from jsonb_array_elements(public.admin_label_changes() -> 'list_changes') c
    where c ->> 'barcode' = '00012345678905'),
   row('Wheat flour, salt'::text, 'usda'::text, 'Wheat flour, salt, gelatin'::text,
-      '["c/a.jpg", "c/b.jpg"]'::jsonb, 'Wheat flour, salt, gelatin'::text, null::text)::text,
-  'each with the list before, the list now, and both photos');
+      '["c/a.jpg", "c/b.jpg"]'::jsonb, 'Wheat flour, salt'::text, null::text)::text,
+  'each with the list before, the one published, the one shoppers see now, and both photos');
 select is(
   (select c -> 'photos' from jsonb_array_elements(public.admin_label_changes() -> 'list_changes') c
    where c ->> 'barcode' = '00012345678943'),
@@ -377,8 +373,8 @@ select is(
   (select seen_by from public.label_list_changes where barcode = '00012345678905'),
   '00000000-0000-0000-0000-000000000001'::uuid, 'with who saw it');
 
--- The owner's own publishing isn't a change to be told of, and a photo past its time can't be
--- published, so the clean-up never deletes one being published.
+-- The owner's publishing isn't a change to be told of, and a photo past its time can't be published,
+-- so the clean-up never deletes one being published.
 set local role authenticated;
 set local request.jwt.claims to
   '{"sub": "00000000-0000-0000-0000-000000000001", "role": "authenticated", "is_anonymous": false}';

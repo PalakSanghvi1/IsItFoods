@@ -1,12 +1,13 @@
 -- Label photos as private candidates until they're confirmed and, when they change a product's
--- list, seconded by another shopper's photo or approved (confirm_label_read, approve_label_read),
+-- list, approved by the owner, however many shoppers' photos agree (confirm_label_read,
+-- approve_label_read),
 -- and lookup_product naming a photographed Open Food Facts product. Run with `npx supabase test
 -- db`, which needs a local database; CI runs it on every pull request.
 begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(24);
+select plan(30);
 
 -- Three shoppers, a product with a USDA list, and an Open Food Facts product, set up as the
 -- database owner.
@@ -50,14 +51,30 @@ values
    'Rice, salt', 'rice-print', '00012345678912/r.jpg', repeat('e', 64), now()),
   -- The crackers' new list with its commas missing: the same fingerprint, read differently.
   ('20000000-0000-0000-0000-000000000008', '00000000-0000-0000-0000-00000000000a', '00012345678905', 'read', '2', '[]', 0,
-   'Wheat flour salt gelatin', 'new-print', '00012345678905/f.jpg', repeat('f', 64), now());
+   'Wheat flour salt gelatin', 'new-print', '00012345678905/f.jpg', repeat('f', 64), now()),
+  -- The crackers' new list from shopper C too, and again, not confirmed yet. Spacing doesn't count.
+  ('20000000-0000-0000-0000-000000000010', '00000000-0000-0000-0000-00000000000c', '00012345678905', 'read', '2', '[]', 0,
+   'Wheat flour,  salt, gelatin', 'new-print', '00012345678905/c.jpg', repeat('1', 64), now()),
+  ('20000000-0000-0000-0000-000000000013', '00000000-0000-0000-0000-00000000000c', '00012345678905', 'read', '2', '[]', 0,
+   'Wheat flour, salt, gelatin', 'new-print', '00012345678905/c2.jpg', repeat('3', 64), now());
 
 -- A read confirmed ten days ago, for the owner to approve after a newer list arrived.
 insert into public.label_reads
   (id, user_id, barcode, outcome, prompt_version, attempts, cost_usd, raw_text, fingerprint, photo_path, photo_sha256, created_at, confirmed_at)
 values
   ('20000000-0000-0000-0000-000000000009', '00000000-0000-0000-0000-00000000000c', '00012345678905', 'read', '2', '[]', 0,
-   'Wheat flour', 'older-print', '00012345678905/old2.jpg', repeat('9', 64), now() - interval '10 days', now() - interval '10 days');
+   'Wheat flour', 'older-print', '00012345678905/old2.jpg', repeat('9', 64), now() - interval '10 days', now() - interval '10 days'),
+  -- The crackers' new list, confirmed more than 180 days ago, and the same words on another product.
+  ('20000000-0000-0000-0000-000000000011', '00000000-0000-0000-0000-00000000000c', '00012345678905', 'read', '2', '[]', 0,
+   'Wheat flour, salt, gelatin', 'new-print', '00012345678905/c3.jpg', repeat('4', 64), now() - interval '181 days', now() - interval '181 days'),
+  ('20000000-0000-0000-0000-000000000014', '00000000-0000-0000-0000-00000000000c', '00012345678929', 'read', '2', '[]', 0,
+   'Wheat flour, salt, gelatin', 'new-print', '00012345678929/c.jpg', repeat('5', 64), now(), now());
+-- And one the owner turned down.
+insert into public.label_reads
+  (id, user_id, barcode, outcome, prompt_version, attempts, cost_usd, raw_text, fingerprint, photo_path, photo_sha256, dismissed_at)
+values
+  ('20000000-0000-0000-0000-000000000012', '00000000-0000-0000-0000-00000000000c', '00012345678905', 'read', '2', '[]', 0,
+   'Wheat flour, salt, gelatin', 'new-print', '00012345678905/c4.jpg', repeat('6', 64), now());
 
 -- Only the read-label function (the service role) confirms, and only the owner approves.
 
@@ -72,44 +89,32 @@ select throws_ok($$select public.approve_label_read('20000000-0000-0000-0000-000
 
 reset role;
 
--- A changed list waits for a second photo.
+-- A changed list waits for the owner, however many shoppers' photos say the same.
 
 select is(
   public.confirm_label_read('20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000a') ->> 'status',
   'pending', 'a changed list waits after the first photo');
-select is((select count(*)::integer from public.ingredient_snapshots
-   where product_id = '10000000-0000-0000-0000-000000000001'), 1, 'and isn''t stored as a list');
 select isnt((select confirmed_at from public.label_reads where id = '20000000-0000-0000-0000-000000000001'), null,
   'the read is marked confirmed');
 select is(
-  public.confirm_label_read('20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000a') ->> 'repeat',
-  'true', 'confirming again changes nothing');
-
+  public.confirm_label_read('20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000a'),
+  '{"status": "pending", "repeat": true}'::jsonb, 'confirming again changes nothing');
 select is(
   public.confirm_label_read('20000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-00000000000b') ->> 'status',
-  'pending', 'the same photo from another shopper doesn''t count as a second photo');
-
+  'pending', 'another shopper''s copy of the same photo doesn''t publish it');
 select is(
   public.confirm_label_read('20000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-00000000000b') ->> 'status',
-  'published', 'a different photo of the same list from another shopper publishes it');
+  'pending', 'nor does another shopper''s own photo of the same list');
 select is(
-  (select fingerprint from public.ingredient_snapshots s
-   where s.product_id = '10000000-0000-0000-0000-000000000001'
-   order by s.source_date desc, s.created_at desc, s.id desc limit 1),
-  'new-print', 'as the product''s newest list');
+  public.confirm_label_read('20000000-0000-0000-0000-000000000010', '00000000-0000-0000-0000-00000000000c') ->> 'status',
+  'pending', 'nor a third shopper''s');
 select is(
-  (select count(*)::integer from public.label_reads
-   where id in ('20000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000003')
-     and published_at is not null),
-  2, 'both photos are marked published');
-select is(
-  public.confirm_label_read('20000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-00000000000b') ->> 'repeat',
-  'true', 'confirming a published read again changes nothing');
-select is((select count(*)::integer from public.ingredient_snapshots where source = 'label_photo'), 1,
-  'and stores no second list');
+  (select jsonb_agg(jsonb_build_array(source, fingerprint)) from public.ingredient_snapshots
+   where product_id = '10000000-0000-0000-0000-000000000001'),
+  '[["usda", "usda-print"]]'::jsonb, 'so the product still has only its old list');
 select is(
   public.confirm_label_read('20000000-0000-0000-0000-000000000008', '00000000-0000-0000-0000-00000000000a') ->> 'status',
-  'pending', 'a list with the same fingerprint but different text isn''t the list shoppers see');
+  'pending', 'a list with the same fingerprint but different text waits too');
 
 -- The list shoppers already see is published from one photo.
 
@@ -129,17 +134,51 @@ select throws_ok(
   $$select public.confirm_label_read('20000000-0000-0000-0000-000000000006', '00000000-0000-0000-0000-00000000000a')$$,
   '22023', null, 'a read without a barcode can''t be confirmed');
 
--- The owner's approval.
+-- The owner's approval publishes the list, and settles the other waiting photos of it.
+
+create function pg_temp.published()
+returns jsonb language sql as $$
+  select jsonb_agg(right(r.id::text, 2) order by r.id) from public.label_reads r
+  where r.barcode = '00012345678905' and r.published_at is not null;
+$$;
+
+select is(public.approve_label_read('20000000-0000-0000-0000-000000000001') ->> 'current', 'true',
+  'the owner can approve a changed list, and shoppers see it');
+select is(pg_temp.published(), '["01", "02", "03", "10"]'::jsonb,
+  'the other shoppers'' photos of the same list are settled with it, and no others: not one read '
+  'differently, turned down, not confirmed, or past its 180 days');
+select is(
+  (select count(distinct r.snapshot_id)::integer from public.label_reads r where r.published_at is not null
+   and r.barcode = '00012345678905'), 1, 'all pointing to the one list that was stored');
+select is(
+  (select count(*)::integer from public.ingredient_snapshots
+   where product_id = '10000000-0000-0000-0000-000000000001' and source = 'label_photo'), 1,
+  'which is stored once');
+select is(
+  (select published_at from public.label_reads where id = '20000000-0000-0000-0000-000000000014'), null,
+  'the same words for another product wait for their own approval');
+select is(
+  public.confirm_label_read('20000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-00000000000b')
+    - 'snapshot_id' - 'product_id',
+  '{"status": "published", "current": true, "rules_to_recheck": 0, "repeat": true}'::jsonb,
+  'a shopper whose photo was settled hears it''s published');
+select is(
+  public.confirm_label_read('20000000-0000-0000-0000-000000000013', '00000000-0000-0000-0000-00000000000c') ->> 'status',
+  'published', 'and a later photo of the approved list publishes at once');
 
 select is(
   public.confirm_label_read('20000000-0000-0000-0000-000000000007', '00000000-0000-0000-0000-00000000000c') ->> 'status',
-  'pending', 'a first photo nobody seconds waits');
+  'pending', 'a product''s first list waits too');
 select is(public.approve_label_read('20000000-0000-0000-0000-000000000007') ->> 'status', 'published',
-  'the owner can approve it');
+  'until the owner approves it');
 select throws_ok($$select public.approve_label_read('20000000-0000-0000-0000-000000000007')$$,
-  '22023', null, 'but not twice');
+  '22023', null, 'which works once');
+select throws_ok($$select public.approve_label_read('20000000-0000-0000-0000-000000000002')$$,
+  '22023', null, 'and not for a photo that was settled');
 select is(public.approve_label_read('20000000-0000-0000-0000-000000000009') ->> 'current', 'false',
   'approving an older photo says when a newer list is still the one shoppers see');
+select is((select count(*)::integer from public.label_list_changes), 0,
+  'none of it is recorded as a change made without the owner');
 
 -- The photographed Open Food Facts product keeps its name, size and credit.
 

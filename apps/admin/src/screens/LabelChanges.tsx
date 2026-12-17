@@ -39,8 +39,7 @@ export function LabelChangesScreen({
       <div className="page-head">
         <h1>Label changes</h1>
         <p className="muted">
-          Lists shoppers’ photos changed, rules whose product’s list has changed, and label photos
-          waiting for you.
+          Rules whose product’s list has changed, and label photos waiting for you.
         </p>
       </div>
       {notice !== null && (
@@ -49,23 +48,7 @@ export function LabelChangesScreen({
         </p>
       )}
       {overdue !== null && <p className="banner">{overdue}</p>}
-      <h2>Lists shoppers’ photos changed</h2>
-      <p className="muted">
-        Two shoppers confirmed the same new list from different photos, so it’s what everyone sees
-        now. “Another shopper” is another install until device checks come in, so look at each one.
-      </p>
-      {unseen.length === 0 && <p className="empty">Nothing new since you last looked.</p>}
-      {unseen.map((c) => (
-        <ListChangeCard key={c.id} change={c} done={done} />
-      ))}
-      {seen.length > 0 && (
-        <details>
-          <summary>Seen lately ({seen.length})</summary>
-          {seen.map((c) => (
-            <ListChangeCard key={c.id} change={c} done={done} />
-          ))}
-        </details>
-      )}
+      <ChangedWithoutYou unseen={unseen} seen={seen} done={done} />
       <h2>Rules to check again</h2>
       {rechecks.length === 0 && <p className="empty">Every active rule matches its list.</p>}
       {brands.map(({ brandRuleId, products }) => (
@@ -79,10 +62,50 @@ export function LabelChangesScreen({
         <RecheckCard key={`${r.rule_id}/${r.barcode}`} recheck={r} data={data} done={done} />
       ))}
       <h2>Label photos waiting</h2>
+      <p className="muted">
+        Each would change a product’s list, or be its first. Nobody else sees it until you publish
+        it. Publishing one settles other shoppers’ photos of the same list too.
+      </p>
       {photos.length === 0 && <p className="empty">No label photo is waiting.</p>}
       {photos.map((p) => (
         <PhotoCard key={p.id} photo={p} done={done} />
       ))}
+    </>
+  );
+}
+
+/**
+ * The lists two shoppers' photos published by themselves, before the owner approved each one (step
+ * 6.1b, 2026-12-17). Nothing adds to them any more, so with none there's nothing to show.
+ */
+function ChangedWithoutYou({
+  unseen,
+  seen,
+  done,
+}: {
+  unseen: LabelListChange[];
+  seen: LabelListChange[];
+  done: (message: string, ok?: boolean) => Promise<void>;
+}) {
+  if (unseen.length === 0 && seen.length === 0) return null;
+  return (
+    <>
+      <h2>Lists shoppers’ photos changed</h2>
+      <p className="muted">
+        Two shoppers’ photos published these before you approved each list yourself. Now every new
+        or changed list waits for you, under Label photos waiting.
+      </p>
+      {unseen.map((c) => (
+        <ListChangeCard key={c.id} change={c} done={done} />
+      ))}
+      {seen.length > 0 && (
+        <details>
+          <summary>Seen lately ({seen.length})</summary>
+          {seen.map((c) => (
+            <ListChangeCard key={c.id} change={c} done={done} />
+          ))}
+        </details>
+      )}
     </>
   );
 }
