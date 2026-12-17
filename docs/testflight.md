@@ -1,12 +1,13 @@
 # Test information for TestFlight
 
-What App Store Connect asks for before people outside your team can test the app (build plan step 6.1). Copy each part into App Store Connect, under TestFlight, Test Information. Fill in what's in [SQUARE BRACKETS] there, not here: this repo is public.
+What App Store Connect asks for before people outside your team can test the app (build plan step 6.1). Copy each part into App Store Connect, under TestFlight, Test Information. Fill in what's in [SQUARE BRACKETS] there, not here: nothing private goes in this repo.
 
 Apple reviews the first build you give an external group. Before sending one:
 
 - [ ] The privacy policy is published, and its address is in `apps/mobile/privacy-policy.json` (see "Publishing the policy" in [privacy.md](privacy.md))
 - [ ] The build was made after that, so the app links to it
 - [ ] You've tried the build yourself, including the question about Claude, both yes and no
+- [ ] The admin page's Label changes doesn't warn about overdue photos, so the daily clean-up the policy promises is running
 
 ## Beta App Description (required)
 
@@ -38,11 +39,11 @@ Only Apple sees these.
 > There's no sign-in. The app signs in by itself with a random ID, and needs an internet connection.
 >
 > To try it without a package to hand:
-> 1. On the first screen, tick a diet and tap Start scanning.
+> 1. On the welcome screen, tick a diet and tap Start scanning.
 > 2. Tap "Type a name instead", search for "crackers", and open a product to see its verdict and the reasons.
-> 3. Back on the first screen, tap Ingredients, then "Type the list instead", then "Try a sample", then "Check it".
+> 3. Back on the scan screen, tap Ingredients, then "Type the list instead", then "Try a sample", then "Check it".
 >
-> To try label reading, tap Ingredients and photograph the ingredient list on any packaged food. The first time, the app asks whether Claude may read it. Nothing is sent before a yes. After a no, the photo stays on the phone and you can type the list. Change the answer with the button at the top right of the scan screen (My diets), then Open Privacy.
+> To try label reading, tap Ingredients and photograph the ingredient list on any packaged food. The first time, the app asks whether Claude may read it. The photo isn't sent before a yes. After a no, the photo stays on the phone and you can type the list. Change the answer with the button at the top right of the scan screen (My diets), then Open Privacy.
 >
 > Services the app uses: Supabase (our server and database), Anthropic's Claude (reads label photos and the evidence in suggestions, through our server), and Open Food Facts (package photos). Product data is from USDA FoodData Central and Open Food Facts, and each result names its source.
 >

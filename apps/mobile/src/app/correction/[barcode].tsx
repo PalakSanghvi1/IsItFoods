@@ -8,6 +8,7 @@ import {
   Platform,
   Pressable,
   ScrollView,
+  type ScrollViewInstance,
   StyleSheet,
   TextInput,
   View,
@@ -155,6 +156,7 @@ function CorrectionForm({
   const [sent, setSent] = useState(false);
   // Asking whether Claude may read the evidence, before sending it.
   const [asking, setAsking] = useState(false);
+  const scroll = useRef<ScrollViewInstance>(null);
   // The same suggestion sent again keeps its request id, so it's stored once; a changed one
   // gets a new id.
   const attempt = useRef<{ key: string; id: string } | null>(null);
@@ -300,6 +302,7 @@ function CorrectionForm({
 
   return (
     <ScrollView
+      ref={scroll}
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
@@ -478,12 +481,22 @@ function CorrectionForm({
       </AppText>
 
       {asking && (
-        <AiNotice
-          choice={choice}
-          allowLabel="Yes, send for review"
-          declineLabel="No, don’t send it"
-          onAnswer={answerNotice}
-        />
+        // It opens at the foot of the form, so bring its start into view.
+        <View
+          onLayout={(e) =>
+            scroll.current?.scrollTo({
+              y: e.nativeEvent.layout.y - spacing.section,
+              animated: true,
+            })
+          }
+        >
+          <AiNotice
+            choice={choice}
+            allowLabel="Yes, send for review"
+            declineLabel="No, don’t send it"
+            onAnswer={answerNotice}
+          />
+        </View>
       )}
 
       <View style={styles.sendGroup}>

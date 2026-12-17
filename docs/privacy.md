@@ -17,11 +17,11 @@ For the owner, and for anyone changing what the app sends. It goes with the [pri
 | The owner checks a suggestion again | The same again | **Claude** | The same |
 | Each label read and each suggestion | That a limit was used | Supabase | `ai_usage`, for a day, cleared the next time that shopper uses the feature. `ai_spend` has costs only, for two days |
 | A result or search with a package photo | A request for the photo, straight from the phone | Open Food Facts | Its logs: the IP address and which photo, for 3 years by its policy |
-| "Email the brand" | Nothing from us: it opens the shopper's own mail app | | |
+| "Draft an email to" a brand | Nothing to us. The draft, which names the diet, opens in the shopper's own mail app | The brand, if they send it | |
 
-**Only on the phone:** the diets, settings and overrides, the last 20 scans, the downloaded rules, the sign-in, typed lists (never saved), the answer about Claude, and temporary copies of photos. The diets matter most here: a Jain diet can say something about someone's religion. Nothing sends them, so keep it that way.
+**Only on the phone:** the diets, settings and overrides, the last 20 scans, the downloaded rules, typed lists (never saved), the answer about Claude, and temporary copies of photos. The diets matter most here: a Jain diet can say something about someone's religion. The app never sends them to us, so keep it that way.
 
-**What other services log.** Supabase's gateway logs have each request's IP address, path and software, never its body. We see a day of them on the free plan, and Supabase may keep its own for longer. The free plan has no automatic backups. The project is in Oregon (us-west-2).
+**What other services log.** Supabase's gateway logs have each request's IP address, path and software, never its body. We see a day of them on the free plan, and Supabase may keep its own for longer. Supabase Auth's own log table (`auth.audit_log_entries`) was empty in the hosted project on 2026-12-17. If "Audit Logs" is ever turned on to write to the database, it keeps user IDs, and the steps below need to clear it. The free plan has no automatic backups. The project is in Oregon (us-west-2).
 
 **Nothing goes to Expo** from the built app: it has no updates, notifications or insights package. That's from reading the packages and Expo's docs, not from watching a build's traffic.
 
@@ -43,12 +43,13 @@ Until the app has a button for it (below), they send you the ID from the Privacy
 1. **Look first.** In the SQL editor:
 
    ```sql
-   select 'label' as what, photo_path as photo, barcode, created_at::text from public.label_reads where user_id = 'ID'
-   union all select 'evidence', file_path, null, created_at::text from public.evidence where submitted_by = 'ID'
-   union all select 'suggestion', null, barcode, created_at::text from public.submissions where submitted_by = 'ID';
+   select 'sign-in' as what, created_at::text as "when", null as barcode, null as photo, null as says from auth.users where id = 'ID'
+   union all select 'label', created_at::text, barcode, photo_path, raw_text from public.label_reads where user_id = 'ID'
+   union all select 'suggestion', created_at::text, barcode, null, claim from public.submissions where submitted_by = 'ID'
+   union all select 'evidence', created_at::text, null, file_path, concat_ws(' ', link, note) from public.evidence where submitted_by = 'ID';
    ```
 
-   Nothing listed means there's only the sign-in, or the ID is wrong. To answer someone who wants to *see* their data, send them this, with the photos from step 2 and the notes and links in `evidence`.
+   Nothing listed at all means the ID is wrong. To answer someone who wants to *see* their data, send them this list with the photos in it, which are in Storage, and stop here.
 2. **Delete the photos.** In Storage, delete the folder named after the ID in `evidence-photos`, and each `label` photo from the list above in `label-photos`. Do this before step 3, which loses the list.
 3. **Delete the rest.** In the SQL editor:
 
@@ -59,9 +60,10 @@ Until the app has a button for it (below), they send you the ID from the Privacy
    commit;
    ```
 
-   Deleting the user deletes its sign-ins, label reads, suggestions and uses. What stays: published ingredient lists, and the rules you approved, which lose their link to the evidence. The log of what you did in the admin page stays too.
+   Deleting the user deletes its sign-ins, label reads, suggestions and uses. What stays: published ingredient lists, the rules you approved, which lose their link to the evidence, and the log of what you did in the admin page.
+4. **If you used their evidence again,** for more products or a brand rule, a copy of their link and note is stored under you, and a brand rule can't go without it. The policy says we may keep a maker's words or a link that a fact rests on. If the copy has anything personal in it, such as a name, ask Claude to take that out.
 
-Someone who deletes the app first has lost their ID, and we can't find their data. Deleting the app and installing it again makes a new one.
+Someone who deletes the app first has lost their ID, and we can't find their data. Installing it again makes a new one, and so does a sign-in that the server no longer accepts.
 
 ## Still missing: a delete button
 
@@ -103,6 +105,8 @@ GitHub Pages doesn't work from a private repo on GitHub's free plan, but does fr
 
 1. Make a public repo on GitHub. Its name becomes part of the address: `https://<your GitHub name>.github.io/<repo>/`. Both are public.
 2. Copy [privacy-policy.md](privacy-policy.md) into a file called `index.md` there, and fill in the blanks in square brackets: the app's name, your name, a contact address, the date. Use an address you're happy to have public, not your own private one.
-3. In the repo's Settings, under Pages, publish from the `main` branch. Open the address on your phone to check it.
-4. Put the address in `apps/mobile/privacy-policy.json`, the one place it's written. The app links to it from there. A build on EAS stops until it's set.
+3. In the repo's Settings, under Pages, pick "Deploy from a branch", then `main` and `/ (root)`, and save. After a few minutes, open the address on your phone to check it.
+4. Give Claude the address, to put in `apps/mobile/privacy-policy.json` in a pull request. That's the one place it's written: the app links to it from there, and a build on EAS stops until it's set.
 5. Put the same address in App Store Connect: under App Privacy, and in TestFlight's test information.
+
+**When the policy changes here,** copy it to the public repo again, with a new date at the top. Nothing does that by itself.

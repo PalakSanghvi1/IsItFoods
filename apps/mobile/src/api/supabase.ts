@@ -159,12 +159,15 @@ export class Api {
     return next;
   }
 
-  /** A renewed session, or null when the project refuses the refresh token. */
+  /**
+   * A renewed session, or null when the project refuses the refresh token. Too many requests (429)
+   * isn't a refusal: a new session there would lose the shopper's id, and with it what's theirs.
+   */
   async #refresh(session: Session): Promise<Session | null> {
     const res = await this.#post('/auth/v1/token?grant_type=refresh_token', {
       refresh_token: session.refreshToken,
     });
-    if (res.status >= 400 && res.status < 500) return null;
+    if (res.status >= 400 && res.status < 500 && res.status !== 429) return null;
     return this.#readSession(res, 'Renewing the session');
   }
 

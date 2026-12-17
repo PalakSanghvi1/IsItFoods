@@ -69,11 +69,12 @@ describe('the notice', () => {
     expect(AI_NOTICE_VERSION).toBe(1);
     expect(AI_NOTICE).toMatchInlineSnapshot(`
       {
-        "ifNot": "If you say no, we send nothing to Claude. You can still scan, search and type an ingredient list, but not send evidence with a suggestion. Change your answer any time in My diets, under Privacy.",
+        "ifNot": "We ask once, for both. After a no, nothing goes to Claude. You can still scan, search and type a list, but not send most suggestions, since they need evidence. Change your answer any time in My diets, under Privacy.",
         "paragraphs": [
-          "Claude is an AI service made by a company called Anthropic. When you photograph an ingredient list, the app sends the photo to our server and to Claude, which reads the list for you.",
-          "When you suggest a correction, Claude also reads your photo, your note and the page you link to, with what you say about the ingredient and the product’s name and list. That helps us check it.",
-          "We don’t send Claude your diets or your ID, and it doesn’t decide your verdict: our own rules do. Anthropic deletes what we send within 30 days, or keeps it longer if it’s flagged as breaking its rules, and doesn’t train its AI on it.",
+          "Claude is an AI service made by Anthropic. When you photograph an ingredient list, the app sends the photo to our server and to Claude, which reads the list.",
+          "When you suggest a correction, Claude reads your photo, your note and the page you link to, with what you say about the ingredient and the product’s name and list, to help us check it.",
+          "Claude doesn’t get your diets or your ID, and our own rules decide your verdict. Anthropic deletes what we send within 30 days, or later if it’s flagged as breaking its rules, and doesn’t train its AI on it.",
+          "We keep label photos privately for up to a year, and suggestions until you ask us to delete them.",
         ],
         "title": "Can Claude read what you send?",
       }
@@ -82,7 +83,7 @@ describe('the notice', () => {
 
   it('tells someone who said no why they see it again', () => {
     expect(noticeTitle('unasked')).toBe(AI_NOTICE.title);
-    expect(noticeTitle('declined')).toBe('You said Claude can’t read what you send');
+    expect(noticeTitle('declined')).toBe('You said no before. Can Claude read what you send?');
   });
 
   it('names who reads it, as the privacy policy does', () => {
