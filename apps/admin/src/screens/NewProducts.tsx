@@ -69,7 +69,7 @@ export function NewProducts({
               ? ` ${productCount(changed.length)} changed since you looked, so look again.`
               : ''
           }`,
-          { done: changed.length === 0 },
+          { done: changed.length === 0, gone: true },
         );
         await refresh();
       }),
@@ -93,6 +93,7 @@ export function NewProducts({
         const titles = new Map(products.map((p) => [p.barcode, p.title]));
         say(whatCame(brand.name, result, titles), {
           done: result.covered > 0 && result.not.length === 0 && !result.stillWaiting,
+          gone: true,
         });
         await refresh();
       }}
@@ -111,6 +112,11 @@ function whatCame(name: string, done: Done, titles: ReadonlyMap<string, string>)
     const some = done.not.slice(0, 5).map((n) => `${titles.get(n.barcode) ?? n.barcode}: ${n.why}`);
     const more = done.not.length - some.length;
     said.push(`Not covered: ${some.join(' ')}${more > 0 ? ` And ${more} more.` : ''}`);
+  }
+  if (done.putAway > 0) {
+    said.push(
+      `${productCount(done.putAway)} you didn’t tick ${done.putAway === 1 ? 'is' : 'are'} put away.`,
+    );
   }
   if (done.stillWaiting) {
     said.push('Those you didn’t tick couldn’t be put away, so they’re still waiting.');

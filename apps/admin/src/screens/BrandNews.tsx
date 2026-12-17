@@ -6,7 +6,6 @@ import type { NewsState } from '../components/brand-news.ts';
 import {
   OpenFoodFactsCredit,
   Pager,
-  productCount,
   showFromTop,
   spotName,
   StatedFacts,
@@ -104,20 +103,20 @@ export function BrandNewsDetail({
           <>
             <h3>Products whose list changed</h3>
             <p className="muted">
-              The rule was checked against another list, so on phones {productCount(changed.length)}{' '}
-              {changed.length === 1 ? 'goes' : 'go'} by what the label and the database say. Nothing
-              else takes {changed.length === 1 ? 'its' : 'their'} place until you decide.
+              {changed.length === 1 ? 'Its rule was' : 'Their rules were'} checked against another
+              list, so on phones {changed.length === 1 ? 'it goes' : 'they go'} by what the label
+              and our database say until you decide.
             </p>
             <Members members={changed} {...shared} />
           </>
         )}
         {notTakenIn.length > 0 && (
           <>
-            <h3>Not this brand’s any more</h3>
+            <h3>Not taken in any more</h3>
             <p className="muted">
-              An import changed {notTakenIn.length === 1 ? 'its' : 'their'} brand, maker or name.
-              Keep {notTakenIn.length === 1 ? 'it' : 'each'} if the evidence still covers it, or
-              retire it.
+              An import changed {notTakenIn.length === 1 ? 'its' : 'their'} brand, maker or name, so
+              the brand rule wouldn’t take {notTakenIn.length === 1 ? 'it' : 'them'} in now. Keep
+              one if the evidence still covers it, or retire it.
             </p>
             <Members members={notTakenIn} keep={keep} {...shared} />
           </>

@@ -95,6 +95,8 @@ export interface Done {
   covered: number;
   /** Products that were ticked and aren't covered, and why. */
   not: NotStored[];
+  /** How many that weren't ticked are put away now. */
+  putAway: number;
   /** Those to put away couldn't be, so they're still waiting. */
   stillWaiting: boolean;
 }
@@ -206,12 +208,14 @@ export async function runApproval(
     // Answered, so it's done: anything after this would be another approval.
     state.activating = null;
     state.activateId = id();
+    const isAway = await didPutAway(brandRuleId, away);
     return {
       brandRuleId,
       active: true,
       covered: answer.rule_ids.length,
       not: [...not, ...answer.refused.map((r) => ({ barcode: r.barcode, why: whyNot(r.why) }))],
-      stillWaiting: !(await didPutAway(brandRuleId, away)),
+      putAway: isAway ? away.length : 0,
+      stillWaiting: !isAway,
     };
   };
 
@@ -277,7 +281,8 @@ export async function runApproval(
   if (strays.length > 0) await requests.drop(brandRuleId, strays);
 
   if (stored.length === 0) {
-    return { brandRuleId, active: false, covered: 0, not, stillWaiting: putAway.length > 0 };
+    const stillWaiting = putAway.length > 0;
+    return { brandRuleId, active: false, covered: 0, not, putAway: 0, stillWaiting };
   }
   go();
   return activate(draftsKey(stored), not, putAway);

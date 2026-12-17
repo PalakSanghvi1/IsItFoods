@@ -284,22 +284,27 @@ begin
   page := array(
     select f.code from (
       select n.code
-      from public.brand_barcodes(parent.brand_texts, after_barcode) as n (code)
+      from (
+        select b.code
+        from public.brand_barcodes(parent.brand_texts, after_barcode) as b (code)
+        where not exists (
+            select from public.rules r
+            where r.scope = 'product' and r.scope_id = b.code and r.status = 'active'
+              and r.brand_rule_id = parent.id)
+          and not exists (
+            select from public.brand_rule_exceptions x
+            where x.brand_rule_id = parent.id and x.barcode = b.code)
+          and not public.brand_rule_refuses(parent, b.code)
+        -- Worked out first, so only what's left has its list read.
+        offset 0
+      ) n
       cross join lateral public.current_ingredient_list(n.code) cur
       where not exists (
-          select from public.rules r
-          where r.scope = 'product' and r.scope_id = n.code and r.status = 'active'
-            and r.brand_rule_id = parent.id)
-        and not exists (
-          select from public.brand_rule_exceptions x
-          where x.brand_rule_id = parent.id and x.barcode = n.code)
-        and not exists (
-          select from public.brand_rule_seen s
-          where s.brand_rule_id = parent.id and s.barcode = n.code
-            and s.fingerprint = cur.fingerprint
-            and (s.why = 'not_ticked'
-              or s.why = 'not_at_spot' and s.judged_with = brand_rule_news.judged_with))
-        and not public.brand_rule_refuses(parent, n.code)
+        select from public.brand_rule_seen s
+        where s.brand_rule_id = parent.id and s.barcode = n.code
+          and s.fingerprint = cur.fingerprint
+          and (s.why = 'not_ticked'
+            or s.why = 'not_at_spot' and s.judged_with = brand_rule_news.judged_with))
       union
       select r.scope_id
       from public.rules r

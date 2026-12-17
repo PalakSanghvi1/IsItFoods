@@ -245,6 +245,7 @@ describe('a run', () => {
         barcode: c.barcode,
         why: 'Its list changed since you looked.',
       })),
+      putAway: 0,
       stillWaiting: false,
     });
     // Nothing is left to ask about, and that request wouldn't be sent again with other products.
@@ -339,6 +340,7 @@ describe('covering more products with a brand rule in use', () => {
       active: true,
       covered: 3,
       not: [],
+      putAway: 1,
       stillWaiting: false,
     });
     expect(backend.calls).toEqual(['store 3+0', 'drafts', 'activate', 'put away 1']);
@@ -374,6 +376,7 @@ describe('covering more products with a brand rule in use', () => {
     backend.fail = { call: 4, when: 'before' };
     expect(await runner(backend, MORE, 'rule-9').go()).toMatchObject({
       covered: 3,
+      putAway: 0,
       stillWaiting: true,
     });
   });

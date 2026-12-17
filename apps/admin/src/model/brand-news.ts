@@ -124,9 +124,7 @@ export function newsLines(news: BrandNews, rule: BrandRule): string[] {
       : []),
     ...(notTakenIn > 0
       ? [
-          notTakenIn === 1
-            ? '1 product isn’t this brand’s any more'
-            : `${notTakenIn} products aren’t this brand’s any more`,
+          `${notTakenIn === 1 ? '1 product' : `${notTakenIn} products`} it wouldn’t take in any more`,
         ]
       : []),
   ];

@@ -82,7 +82,7 @@ export function LabelChangesScreen({
         <p className="muted">
           Brand rules have {ofBrands === 1 ? '1 product' : `${ofBrands} products`} with another list
           now. {ofBrands === 1 ? 'It waits' : 'They wait'} in the <a href="#queue">review queue</a>,
-          on {ofBrands === 1 ? 'its' : 'each'} brand rule’s card.
+          on their brand rule’s card.
         </p>
       )}
       {own.map((r) => (

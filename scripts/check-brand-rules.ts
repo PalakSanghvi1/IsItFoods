@@ -1094,12 +1094,12 @@ const imported = usdaImport(after2);
 const LINES = [
   'Could cover 3 new products',
   '1 product’s list changed',
-  '1 product isn’t this brand’s any more',
+  '1 product it wouldn’t take in any more',
 ];
 check(
   imported.includes('Brand rules with new products: 1 of') &&
     imported.includes(
-      'News Dairy: could cover 3 new products, 1 product’s list changed, 1 product isn’t this brand’s any more',
+      'News Dairy: could cover 3 new products, 1 product’s list changed, 1 product it wouldn’t take in any more',
     ),
   'the import ends by saying which brand rules have products to look at',
   imported.slice(-500),
@@ -1590,7 +1590,7 @@ await db.query(
    select $4, barcode, $3, $5, 'not_at_spot' from added`,
   [LOOKED_AT, BUTTER, labelFingerprint(BUTTER), scaleId, contentHash('this engine')],
 );
-await db.query('analyze public.products, public.ingredient_snapshots');
+await db.query('analyze');
 await db.query('vacuum full analyze public.brand_rule_seen');
 const { rows: fullSeen } = await db.query<{ bytes: string }>(
   `select pg_total_relation_size('public.brand_rule_seen') as bytes`,

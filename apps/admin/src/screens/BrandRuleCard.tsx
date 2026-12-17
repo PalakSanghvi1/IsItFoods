@@ -42,7 +42,7 @@ import {
 } from '../model/brand-rule.ts';
 import { dayMonthYear, todayUtc } from '../model/format.ts';
 import { everyPage, inTurns, NotWanted } from '../model/in-turns.ts';
-import { productTitle } from '../model/queue.ts';
+import { brandCardKey, productTitle } from '../model/queue.ts';
 import { Member, useChecks } from './BrandMembers.tsx';
 import { NewProducts } from './NewProducts.tsx';
 import { ExceptionFields } from './WriteBrandRule.tsx';
@@ -75,7 +75,7 @@ export function BrandRuleCard({
   again: () => void;
   /** How many of its products phones don't have as they are here. */
   unpublished: number;
-  /** The address is about this one, so its products are open. */
+  /** The address is about this one, so it's brought into view. */
   selected: boolean;
   attempt: Attempt;
   say: Say;
@@ -84,7 +84,7 @@ export function BrandRuleCard({
   const kb = data.release.knowledgeBase;
   const [doing, setDoing] = useState<Doing>(null);
   const [running, setRunning] = useState(false);
-  const [open, setOpen] = useState(selected);
+  const [open, setOpen] = useState(false);
   const card = useRef<HTMLElement>(null);
   useEffect(() => {
     if (selected) showFromTop(card.current);
@@ -132,13 +132,18 @@ export function BrandRuleCard({
                 {
                   label: 'Changed',
                   value:
-                    counts.changed === 0
-                      ? 'None'
-                      : `${productCount(counts.changed)} with another list now. ${
-                          counts.changed === 1
-                            ? 'It doesn’t count until it’s'
-                            : 'They don’t count until they’re'
-                        } checked again.`,
+                    counts.changed === 0 ? (
+                      'None'
+                    ) : (
+                      <>
+                        {productCount(counts.changed)} with another list now.{' '}
+                        {counts.changed === 1
+                          ? 'It doesn’t count until it’s'
+                          : 'They don’t count until they’re'}{' '}
+                        checked again, <a href={`#queue/${brandCardKey(brand.id)}`}>in the queue</a>{' '}
+                        or among its products below.
+                      </>
+                    ),
                 },
               ]
             : [
@@ -334,11 +339,12 @@ function Waiting({
   return (
     <span className="stack">
       <span>
-        {ready === 0
-          ? 'None'
-          : `${productCount(ready)} it could cover and doesn’t, so ${ready === 1 ? 'its' : 'their'} answers stay as they are.`}
-        {others > 0 &&
-          ` ${others} more ${others === 1 ? 'has' : 'have'} the ingredient and can’t be covered.`}
+        {ready > 0
+          ? `${productCount(ready)} it could cover and doesn’t, so ${ready === 1 ? 'its' : 'their'} answers stay as they are.`
+          : others > 0
+            ? 'None it could cover.'
+            : 'None'}
+        {others > 0 && ` ${productCount(others)} with the ingredient can’t be covered.`}
       </span>
       {products.length > 0 && look !== null && (
         <span>

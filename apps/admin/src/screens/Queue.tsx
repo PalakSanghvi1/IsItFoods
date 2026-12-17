@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { KnowledgeBase } from '@isitfoods/engine';
 import type { AdminData } from '../App.tsx';
 import type { AllNews } from '../components/brand-news.ts';
@@ -7,7 +7,7 @@ import { Notice, useNotice } from '../components/notice.tsx';
 import { Pill } from '../components/pieces.tsx';
 import { isWaiting, newsLines } from '../model/brand-news.ts';
 import { storedRule } from '../model/brand-rule.ts';
-import { shortAge } from '../model/format.ts';
+import { joinAnd, shortAge } from '../model/format.ts';
 import {
   cardsFor,
   directionPill,
@@ -42,10 +42,14 @@ export function Queue({
   const [decided, setDecided] = useState(false);
   const kb = data.release.knowledgeBase;
   const { notice, say, attempt, clear } = useNotice(reload);
-  const brands = (data.brandRules ?? []).flatMap((brand) => {
+  const inUse = (data.brandRules ?? []).filter((b) => b.status === 'active');
+  const brands = inUse.flatMap((brand) => {
     const { news: waiting } = news.of(brand.id);
-    return brand.status === 'active' && isWaiting(waiting) ? [{ brand, news: waiting }] : [];
+    return isWaiting(waiting) ? [{ brand, news: waiting }] : [];
   });
+  // Nothing waiting isn't said of a brand rule until it's been looked at.
+  const failed = inUse.filter((b) => news.of(b.id).failed !== null);
+  const looking = inUse.some((b) => news.of(b.id).news === null && news.of(b.id).failed === null);
   const cards = cardsFor(filter, decided, data.queue, unknown, brands);
   const everything = [
     ...cardsFor('all', false, data.queue, unknown, brands),
@@ -59,11 +63,7 @@ export function Queue({
     cards.find((c) => c.key === last) ??
     cards[0] ??
     null;
-  const openKey = open?.key ?? null;
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setLast(openKey);
-  }, [openKey]);
+  if (open !== null && open.key !== last) setLast(open.key);
 
   return (
     <>
@@ -75,6 +75,21 @@ export function Queue({
         </p>
       </div>
       <Notice notice={notice} />
+      {failed.length > 0 && (
+        <div className="banner between">
+          <span>
+            {joinAnd(failed.map((b) => b.name))} couldn’t be looked at for new products.{' '}
+            {news.of(failed[0]!.id).failed}
+          </span>
+          <button
+            type="button"
+            className="button button-small"
+            onClick={() => failed.forEach((b) => news.again(b.id))}
+          >
+            Try again
+          </button>
+        </div>
+      )}
       <div className="between">
         <div className="row" role="group" aria-label="Filter">
           {FILTERS.map(({ id, label }) => (
@@ -113,7 +128,11 @@ export function Queue({
         <div className="split-list">
           {cards.length === 0 && (
             <p className="empty">
-              {decided ? 'Nothing decided yet.' : 'Nothing here is waiting for you.'}
+              {decided
+                ? 'Nothing decided yet.'
+                : looking && (filter === 'all' || filter === 'brands')
+                  ? 'Looking for your brand rules’ new products…'
+                  : 'Nothing here is waiting for you.'}
             </p>
           )}
           {cards.map((card) => (

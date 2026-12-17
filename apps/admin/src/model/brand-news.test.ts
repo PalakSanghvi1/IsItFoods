@@ -119,7 +119,7 @@ describe('a brand rule’s news', () => {
     expect(isWaiting(news)).toBe(true);
     expect(newsLines(news, storedRule(brand).rule)).toEqual([
       '1 product’s list changed',
-      '1 product isn’t this brand’s any more',
+      '1 product it wouldn’t take in any more',
     ]);
   });
 
