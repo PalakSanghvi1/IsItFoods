@@ -387,20 +387,21 @@ Steps 5.6a to 5.6g come from the owner's decision on 2026-11-25, after storing 4
     - [x] Label photos and suggestion evidence go to Claude, so the app says so and asks the shopper's permission before the first one is sent (guideline 5.1.2(i), on sharing personal data with a third-party AI). Done on 2026-12-17: see "Asking before Claude reads anything" in [architecture.md](architecture.md).
     - [ ] The test information for TestFlight App Review, which the first build for an external group goes through: a description of what to test, a feedback email and a contact for the reviewer. *Status (2026-12-17):* written in [testflight.md](testflight.md). **You:** copy it into App Store Connect, and fill in the email and contact there, not in this repo.
   - *Done when:* the testers have the app installed.
-- [ ] **6.1b Label photo safeguards before outside testers** (Claude)
+- [x] **6.1b Label photo safeguards before outside testers** (Claude)
   - From the reviews of step 4.6 (Codex and a review agent, 2026-11-21):
-    - [ ] "Another shopper" is another anonymous install, so one person could publish a list alone with two installs and two photos. Check devices with Apple's App Attest or DeviceCheck before counting a photo as a second one. **Still to do:** it needs the owner's Apple Developer enrollment.
+    - [x] "Another shopper" is another anonymous install, so one person could publish a list alone with two installs and two photos. *Settled (2026-12-17):* the owner chose to approve every new or changed list, so a second photo never publishes one. App Attest can't tell two installs on one phone apart, and DeviceCheck would need an Apple key, a new build and a way to reset it ("Why a second photo isn't enough" in [architecture.md](architecture.md)). Look at DeviceCheck again when there are too many lists to approve by hand.
     - [x] Notify the owner when a photo changes a product's list: the admin page's Label changes lists each list two shoppers' photos changed, with a count, until the owner marks it seen (no email or push yet).
     - [x] Delete photos whose read was never confirmed or published after a set time, and the photo of a read whose log failed to save; decide how long published photos are kept, and say so in the privacy policy. The times are proposed in [architecture.md](architecture.md) ("How long label photos are kept"), for the owner to confirm, and a daily job deletes them.
     - [x] Skip saving a repeat photo of the same list from the same shopper.
     - [x] A total cap on AI spending per day, on top of each shopper's limits ($5 a day to start, a row the owner can change).
-  - *Done when:* each of these has a test or a check in CI. Everything but the device check does (pgTAP in `label_photo_safeguards.test.sql`, `scripts/check-photo-cleanup.ts`, `check-ai-limits.ts` and `check-label-reading.ts`); the box is ticked once it's in.
+  - *Done when:* each of these has a test or a check in CI. They do: pgTAP in `label_candidates.test.sql` and `label_photo_safeguards.test.sql`, `scripts/check-photo-cleanup.ts`, `check-ai-limits.ts` and `check-label-reading.ts`.
   - *Rollout, in this order:* the updated functions read `use_id` from `use_ai_quota`, which only the migration adds, so a function deployed first would answer 503 to every label read and suggestion.
     1. `npm run db:push`. If it stops on cron permissions, turn on Cron under Integrations in the dashboard and push again.
     2. Deploy `read-label`, `submit-correction`, `admin-review` and `photo-cleanup` (`npx supabase functions deploy <name> --use-api`). Until the first three are deployed, the daily budget isn't enforced.
     3. Set `PHOTO_CLEANUP_SECRET` (`npx supabase secrets set`), and in the SQL editor put the same value in Vault as `photo_cleanup_secret`, with the project's address as `project_url` (`select vault.create_secret('<value>', '<name>');`). Until then the daily job does nothing.
     4. Run the clean-up once by hand (`select public.request_photo_cleanup();`) and check `net._http_response`. The first run deletes photos already past their time.
     5. Rebuild the admin page (the Codespace does it on start).
+    6. For the owner's approval of every list (2026-12-17): `npm run db:push`. Nothing to deploy. Until then, two shoppers' photos still publish a list.
 - [ ] **6.2 Feedback and monitoring** (Claude)
   - Crash reporting, a privacy-friendly usage count, and an in-app "report a problem".
   - *Done when:* crashes and reports reach you.

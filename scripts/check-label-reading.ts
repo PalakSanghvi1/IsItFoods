@@ -1,9 +1,10 @@
 // Checks the label-reading function's own code against the real API of a local Supabase, with
 // Claude's answers stood in: a shopper's photo goes through the AI quota, the photo is stored in
-// the private bucket, a trusted read is kept privately until it's confirmed, a confirmed list
-// becomes the product's newest one (and the barcode lookup returns it) only once a second shopper
-// confirms the same list from another photo, each read is logged, and a refused quota comes back
-// as it is. Each read reserves from the daily AI budget and settles at what it cost, a shopper's
+// the private bucket, a trusted read is kept privately until it's confirmed, a confirmed list that
+// differs from the product's waits for the owner, also when a second shopper confirms the same list
+// from another photo, and becomes the product's newest one (and the barcode lookup returns it) once
+// the owner publishes it, as the admin page does. Each read is logged, and a refused quota comes
+// back as it is. Each read reserves from the daily AI budget and settles at what it cost, a shopper's
 // repeat photo isn't kept again, and the photo of a read whose log fails is deleted. It runs the function's handler in Node rather than the deployed function, so it needs
 // no Claude API key and spends nothing. CI runs it after `npx supabase start`.
 //
@@ -25,6 +26,7 @@ import {
 import type { LabelRead } from '../supabase/functions/_shared/label-reading.ts';
 import { handleReadLabel, NotLogged, type Deps } from '../supabase/functions/read-label/handler.ts';
 import { PHOTO_BUCKET, supabaseDeps } from '../supabase/functions/read-label/supabase-rest.ts';
+import { databaseClient } from './database.ts';
 
 const api = process.env.API_URL;
 const publicKey = process.env.ANON_KEY ?? process.env.PUBLISHABLE_KEY;
@@ -170,6 +172,41 @@ async function signUp() {
   return { token, id };
 }
 
+const db = databaseClient();
+await db.connect();
+
+/** The owner, with a made-up account of their own that nobody keeps the password of. */
+async function signUpOwner() {
+  const res = await fetch(`${api}/auth/v1/signup`, {
+    method: 'POST',
+    headers: { apikey: publicKey!, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      email: `${crypto.randomUUID()}@example.com`,
+      password: crypto.randomUUID(),
+    }),
+  });
+  const session = (await res.json()) as { access_token?: string; user?: { id?: string } };
+  if (!session.access_token || !session.user?.id) {
+    throw new Error(`Signing the owner up failed: ${JSON.stringify(session)}`);
+  }
+  await db.query('insert into public.admins (user_id) values ($1)', [session.user.id]);
+  return { token: session.access_token, id: session.user.id };
+}
+
+/** "Publish this list" on the admin page, beside the list it was shown next to. */
+async function publishLabel(token: string, readId: string, beside: string) {
+  const res = await fetch(`${api}/rest/v1/rpc/admin_publish_label`, {
+    method: 'POST',
+    headers: {
+      apikey: publicKey!,
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ read_id: readId, beside_fingerprint: beside }),
+  });
+  return { status: res.status, body: (await res.json()) as Record<string, unknown> };
+}
+
 async function lookup(token: string) {
   const res = await fetch(`${api}/rest/v1/rpc/lookup_product`, {
     method: 'POST',
@@ -309,7 +346,7 @@ const asShopper = await fetch(`${api}/storage/v1/object/${PHOTO_BUCKET}/${firstR
 });
 check(asShopper.status >= 400, 'and a shopper can’t download it', asShopper.status);
 
-// 2. The shopper confirms it. The product's list differs, so it waits for a second photo.
+// 2. The shopper confirms it. The product's list differs, so it waits for the owner.
 const usage = await service(
   '/rest/v1/ai_spend?action=eq.read_label&select=reserved_usd,spent_usd&order=reserved_at',
 );
@@ -350,7 +387,8 @@ check(
   unclear,
 );
 
-// 4. A second shopper reads the same list from another photo and confirms it: it's published.
+// 4. A second shopper reads the same list from another photo and confirms it. It still waits: the
+// second shopper could be the first one's other install.
 const other = await signUp();
 answers = { [HAIKU]: answer(HAIKU, read()) };
 const secondRes = await send(other.token, secondPhoto);
@@ -372,17 +410,36 @@ check(
   secondRow,
 );
 
-const published = await confirm(other.token, second.read_id!);
+const alsoPending = await confirm(other.token, second.read_id!);
+check(
+  alsoPending.status === 200 &&
+    alsoPending.body.status === 'pending' &&
+    alsoPending.body.repeat === false,
+  'confirming it keeps it pending too: two shoppers can’t change the list by themselves',
+  alsoPending,
+);
+check(
+  (await lookup(shopper.token)).ingredients?.source === 'usda' &&
+    (await photoLists(productId)).length === 0,
+  'and shoppers still see the USDA list',
+  null,
+);
+
+// The owner publishes the first one, as the admin page does.
+const owner = await signUpOwner();
+const published = await publishLabel(owner.token, out.read_id!, labelFingerprint(usdaText));
 check(
   published.status === 200 &&
     published.body.status === 'published' &&
-    published.body.repeat === false &&
+    published.body.current === true &&
     published.body.product_id === productId &&
     typeof published.body.snapshot_id === 'string' &&
     typeof published.body.rules_to_recheck === 'number',
-  'confirming it publishes the list: two shoppers, two photos, one list',
+  'the owner publishes it',
   published,
 );
+const notTheOwner = await publishLabel(other.token, second.read_id!, FINGERPRINT);
+check(notTheOwner.status === 403, 'which a shopper can’t', notTheOwner);
 
 const found = await lookup(shopper.token);
 check(
@@ -399,14 +456,14 @@ const row = (snapshot.body as { source: string; photo_path: string; fingerprint:
 check(
   row?.source === 'label_photo' &&
     row.fingerprint === FINGERPRINT &&
-    [firstRow?.photo_path, secondRow?.photo_path].includes(row.photo_path),
-  'the list is stored with its fingerprint and the path of one of the photos',
+    row.photo_path === firstRow?.photo_path,
+  'the list is stored with its fingerprint and the path of the photo the owner looked at',
   snapshot,
 );
 const publishedRow = await logRow(second.read_id);
 check(
   typeof publishedRow?.confirmed_at === 'string' && typeof publishedRow.published_at === 'string',
-  'the second read is marked confirmed and published',
+  'the second shopper’s photo of the same list is settled with it',
   publishedRow,
 );
 
@@ -522,6 +579,10 @@ const anonymous = await send(undefined);
 check(anonymous.status === 401, 'without a session, the read is refused', anonymous.status);
 const anonymousConfirm = await confirm(undefined, out.read_id!);
 check(anonymousConfirm.status === 401, 'and so is confirming one', anonymousConfirm);
+
+// The other checks sign up an owner of their own.
+await db.query('delete from public.admins where user_id = $1', [owner.id]);
+await db.end();
 
 if (failures > 0) {
   console.error(`\n${failures} check(s) failed.`);
