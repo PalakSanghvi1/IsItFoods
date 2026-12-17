@@ -8,6 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '../api/client';
 import { AppText } from '../components/AppText';
 import { Card, PrimaryButton, SecondaryButton } from '../components/controls';
+import { AiNotice } from '../components/privacy/AiNotice';
 import { Verdicts } from '../components/result/Verdicts';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { photoFile } from '../label/photo-file';
@@ -21,17 +22,21 @@ import {
   type LabelRead,
 } from '../label/read-label';
 import { SAMPLE_LIST } from '../label/sample';
+import { useAiPermission } from '../privacy/AiPermissionProvider';
 import { labelScreenNote } from '../result/check-package';
 import { displayName, productName, ruleProduct } from '../scan/product';
 import { useScans } from '../scan/ScansProvider';
 import { colors, radii, spacing, textStyles, verdictTones } from '../theme/tokens';
 
 type ReadState =
+  // Waits for the shopper's permission, and sends nothing until there is one (`asking`).
   | { kind: 'reading' }
   | { kind: 'read'; read: LabelRead }
   | { kind: 'no_list' }
   // `retry`: whether sending the same photo again might work.
   | { kind: 'failed'; message: string; retry: boolean }
+  // The shopper said Claude can't read the photo, so it wasn't sent.
+  | { kind: 'declined' }
   | { kind: 'typing' };
 
 /** Saving a read for its product, once the shopper says it matches the package. */
@@ -56,6 +61,9 @@ type SaveState =
  * When part of the label couldn't be read, Claude leaves it out rather than guess, so the list
  * may be incomplete: then no verdict shows until the shopper has compared the list with the
  * package and checked it, since a missing ingredient could turn a No into a wrong Yes.
+ *
+ * Claude reads the photo, so it isn't sent until the shopper has said Claude may (step 6.1). After a
+ * no they type the list instead, which never leaves the phone.
  */
 export default function LabelScreen() {
   const params = useLocalSearchParams<{
@@ -66,6 +74,7 @@ export default function LabelScreen() {
     text?: string;
   }>();
   const { lookUp, lookups } = useScans();
+  const { choice, permission, answer } = useAiPermission();
   const photo = keptPhoto(params.photo);
   const barcode = params.barcode;
   const [state, setState] = useState<ReadState>(
@@ -90,9 +99,9 @@ export default function LabelScreen() {
   );
 
   useEffect(() => {
-    if (!photo || params.mode === 'type' || started.current >= attempt) return;
+    if (!photo || state.kind !== 'reading' || !permission || started.current >= attempt) return;
     started.current = attempt;
-    readLabel(api, photo, barcode, { photoPart: photoFile })
+    readLabel(api, photo, barcode, { photoPart: photoFile, permission })
       .then((read) => {
         if (!alive.current) return;
         if (read.outcome === 'no_list' || !read.text) {
@@ -119,7 +128,16 @@ export default function LabelScreen() {
           });
         }
       });
-  }, [photo, params.mode, barcode, attempt]);
+  }, [photo, state.kind, permission, barcode, attempt]);
+
+  const asking = state.kind === 'reading' && permission === null;
+
+  function answerNotice(allowed: boolean) {
+    // A yes starts the read, through the effect above.
+    if (answer(allowed) !== null) return;
+    setState({ kind: 'declined' });
+    setEditing(true);
+  }
 
   // Not while the shopper is typing, nor once they've checked a list of their own, which a read
   // would replace.
@@ -199,9 +217,18 @@ export default function LabelScreen() {
               accessibilityLabel="Your photo of the label"
             />
             <View style={styles.photoText}>
-              <PhotoStatus state={state} />
+              <PhotoStatus state={state} asking={asking} />
             </View>
           </Card>
+        )}
+
+        {asking && (
+          <AiNotice
+            choice={choice}
+            allowLabel="Yes, read the photo"
+            declineLabel="No, I’ll type the list"
+            onAnswer={answerNotice}
+          />
         )}
 
         {(state.kind === 'read' || state.kind === 'no_list' || state.kind === 'failed') && (
@@ -217,7 +244,7 @@ export default function LabelScreen() {
             )}
           </View>
         )}
-        {state.kind === 'typing' && !editing && (
+        {(state.kind === 'typing' || state.kind === 'declined') && !editing && (
           <SecondaryButton label="Edit the list" onPress={() => setEditing(true)} />
         )}
 
@@ -312,7 +339,27 @@ export default function LabelScreen() {
 }
 
 /** What happened to the photo, next to it. */
-function PhotoStatus({ state }: { state: ReadState }) {
+function PhotoStatus({ state, asking }: { state: ReadState; asking: boolean }) {
+  if (asking) {
+    return (
+      <>
+        <AppText variant="cardTitle">Not sent yet</AppText>
+        <AppText variant="bodySmall" color={colors.textMuted}>
+          Your photo is only on this phone.
+        </AppText>
+      </>
+    );
+  }
+  if (state.kind === 'declined') {
+    return (
+      <>
+        <AppText variant="cardTitle">Your photo wasn’t sent</AppText>
+        <AppText variant="bodySmall" color={colors.textMuted}>
+          Type the list from the package instead. The app checks it on this phone.
+        </AppText>
+      </>
+    );
+  }
   if (state.kind === 'reading') {
     return (
       <>

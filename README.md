@@ -45,6 +45,8 @@ Tap the project under Development servers in Expo Go, or scan the QR code it pri
 - [Architecture and decisions](docs/architecture.md)
 - [Diet definitions](docs/diet-definitions.md)
 - [Build plan](docs/build-plan.md)
+- [Privacy: what goes where](docs/privacy.md), and the [privacy policy](docs/privacy-policy.md)
+- [Test information for TestFlight](docs/testflight.md)
 - [Starter ingredient list](data/ingredients-starter.csv)
 - Screen designs: [Diet Scanner App Mock-up](https://claude.ai/artifact/2Cukp57MQcta843GSagi9R) (Claude Design, private)
 

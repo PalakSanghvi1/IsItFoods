@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import { Api, ApiError, type Session } from '../api/supabase';
+import { answerNow, permissionFrom } from '../privacy/ai-permission';
 import {
+  claudeReads,
   newRequestId,
   submitCorrection,
   submitErrorMessage,
@@ -13,6 +15,9 @@ const URL_ = 'https://project.supabase.co';
 const NOW = 1_800_000_000_000;
 const PHOTO: EvidencePhoto = { uri: 'file:///photos/reply.jpg', width: 900, height: 1600 };
 const LIMIT = "You've reached the limit of 10 suggestions an hour. Try again in 12 minutes.";
+
+/** The shopper said Claude may read what they send. */
+const YES = permissionFrom(answerNow(true, new Date(NOW)))!;
 
 /** A tiny JPEG, standing in for the photo file the app uploads (photo-file.ts). */
 const jpeg = () => new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xd9])], { type: 'image/jpeg' });
@@ -53,11 +58,37 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
 describe('submitCorrection', () => {
+  const nothing = { photo: null, link: null, note: null };
+
+  it.each([
+    ['photo', { ...nothing, photo: PHOTO }],
+    ['link', { ...nothing, link: CORRECTION.link }],
+    ['note', { ...nothing, note: CORRECTION.note }],
+  ])('sends no %s until the shopper has said Claude may read it', async (_, evidence) => {
+    const { api: client, calls } = api(() => json({ submission_id: 'sub-1' }));
+    const correction = { ...CORRECTION, ...evidence };
+    expect(claudeReads(correction)).toBe(true);
+    await expect(
+      submitCorrection(client, correction, { photoPart: jpeg, permission: null }),
+    ).rejects.toThrow('hasn’t said Claude can read this');
+    expect(calls).toHaveLength(0);
+    await submitCorrection(client, correction, { photoPart: jpeg, permission: YES });
+    expect(calls).toHaveLength(1);
+  });
+
+  it('sends a claim without evidence either way, since Claude isn’t asked about it', async () => {
+    const { api: client, calls } = api(() => json({ submission_id: 'sub-1' }));
+    const correction = { ...CORRECTION, ...nothing };
+    expect(claudeReads(correction)).toBe(false);
+    await submitCorrection(client, correction, { photoPart: jpeg, permission: null });
+    expect(calls).toHaveLength(1);
+  });
+
   it('sends each field once, with the photo as a file', async () => {
     const { api: client, calls } = api(() =>
       json({ submission_id: 'sub-1', status: 'pending', direction: 'mixed', repeat: false }),
     );
-    const sent = await submitCorrection(client, CORRECTION, { photoPart: jpeg });
+    const sent = await submitCorrection(client, CORRECTION, { photoPart: jpeg, permission: YES });
     expect(sent).toEqual({ submissionId: 'sub-1' });
     expect(calls[0]!.url).toBe(`${URL_}/functions/v1/submit-correction`);
     const form = calls[0]!.form;
@@ -82,7 +113,7 @@ describe('submitCorrection', () => {
     await submitCorrection(
       client,
       { ...CORRECTION, comesFrom: null, link: null, photo: null, ingredient: null },
-      { photoPart: jpeg },
+      { photoPart: jpeg, permission: YES },
     );
     expect([...calls[0]!.form.keys()].sort()).toEqual([
       'barcode',
@@ -95,16 +126,17 @@ describe('submitCorrection', () => {
 
   it('throws on an answer that isn’t a submission', async () => {
     const { api: client } = api(() => json({ ok: true }));
-    await expect(submitCorrection(client, CORRECTION, { photoPart: jpeg })).rejects.toThrow(
-      'Not a submission',
-    );
+    await expect(
+      submitCorrection(client, CORRECTION, { photoPart: jpeg, permission: YES }),
+    ).rejects.toThrow('Not a submission');
   });
 
   it('turns the limit into an ApiError with the server’s message', async () => {
     const { api: client } = api(() => json({ message: LIMIT }, 429));
-    const error = await submitCorrection(client, CORRECTION, { photoPart: jpeg }).catch(
-      (e: unknown) => e,
-    );
+    const error = await submitCorrection(client, CORRECTION, {
+      photoPart: jpeg,
+      permission: YES,
+    }).catch((e: unknown) => e);
     expect(submitErrorMessage(error)).toBe(LIMIT);
   });
 });

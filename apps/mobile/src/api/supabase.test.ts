@@ -104,6 +104,36 @@ describe('Api', () => {
     expect(project.calls.every((c) => c.headers.Authorization === 'Bearer saved')).toBe(true);
   });
 
+  it('keeps the shopper’s session when the project only says to slow down', async () => {
+    const project = fakeProject((call) =>
+      call.path.startsWith('/auth/v1/token') ? json({ msg: 'Too many requests' }, 429) : json({}),
+    );
+    const old = { accessToken: 'old', refreshToken: 'good', expiresAt: 0 };
+    const store = memoryStore(old);
+    await expect(api(project, store).rpc('lookup_product', { barcode: '1' })).rejects.toMatchObject(
+      { kind: 'server', status: 429 },
+    );
+    expect(project.calls.map((c) => c.path)).toEqual(['/auth/v1/token?grant_type=refresh_token']);
+    expect(store.saved).toEqual(old);
+  });
+
+  it('gives the shopper’s id from the session on the phone, without connecting', async () => {
+    const id = '0b5b1a9e-4c1f-4a57-9d3e-3f1f6f0a7c11';
+    const claims = btoa(JSON.stringify({ sub: id, note: 'ÿ>?~'.repeat(3).slice(1) }));
+    const session = (payload: string) => ({
+      accessToken: `header.${payload.replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '')}.signature`,
+      refreshToken: 'r',
+      expiresAt: 0,
+    });
+    const project = workingProject();
+    expect(await api(project, memoryStore(session(claims))).shopperId()).toBe(id);
+    // Not signed in yet, or a token that can't be read.
+    expect(await api(project, memoryStore()).shopperId()).toBeNull();
+    expect(await api(project, memoryStore(session(btoa('{}')))).shopperId()).toBeNull();
+    expect(await api(project, memoryStore(session('not base64'))).shopperId()).toBeNull();
+    expect(project.calls).toEqual([]);
+  });
+
   it('renews a session that’s about to expire', async () => {
     const project = workingProject();
     const store = memoryStore({

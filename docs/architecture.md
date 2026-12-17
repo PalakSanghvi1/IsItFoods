@@ -241,7 +241,7 @@ The answer carries the earlier read's `read_id`, which confirms as before (a rep
 | Published (both shoppers' photos of a list, and the owner's) | 1 year after it was taken | So the owner can check a list someone questions; after 6 months a list is "old" anyway |
 | One nothing points to (its read couldn't be logged) | deleted at once, or 1 day after it was stored | A read may still be logging a photo stored a moment ago |
 
-**For the privacy policy** (step 7.2): "When you photograph an ingredient list, we keep the photo privately. If you don't confirm the list, we delete the photo a day or two later. If you confirm it, we keep the photo while we wait for another shopper's photo of the same list or for our review, for up to 180 days, and a photo whose list we publish for one year. We then delete the photo and keep only the ingredient list read from it."
+**For the privacy policy** (step 7.2): "When you photograph an ingredient list, we keep the photo privately. If you don't confirm the list, we delete the photo a day or two later. If you confirm it, we keep the photo while the list waits to be checked, for up to 180 days, and a photo whose list we publish for one year. We then delete the photo, and keep the ingredient list read from it." (Until 2026-12-17 the last sentence said "only the ingredient list". The log row of the read stays too, with the shopper's ID, which the [policy](privacy-policy.md) says in its table.)
 
 Each time is from when the photo was taken, plus up to a day until the next clean-up. A photo past its time can't come back into use: a read can be confirmed only for a day, a waiting one counts as a second photo, or the owner publishes it, only for 180 days, and a turned-down one never again. The hour on top lets a confirmation or a publication that started just before the cut-off finish first. So the clean-up never deletes a photo something is about to use.
 
@@ -252,6 +252,16 @@ Each time is from when the photo was taken, plus up to a day until the next clea
 - **Cost:** nothing on the free plan. One function call a day (500,000 a month are free), no call to Claude, one row a day in `cron.job_run_details`, and pg_net keeps its answers for six hours.
 - **Watching it:** the admin page's Label changes says when any photo is more than two days past its time (`label_photos_overdue`), which means the job isn't running.
 - *Decided against:* checking for old photos on each label read. Nothing would be deleted while nobody reads a label, so the times above couldn't be promised.
+
+### Asking before Claude reads anything (step 6.1)
+
+Label photos and the evidence in suggestions go to Claude, so the app asks the shopper first, once for both (App Review Guideline 5.1.2(i)). [privacy.md](privacy.md) has the whole picture: what leaves the phone and what's kept, what a no does, how to answer someone who wants their data deleted, and the App Store's privacy answers. The [privacy policy](privacy-policy.md) says it to shoppers. In short:
+
+- **The question takes the place of sending.** On the label screen it shows instead of "Reading the label", and in the correction form instead of "Send for review", when there's a photo, note or link. It names Claude and Anthropic, what they get, why, and for how long.
+- **No yes, no sending.** `readLabel` and `submitCorrection` need an `AiPermission` (`src/privacy/ai-permission.ts`), which only a yes to the current notice gives. They throw without one, and a new caller that forgets it doesn't compile.
+- **After a no,** the shopper types the list, and a suggestion that needs no evidence still goes.
+- **The answer stays on the phone,** with the notice's version. Raising `AI_NOTICE_VERSION` asks everyone again. My diets, under Privacy, changes it.
+- **The server doesn't check it.** The answer is the app's to keep, and the owner's "check again" reads evidence sent earlier without asking again, which the notice says.
 
 ## Verdicts
 

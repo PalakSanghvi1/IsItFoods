@@ -5,6 +5,7 @@
  */
 import { ApiError } from '../api/supabase';
 import type { FunctionCaller, LabelPhoto } from '../label/read-label';
+import { NoAiPermission, type AiPermission } from '../privacy/ai-permission';
 import { lookupErrorMessage } from '../scan/messages';
 import type { Scope } from './form';
 
@@ -41,15 +42,25 @@ export interface Sent {
 }
 
 /**
- * Sends the suggestion. Sending the same requestId again is safe: the function answers a repeat
+ * Whether Claude reads any of it for the reviewer: a photo, a note or a link. It isn't called for a
+ * claim sent without evidence (supabase/functions/_shared/pre-check.ts).
+ */
+export function claudeReads(evidence: Pick<Correction, 'photo' | 'note' | 'link'>): boolean {
+  return evidence.photo !== null || Boolean(evidence.note) || Boolean(evidence.link);
+}
+
+/**
+ * Sends the suggestion. With evidence, Claude reads it, so it needs the shopper's permission, and
+ * sends nothing without it. Sending the same requestId again is safe: the function answers a repeat
  * with the first. Throws an ApiError when the call fails, and an Error when the answer can't be
  * read.
  */
 export async function submitCorrection(
   api: FunctionCaller,
   correction: Correction,
-  options: { photoPart: PhotoPart },
+  options: { photoPart: PhotoPart; permission: AiPermission | null },
 ): Promise<Sent> {
+  if (claudeReads(correction) && !options.permission) throw new NoAiPermission();
   const form = new FormData();
   form.append('request_id', correction.requestId);
   form.append('barcode', correction.barcode);

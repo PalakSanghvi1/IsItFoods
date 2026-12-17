@@ -10,6 +10,9 @@ import { loadSavedPreferences } from '../diets/storage';
 import { KnowledgeProvider } from '../knowledge/KnowledgeProvider';
 import type { Download } from '../knowledge/release';
 import { loadDownload } from '../knowledge/storage';
+import type { AiAnswer } from '../privacy/ai-permission';
+import { AiPermissionProvider } from '../privacy/AiPermissionProvider';
+import { loadAiAnswer } from '../privacy/storage';
 import type { RecentScan } from '../scan/recent';
 import { ScansProvider } from '../scan/ScansProvider';
 import { loadRecentScans } from '../scan/storage';
@@ -25,16 +28,22 @@ interface Saved {
   /** The diet choices as saved, which the provider reads against the database in use. */
   prefs: unknown;
   recent: RecentScan[];
+  /** Whether Claude may read what the shopper sends, if they've answered. */
+  aiAnswer: AiAnswer | null;
 }
 
-/** What's saved on the phone: the newest ingredient database it downloaded, the diet choices and the recent scans. */
+/**
+ * What's saved on the phone: the newest ingredient database it downloaded, the diet choices, the
+ * recent scans and the answer about Claude.
+ */
 async function loadSaved(): Promise<Saved> {
-  const [download, prefs, recent] = await Promise.all([
+  const [download, prefs, recent, aiAnswer] = await Promise.all([
     loadDownload(),
     loadSavedPreferences(),
     loadRecentScans(),
+    loadAiAnswer(),
   ]);
-  return { download, prefs, recent };
+  return { download, prefs, recent, aiAnswer };
 }
 
 export default function RootLayout() {
@@ -61,8 +70,10 @@ export default function RootLayout() {
     <KnowledgeProvider initial={saved.download}>
       <PreferencesProvider initial={saved.prefs}>
         <ScansProvider initial={saved.recent}>
-          <StatusBar style="dark" />
-          <Screens />
+          <AiPermissionProvider initial={saved.aiAnswer}>
+            <StatusBar style="dark" />
+            <Screens />
+          </AiPermissionProvider>
         </ScansProvider>
       </PreferencesProvider>
     </KnowledgeProvider>
@@ -82,6 +93,7 @@ function Screens() {
       <Stack.Protected guard={prefs.onboarded}>
         <Stack.Screen name="index" />
         <Stack.Screen name="diets" />
+        <Stack.Screen name="privacy" />
         <Stack.Screen name="result/[barcode]/index" />
         <Stack.Screen name="result/[barcode]/[ingredient]" />
         <Stack.Screen name="search" />

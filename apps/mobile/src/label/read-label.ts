@@ -8,6 +8,7 @@
  * function skips its check against the OCR text without it.
  */
 import { ApiError, type CallFunctionOptions } from '../api/supabase';
+import { NoAiPermission, type AiPermission } from '../privacy/ai-permission';
 import { lookupErrorMessage } from '../scan/messages';
 
 /** A JPEG photo of the label, saved on the phone. */
@@ -61,15 +62,17 @@ const OUTCOMES: readonly LabelReadOutcome[] = ['read', 'unclear', 'no_list'];
 
 /**
  * Has the label in the photo read. Pass the product's barcode, in any printed form, to save the
- * list for it when the read can be trusted. Throws an ApiError when the call fails, and an Error
+ * list for it when the read can be trusted. Claude reads the photo, so it needs the shopper's
+ * permission, and sends nothing without it. Throws an ApiError when the call fails, and an Error
  * when the answer can't be read.
  */
 export async function readLabel(
   api: FunctionCaller,
   photo: LabelPhoto,
   barcode: string | null | undefined,
-  options: { photoPart: PhotoPart },
+  options: { photoPart: PhotoPart; permission: AiPermission },
 ): Promise<LabelRead> {
+  if (!options.permission) throw new NoAiPermission();
   const form = new FormData();
   form.append('photo', options.photoPart(photo));
   const code = barcode?.trim();

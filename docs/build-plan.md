@@ -383,9 +383,9 @@ Steps 5.6a to 5.6g come from the owner's decision on 2026-11-25, after storing 4
     3. `npx eas-cli submit --platform ios --latest`. The first submit makes the app's record in App Store Connect. Then `ascAppId` and `appleTeamId` go in `eas.json`'s `submit` profile.
     4. Internal testing first: a TestFlight group of App Store Connect users (up to 100). It doesn't need Apple's review.
   - *Before outside testers,* each of these must be done (found while setting up, from Apple's TestFlight help and App Review Guidelines). The owner can test alone before then.
-    - [ ] The privacy policy (step 7.2), linked from App Store Connect and from the app (guideline 5.1.1(i)).
-    - [ ] Label photos and suggestion evidence go to Claude, so the app says so and asks the shopper's permission before the first one is sent (guideline 5.1.2(i), on sharing personal data with a third-party AI).
-    - [ ] The test information for TestFlight App Review, which the first build for an external group goes through: a description of what to test, a feedback email and a contact for the reviewer.
+    - [ ] The privacy policy (step 7.2), linked from App Store Connect and from the app (guideline 5.1.1(i)). *Status (2026-12-17):* drafted in [privacy-policy.md](privacy-policy.md), and the app links to it from the first-run screen, the question about Claude and the Privacy screen as soon as its address is in `apps/mobile/privacy-policy.json`. **You:** publish it and fill in its blanks ("Publishing the policy" in [privacy.md](privacy.md)). A build on EAS stops until the address is there.
+    - [x] Label photos and suggestion evidence go to Claude, so the app says so and asks the shopper's permission before the first one is sent (guideline 5.1.2(i), on sharing personal data with a third-party AI). Done on 2026-12-17: see "Asking before Claude reads anything" in [architecture.md](architecture.md).
+    - [ ] The test information for TestFlight App Review, which the first build for an external group goes through: a description of what to test, a feedback email and a contact for the reviewer. *Status (2026-12-17):* written in [testflight.md](testflight.md). **You:** copy it into App Store Connect, and fill in the email and contact there, not in this repo.
   - *Done when:* the testers have the app installed.
 - [ ] **6.1b Label photo safeguards before outside testers** (Claude)
   - From the reviews of step 4.6 (Codex and a review agent, 2026-11-21):
@@ -418,8 +418,12 @@ Steps 5.6a to 5.6g come from the owner's decision on 2026-11-25, after storing 4
   - *Done when:* the name is final and the listing is written.
 - [ ] **7.2 Privacy policy, terms and disclaimer** (You and Claude)
   - A privacy policy hosted at a public web address. It says that label photos and the evidence shoppers send (photos, notes, and the pages they link to) are read by Anthropic's Claude, and how long label photos are kept (the wording is in [architecture.md](architecture.md), "How long label photos are kept", step 6.1b).
+    - *Drafted (2026-12-17)* from what the code does: [privacy-policy.md](privacy-policy.md), to publish as in [privacy.md](privacy.md).
   - App Store privacy answers.
+    - *Drafted (2026-12-17)* in [privacy.md](privacy.md). Adding crash reporting (step 6.2) changes them.
   - A way for users to delete their data.
+    - *For the beta (2026-12-17):* the app's Privacy screen shows the shopper's ID to send us, and [privacy.md](privacy.md) has the steps to delete what's under it.
+    - *Still to do before the App Store:* Apple wants it in the app, even for an automatic sign-in, without an email. Proposed there: a "Delete my data" button, with a migration and an Edge Function.
   - *Done when:* all of these are published and linked in the app.
 - [ ] **7.3 Spending alerts and backups** (Claude)
   - Usage alerts for Supabase and Anthropic.

@@ -83,6 +83,15 @@ export class Api {
     await this.#currentSession(false);
   }
 
+  /**
+   * The random id this install signed in with, for the shopper to give us when they ask what we have
+   * from them. Null before the first sign-in. Never connects.
+   */
+  async shopperId(): Promise<string | null> {
+    const session = this.#session ?? (await this.#options.store.load());
+    return session ? userIdIn(session.accessToken) : null;
+  }
+
   /** Calls a database function, like `lookup_product`, as the signed-in shopper. */
   async rpc<T>(name: string, args: Record<string, unknown>): Promise<T> {
     const res = await this.#asShopper((accessToken) =>
@@ -150,12 +159,15 @@ export class Api {
     return next;
   }
 
-  /** A renewed session, or null when the project refuses the refresh token. */
+  /**
+   * A renewed session, or null when the project refuses the refresh token. Too many requests (429)
+   * isn't a refusal: a new session there would lose the shopper's id, and with it what's theirs.
+   */
   async #refresh(session: Session): Promise<Session | null> {
     const res = await this.#post('/auth/v1/token?grant_type=refresh_token', {
       refresh_token: session.refreshToken,
     });
-    if (res.status >= 400 && res.status < 500) return null;
+    if (res.status >= 400 && res.status < 500 && res.status !== 429) return null;
     return this.#readSession(res, 'Renewing the session');
   }
 
@@ -247,6 +259,17 @@ export class Api {
 
   #now(): number {
     return (this.#options.now ?? Date.now)();
+  }
+}
+
+/** The user's id in an access token (the `sub` claim of the JWT), or null when there's none. */
+function userIdIn(accessToken: string): string | null {
+  try {
+    const payload = accessToken.split('.')[1]!.replace(/-/g, '+').replace(/_/g, '/');
+    const { sub } = JSON.parse(atob(payload)) as { sub?: unknown };
+    return typeof sub === 'string' && sub !== '' ? sub : null;
+  } catch {
+    return null;
   }
 }
 
