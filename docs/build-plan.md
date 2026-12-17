@@ -422,8 +422,12 @@ Steps 5.6a to 5.6g come from the owner's decision on 2026-11-25, after storing 4
   - App Store privacy answers.
     - *Drafted (2026-12-17)* in [privacy.md](privacy.md). Adding crash reporting (step 6.2) changes them.
   - A way for users to delete their data.
-    - *For the beta (2026-12-17):* the app's Privacy screen shows the shopper's ID to send us, and [privacy.md](privacy.md) has the steps to delete what's under it.
-    - *Still to do before the App Store:* Apple wants it in the app, even for an automatic sign-in, without an email. Proposed there: a "Delete my data" button, with a migration and an Edge Function.
+    - *Built (2026-12-17):* "Delete my data" on the app's Privacy screen, since Apple wants it in the app, even for an automatic sign-in. What goes and what stays is in [privacy.md](privacy.md), and how it works in [architecture.md](architecture.md), "Deleting a shopper's data".
+    - *Rollout, in this order:* the function needs the migration, and the button needs the function.
+      1. `npm run db:push`.
+      2. `npx supabase functions deploy delete-my-data --use-api`.
+      3. A new build for TestFlight (step 6.1). Until then, the build testers have says to send us the ID, which still works ([privacy.md](privacy.md)).
+      4. Publish the policy again, with a new date ("Publishing the policy" in [privacy.md](privacy.md)): its "Deleting your data" is the button now.
   - *Done when:* all of these are published and linked in the app.
 - [ ] **7.3 Spending alerts and backups** (Claude)
   - Usage alerts for Supabase and Anthropic.

@@ -23,7 +23,7 @@ Deleting the app deletes all of it.
 
 ## What we collect, and why
 
-**When you open the app.** It signs your phone in to our server with a random ID. The ID isn't your name, and it isn't Apple's ID for your phone. With it, our server keeps the last internet (IP) address your phone connected from and the kind of software that connected. We use the ID to answer your phone and to keep one person from using up what everyone shares. You get a new ID if you delete the app and install it again, or if our server stops accepting the old one.
+**When you open the app.** It signs your phone in to our server with a random ID. The ID isn't your name, and it isn't Apple's ID for your phone. With it, our server keeps the last internet (IP) address your phone connected from and the kind of software that connected. We use the ID to answer your phone and to keep one person from using up what everyone shares. You get a new ID if you delete your data, if you delete the app and install it again, or if our server stops accepting the old one.
 
 **When you scan a barcode or search for a name.** The barcode or the words go to our server, which sends back what we know about the product. We don't keep a record of what you scan or search for. Scanning itself happens on your phone, and no camera picture is sent.
 
@@ -61,9 +61,9 @@ Supabase and Anthropic may use the data only to provide their service to us, and
 
 | What | How long |
 |---|---|
-| Your ID, with your last IP address | Until you ask us to delete it |
-| The record of each photo we read, with the list read from it | Until you ask us to delete it |
-| Suggestions, with their notes, links and photos, and Claude's summary | Until you ask us to delete them, since they show what a confirmed fact rests on |
+| Your ID, with your last IP address | Until you delete your data |
+| The record of each photo we read, with the list read from it | Until you delete your data |
+| Suggestions, with their notes, links and photos, and Claude's summary | Until you delete your data, since they show what a confirmed fact rests on |
 | How many photos and suggestions you've sent today, for the limits | Until you next send one after a day has passed |
 | What you email us | Until you ask us to delete it |
 | Published ingredient lists and confirmed facts | For as long as the app runs. They don't name you |
@@ -73,8 +73,8 @@ Supabase and Anthropic may use the data only to provide their service to us, and
 
 - **Claude reading what you send.** Say no when the app asks, or turn it off later in My diets, under Privacy. Scanning, searching, typing an ingredient list and looking up an ingredient all keep working. Without Claude, the app can't read a label photo, so you type the list instead. Most suggestions can't be sent either, because they need a photo, a note or a link. Turning it off stops anything new. It doesn't take back what you've already sent, and Claude may read a suggestion you've already sent again while we review it.
 - **The camera.** Turn it off in your iPhone's Settings. You can still search by name and type a list.
-- **Deleting your data.** Deleting the app deletes what's on your phone, but not what's on our server. To delete that, open My diets, then Privacy, copy your ID, and send it to us at [CONTACT EMAIL]. Copy it before you delete the app, because without it we can't tell which data is yours. Within 30 days we'll delete your ID, the record of your photos, your suggestions, and the notes, links and photos you sent, and tell you when it's done. Ingredient lists and facts we've already published stay, without your ID. If a fact rests on a maker's words or a link you sent, we may keep those words or that link with it. Anthropic's copies and the connection logs go at their own times, above.
-- **Seeing your data.** Send us your ID the same way, and we'll send you what we have.
+- **Deleting your data.** Open My diets, then Privacy, and tap "Delete my data". That deletes your ID, every photo you've sent us, the record of each label we read for you, and your suggestions, with their notes, links and photos, from our server at once, and the app tells you when it's done. Do it before you delete the app: that only deletes what's on your phone, and we can't tell which data on our server is yours without your ID. Ingredient lists and facts we've already published stay, without your ID. If a fact rests on a maker's words or a link you sent, we may keep those words or that link with it. Anthropic's copies and the connection logs go at their own times, above. If the button doesn't work for you, send us your ID from the same screen, at [CONTACT EMAIL], and we'll do it within 30 days.
+- **Seeing your data.** Copy your ID from the same screen and send it to us at [CONTACT EMAIL], and we'll send you what we have.
 
 ## Children
 
