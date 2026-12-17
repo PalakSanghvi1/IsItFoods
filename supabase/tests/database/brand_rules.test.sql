@@ -6,7 +6,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(134);
+select plan(136);
 
 -- The owner, someone else with a real account, and an anonymous shopper.
 
@@ -49,11 +49,9 @@ values
 insert into public.brand_rule_exceptions (brand_rule_id, barcode, words, why, note) values
   ('60000000-0000-0000-0000-000000000001', '00046100019979', null, 'left_out', 'Not ticked.'),
   ('60000000-0000-0000-0000-000000000001', null, 'Reserve', 'evidence', 'The reply names it.');
-insert into public.brand_rule_seen
-  (brand_rule_id, barcode, fingerprint, knowledge_base_version, release_version, why)
-values
+insert into public.brand_rule_seen (brand_rule_id, barcode, fingerprint, judged_with, why) values
   ('60000000-0000-0000-0000-000000000001', '00046100002308', 'v2:1ba84b0ed640b760', 'kb-1',
-   'release-1', 'refused');
+   'not_at_spot');
 insert into public.rules
   (id, scope, scope_id, ingredient_id, comes_from, evidence_kind, evidence_date, evidence_id,
    status, verified_at, brand_rule_id, added_by)
@@ -88,11 +86,9 @@ insert into statements values
   ('delete from public.brand_rule_exceptions'),
   ('truncate public.brand_rule_exceptions'),
   ('select * from public.brand_rule_seen'),
-  ($$insert into public.brand_rule_seen
-      (brand_rule_id, barcode, fingerprint, knowledge_base_version, release_version, why)
-    values ('60000000-0000-0000-0000-000000000001', '00046100019962', 'v2:1', 'kb-1', 'release-1',
-      'not_at_spot')$$),
-  ($$update public.brand_rule_seen set why = 'not_at_spot'$$),
+  ($$insert into public.brand_rule_seen (brand_rule_id, barcode, fingerprint, why)
+    values ('60000000-0000-0000-0000-000000000001', '00046100019962', 'v2:1', 'not_ticked')$$),
+  ($$update public.brand_rule_seen set fingerprint = 'v2:2'$$),
   ('delete from public.brand_rule_seen'),
   ('truncate public.brand_rule_seen');
 grant select on table statements to anon, authenticated, service_role;
@@ -272,17 +268,22 @@ select lives_ok(
 
 -- Products looked at.
 select throws_ok(
-  $$insert into public.brand_rule_seen
-      (brand_rule_id, barcode, fingerprint, knowledge_base_version, release_version, why)
-    values ('60000000-0000-0000-0000-000000000001', '00046100019962', 'v2:1', 'kb-1', 'release-1',
-      'left_out')$$,
-  '23514', null, 'a product is looked at and not taken in for one of two reasons');
+  $$insert into public.brand_rule_seen (brand_rule_id, barcode, fingerprint, why)
+    values ('60000000-0000-0000-0000-000000000001', '00046100019962', 'v2:1', 'left_out')$$,
+  '23514', null, 'a product is put away for one of three reasons');
 select throws_ok(
-  $$insert into public.brand_rule_seen
-      (brand_rule_id, barcode, fingerprint, knowledge_base_version, release_version, why)
-    values ('60000000-0000-0000-0000-000000000001', '00046100002308', 'v2:2', 'kb-1', 'release-1',
+  $$insert into public.brand_rule_seen (brand_rule_id, barcode, fingerprint, judged_with, why)
+    values ('60000000-0000-0000-0000-000000000001', '00046100002308', 'v2:2', 'kb-1',
       'not_at_spot')$$,
   '23505', null, 'and is recorded once for each brand rule');
+select throws_ok(
+  $$insert into public.brand_rule_seen (brand_rule_id, barcode, fingerprint, why)
+    values ('60000000-0000-0000-0000-000000000001', '00046100019962', 'v2:1', 'not_at_spot')$$,
+  '23514', null, 'what the engine said goes with what it was judged with');
+select throws_ok(
+  $$insert into public.brand_rule_seen (brand_rule_id, barcode, fingerprint, why)
+    values ('60000000-0000-0000-0000-000000000001', '00046100019962', 'v2:1', 'kept')$$,
+  '23514', null, 'and one the owner kept with what it was then');
 
 -- 4. Members
 
