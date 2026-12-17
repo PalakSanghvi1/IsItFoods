@@ -1,7 +1,7 @@
 import { knowledgeBase as bundledKnowledgeBase } from '../knowledge-base/index.ts';
 import type { Ingredient, KnowledgeBase, Qualifier } from '../knowledge-base/types.ts';
 import type { ParsedIngredient, ParsedLabel } from '../parser/parse-label.ts';
-import { isBareENumber, tokenize, type Token } from './normalize.ts';
+import { isBareENumber, phraseKey, tokenize, type Token } from './normalize.ts';
 
 export interface AppliedQualifier {
   /** The words on the label, e.g. "soy", or "soy / sunflower" for "soy and/or sunflower lecithin". */
@@ -65,7 +65,7 @@ export function matchLabel(
   kb: KnowledgeBase = bundledKnowledgeBase,
 ): MatchedLabel {
   const index = indexFor(kb);
-  return { ...label, ingredients: label.ingredients.map((i) => matchNode(i, index)) };
+  return { ...label, ingredients: matchItems(label.ingredients, index) };
 }
 
 // --- Index ---
@@ -244,10 +244,102 @@ export function namesProductPart(header: string): boolean {
   return last !== undefined && HEADER_WORDS.has(last.norm);
 }
 
+/**
+ * Names that never describe the ingredient after them, nor are described by the one before, so two
+ * of them in a row are two ingredients with a comma missing: "salt enzymes". On 49,000 of our
+ * lists, each pair of these is far more often printed with the comma. "Garlic salt", "salt
+ * caramel", "rennet casein" and "yeast extract" are why most names aren't here.
+ */
+const STANDS_ALONE = new Set(
+  [
+    'salt',
+    'sea salt',
+    'enzymes',
+    'microbial enzymes',
+    'cheese cultures',
+    'sugar',
+    'dextrose',
+    'maltodextrin',
+    'corn syrup',
+    'high fructose corn syrup',
+    'citric acid',
+    'lactic acid',
+    'ascorbic acid',
+    'niacin',
+    'riboflavin',
+    'folic acid',
+    'reduced iron',
+    'thiamine mononitrate',
+    'thiamin mononitrate',
+    'baking soda',
+    'lecithin',
+    'mono and diglycerides',
+    'xanthan gum',
+    'guar gum',
+    'carrageenan',
+    'spices',
+    'annatto',
+    'natural flavors',
+    'artificial flavors',
+  ].map(phraseKey),
+);
+
+/** Complete before another, but not after it: "salt water" and "corn sugar vinegar" are one thing. */
+const COMPLETE_BEFORE = new Set([...STANDS_ALONE, ...['water', 'vinegar'].map(phraseKey)]);
+
+/** Complete after another, but not before it: "rennet enzymes" are one thing. */
+const COMPLETE_AFTER = new Set([
+  ...STANDS_ALONE,
+  ...['rennet', 'microbial rennet', 'vegetable rennet'].map(phraseKey),
+]);
+
 // --- One ingredient ---
 
-function matchNode(node: ParsedIngredient, index: MatchIndex): MatchedIngredient {
-  const children = node.children.map((c) => matchNode(c, index));
+/** Where a comma is missing in a name: before the `match`th ingredient, at this place in the text. */
+interface LostComma {
+  match: number;
+  at: number;
+}
+
+function matchItems(nodes: ParsedIngredient[], index: MatchIndex): MatchedIngredient[] {
+  return nodes.flatMap((n) => {
+    const { item, lost } = matchNode(n, index);
+    return splitItem(item, lost);
+  });
+}
+
+/**
+ * "Salt enzymes (non-animal)" as the two ingredients it is. A source in parentheses goes with the
+ * last one, as it does when the comma is there.
+ */
+function splitItem(item: MatchedIngredient, lost: LostComma[]): MatchedIngredient[] {
+  if (lost.length === 0) return [item];
+  const starts = [{ match: 0, at: 0 }, ...lost];
+  return starts.map((start, k) => {
+    const next = starts[k + 1];
+    const part = {
+      text: item.text.slice(start.at, next?.at).trim(),
+      matches: item.matches.slice(start.match, next?.match),
+    };
+    return next
+      ? {
+          ...part,
+          status: 'matched',
+          unrecognized: [],
+          warnings: [],
+          children: [],
+          childrenAreAlternatives: false,
+        }
+      : { ...item, ...part };
+  });
+}
+
+function matchNode(
+  node: ParsedIngredient,
+  index: MatchIndex,
+): { item: MatchedIngredient; lost: LostComma[] } {
+  const read = node.children.map((c) => matchNode(c, index));
+  const children = read.map((r) => r.item);
   let analysis = analyze(node.text, index, node.section ? HEADER_WORDS : undefined);
 
   // A single plain parenthetical can complete a longer spelling: "sugar (beet)" is beet sugar.
@@ -300,7 +392,7 @@ function matchNode(node: ParsedIngredient, index: MatchIndex): MatchedIngredient
     const target =
       analysis.matches.length === 1
         ? analysis.matches[0]
-        : namesNothing
+        : namesNothing && !node.continuesAfterBrackets
           ? lastNamed(analysis, groups, index)
           : undefined;
     if (target) {
@@ -324,7 +416,7 @@ function matchNode(node: ParsedIngredient, index: MatchIndex): MatchedIngredient
       : node.section && unrecognized.length === 0
         ? 'section'
         : 'unknown';
-  return {
+  const item: MatchedIngredient = {
     text: node.text,
     ...(node.purpose !== undefined && { purpose: node.purpose }),
     ...(node.section && { section: true }),
@@ -332,10 +424,68 @@ function matchNode(node: ParsedIngredient, index: MatchIndex): MatchedIngredient
     matches,
     unrecognized,
     warnings,
-    children,
+    // Options stay whole: two ingredients that are one option mustn't become two options.
+    children: node.childrenAreAlternatives
+      ? children
+      : children.flatMap((c, k) => splitItem(c, c === read[k]!.item ? read[k]!.lost : [])),
     childrenAreAlternatives: node.childrenAreAlternatives,
     ...(node.optionsInName && { optionsInName: true }),
   };
+  // Only a name read in full, without a list of its own, which could be about any of them. So
+  // splitting it never changes the answer.
+  const simple =
+    status === 'matched' &&
+    warnings.length === 0 &&
+    !node.section &&
+    !node.optionsInName &&
+    !node.continuesAfterBrackets &&
+    children.every((c) => c.status === 'qualifier');
+  return { item, lost: simple ? lostCommas(node.text, analysis) : [] };
+}
+
+/** The places in a name where a comma is missing between two complete names, with only a space. */
+function lostCommas(text: string, a: Analysis): LostComma[] {
+  if (a.matches.length < 2) return [];
+  const lost: LostComma[] = [];
+  a.pieces.forEach((piece, k) => {
+    if (piece.kind !== 'match') return;
+    // "Salt microbial enzymes": a word that describes this one starts it.
+    let first = k;
+    while (describesNext(a.pieces[first - 1])) first--;
+    const before = a.pieces[first - 1];
+    const after = a.pieces[k + 1];
+    if (
+      before?.kind !== 'match' ||
+      before.phrase.ingredient === piece.phrase.ingredient ||
+      !COMPLETE_BEFORE.has(before.phrase.tokens.join(' ')) ||
+      !COMPLETE_AFTER.has(piece.phrase.tokens.join(' ')) ||
+      // "Salt spice blend": what follows may make it another name.
+      (after && after.kind !== 'match' && !describesNext(after))
+    ) {
+      return;
+    }
+    const at = startsAfterSpace(text, a.tokens, a.pieces[first]!.start);
+    if (at !== undefined) lost.push({ match: a.matches.indexOf(piece), at });
+  });
+  return lost;
+}
+
+function describesNext(piece: Piece | undefined): boolean {
+  return piece?.kind === 'qualifier' && piece.direction === 'forward';
+}
+
+/** Where a word starts in the text, if only a space comes before it. */
+function startsAfterSpace(text: string, tokens: Token[], word: number): number | undefined {
+  let end = 0;
+  for (let i = 0; i <= word; i++) {
+    const raw = tokens[i]!.raw;
+    const at = text.indexOf(raw, end);
+    // A word the tokenizer rewrote, such as one with an accent.
+    if (at < 0) return undefined;
+    if (i === word) return /^\s+$/.test(text.slice(end, at)) ? at : undefined;
+    end = at + raw.length;
+  }
+  return undefined;
 }
 
 /**

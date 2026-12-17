@@ -24,6 +24,11 @@ export interface ParsedIngredient {
   /** True when the name itself lists the options, as in "lard and/or soybean oil". */
   optionsInName?: boolean;
   /**
+   * True when the name goes on after its parentheses, as in "glycerin (vegetable) enzymes". They
+   * aren't about the last thing in it then.
+   */
+  continuesAfterBrackets?: boolean;
+  /**
    * True for a section header like "Filling:" or "Vitamins and Minerals:". The items after it, up
    * to the next header, are its children. It's kept, because it can name an ingredient too, such as
    * "Noodles:", or a missing comma can put one in it: "salt, kosher rennet crust: water".
@@ -433,11 +438,12 @@ function parseItem(raw: string): ParsedItem {
   // "Emulsifier: soy lecithin" says what the next ingredient is for, rather than starting a section.
   const purposeHeader = headerText !== undefined && PURPOSE.test(headerText);
 
-  const { outside, groups } = extractGroups(s);
+  const { outside, groups, continues } = extractGroups(s);
   const node: ParsedIngredient = {
     text: clean(outside),
     children: [],
     childrenAreAlternatives: false,
+    ...(continues && { continuesAfterBrackets: true }),
   };
   const trailing = TRAILING_PURPOSE.exec(node.text);
   if (trailing) {
@@ -568,10 +574,12 @@ function splitSentences(text: string): Sentence[] {
 }
 
 /** The text outside depth-0 brackets, and the contents of each depth-0 bracket group. */
-function extractGroups(s: string): { outside: string; groups: string[] } {
+/** `continues`: whether there are words after a group, outside brackets. */
+function extractGroups(s: string): { outside: string; groups: string[]; continues: boolean } {
   let depth = 0;
   let outside = '';
   let current = '';
+  let continues = false;
   const groups: string[] = [];
   for (const ch of s) {
     if (OPENERS.has(ch)) {
@@ -584,10 +592,13 @@ function extractGroups(s: string): { outside: string; groups: string[] } {
       if (depth === 0) groups.push(current);
       else current += ch;
     } else if (depth > 0) current += ch;
-    else outside += ch;
+    else {
+      outside += ch;
+      if (groups.length > 0 && /\p{L}/u.test(ch)) continues = true;
+    }
   }
   if (depth > 0) groups.push(current); // unclosed; reported by bracketProblems
-  return { outside, groups };
+  return { outside, groups, continues };
 }
 
 /**

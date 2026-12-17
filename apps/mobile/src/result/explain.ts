@@ -443,15 +443,27 @@ export interface Segment {
   mark?: Mark;
 }
 
+/** An ingredient to find in the list's text. */
+interface Marked {
+  text: string;
+  mark?: Mark;
+  /** Whether another ingredient comes before it in the same list. */
+  follows: boolean;
+}
+
 /**
  * The ingredient list as printed, split so each ingredient that decided the verdict can be
  * colored. Ingredients are found in the text in label order; one the parser tidied beyond
  * recognition is simply left unmarked.
+ *
+ * One thing is mended: where the list lost a comma and the engine read two ingredients all the
+ * same ("SALT ENZYMES", or "(WHEY. BUTTERMILK)"), the comma is put back. USDA's text often has
+ * these slips where the package doesn't, and they'd look like one ingredient.
  */
 export function highlightLabel(text: string, verdict: DietVerdict): Segment[] {
   const display = tidy(text);
-  const marks: { text: string; mark?: Mark }[] = [];
-  for (const node of verdict.ingredients) collectMarks(node, marks);
+  const marks: Marked[] = [];
+  verdict.ingredients.forEach((node, k) => collectMarks(node, marks, k > 0));
 
   const segments: Segment[] = [];
   const plain = (s: string) => {
@@ -467,19 +479,34 @@ export function highlightLabel(text: string, verdict: DietVerdict): Segment[] {
     if (at < 0) at = display.toLowerCase().indexOf(m.text.toLowerCase(), cursor);
     if (at < 0) continue;
     const end = at + m.text.length;
-    if (m.mark) {
-      plain(display.slice(cursor, at));
-      segments.push({ text: display.slice(at, end), mark: m.mark });
-    } else {
-      plain(display.slice(cursor, end));
-    }
+    plain(m.follows ? mendComma(display, cursor, at, end) : display.slice(cursor, at));
+    if (m.mark) segments.push({ text: display.slice(at, end), mark: m.mark });
+    else plain(display.slice(at, end));
     cursor = end;
   }
   plain(display.slice(cursor));
   return segments;
 }
 
-function collectMarks(node: IngredientVerdict, out: { text: string; mark?: Mark }[]) {
+/**
+ * What's printed between two ingredients, with a lost comma put back: only a space, or inside
+ * brackets a period. Outside brackets a period ends a sentence, or is an initial's in "Cultures:
+ * S. thermophilus". Before a header ("Filling:") it ends the part before.
+ *
+ * `from` and `to` are where the space between them is, and `end` is where the second one ends.
+ */
+function mendComma(list: string, from: number, to: number, end: number): string {
+  const between = list.slice(from, to);
+  if (/^\s*:/.test(list.slice(end))) return between;
+  if (/^[)\]}]* $/.test(between)) return between.replace(' ', ', ');
+  const before = list.slice(0, from);
+  const open = (before.match(/[([{]/g) ?? []).length - (before.match(/[)\]}]/g) ?? []).length;
+  const period = /^([)\]}]*) ?\. ?$/.exec(between);
+  if (!period || open - period[1]!.length < 1 || /\b[a-z]$/i.test(before)) return between;
+  return `${period[1]}, `;
+}
+
+function collectMarks(node: IngredientVerdict, out: Marked[], follows: boolean) {
   const text = tidy(node.text);
   const lower = text.toLowerCase();
   if (
@@ -488,15 +515,15 @@ function collectMarks(node: IngredientVerdict, out: { text: string; mark?: Mark 
     node.children.every((c) => lower.includes(tidy(c.text).toLowerCase()))
   ) {
     // The options are in the name itself, "lard and/or soybean oil", and decide it together.
-    out.push({ text, ...markFor(node, node.verdict !== 'yes') });
+    out.push({ text, follows, ...markFor(node, node.verdict !== 'yes') });
     return;
   }
   // A parent is marked only for its own entries; its sub-ingredients are marked on their own.
   const own =
     node.children.length === 0 ||
     node.reasons.some((r) => (isEntry(r) && r.verdict !== 'yes') || r.kind === 'unrecognized');
-  out.push({ text, ...markFor(node, own && node.verdict !== 'yes') });
-  for (const child of node.children) collectMarks(child, out);
+  out.push({ text, follows, ...markFor(node, own && node.verdict !== 'yes') });
+  node.children.forEach((child, k) => collectMarks(child, out, k > 0));
 }
 
 function markFor(node: IngredientVerdict, flagged: boolean): { mark?: Mark } {
