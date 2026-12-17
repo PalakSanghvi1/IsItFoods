@@ -284,8 +284,8 @@ export default function LabelScreen() {
               <>
                 <AppText variant="cardTitle">Thanks, it’s saved</AppText>
                 <AppText variant="bodySmall" color={colors.textBody}>
-                  Other shoppers will see this list once we’ve checked it against your photo. Your
-                  verdict below already uses it.
+                  Other shoppers will see this list once we’ve reviewed and approved it. Your verdict
+                  below already uses your photo.
                 </AppText>
               </>
             ) : (
