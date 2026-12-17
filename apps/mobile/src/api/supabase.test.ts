@@ -34,6 +34,9 @@ function memoryStore(initial: Session | null = null) {
     save: async (s: Session) => {
       store.saved = s;
     },
+    clear: async () => {
+      store.saved = null;
+    },
   };
   return store satisfies SessionStore;
 }
@@ -432,5 +435,142 @@ describe('Api.callFunction', () => {
     await expect(
       client.callFunction('read-label', form(), { timeoutMs: 10 }),
     ).rejects.toMatchObject({ kind: 'timeout' });
+  });
+});
+
+describe('Api.deleteShopper', () => {
+  const ID = '0b5b1a9e-4c1f-4a57-9d3e-3f1f6f0a7c11';
+  const OTHER = '7d1e2c3b-0000-4000-8000-000000000002';
+  const DELETE = '/functions/v1/delete-my-data';
+  const REFRESH = '/auth/v1/token?grant_type=refresh_token';
+  const token = (sub: string, n = 1) => `header.${btoa(JSON.stringify({ sub, n }))}.signature`;
+  const session = (sub = ID, secondsLeft = 600): Session => ({
+    accessToken: token(sub),
+    refreshToken: 'r',
+    expiresAt: NOW / 1000 + secondsLeft,
+  });
+  const issue = (sub: string, n?: number) =>
+    json({ access_token: token(sub, n), refresh_token: 'r2', expires_at: NOW / 1000 + 3600 });
+  const paths = (project: { calls: Call[] }) => project.calls.map((c) => c.path);
+
+  it('asks as the shopper, then forgets the session, and the next call is someone new', async () => {
+    const project = fakeProject((call) => {
+      if (call.path === DELETE) return json({ deleted: true });
+      if (call.path === '/auth/v1/signup') return issue(OTHER);
+      return json({});
+    });
+    const store = memoryStore(session());
+    const client = api(project, store);
+    await expect(client.deleteShopper(ID)).resolves.toBe('deleted');
+    expect(project.calls[0]!.headers.Authorization).toBe(`Bearer ${token(ID)}`);
+    expect(project.calls[0]!.body).toEqual({});
+    expect(store.saved).toBeNull();
+    await expect(client.shopperId()).resolves.toBeNull();
+
+    await client.rpc('lookup_product', { barcode: '1' });
+    expect(paths(project)).toEqual([DELETE, '/auth/v1/signup', '/rest/v1/rpc/lookup_product']);
+    await expect(client.shopperId()).resolves.toBe(OTHER);
+    expect(store.saved?.accessToken).toBe(token(OTHER));
+  });
+
+  it('renews the same shopper’s session when it has to', async () => {
+    for (const secondsLeft of [0, 600]) {
+      const project = fakeProject((call) => {
+        if (call.path === REFRESH) return issue(ID, 2);
+        // The first token is only refused when it looked good.
+        return call.headers.Authorization === `Bearer ${token(ID, 2)}`
+          ? json({ deleted: true })
+          : json({}, 401);
+      });
+      const store = memoryStore(session(ID, secondsLeft));
+      await expect(api(project, store).deleteShopper(ID)).resolves.toBe('deleted');
+      expect(paths(project)).toEqual(
+        secondsLeft === 0 ? [REFRESH, DELETE] : [DELETE, REFRESH, DELETE],
+      );
+      expect(store.saved).toBeNull();
+    }
+  });
+
+  it('never deletes a new, empty id instead when the shopper’s sign-in is refused', async () => {
+    for (const secondsLeft of [0, 600]) {
+      const project = fakeProject((call) => {
+        if (call.path === REFRESH) return json({ error_code: 'refresh_token_not_found' }, 400);
+        if (call.path === '/auth/v1/signup') return issue(OTHER);
+        return call.headers.Authorization === `Bearer ${token(ID)}`
+          ? json({}, 401)
+          : json({ deleted: true });
+      });
+      const store = memoryStore(session(ID, secondsLeft));
+      await expect(api(project, store).deleteShopper(ID)).resolves.toBe('unknown');
+      expect(
+        project.calls.filter(
+          (c) => c.path === DELETE && c.headers.Authorization !== `Bearer ${token(ID)}`,
+        ),
+      ).toEqual([]);
+      // The app carries on as the new one.
+      expect(store.saved?.accessToken).toBe(token(OTHER));
+    }
+  });
+
+  it('does nothing for an id that isn’t the phone’s any more', async () => {
+    const project = fakeProject(() => json({ deleted: true }));
+    const store = memoryStore(session(OTHER));
+    await expect(api(project, store).deleteShopper(ID)).resolves.toBe('unknown');
+    expect(project.calls).toEqual([]);
+    expect(store.saved).toEqual(session(OTHER));
+  });
+
+  it.each([
+    ['there’s no signal', () => Promise.reject(new TypeError('fetch failed')), 'offline'],
+    [
+      'it stops partway',
+      () => json({ error: 'not_finished', message: 'Try again in a moment.' }, 502),
+      'server',
+    ],
+    ['the function isn’t there yet', () => json({ message: 'Not found' }, 404), 'server'],
+    ['the answer doesn’t say it’s done', () => json({ deleted: false }), 'server'],
+    ['the answer is empty', () => json(null), 'server'],
+  ])('keeps the session when %s, so trying again can finish it', async (_, answer, kind) => {
+    let broken = true;
+    const project = fakeProject(() => (broken ? answer() : json({ deleted: true })));
+    const store = memoryStore(session());
+    const client = api(project, store);
+    await expect(client.deleteShopper(ID)).rejects.toMatchObject({ kind });
+    expect(store.saved).toEqual(session());
+    await expect(client.shopperId()).resolves.toBe(ID);
+
+    broken = false;
+    await expect(client.deleteShopper(ID)).resolves.toBe('deleted');
+    expect(store.saved).toBeNull();
+  });
+
+  it('starts afresh even when the phone can’t forget the old session', async () => {
+    const project = fakeProject((call) =>
+      call.path === DELETE ? json({ deleted: true }) : issue(OTHER),
+    );
+    const store = { ...memoryStore(session()), clear: () => Promise.reject(new Error('full')) };
+    const client = api(project, store);
+    await expect(client.deleteShopper(ID)).resolves.toBe('deleted');
+    await client.signIn();
+    await expect(client.shopperId()).resolves.toBe(OTHER);
+  });
+
+  it('leaves alone a session that has taken the old one’s place', async () => {
+    // While the deletion runs, another call finds the sign-in gone and signs up again.
+    let finish: (answer: Response) => void = () => {};
+    const project = fakeProject((call) => {
+      if (call.path === DELETE) return new Promise((resolve) => (finish = resolve));
+      if (call.path === REFRESH) return json({}, 400);
+      if (call.path === '/auth/v1/signup') return issue(OTHER);
+      return call.headers.Authorization === `Bearer ${token(ID)}` ? json({}, 401) : json({});
+    });
+    const store = memoryStore(session());
+    const client = api(project, store);
+    const deleting = client.deleteShopper(ID);
+    await client.rpc('lookup_product', { barcode: '1' });
+    finish(json({ deleted: true }));
+    await expect(deleting).resolves.toBe('deleted');
+    expect(store.saved?.accessToken).toBe(token(OTHER));
+    await expect(client.shopperId()).resolves.toBe(OTHER);
   });
 });

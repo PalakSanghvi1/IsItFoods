@@ -7,6 +7,7 @@ import { api } from '../api/client';
 import { AppText } from '../components/AppText';
 import { Card, SecondaryButton, SettingRow } from '../components/controls';
 import { NoticeText } from '../components/privacy/AiNotice';
+import { DeleteMyData } from '../components/privacy/DeleteMyData';
 import { PolicyLink } from '../components/privacy/PolicyLink';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { TURNING_OFF_NOTE } from '../privacy/ai-permission';
@@ -15,7 +16,7 @@ import { colors, spacing, verdictTones } from '../theme/tokens';
 
 /**
  * Privacy, from My diets: whether Claude may read what the shopper sends, what stays on the phone,
- * and the id to give us when asking to see or delete what we have.
+ * deleting what we have from them, and the id to give us when asking to see it.
  */
 export default function PrivacyScreen() {
   const { choice, answer, notSaved } = useAiPermission();
@@ -31,6 +32,14 @@ export default function PrivacyScreen() {
       shown = false;
     };
   }, []);
+
+  /** Carries on as someone new. Without a connection, the next call signs in instead. */
+  const startAgain = async () => {
+    setId(null);
+    setCopied(false);
+    await api.signIn().catch(() => {});
+    setId(await api.shopperId());
+  };
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
@@ -72,9 +81,9 @@ export default function PrivacyScreen() {
             What we have from you
           </AppText>
           <AppText variant="bodySmall" color={colors.textBody}>
-            Our server knows this phone by a random ID. To see or delete what we have from you, send
-            us the ID. The privacy policy says where. Copy it before you delete the app, because we
-            can’t find your data without it.
+            Our server knows this phone by a random ID. To see what we have from you, send us the
+            ID. The privacy policy says where. If you want your data deleted, do it here before you
+            delete the app, because we can’t tell which data is yours without the ID.
           </AppText>
           {id === null ? (
             <AppText variant="bodySmall" color={colors.textMuted}>
@@ -94,6 +103,7 @@ export default function PrivacyScreen() {
             </>
           )}
           <PolicyLink />
+          <DeleteMyData id={id} onDeleted={startAgain} />
         </Card>
       </ScrollView>
     </SafeAreaView>

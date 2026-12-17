@@ -27,5 +27,8 @@ export const api = new Api({
     async save(session) {
       await AsyncStorage.setItem(SESSION_KEY, JSON.stringify(session));
     },
+    async clear() {
+      await AsyncStorage.removeItem(SESSION_KEY);
+    },
   },
 });
