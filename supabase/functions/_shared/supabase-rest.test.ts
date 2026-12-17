@@ -1,6 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { budgetRest, BudgetUnchecked } from './pre-check-rest.ts';
-import { serviceRpc, settleAiSpend, useAiQuota } from './supabase-rest.ts';
+import {
+  checkSession,
+  deletePhotos,
+  serviceRpc,
+  settleAiSpend,
+  useAiQuota,
+  verifyShopper,
+} from './supabase-rest.ts';
 
 const ENV = { url: 'https://project.supabase.co', serviceKey: 'service-key', anonKey: 'anon-key' };
 
@@ -193,5 +200,57 @@ describe('settleAiSpend', () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     await expect(settleAiSpend(ENV, 'spend-1', 0.01)).resolves.toBeUndefined();
     expect(log).toHaveBeenCalled();
+  });
+});
+
+describe('checkSession', () => {
+  const asks = (headers: Record<string, string> = { Authorization: 'Bearer token' }) =>
+    new Request('http://localhost/x', { method: 'POST', headers });
+  // Supabase Auth's errors, as it answers without an API version header.
+  const refusal = (code: string) => () =>
+    new Response(JSON.stringify({ code: 403, error_code: code, msg: 'Refused' }), { status: 403 });
+
+  it('gives the id Supabase Auth has for the token', async () => {
+    const sent = network(() => json({ id: 'shopper-1' }));
+    await expect(checkSession(ENV, asks())).resolves.toEqual({ id: 'shopper-1' });
+    expect(sent[0]!.path).toBe('/auth/v1/user');
+    expect((sent[0]!.init.headers as Record<string, string>).Authorization).toBe('Bearer token');
+    await expect(verifyShopper(ENV, asks())).resolves.toBe('shopper-1');
+  });
+
+  it('tells a token whose user is gone from one that’s no good', async () => {
+    network(refusal('user_not_found'));
+    await expect(checkSession(ENV, asks())).resolves.toBe('deleted');
+    await expect(verifyShopper(ENV, asks())).resolves.toBeNull();
+    for (const code of ['bad_jwt', 'session_not_found', 'user_banned']) {
+      network(refusal(code));
+      await expect(checkSession(ENV, asks())).resolves.toBeNull();
+    }
+    network(() => new Response('<html>Forbidden</html>', { status: 403 }));
+    await expect(checkSession(ENV, asks())).resolves.toBeNull();
+  });
+
+  it('is nobody without a token, and an error when Supabase Auth is down', async () => {
+    const sent = network(() => new Response('down', { status: 503 }));
+    await expect(checkSession(ENV, asks({}))).resolves.toBeNull();
+    expect(sent).toEqual([]);
+    await expect(checkSession(ENV, asks())).rejects.toThrow('HTTP 503');
+  });
+});
+
+describe('deletePhotos', () => {
+  it('asks the Storage API for a bucket’s photos, and gives the ones it deleted', async () => {
+    const sent = network(() => json([{ name: 'a.jpg' }]));
+    await expect(deletePhotos(ENV, 'evidence-photos', ['a.jpg', 'gone.jpg'])).resolves.toEqual([
+      'a.jpg',
+    ]);
+    expect(sent[0]!.path).toBe('/storage/v1/object/evidence-photos');
+    expect(sent[0]!.init.method).toBe('DELETE');
+    expect(JSON.parse(sent[0]!.init.body as string)).toEqual({ prefixes: ['a.jpg', 'gone.jpg'] });
+  });
+
+  it('throws when it refuses', async () => {
+    network(() => new Response('no', { status: 500 }));
+    await expect(deletePhotos(ENV, 'label-photos', ['a.jpg'])).rejects.toThrow('HTTP 500');
   });
 });

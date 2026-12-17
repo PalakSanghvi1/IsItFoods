@@ -44,6 +44,7 @@ jobs:
           deno check --config supabase/functions/submit-correction/deno.json supabase/functions/submit-correction/index.ts
           deno check --config supabase/functions/admin-review/deno.json supabase/functions/admin-review/index.ts
           deno check --config supabase/functions/photo-cleanup/deno.json supabase/functions/photo-cleanup/index.ts
+          deno check --config supabase/functions/delete-my-data/deno.json supabase/functions/delete-my-data/index.ts
 
       # Metro, not TypeScript, decides what the phone runs: this bundles the app the way Expo Go
       # loads it, including the engine and its ingredient data from the workspace.
@@ -139,6 +140,9 @@ jobs:
 
       - name: Check that label photos past their time are deleted, and the rest kept
         run: npx tsx --env-file="$RUNNER_TEMP/supabase.env" scripts/check-photo-cleanup.ts
+
+      - name: Check that a shopper's data is deleted when they ask, and nobody else's
+        run: npx tsx --env-file="$RUNNER_TEMP/supabase.env" scripts/check-delete-my-data.ts
 
       # Last, so it also moves what the other checks stored.
       - name: Check that stored fingerprints move to the current version without redating a list
