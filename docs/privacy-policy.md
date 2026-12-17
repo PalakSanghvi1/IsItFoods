@@ -55,7 +55,7 @@ Supabase and Anthropic may use the data only to provide their service to us, and
 
 ## How long we keep it
 
-**Label photos.** When you photograph an ingredient list, we keep the photo privately. If you don't confirm the list, we delete the photo a day or two later. If you confirm it, we keep the photo while we wait for another shopper's photo of the same list or for our review, for up to 180 days, and a photo whose list we publish for one year. We then delete the photo, and keep the ingredient list read from it. A photo that isn't for a product's barcode, or that couldn't be read clearly, isn't stored on our server at all.
+**Label photos.** When you photograph an ingredient list, we keep the photo privately. If you don't confirm the list, we delete the photo a day or two later. If you confirm it, we keep the photo while the list waits to be checked, for up to 180 days, and a photo whose list we publish for one year. We then delete the photo, and keep the ingredient list read from it. A photo that isn't for a product's barcode, or that couldn't be read clearly, isn't stored on our server at all.
 
 **The rest:**
 
