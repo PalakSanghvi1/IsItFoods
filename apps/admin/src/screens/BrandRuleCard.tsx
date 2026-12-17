@@ -3,16 +3,15 @@ import {
   addException,
   brandRuleMembers,
   dropBrandRuleDrafts,
-  recheckMember,
   removeException,
   retireBrandRule,
-  retireMember,
+  showProductsAgain,
 } from '../api/client.ts';
 import type { BrandRuleExceptionRow, BrandRuleMember, BrandRuleRow } from '../api/types.ts';
 import type { AdminData } from '../App.tsx';
+import type { NewsState } from '../components/brand-news.ts';
 import {
   exceptionName,
-  FoldedList,
   OpenFoodFactsCredit,
   Pager,
   productCount,
@@ -22,7 +21,8 @@ import {
   StatedFacts,
   turns,
 } from '../components/brand-pieces.tsx';
-import { Diff, NoteForm, Pill, Problem, useAction } from '../components/pieces.tsx';
+import type { Attempt, Say } from '../components/notice.tsx';
+import { NoteForm, Pill, Problem, useAction } from '../components/pieces.tsx';
 import {
   countsOf,
   coveredLine,
@@ -36,15 +36,15 @@ import {
 import {
   pageOf,
   sentException,
-  splitStatement,
   storedRule,
   withWords,
-  type Judged,
   type TypedException,
 } from '../model/brand-rule.ts';
-import { dayMonthYear, listOrigin, todayUtc } from '../model/format.ts';
+import { dayMonthYear, todayUtc } from '../model/format.ts';
 import { everyPage, inTurns, NotWanted } from '../model/in-turns.ts';
 import { productTitle } from '../model/queue.ts';
+import { Member, useChecks } from './BrandMembers.tsx';
+import { NewProducts } from './NewProducts.tsx';
 import { ExceptionFields } from './WriteBrandRule.tsx';
 
 const WHY = {
@@ -53,40 +53,37 @@ const WHY = {
   left_out: 'You left it out',
 };
 
-type Doing = 'retire' | 'except' | 'drop' | null;
-
-/**
- * Runs a change to a brand rule or one of its products. When it's refused, what's on screen isn't
- * how things are: they're loaded again, so the same thing isn't refused each time.
- */
-export type Attempt = (work: () => Promise<void>) => Promise<void>;
+type Doing = 'retire' | 'except' | 'drop' | 'cover' | null;
 
 /** A brand rule in use: what it says, what it covers, and what can be done about it. */
 export function BrandRuleCard({
   brand,
   data,
-  waiting,
+  state,
+  again,
   unpublished,
   selected,
   attempt,
-  stored,
+  say,
   reload,
 }: {
   brand: BrandRuleRow;
   data: AdminData;
-  /** Products it could cover that it doesn't, or null until they're counted. */
-  waiting: Judged[] | 'failed' | null;
+  /** Products it could cover and doesn't, as far as they've been read. */
+  state: NewsState;
+  /** Reads them again. */
+  again: () => void;
   /** How many of its products phones don't have as they are here. */
   unpublished: number;
   /** The address is about this one, so its products are open. */
   selected: boolean;
   attempt: Attempt;
-  /** `gone`: its card leaves this list, so what came of it is brought into view. */
-  stored: (notice: string, gone?: boolean) => void;
+  say: Say;
   reload: () => Promise<void>;
 }) {
   const kb = data.release.knowledgeBase;
   const [doing, setDoing] = useState<Doing>(null);
+  const [running, setRunning] = useState(false);
   const [open, setOpen] = useState(selected);
   const card = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -120,7 +117,18 @@ export function BrandRuleCard({
           active
             ? [
                 { label: 'Covers', value: coveredLine(counts) },
-                { label: 'Waiting', value: <Waiting judged={waiting} /> },
+                {
+                  label: 'Waiting',
+                  value: (
+                    <Waiting
+                      brand={brand}
+                      state={state}
+                      again={again}
+                      attempt={attempt}
+                      look={doing === null ? () => setDoing('cover') : null}
+                    />
+                  ),
+                },
                 {
                   label: 'Changed',
                   value:
@@ -191,6 +199,31 @@ export function BrandRuleCard({
           </button>
         </div>
       )}
+      {doing === 'cover' && (
+        <div className="panel">
+          <div className="between">
+            <h3>Products it could cover</h3>
+            <button
+              type="button"
+              className="button button-small"
+              disabled={running}
+              onClick={() => setDoing(null)}
+            >
+              Close
+            </button>
+          </div>
+          <NewProducts
+            brand={brand}
+            data={data}
+            state={state}
+            again={again}
+            attempt={attempt}
+            say={say}
+            reload={reload}
+            setRunning={setRunning}
+          />
+        </div>
+      )}
       {doing === 'drop' && (
         <Sure
           text={`Drop the ${productCount(counts.drafts)} that weren’t approved? They count for nothing now.`}
@@ -214,9 +247,9 @@ export function BrandRuleCard({
           run={(note) =>
             attempt(async () => {
               const { retired } = await retireBrandRule(brand.id, note);
-              stored(
+              say(
                 `${brand.name}’s brand rule is retired, with ${productCount(retired)}. Phones hear of it once you publish.`,
-                true,
+                { gone: true },
               );
               await reload();
             })
@@ -252,7 +285,7 @@ export function BrandRuleCard({
           members={members}
           attempt={attempt}
           done={async (text) => {
-            stored(text);
+            say(text);
             await reload();
             setDoing(null);
           }}
@@ -260,37 +293,94 @@ export function BrandRuleCard({
         />
       )}
       {open && members !== null && (
-        <Members
-          brand={brand}
-          members={members}
-          attempt={attempt}
-          stored={stored}
-          reload={reload}
-        />
+        <Members brand={brand} members={members} attempt={attempt} say={say} reload={reload} />
       )}
     </section>
   );
 }
 
-function Waiting({ judged }: { judged: Judged[] | 'failed' | null }) {
-  if (judged === null) return <span className="muted">Counting…</span>;
-  if (judged === 'failed') return <span className="muted">Couldn’t be counted just now</span>;
-  if (judged.length === 0) return 'None';
+/** The products it could cover and doesn't, and those the owner put away. */
+function Waiting({
+  brand,
+  state,
+  again,
+  attempt,
+  look,
+}: {
+  brand: BrandRuleRow;
+  state: NewsState;
+  again: () => void;
+  attempt: Attempt;
+  /** Opens them, or null while something else is open. */
+  look: (() => void) | null;
+}) {
+  const { busy, error, go } = useAction();
+  const { news, stale, failed } = state;
+  if (failed !== null) {
+    return (
+      <span className="stack">
+        <span>They couldn’t be counted. {failed}</span>
+        <span>
+          <button type="button" className="button button-small" onClick={again}>
+            Try again
+          </button>
+        </span>
+      </span>
+    );
+  }
+  if (news === null) return <span className="muted">Counting…</span>;
+  const { ready, products, putAway } = news;
+  const others = products.length - ready;
   return (
-    <details>
-      <summary>
-        {productCount(judged.length)} it could cover and doesn’t, so{' '}
-        {judged.length === 1 ? 'its' : 'their'} answers stay as they are. Adding them comes with the
-        review queue’s cards.
-      </summary>
-      <ul className="small">
-        {judged.map((j) => (
-          <li key={j.barcode} className="wrap">
-            <ProductLine title={j.title} facts={j.facts} />
-          </li>
-        ))}
-      </ul>
-    </details>
+    <span className="stack">
+      <span>
+        {ready === 0
+          ? 'None'
+          : `${productCount(ready)} it could cover and doesn’t, so ${ready === 1 ? 'its' : 'their'} answers stay as they are.`}
+        {others > 0 &&
+          ` ${others} more ${others === 1 ? 'has' : 'have'} the ingredient and can’t be covered.`}
+      </span>
+      {products.length > 0 && look !== null && (
+        <span>
+          <button
+            type="button"
+            className={`button button-small ${ready > 0 ? 'button-primary' : ''}`}
+            disabled={stale}
+            onClick={look}
+          >
+            {products.length === 1 ? 'Look at it' : 'Look at them'}
+          </button>
+        </span>
+      )}
+      {putAway > 0 && (
+        <>
+          <span>
+            {productCount(putAway)} you looked at and didn’t tick.{' '}
+            {putAway === 1
+              ? 'It comes back if its list changes.'
+              : 'Each comes back if its list changes.'}
+          </span>
+          <span>
+            <button
+              type="button"
+              className="button button-small"
+              disabled={busy || stale}
+              onClick={() =>
+                void go(() =>
+                  attempt(async () => {
+                    await showProductsAgain(brand.id);
+                    again();
+                  }),
+                )
+              }
+            >
+              {busy ? 'Working…' : `Bring ${putAway === 1 ? 'it' : 'them'} back`}
+            </button>
+          </span>
+          <Problem text={error} />
+        </>
+      )}
+    </span>
   );
 }
 
@@ -401,7 +491,7 @@ function Exception({
       {taking && (
         <NoteForm
           label="Why it isn’t an exception"
-          hint="No product is covered by this. Those it kept out wait for you to look at them."
+          hint="No product is covered by this. Those it kept out wait for you in the review queue."
           action="Take the exception out"
           run={(note) =>
             attempt(async () => {
@@ -523,18 +613,19 @@ function Members({
   brand,
   members,
   attempt,
-  stored,
+  say,
   reload,
 }: {
   brand: BrandRuleRow;
   members: readonly MemberView[];
   attempt: Attempt;
-  stored: (notice: string) => void;
+  say: Say;
   reload: () => Promise<void>;
 }) {
   const [typed, setTyped] = useState('');
   const [at, setAt] = useState(0);
   const list = useRef<HTMLUListElement>(null);
+  const checks = useChecks({ say, reload });
   const { items, page, of } = pageOf(withWords(members, typed), at);
   return (
     <div className="panel">
@@ -558,8 +649,9 @@ function Members({
             key={`${m.ruleId}/${m.facts.ingredients?.fingerprint}`}
             brand={brand}
             member={m}
+            checks={checks}
             attempt={attempt}
-            stored={stored}
+            say={say}
             reload={reload}
           />
         ))}
@@ -574,222 +666,6 @@ function Members({
       />
       <OpenFoodFactsCredit />
     </div>
-  );
-}
-
-const ADDED = { approved: '', automatic: 'covered automatically', folded: '' };
-
-function Member({
-  brand,
-  member: m,
-  attempt,
-  stored,
-  reload,
-}: {
-  brand: BrandRuleRow;
-  member: MemberView;
-  attempt: Attempt;
-  stored: (notice: string) => void;
-  reload: () => Promise<void>;
-}) {
-  const [retiring, setRetiring] = useState(false);
-  const [checking, setChecking] = useState(false);
-  const now = m.facts.ingredients;
-  return (
-    <li className="stack">
-      <div className="between">
-        <span className="wrap">
-          <ProductLine
-            title={m.title}
-            facts={m.facts}
-            more={[`Checked ${dayMonthYear(m.checkedAt)}`, ADDED[m.addedBy]]}
-          />
-        </span>
-        <span className="row">
-          {m.changed && <Pill tone="new">List changed</Pill>}
-          {!retiring && !checking && (
-            <>
-              {m.recheck !== null && m.recheck.problems.length === 0 && (
-                <button
-                  type="button"
-                  className="button button-small button-primary"
-                  onClick={() => setChecking(true)}
-                >
-                  Check it again
-                </button>
-              )}
-              <button
-                type="button"
-                className="button button-small button-danger"
-                onClick={() => setRetiring(true)}
-              >
-                Retire it
-              </button>
-            </>
-          )}
-        </span>
-      </div>
-      {m.notTakenIn !== null && (
-        <p className="banner">
-          The brand rule wouldn’t take it in now. {m.notTakenIn}{' '}
-          {m.changed
-            ? 'Its list has changed too, so it doesn’t count any more, and it can’t be checked again. Retire it.'
-            : 'It still counts on phones while its list is the same, until you retire it.'}
-        </p>
-      )}
-      {m.changed && (
-        <div className="tiles">
-          <div className="tile">
-            <span className="label">Checked against, {dayMonthYear(m.checkedAt)}</span>
-            {m.checkedText === null ? (
-              <p className="muted">We didn’t keep that list.</p>
-            ) : (
-              <p className="list-text">
-                <Diff before={m.checkedText} after={now?.text ?? ''} side="before" />
-              </p>
-            )}
-          </div>
-          <div className="tile">
-            <span className="label">
-              {now ? listOrigin(now.source, now.source_date) : 'No list now'}
-            </span>
-            {now && (
-              <p className="list-text">
-                <Diff before={m.checkedText ?? now.text} after={now.text} side="after" />
-              </p>
-            )}
-          </div>
-        </div>
-      )}
-      {m.recheck !== null && m.recheck.problems.length > 0 && (
-        <p className="banner">
-          It can’t be checked again, and doesn’t count any more: {m.recheck.problems.join(' ')}
-        </p>
-      )}
-      {!m.changed && <FoldedList facts={m.facts} />}
-      {checking && m.recheck !== null && (
-        <CheckAgain
-          brand={brand}
-          member={m}
-          attempt={attempt}
-          done={async () => {
-            stored(`${m.title} is checked against its new list. Phones get it once you publish.`);
-            await reload();
-            setChecking(false);
-          }}
-          cancel={() => setChecking(false)}
-        />
-      )}
-      {retiring && (
-        <NoteForm
-          label="Why it’s retired"
-          hint="It becomes an exception, so it doesn’t come back. It stops counting on phones once you publish."
-          action="Retire this product"
-          danger
-          run={(note) =>
-            attempt(async () => {
-              await retireMember(m.ruleId, note);
-              stored(`${m.title} is retired. Phones hear of it once you publish.`);
-              await reload();
-            })
-          }
-          cancel={() => setRetiring(false)}
-        />
-      )}
-    </li>
-  );
-}
-
-/** A product whose list changed, against its new one, with the brand rule's own evidence. */
-function CheckAgain({
-  brand,
-  member,
-  attempt,
-  done,
-  cancel,
-}: {
-  brand: BrandRuleRow;
-  member: MemberView;
-  attempt: Attempt;
-  done: () => Promise<void>;
-  cancel: () => void;
-}) {
-  const { statement, changes, related, needsOpened, key } = member.recheck!;
-  const [requestId] = useState(() => crypto.randomUUID());
-  const [saidFor, setSaidFor] = useState<string | null>(null);
-  const [openedFor, setOpenedFor] = useState<string | null>(null);
-  const { busy, error, go } = useAction();
-  const { says, where } = splitStatement(statement);
-  const ready = saidFor === key && (!needsOpened || openedFor === key);
-  return (
-    <form
-      className="panel"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (!ready || busy) return;
-        void go(() =>
-          attempt(async () => {
-            await recheckMember({
-              rule_id: member.ruleId,
-              request_id: requestId,
-              confirmed: [statement],
-              opened: needsOpened && openedFor === key,
-              key,
-              note: null,
-            });
-            await done();
-          }),
-        );
-      }}
-    >
-      <fieldset className="panel-fields" disabled={busy}>
-        <p>
-          The evidence is from {dayMonthYear(brand.evidence.date)}
-          {member.facts.ingredients &&
-            `, and this list from ${dayMonthYear(member.facts.ingredients.source_date)}`}
-          . {changes.length > 0 ? changes.join('; ') : 'No answer changes'}.
-        </p>
-        {related.map((text) => (
-          <p key={text} className="small muted">
-            {text}
-          </p>
-        ))}
-        <label className="option statement">
-          <input
-            type="checkbox"
-            checked={saidFor === key}
-            onChange={(event) => setSaidFor(event.target.checked ? key : null)}
-          />
-          <span>
-            <strong>The evidence says this about the new list too, for every place named:</strong>
-            <br />
-            {says} {where}
-          </span>
-        </label>
-        {needsOpened && (
-          <label className="option">
-            <input
-              type="checkbox"
-              checked={openedFor === key}
-              onChange={(event) => setOpenedFor(event.target.checked ? key : null)}
-            />
-            <span>
-              It could make a verdict less strict. I opened the evidence, and it really is from who
-              it says it’s from.
-            </span>
-          </label>
-        )}
-      </fieldset>
-      <Problem text={error} />
-      <div className="row">
-        <button type="submit" className="button button-primary" disabled={!ready || busy}>
-          {busy ? 'Working…' : 'Store it as checked'}
-        </button>
-        <button type="button" className="button" disabled={busy} onClick={cancel}>
-          Cancel
-        </button>
-      </div>
-    </form>
   );
 }
 
@@ -833,14 +709,14 @@ export function UnfinishedCard({
   data,
   carryOn,
   attempt,
-  stored,
+  say,
   reload,
 }: {
   brand: BrandRuleRow;
   data: AdminData;
   carryOn: () => void;
   attempt: Attempt;
-  stored: (notice: string, gone?: boolean) => void;
+  say: Say;
   reload: () => Promise<void>;
 }) {
   const kb = data.release.knowledgeBase;
@@ -882,7 +758,7 @@ export function UnfinishedCard({
           run={(note) =>
             attempt(async () => {
               await retireBrandRule(brand.id, note);
-              stored(`${brand.name}’s unfinished brand rule is dropped.`, true);
+              say(`${brand.name}’s unfinished brand rule is dropped.`, { gone: true });
               await reload();
             })
           }

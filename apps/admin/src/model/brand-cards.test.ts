@@ -8,11 +8,10 @@ import {
   namedBy,
   productRules,
   readMemberRow,
-  waitingKey,
   withoutItsRule,
 } from './brand-cards.ts';
 import { BRAND, CHEESE, product, ruleRow } from './brand-fixtures.ts';
-import { labelChangesCount, splitRechecks } from './label-changes.ts';
+import { brandProductsChanged, labelChangesCount, ownRechecks } from './label-changes.ts';
 import { brandChangesLine, byBrandRule } from './publication.ts';
 
 const TODAY = '2026-12-15';
@@ -67,15 +66,6 @@ describe('a brand rule’s card', () => {
     });
     expect(coveredLine(counts)).toBe('2 products (1 covered automatically)');
     expect(coveredLine({ ...counts, covered: 1, automatic: 0 })).toBe('1 product');
-  });
-
-  it('counts again what it could cover when an exception, a rule for the ingredient or the database changes', () => {
-    const key = waitingKey(BRAND, RULES, 'kb');
-    const exception = { id: 'x', barcode: null, words: 'reserve' } as (typeof BRAND.exceptions)[0];
-    expect(waitingKey(BRAND, [...RULES].reverse(), 'kb')).toBe(key);
-    expect(waitingKey({ ...BRAND, exceptions: [exception] }, RULES, 'kb')).not.toBe(key);
-    expect(waitingKey(BRAND, RULES.slice(1), 'kb')).not.toBe(key);
-    expect(waitingKey(BRAND, RULES, 'a newer one')).not.toBe(key);
   });
 
   it('keeps its products’ rules off the list of product rules', () => {
@@ -174,14 +164,13 @@ describe('a brand rule’s products elsewhere on the page', () => {
     );
   });
 
-  it('are one thing to look at under Label changes', () => {
+  it('wait in the queue rather than under Label changes', () => {
     const recheck = (id: string) => ({ rule_id: id }) as Recheck;
+    // As from a database without step 5.6e, which sends them all.
     const rechecks = [recheck('gouda'), recheck('hand'), recheck('cheddar')];
-    expect(splitRechecks(rechecks, RULES)).toEqual({
-      own: [recheck('hand')],
-      brands: [{ brandRuleId: BRAND.id, products: 2 }],
-    });
+    expect(ownRechecks(rechecks, RULES)).toEqual([recheck('hand')]);
     const changes: LabelChanges = { rechecks, photos: [] };
-    expect(labelChangesCount(changes, RULES)).toBe(2);
+    expect(labelChangesCount(changes, RULES)).toBe(1);
+    expect(brandProductsChanged(RULES)).toBe(1);
   });
 });

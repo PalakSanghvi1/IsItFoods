@@ -1,5 +1,6 @@
 import { defineConfig, loadEnv } from 'vite';
 import appName from '../../app-name.json' with { type: 'json' };
+import { engineSources } from './engine-sources.ts';
 import { settingsProblem } from './src/env.ts';
 
 function escapeHtml(text: string): string {
@@ -32,6 +33,7 @@ export default defineConfig(({ mode }) => {
 
   return {
     envPrefix: 'EXPO_PUBLIC_SUPABASE_',
+    define: { 'import.meta.env.ENGINE_SOURCES': JSON.stringify(engineSources()) },
     // Never as data in the page: the policy above doesn't allow it.
     build: { assetsInlineLimit: 0, sourcemap: false },
     // This computer, or this Codespace, only.

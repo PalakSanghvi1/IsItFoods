@@ -1,7 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { KnowledgeBase } from '@isitfoods/engine';
 import type { AdminData } from '../App.tsx';
+import type { AllNews } from '../components/brand-news.ts';
+import { spotName } from '../components/brand-pieces.tsx';
+import { Notice, useNotice } from '../components/notice.tsx';
 import { Pill } from '../components/pieces.tsx';
+import { isWaiting, newsLines } from '../model/brand-news.ts';
+import { storedRule } from '../model/brand-rule.ts';
 import { shortAge } from '../model/format.ts';
 import {
   cardsFor,
@@ -14,16 +19,20 @@ import {
   type Filter,
 } from '../model/queue.ts';
 import { productsWith, type UnknownIngredient } from '../model/unrecognized.ts';
+import { BrandNewsDetail } from './BrandNews.tsx';
 import { UnknownDetail, WordPill } from './Ingredients.tsx';
 import { SuggestionDetail } from './Suggestion.tsx';
 
 export function Queue({
   data,
+  news,
   unknown,
   selected,
   reload,
 }: {
   data: AdminData;
+  /** What each brand rule has waiting. */
+  news: AllNews;
   unknown: UnknownIngredient[];
   /** The card that's open, from the address. */
   selected: string | null;
@@ -32,22 +41,40 @@ export function Queue({
   const [filter, setFilter] = useState<Filter>('all');
   const [decided, setDecided] = useState(false);
   const kb = data.release.knowledgeBase;
-  const cards = cardsFor(filter, decided, data.queue, unknown);
+  const { notice, say, attempt, clear } = useNotice(reload);
+  const brands = (data.brandRules ?? []).flatMap((brand) => {
+    const { news: waiting } = news.of(brand.id);
+    return brand.status === 'active' && isWaiting(waiting) ? [{ brand, news: waiting }] : [];
+  });
+  const cards = cardsFor(filter, decided, data.queue, unknown, brands);
   const everything = [
-    ...cardsFor('all', false, data.queue, unknown),
+    ...cardsFor('all', false, data.queue, unknown, brands),
     ...cardsFor('all', true, data.queue, unknown),
   ];
-  // A link to a card opens it, whatever is filtered. Otherwise the first one shown.
-  const open = everything.find((c) => c.key === selected) ?? cards[0] ?? null;
+  // A link to a card opens it, whatever is filtered. Otherwise the one that's open stays, since the
+  // brand rules' cards come in after the others, and then the first one shown.
+  const [last, setLast] = useState<string | null>(null);
+  const open =
+    everything.find((c) => c.key === selected) ??
+    cards.find((c) => c.key === last) ??
+    cards[0] ??
+    null;
+  const openKey = open?.key ?? null;
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setLast(openKey);
+  }, [openKey]);
 
   return (
     <>
       <div className="page-head">
         <h1>Review queue</h1>
         <p className="muted">
-          Shopper suggestions, pre-checked by AI. Nothing changes a verdict until you approve it.
+          Shopper suggestions, pre-checked by AI, and new and changed products of your brand rules.
+          Nothing changes a verdict until you approve it.
         </p>
       </div>
+      <Notice notice={notice} />
       <div className="between">
         <div className="row" role="group" aria-label="Filter">
           {FILTERS.map(({ id, label }) => (
@@ -59,6 +86,8 @@ export function Queue({
               onClick={() => {
                 setFilter(id);
                 setDecided(false);
+                setLast(null);
+                clear();
                 window.location.hash = 'queue';
               }}
             >
@@ -72,6 +101,8 @@ export function Queue({
           aria-pressed={decided}
           onClick={() => {
             setDecided(!decided);
+            setLast(null);
+            clear();
             window.location.hash = 'queue';
           }}
         >
@@ -92,6 +123,7 @@ export function Queue({
               kb={kb}
               open={card.key === open?.key}
               select={() => {
+                clear();
                 window.location.hash = `queue/${encodeURIComponent(card.key)}`;
               }}
             />
@@ -99,6 +131,18 @@ export function Queue({
         </div>
         {open?.kind === 'suggestion' && (
           <SuggestionDetail key={open.key} id={open.item.id} data={data} reload={reload} />
+        )}
+        {open?.kind === 'brand' && (
+          <BrandNewsDetail
+            key={open.key}
+            brand={open.brand}
+            data={data}
+            state={news.of(open.brand.id)}
+            again={() => news.again(open.brand.id)}
+            attempt={attempt}
+            say={say}
+            reload={reload}
+          />
         )}
         {open?.kind === 'new' && (
           <section className="card split-detail">
@@ -138,6 +182,24 @@ function QueueCard({
         </span>
         <span className="row">
           <WordPill unknown={card.item} />
+        </span>
+      </button>
+    );
+  }
+  if (card.kind === 'brand') {
+    const { brand } = card;
+    return (
+      <button type="button" className="queue-card" aria-pressed={open} onClick={select}>
+        <span className="queue-card-title">
+          {brand.name}: {spotName(brand.ingredient_id, brand.within_ingredient_id, kb)}
+        </span>
+        {newsLines(card.news, storedRule(brand).rule).map((line) => (
+          <span key={line} className="queue-card-product">
+            {line}
+          </span>
+        ))}
+        <span className="row">
+          <Pill tone="new">Brand rule</Pill>
         </span>
       </button>
     );

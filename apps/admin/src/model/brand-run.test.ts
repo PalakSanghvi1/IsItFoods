@@ -4,6 +4,7 @@ import { BRAND } from './brand-fixtures.ts';
 import { storedRule } from './brand-rule.ts';
 import {
   batchesOf,
+  checkAgain,
   newRun,
   runApproval,
   Stopped,
@@ -11,6 +12,7 @@ import {
   type Approval,
   type Progress,
   type RunRequests,
+  type ToCheck,
 } from './brand-run.ts';
 
 const code = (n: number) => `0009999${String(n).padStart(7, '0')}`;
@@ -72,6 +74,11 @@ class Backend implements RunRequests {
     this.answering('drafts', () => [...this.drafts_.keys()].map((barcode) => ({ barcode })));
   drop: RunRequests['drop'] = (_, barcodes) =>
     this.answering(`drop ${barcodes.join()}`, () => barcodes.map((b) => this.drafts_.delete(b)));
+  away: string[] = [];
+  putAway: RunRequests['putAway'] = (_, products) =>
+    this.answering(`put away ${products.length}`, () => {
+      this.away.push(...products.map((p) => p.barcode));
+    });
   activate: RunRequests['activate'] = (sent) =>
     this.answering('activate', () => {
       const earlier = this.done.get(sent.request_id);
@@ -87,10 +94,10 @@ class Backend implements RunRequests {
     });
 }
 
-function runner(backend: Backend, approval = APPROVAL) {
+function runner(backend: Backend, approval = APPROVAL, brandRuleId: string | null = null) {
   let next = 0;
   const id = () => `id-${next++}`;
-  const state = newRun(null, id);
+  const state = newRun(brandRuleId, id);
   const said: Progress[] = [];
   let stopped = false;
   return {
@@ -146,7 +153,12 @@ describe('a run', () => {
   it('writes it, stores its products one batch at a time, and makes them count together', async () => {
     const backend = new Backend();
     const { go, said } = runner(backend);
-    expect(await go()).toEqual({ brandRuleId: 'rule-1', active: true, covered: 120, not: [] });
+    expect(await go()).toMatchObject({
+      brandRuleId: 'rule-1',
+      active: true,
+      covered: 120,
+      not: [],
+    });
     expect(backend.calls).toEqual([
       'write',
       'store 0+2',
@@ -166,7 +178,7 @@ describe('a run', () => {
     backend.outcomes.set(code(61), 'not_taken_in');
     backend.whys.set(code(61), 'exception');
     backend.refusedLater = [{ barcode: code(7), why: 'maker' }];
-    expect(await runner(backend).go()).toEqual({
+    expect(await runner(backend).go()).toMatchObject({
       brandRuleId: 'rule-1',
       active: true,
       covered: 116,
@@ -233,6 +245,7 @@ describe('a run', () => {
         barcode: c.barcode,
         why: 'Its list changed since you looked.',
       })),
+      stillWaiting: false,
     });
     // Nothing is left to ask about, and that request wouldn't be sent again with other products.
     expect(state.activating).toBeNull();
@@ -306,6 +319,144 @@ describe('a run', () => {
       not: [{ barcode: code(0) }, { barcode: code(1) }],
     });
     expect(backend.calls).not.toContain('activate');
+  });
+});
+
+describe('covering more products with a brand rule in use', () => {
+  const MORE: Approval = {
+    ...APPROVAL,
+    exceptions: [],
+    chosen: choose(3),
+    leftOut: [],
+    putAway: [{ barcode: code(900), fingerprint: 'v2:a' }],
+  };
+
+  it('stores them, makes them count, and puts away those that aren’t ticked', async () => {
+    const backend = new Backend();
+    const { go } = runner(backend, MORE, 'rule-9');
+    expect(await go()).toEqual({
+      brandRuleId: 'rule-9',
+      active: true,
+      covered: 3,
+      not: [],
+      stillWaiting: false,
+    });
+    expect(backend.calls).toEqual(['store 3+0', 'drafts', 'activate', 'put away 1']);
+    expect(backend.away).toEqual([code(900)]);
+  });
+
+  it('puts none away until the others count', async () => {
+    for (const call of [1, 2, 3]) {
+      const backend = new Backend();
+      backend.fail = { call, when: 'before' };
+      await expect(runner(backend, MORE, 'rule-9').go()).rejects.toThrow('No answer.');
+      expect(backend.away).toEqual([]);
+    }
+    const none = new Backend();
+    for (const c of MORE.chosen) none.outcomes.set(c.barcode, 'changed');
+    expect(await runner(none, MORE, 'rule-9').go()).toMatchObject({ active: false });
+    expect(none.away).toEqual([]);
+  });
+
+  it('puts away what was confirmed then, once a lost answer is found', async () => {
+    const backend = new Backend();
+    backend.fail = { call: 3, when: 'after' };
+    const { go } = runner(backend, MORE, 'rule-9');
+    await expect(go()).rejects.toThrow('No answer.');
+    backend.fail = null;
+    // Whatever the page shows by then.
+    expect(await go({ chosen: [], putAway: [] })).toMatchObject({ covered: 3 });
+    expect(backend.away).toEqual([code(900)]);
+  });
+
+  it('still covers them when the others can’t be put away, and says so', async () => {
+    const backend = new Backend();
+    backend.fail = { call: 4, when: 'before' };
+    expect(await runner(backend, MORE, 'rule-9').go()).toMatchObject({
+      covered: 3,
+      stillWaiting: true,
+    });
+  });
+});
+
+describe('checking changed products again', () => {
+  const these: ToCheck[] = [1, 2, 3].map((n) => ({
+    ruleId: `rule-${n}`,
+    title: `Cheese ${n}`,
+    statement: `Says ${n}.`,
+    needsOpened: n === 2,
+    key: key(n),
+  }));
+  /** The function: `answers` says what happens to each rule, once. */
+  const checking = (answers: Record<string, () => void> = {}) => {
+    const sent: Record<string, unknown>[] = [];
+    const ids = new Map<string, string>();
+    const said: Progress[] = [];
+    let next = 0;
+    let stopped = false;
+    return {
+      sent,
+      said,
+      stop: () => (stopped = true),
+      go: () =>
+        checkAgain(
+          these,
+          ids,
+          async (one) => {
+            sent.push(one);
+            const answer = answers[one.rule_id];
+            delete answers[one.rule_id];
+            answer?.();
+          },
+          {
+            id: () => `id-${next++}`,
+            progress: (p) => said.push(p),
+            stopped: () => stopped,
+          },
+        ),
+    };
+  };
+  const refuse = () => {
+    throw Object.assign(new Error('Look again.'), { refused: true });
+  };
+  const lose = () => {
+    throw new Error('No answer.');
+  };
+
+  it('sends each with what was on screen, one at a time', async () => {
+    const { go, sent, said } = checking();
+    expect(await go()).toEqual({ checked: 3, not: [], stopped: null });
+    expect(sent.map((s) => [s.rule_id, s.request_id, s.confirmed, s.opened, s.key])).toEqual([
+      ['rule-1', 'id-0', ['Says 1.'], false, key(1)],
+      ['rule-2', 'id-1', ['Says 2.'], true, key(2)],
+      ['rule-3', 'id-2', ['Says 3.'], false, key(3)],
+    ]);
+    expect(said.map((p) => p.sent)).toEqual([0, 1, 2]);
+  });
+
+  it('goes on past one that’s refused', async () => {
+    expect(await checking({ 'rule-2': refuse }).go()).toEqual({
+      checked: 2,
+      not: [{ title: 'Cheese 2', why: 'Look again.' }],
+      stopped: null,
+    });
+  });
+
+  it('stops without an answer, and asks with the same id the next time', async () => {
+    const { go, sent } = checking({ 'rule-2': lose });
+    expect(await go()).toEqual({ checked: 1, not: [], stopped: 'No answer.' });
+    expect(sent).toHaveLength(2);
+    await go();
+    expect(sent.filter((s) => s.rule_id === 'rule-2').map((s) => s.request_id)).toEqual([
+      'id-1',
+      'id-1',
+    ]);
+  });
+
+  it('sends nothing more once the page has gone', async () => {
+    const { go, stop, sent } = checking({ 'rule-1': () => stop() });
+    await expect(go()).rejects.toThrow(Stopped);
+    expect(sent).toHaveLength(1);
   });
 });
 

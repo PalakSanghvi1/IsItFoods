@@ -22,8 +22,10 @@ import type {
   ReviewedWord,
   RuleRow,
 } from './api/types.ts';
+import { useBrandNews, type AllNews } from './components/brand-news.ts';
 import { messageOf, Problem } from './components/pieces.tsx';
 import { APP_NAME } from './name.ts';
+import { isWaiting } from './model/brand-news.ts';
 import { labelChangesCount } from './model/label-changes.ts';
 import { publication, publicationNote } from './model/publication.ts';
 import { isOpen } from './model/queue.ts';
@@ -138,8 +140,12 @@ function Frame({
     [data.lists, data.release, data.reviewed],
   );
   const note = publicationNote(publication(data.rules, data.release.rules));
+  const news = useBrandNews(data.brandRules, data.rules, data.release);
+  const brandsWaiting = (data.brandRules ?? []).filter(
+    (b) => b.status === 'active' && isWaiting(news.of(b.id).news),
+  ).length;
   const counts: Record<string, number> = {
-    queue: data.queue.filter((s) => isOpen(s.status)).length,
+    queue: data.queue.filter((s) => isOpen(s.status)).length + brandsWaiting,
     ingredients: unknown.filter((u) => u.review === null).length,
     changes: labelChangesCount(data.changes, data.rules),
   };
@@ -168,7 +174,14 @@ function Frame({
           </p>
         )}
         <Problem text={error} />
-        <Section section={section} item={item} data={data} unknown={unknown} reload={reload} />
+        <Section
+          section={section}
+          item={item}
+          data={data}
+          news={news}
+          unknown={unknown}
+          reload={reload}
+        />
       </main>
     </div>
   );
@@ -191,24 +204,26 @@ function Section({
   section,
   item,
   data,
+  news,
   unknown,
   reload,
 }: {
   section: string;
   item: string | null;
   data: AdminData;
+  news: AllNews;
   unknown: UnknownIngredient[];
   reload: () => Promise<void>;
 }) {
   switch (section) {
     case 'rules':
-      return <Rules data={data} selected={item} reload={reload} />;
+      return <Rules data={data} news={news} selected={item} reload={reload} />;
     case 'ingredients':
       return <Ingredients unknown={unknown} data={data} reload={reload} />;
     case 'changes':
       return <LabelChangesScreen data={data} reload={reload} />;
     default:
-      return <Queue data={data} unknown={unknown} selected={item} reload={reload} />;
+      return <Queue data={data} news={news} unknown={unknown} selected={item} reload={reload} />;
   }
 }
 
@@ -220,7 +235,10 @@ function decoded(text: string): string | null {
   }
 }
 
-/** Where the page is, from its address: #queue, #queue/<suggestion> or #rules/<brand rule>. */
+/**
+ * Where the page is, from its address: #queue, #queue/<suggestion>, #queue/brand-<brand rule> or
+ * #rules/<brand rule>.
+ */
 function useAddress(): { section: string; item: string | null } {
   const [hash, setHash] = useState(() => window.location.hash);
   useEffect(() => {

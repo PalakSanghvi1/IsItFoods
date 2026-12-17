@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
 import { namesFrom, type EvidenceKind, type RuleScope } from '@isitfoods/engine';
-import { ApiError, retireRule } from '../api/client.ts';
+import { retireRule } from '../api/client.ts';
 import type { BrandRuleRow, RuleRow } from '../api/types.ts';
 import type { AdminData } from '../App.tsx';
-import { useWaiting } from '../components/brand-pieces.tsx';
+import type { AllNews } from '../components/brand-news.ts';
+import { Notice, useNotice, type Say } from '../components/notice.tsx';
 import { Facts, NoteForm, Photo, Pill, ShopperLink } from '../components/pieces.tsx';
 import { productRules } from '../model/brand-cards.ts';
 import { startFrom } from '../model/brand-rule.ts';
@@ -12,7 +13,7 @@ import { reusableEvidence } from '../model/more.ts';
 import { byBrandRule, publication } from '../model/publication.ts';
 import { productTitle } from '../model/queue.ts';
 import { saidBy } from '../model/review.ts';
-import { BrandRuleCard, UnfinishedCard, type Attempt } from './BrandRuleCard.tsx';
+import { BrandRuleCard, UnfinishedCard } from './BrandRuleCard.tsx';
 import { MoreProducts } from './MoreProducts.tsx';
 import { NewRule } from './NewRule.tsx';
 import { Publish } from './Publish.tsx';
@@ -43,17 +44,20 @@ const NO_BRANDS: BrandRuleRow[] = [];
 
 export function Rules({
   data,
+  news,
   selected,
   reload,
 }: {
   data: AdminData;
+  /** What each brand rule has waiting. */
+  news: AllNews;
   /** The brand rule the address is about. */
   selected: string | null;
   reload: () => Promise<void>;
 }) {
   const [retired, setRetired] = useState(false);
   const [writing, setWriting] = useState<Writing | null>(null);
-  const [notice, setNotice] = useState<{ text: string; done: boolean } | null>(null);
+  const { notice, say, attempt, clear } = useNotice(reload);
   const { rules, release } = data;
   const changes = useMemo(() => publication(rules, release.rules), [rules, release]);
   const unpublished = useMemo(() => {
@@ -66,29 +70,11 @@ export function Rules({
     };
   }, [changes, rules]);
   const brandRules = data.brandRules ?? NO_BRANDS;
-  const waiting = useWaiting(brandRules, rules, release);
   const unfinished = brandRules.filter((b) => b.status === 'draft');
   const brands = brandRules.filter((b) => b.status === (retired ? 'retired' : 'active'));
   const shown = productRules(rules).filter((r) => (r.status === 'retired') === retired);
-  const stored = (text: string, gone = false) => {
-    setNotice({ text, done: true });
-    if (gone) window.scrollTo({ top: 0 });
-  };
-  // Said up here, since what it was about can be gone from its card once that's loaded again.
-  const attempt: Attempt = async (work) => {
-    try {
-      await work();
-    } catch (e) {
-      if (e instanceof ApiError && (e.changed || e.gone || e.refused)) {
-        setNotice({ text: e.message, done: false });
-        window.scrollTo({ top: 0 });
-        await reload();
-      }
-      throw e;
-    }
-  };
   const write = (next: Writing) => {
-    setNotice(null);
+    clear();
     setWriting(next);
     window.scrollTo({ top: 0 });
   };
@@ -137,11 +123,7 @@ export function Rules({
           </div>
         )}
       </div>
-      {notice !== null && (
-        <p role="status" className={notice.done ? 'banner banner-ok' : 'banner'}>
-          {notice.text}
-        </p>
-      )}
+      <Notice notice={notice} />
       {writing?.kind === 'brand' && (
         <WriteBrandRule
           data={data}
@@ -167,12 +149,12 @@ export function Rules({
           stored={async () => {
             setWriting(null);
             setRetired(false);
-            setNotice({ text: 'Stored. Phones get it once you publish it.', done: true });
+            say('Stored. Phones get it once you publish it.');
             await reload();
           }}
         />
       )}
-      <Publish data={data} say={(text, done) => setNotice({ text, done })} reload={reload} />
+      <Publish data={data} say={(text, done) => say(text, { done })} reload={reload} />
       {/* The one being written or carried on with is open above. */}
       {writing === null &&
         !retired &&
@@ -183,7 +165,7 @@ export function Rules({
             data={data}
             carryOn={() => write({ kind: 'carry_on', brand })}
             attempt={attempt}
-            stored={stored}
+            say={say}
             reload={reload}
           />
         ))}
@@ -204,11 +186,12 @@ export function Rules({
               key={brand.id}
               brand={brand}
               data={data}
-              waiting={waiting.get(brand.id) ?? null}
+              state={news.of(brand.id)}
+              again={() => news.again(brand.id)}
               unpublished={unpublished.brands.get(brand.id) ?? 0}
               selected={selected === brand.id}
               attempt={attempt}
-              stored={stored}
+              say={say}
               reload={reload}
             />
           ))}
@@ -229,7 +212,7 @@ export function Rules({
               ? null
               : (start) => write({ kind: 'brand', start })
           }
-          stored={stored}
+          say={say}
           reload={reload}
         />
       ))}
@@ -242,7 +225,7 @@ function RuleCard({
   data,
   unpublished,
   writeBrandRule,
-  stored,
+  say,
   reload,
 }: {
   rule: RuleRow;
@@ -250,7 +233,7 @@ function RuleCard({
   unpublished: boolean;
   /** Null while something else is being written. */
   writeBrandRule: ((start: ReturnType<typeof startFrom>) => void) | null;
-  stored: (notice: string) => void;
+  say: Say;
   reload: () => Promise<void>;
 }) {
   const [asked, setDoing] = useState<'retire' | 'more' | null>(null);
@@ -367,7 +350,7 @@ function RuleCard({
           data={data}
           canWriteBrandRule={start !== null && writeBrandRule !== null}
           close={() => setDoing(null)}
-          stored={stored}
+          stored={say}
           reload={reload}
         />
       )}
