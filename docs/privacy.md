@@ -100,7 +100,7 @@ Needed to submit to the App Store (step 7.4). Apple doesn't ask for them for Tes
 GitHub Pages doesn't work from a private repo on GitHub's free plan, but does from a public one ([GitHub's docs](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages)). So the policy lives in a small public repo of its own, [isitfoods-app](https://github.com/PalakSanghvi1/isitfoods-app), with a short README (published on 2026-12-17). It stays public if this repo becomes private.
 
 - **Its address** is in `apps/mobile/privacy-policy.json`, the one place the app and its build read it from. A build on EAS stops without one.
-- **Still blank there: the owner's name and the contact email.** Until they're filled in, nobody can ask us to delete their data, so fill them in **before inviting outside testers**. Use an address you're happy to have public, not your own private one. They go only in the public repo's `privacy-policy.md`, not here.
+- **Still blank there: the owner's name and the contact email.** Until they're filled in, nobody can ask to see their data, or get help if "Delete my data" doesn't work, so fill them in **before inviting outside testers**. Use an address you're happy to have public, not your own private one. They go only in the public repo's `privacy-policy.md`, not here.
 - **Then put the address in App Store Connect:** under App Privacy, and in TestFlight's test information.
 
 **When the policy changes here,** copy [privacy-policy.md](privacy-policy.md) to `privacy-policy.md` in the public repo again, with the app's name, the owner's name and the email filled in, and a new date at the top. Nothing does that by itself.
