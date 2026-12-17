@@ -101,12 +101,10 @@ Needed to submit to the App Store (step 7.4). Apple doesn't ask for them for Tes
 
 ## Publishing the policy
 
-GitHub Pages doesn't work from a private repo on GitHub's free plan, but does from a public one ([GitHub's docs](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages)). So the policy can live in a small public repo of its own:
+GitHub Pages doesn't work from a private repo on GitHub's free plan, but does from a public one ([GitHub's docs](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages)). So the policy lives in a small public repo of its own, [isitfoods-app](https://github.com/PalakSanghvi1/isitfoods-app), with a short README (published on 2026-12-17). It stays public if this repo becomes private.
 
-1. Make a public repo on GitHub. Its name becomes part of the address: `https://<your GitHub name>.github.io/<repo>/`. Both are public.
-2. Copy [privacy-policy.md](privacy-policy.md) into a file called `index.md` there, and fill in the blanks in square brackets: the app's name, your name, a contact address, the date. Use an address you're happy to have public, not your own private one.
-3. In the repo's Settings, under Pages, pick "Deploy from a branch", then `main` and `/ (root)`, and save. After a few minutes, open the address on your phone to check it.
-4. Give Claude the address, to put in `apps/mobile/privacy-policy.json` in a pull request. That's the one place it's written: the app links to it from there, and a build on EAS stops until it's set.
-5. Put the same address in App Store Connect: under App Privacy, and in TestFlight's test information.
+- **Its address** is in `apps/mobile/privacy-policy.json`, the one place the app and its build read it from. A build on EAS stops without one.
+- **Still blank there: the owner's name and the contact email.** Until they're filled in, nobody can ask us to delete their data, so fill them in **before inviting outside testers**. Use an address you're happy to have public, not your own private one. They go only in the public repo's `privacy-policy.md`, not here.
+- **Then put the address in App Store Connect:** under App Privacy, and in TestFlight's test information.
 
-**When the policy changes here,** copy it to the public repo again, with a new date at the top. Nothing does that by itself.
+**When the policy changes here,** copy [privacy-policy.md](privacy-policy.md) to `privacy-policy.md` in the public repo again, with the app's name, the owner's name and the email filled in, and a new date at the top. Nothing does that by itself.
