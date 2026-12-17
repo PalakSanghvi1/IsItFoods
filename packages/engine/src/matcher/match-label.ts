@@ -309,8 +309,8 @@ function matchItems(nodes: ParsedIngredient[], index: MatchIndex): MatchedIngred
 }
 
 /**
- * "Salt enzymes (non-animal)" as the two ingredients it is. The parentheses go with the last one,
- * as they do when the comma is there.
+ * "Salt enzymes (non-animal)" as the two ingredients it is. A source in parentheses goes with the
+ * last one, as it does when the comma is there.
  */
 function splitItem(item: MatchedIngredient, lost: LostComma[]): MatchedIngredient[] {
   if (lost.length === 0) return [item];
@@ -392,7 +392,7 @@ function matchNode(
     const target =
       analysis.matches.length === 1
         ? analysis.matches[0]
-        : namesNothing
+        : namesNothing && !node.continuesAfterBrackets
           ? lastNamed(analysis, groups, index)
           : undefined;
     if (target) {
@@ -427,14 +427,20 @@ function matchNode(
     // Options stay whole: two ingredients that are one option mustn't become two options.
     children: node.childrenAreAlternatives
       ? children
-      : children.flatMap((c, k) => splitItem(c, c.status === 'matched' ? read[k]!.lost : [])),
+      : children.flatMap((c, k) => splitItem(c, c === read[k]!.item ? read[k]!.lost : [])),
     childrenAreAlternatives: node.childrenAreAlternatives,
     ...(node.optionsInName && { optionsInName: true }),
   };
-  // Only a name read in full, so that splitting it never changes the answer.
-  const whole =
-    status === 'matched' && warnings.length === 0 && !node.section && !node.optionsInName;
-  return { item, lost: whole ? lostCommas(node.text, analysis) : [] };
+  // Only a name read in full, without a list of its own, which could be about any of them. So
+  // splitting it never changes the answer.
+  const simple =
+    status === 'matched' &&
+    warnings.length === 0 &&
+    !node.section &&
+    !node.optionsInName &&
+    !node.continuesAfterBrackets &&
+    children.every((c) => c.status === 'qualifier');
+  return { item, lost: simple ? lostCommas(node.text, analysis) : [] };
 }
 
 /** The places in a name where a comma is missing between two complete names, with only a space. */

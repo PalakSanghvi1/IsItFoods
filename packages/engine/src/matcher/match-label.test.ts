@@ -247,6 +247,21 @@ describe('matchLabel: a source after a name with several ingredients', () => {
     }
   });
 
+  it("doesn't describe the last one when the name goes on after it", () => {
+    for (const text of [
+      'Glycerin (Vegetable) Enzymes',
+      'Lactic Acid (Non-Animal) Enzymes',
+      'Glycerin (Non-Animal) and Enzymes',
+      'Lactic Acid (Non-Animal) Salt Enzymes',
+    ]) {
+      const item = first(text);
+      expect([text, item.children.map((c) => c.status)]).toEqual([text, ['unknown']]);
+      expect(item.matches.at(-1)!.mayComeFrom).toContain('slaughter');
+    }
+    // With one ingredient in the name there's nothing else it could be about.
+    expect(first('Enzymes (Non-Animal) Added').matches[0]!.mayComeFrom).not.toContain('slaughter');
+  });
+
   it('keeps a plant that could be a sub-ingredient an ingredient', () => {
     const item = first('Vegetable Oil Corn Starch (Palm)');
     expect(item.children.map((c) => c.status)).toEqual(['matched']);
@@ -307,8 +322,10 @@ describe('matchLabel: a missing comma', () => {
       'Salt-Enzymes',
       // Not read in full, so nothing is certain about it.
       'Salt Enzymes Zzyzx',
+      // It has a list of its own, which could be about more than the last one.
+      'Salt Spices (Paprika, Onion)',
     ]) {
-      expect(names(text)).toEqual([text]);
+      expect(names(text)).toEqual([text.replace(/ \(.*/, '')]);
     }
   });
 
