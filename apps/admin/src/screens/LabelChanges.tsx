@@ -14,7 +14,12 @@ import {
 } from '../components/pieces.tsx';
 import { RuleEditor } from '../components/RuleEditor.tsx';
 import { dayMonthYear, listOrigin, todayUtc } from '../model/format.ts';
-import { listChanges, overdueNote, splitRechecks } from '../model/label-changes.ts';
+import {
+  brandProductsChanged,
+  listChanges,
+  overdueNote,
+  ownRechecks,
+} from '../model/label-changes.ts';
 import { productTitle } from '../model/queue.ts';
 import { readProduct, sourceRule } from '../model/review.ts';
 
@@ -27,7 +32,8 @@ export function LabelChangesScreen({
 }) {
   const [notice, setNotice] = useState<{ text: string; ok: boolean } | null>(null);
   const { rechecks, photos } = data.changes;
-  const { own, brands } = splitRechecks(rechecks, data.rules);
+  const own = ownRechecks(rechecks, data.rules);
+  const ofBrands = brandProductsChanged(data.rules);
   const { unseen, seen } = listChanges(data.changes);
   const overdue = overdueNote(data.changes);
   const done = async (text: string, ok = true) => {
@@ -50,14 +56,18 @@ export function LabelChangesScreen({
       {overdue !== null && <p className="banner">{overdue}</p>}
       <ChangedWithoutYou unseen={unseen} seen={seen} done={done} />
       <h2>Rules to check again</h2>
-      {rechecks.length === 0 && <p className="empty">Every active rule matches its list.</p>}
-      {brands.map(({ brandRuleId, products }) => (
-        <p key={brandRuleId} className="banner">
-          {data.brandRules?.find((b) => b.id === brandRuleId)?.name ?? 'A brand rule'}:{' '}
-          {products === 1 ? '1 product’s list has' : `${products} products’ lists have`} changed.{' '}
-          <a href={`#rules/${brandRuleId}`}>Check {products === 1 ? 'it' : 'them'} on its card</a>
+      {own.length === 0 && (
+        <p className="empty">
+          Every active {ofBrands > 0 ? 'product rule' : 'rule'} matches its list.
         </p>
-      ))}
+      )}
+      {ofBrands > 0 && (
+        <p className="muted">
+          Brand rules have {ofBrands === 1 ? '1 product' : `${ofBrands} products`} with another list
+          now. {ofBrands === 1 ? 'It waits' : 'They wait'} in the <a href="#queue">review queue</a>,
+          on their brand rule’s card.
+        </p>
+      )}
       {own.map((r) => (
         <RecheckCard key={`${r.rule_id}/${r.barcode}`} recheck={r} data={data} done={done} />
       ))}

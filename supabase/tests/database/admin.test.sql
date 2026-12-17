@@ -5,7 +5,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(472);
+select plan(504);
 
 -- The owner, someone else with a real account, an anonymous shopper, and an anonymous account that
 -- is in admins by mistake.
@@ -121,7 +121,12 @@ insert into calls values
   ($$select public.admin_retire_brand_rule('61000000-0000-0000-0000-000000000001', 'No.')$$),
   ($$select public.admin_remove_brand_rule_exception('62000000-0000-0000-0000-000000000001', 'No.')$$),
   ($$select public.admin_brand_rule_drafts('61000000-0000-0000-0000-000000000001', 1)$$),
-  ($$select public.admin_drop_brand_rule_drafts('61000000-0000-0000-0000-000000000001')$$);
+  ($$select public.admin_drop_brand_rule_drafts('61000000-0000-0000-0000-000000000001')$$),
+  ($$select public.admin_brand_rule_news('61000000-0000-0000-0000-000000000001')$$),
+  ($$select public.admin_note_not_at_spot('61000000-0000-0000-0000-000000000001', 'kb-1', '[]')$$),
+  ($$select public.admin_put_away_products('61000000-0000-0000-0000-000000000001', '[]')$$),
+  ($$select public.admin_show_products_again('61000000-0000-0000-0000-000000000001')$$),
+  ($$select public.admin_keep_member('30000000-0000-0000-0000-000000000001', 'key')$$);
 grant select on table calls to anon, authenticated, service_role;
 
 -- And what only the Edge Function may call.
@@ -167,7 +172,12 @@ insert into service_calls values
      '00000000-0000-0000-0000-000000000001')$$),
   ($$select public.same_exceptions('61000000-0000-0000-0000-000000000001', '[]')$$),
   ($$select public.brand_text(' Sargento ')$$),
-  ($$select * from public.product_scope_ids('00012345678905')$$);
+  ($$select * from public.product_scope_ids('00012345678905')$$),
+  ($$select public.brand_rule_news('61000000-0000-0000-0000-000000000001')$$),
+  ($$select public.brand_barcodes('{sargento}', null)$$),
+  ($$select public.brand_rule_refuses(null, '00012345678905')$$),
+  ($$select public.may_have_words('00012345678905', 'reserve')$$),
+  ($$select public.brand_facts_key('00012345678905')$$);
 grant select on table service_calls to anon, authenticated, service_role;
 
 -- 1. Nobody else

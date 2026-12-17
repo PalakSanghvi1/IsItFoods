@@ -1,13 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { draftsKey } from '@isitfoods/engine';
 import {
   activateMembers,
   brandRuleDrafts,
   dropBrandRuleDrafts,
+  putAwayProducts,
   storeMembers,
   writeBrandRule,
 } from '../api/client.ts';
-import type { SentException } from '../api/types.ts';
+import type { ExceptionWhy, SentException } from '../api/types.ts';
 import type { AdminData } from '../App.tsx';
 import {
   FoldedList,
@@ -18,7 +19,8 @@ import {
   showFromTop,
   useJudged,
 } from '../components/brand-pieces.tsx';
-import { messageOf, Problem } from '../components/pieces.tsx';
+import { messageOf, Problem, useAction } from '../components/pieces.tsx';
+import { isShown } from '../model/brand-news.ts';
 import {
   isMarked,
   judgeContext,
@@ -35,6 +37,7 @@ import {
   type Stated,
 } from '../model/brand-rule.ts';
 import {
+  approvalOf,
   runApproval,
   Stopped,
   type Done,
@@ -51,6 +54,7 @@ const REQUESTS: RunRequests = {
   drafts: brandRuleDrafts,
   drop: dropBrandRuleDrafts,
   activate: activateMembers,
+  putAway: putAwayProducts,
 };
 
 /** What the owner has ticked and had on screen, kept while they go back to change what it says. */
@@ -60,9 +64,27 @@ export interface Looked {
   seen: Marks;
 }
 
+/** What covering more products with a brand rule in use needs, besides writing one (step 5.6e). */
+export interface Adding {
+  brandRuleId: string;
+  /** "Not this one": an exception, so the product doesn't come back. */
+  except: (
+    product: Judged,
+    why: ExceptionWhy,
+    note: string,
+    /** The same for each try, so one whose answer was lost is stored once. */
+    requestId: string,
+  ) => Promise<void>;
+  /** Puts products away without covering any: they come back when their list changes. */
+  putAway: (these: readonly Judged[]) => Promise<void>;
+  /** Its changed products are being checked again: that changes what these are judged with. */
+  wait: boolean;
+}
+
 /**
  * Every product a brand rule's names take in, what each answer becomes, and one approval for those
- * ticked. The admin-review function checks each again on its own list.
+ * ticked. The admin-review function checks each again on its own list. For a brand rule in use
+ * (`adding`), they're the new ones: those not ticked are put away rather than made exceptions.
  */
 export function BrandProducts({
   data,
@@ -71,6 +93,7 @@ export function BrandProducts({
   products,
   reading,
   drafts = [],
+  adding = null,
   run,
   looked,
   setLooked,
@@ -87,6 +110,8 @@ export function BrandProducts({
   reading: boolean;
   /** What a run that stopped left, ticked to start with. */
   drafts?: readonly { barcode: string; key: string }[];
+  /** For a brand rule in use, or null while one is being written. */
+  adding?: Adding | null;
   /** How far the approval has come, kept between tries. */
   run: RunState;
   looked: Looked;
@@ -101,10 +126,25 @@ export function BrandProducts({
   const today = todayUtc(new Date());
   const { rules, release } = data;
   // A run that stopped has given it an id, and none of its products count yet.
-  const context = useMemo(() => judgeContext(rules, null, release, today), [rules, release, today]);
-  const judged = useJudged(reading ? null : products, stated, context);
+  const inUse = adding?.brandRuleId ?? null;
+  const context = useMemo(
+    () => judgeContext(rules, inUse, release, today),
+    [rules, inUse, release, today],
+  );
+  // While they're judged again, as after anything else is done, the last ones stay on screen with
+  // what's typed beside them, and only approving waits.
+  const fresh = useJudged(reading ? null : products, stated, context);
+  const [last, setLast] = useState(fresh);
+  if (fresh !== null && fresh !== last) setLast(fresh);
+  const judged = fresh ?? last;
+  const checking = fresh === null;
+  const waits = checking || adding?.wait === true;
   const ready = useMemo(() => readyOnes(judged ?? []), [judged]);
-  const others = useMemo(() => notCovered(judged ?? []), [judged]);
+  // Once it's in use, a product it covers by now, as after an approval, is nothing to look at.
+  const others = useMemo(
+    () => notCovered((judged ?? []).filter((j) => inUse === null || isShown(j))),
+    [judged, inUse],
+  );
   const ticks = useMemo(
     () => looked.ticks ?? marksFromDrafts(drafts, ready),
     [looked.ticks, drafts, ready],
@@ -129,6 +169,8 @@ export function BrandProducts({
       if (run.activating !== null) void reload();
     };
   }, [run, reload]);
+  // What's around it doesn't wait for a page that's gone.
+  useEffect(() => () => setRunning(false), [setRunning]);
 
   const list = useRef<HTMLUListElement>(null);
   const shown = useMemo(() => withWords(ready, typed), [ready, typed]);
@@ -153,6 +195,7 @@ export function BrandProducts({
     unseen === 0 &&
     saidFor === key &&
     (!needsOpened || openedFor === key) &&
+    !waits &&
     !busy;
 
   const tick = (these: readonly Judged[], on: boolean) =>
@@ -166,14 +209,15 @@ export function BrandProducts({
     setRunning(true);
     try {
       const result = await runApproval(
-        {
+        approvalOf({
           stated,
           exceptions,
           chosen,
-          leftOut: leftOut.map((j) => j.barcode),
+          notTicked: leftOut,
+          inUse: adding !== null,
           opened: needsOpened && openedFor === key,
-          note: note.trim() || null,
-        },
+          note,
+        }),
         run,
         REQUESTS,
         {
@@ -205,7 +249,8 @@ export function BrandProducts({
     } finally {
       if (!left.current) {
         setProgress(null);
-        setRunning(false);
+        // Without an answer yet, what's around a brand rule in use waits until it's carried on with.
+        if (adding === null || run.activating === null) setRunning(false);
       }
     }
   };
@@ -282,7 +327,13 @@ export function BrandProducts({
           {shown.length === 0 && <p className="empty">None has that.</p>}
           <ul className="stack product-list" ref={list}>
             {items.map((j) => (
-              <Product key={j.barcode} judged={j} ticked={isMarked(ticks, j)} tick={tick} />
+              <Product
+                key={j.barcode}
+                judged={j}
+                ticked={isMarked(ticks, j)}
+                tick={tick}
+                except={adding?.except ?? null}
+              />
             ))}
           </ul>
           <Pager
@@ -322,10 +373,15 @@ export function BrandProducts({
       {chosen.length > 0 && unseen > 0 && (
         <p className="banner">
           Look at every page before you approve: {unseen} of them{' '}
-          {unseen === 1 ? 'hasn’t' : 'haven’t'} been on screen yet, and those you don’t tick are
-          left out.
+          {unseen === 1 ? 'hasn’t' : 'haven’t'} been on screen yet, and those you don’t tick are{' '}
+          {adding === null ? 'left out' : 'put away'}.
         </p>
       )}
+      {adding !== null &&
+        chosen.length === 0 &&
+        ready.length > 0 &&
+        unseen === 0 &&
+        !unanswered && <PutAway ready={ready} putAway={adding.putAway} wait={waits} />}
       {chosen.length > 0 && unseen === 0 && (
         <fieldset className="panel-fields rule-box" disabled={busy || unanswered}>
           <h3>What you’re approving: {productCount(chosen.length)}</h3>
@@ -340,8 +396,9 @@ export function BrandProducts({
           {leftOut.length > 0 && (
             <details>
               <summary>
-                Left out: {productCount(leftOut.length)} you didn’t tick. Each becomes an exception,
-                which you can take out later.
+                {adding === null
+                  ? `Left out: ${productCount(leftOut.length)} you didn’t tick. Each becomes an exception, which you can take out later.`
+                  : `Put away: ${productCount(leftOut.length)} you didn’t tick. They come back if their list changes, or when you ask for them on the brand rule’s card.`}
               </summary>
               <ul className="stack product-list">
                 {leftOut.map((j) => (
@@ -401,11 +458,18 @@ export function BrandProducts({
               ? `Storing ${progress.sent} of ${progress.of}…`
               : unanswered
                 ? 'Carry on'
-                : run.brandRuleId !== null
-                  ? `Carry on with ${productCount(chosen.length)}`
-                  : `Approve ${productCount(chosen.length)}`}
+                : adding !== null
+                  ? `Cover ${productCount(chosen.length)}`
+                  : run.brandRuleId !== null
+                    ? `Carry on with ${productCount(chosen.length)}`
+                    : `Approve ${productCount(chosen.length)}`}
           </button>
           {busy && <span className="small muted">Stay on this page until it’s done.</span>}
+          {waits && !busy && !unanswered && (
+            <span className="small muted" role="status">
+              {checking ? 'Checking them again…' : 'Waits for the lists being checked below.'}
+            </span>
+          )}
         </div>
       )}
     </>
@@ -438,30 +502,152 @@ function Product({
   judged: j,
   ticked,
   tick,
+  except,
 }: {
   judged: Judged;
   ticked: boolean;
   tick: (these: readonly Judged[], on: boolean) => void;
+  /** For a brand rule in use: makes the product an exception. */
+  except: Adding['except'] | null;
 }) {
+  const [excepting, setExcepting] = useState(false);
   return (
     <li>
-      <label className="option">
-        <input
-          type="checkbox"
-          checked={ticked}
-          onChange={(event) => tick([j], event.target.checked)}
-        />
-        <span className="wrap">
-          <ProductLine title={j.title} facts={j.facts} />
-          <br />
-          <span className="small">
-            {j.changes.length > 0 ? j.changes.join('; ') : 'No answer changes'}
+      <div className="between">
+        <label className="option">
+          <input
+            type="checkbox"
+            checked={ticked}
+            onChange={(event) => tick([j], event.target.checked)}
+          />
+          <span className="wrap">
+            <ProductLine title={j.title} facts={j.facts} />
+            <br />
+            <span className="small">
+              {j.changes.length > 0 ? j.changes.join('; ') : 'No answer changes'}
+            </span>
+            <br />
+            <span className="small muted">{splitStatement(j.statement).where}</span>
           </span>
-          <br />
-          <span className="small muted">{splitStatement(j.statement).where}</span>
-        </span>
-      </label>
+        </label>
+        {except !== null && !excepting && (
+          <button type="button" className="button button-small" onClick={() => setExcepting(true)}>
+            Not this one
+          </button>
+        )}
+      </div>
       <FoldedList facts={j.facts} />
+      {except !== null && excepting && (
+        <NotThisOne run={(...said) => except(j, ...said)} cancel={() => setExcepting(false)} />
+      )}
     </li>
+  );
+}
+
+const WHY_NOT: { id: ExceptionWhy; label: string }[] = [
+  { id: 'evidence', label: 'The evidence leaves it out' },
+  { id: 'look_alike', label: 'It isn’t this brand’s' },
+  { id: 'left_out', label: 'I’m leaving it out' },
+];
+
+/** Why a product is an exception. It isn't covered by anything, so nothing else changes. */
+function NotThisOne({
+  run,
+  cancel,
+}: {
+  run: (why: ExceptionWhy, note: string, requestId: string) => Promise<void>;
+  cancel: () => void;
+}) {
+  const [requestId] = useState(() => crypto.randomUUID());
+  const [why, setWhy] = useState<ExceptionWhy>('evidence');
+  const [note, setNote] = useState('');
+  const { busy, error, go } = useAction();
+  const hint = useId();
+  return (
+    <form
+      className="panel"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!busy && note.trim() !== '') void go(() => run(why, note.trim(), requestId));
+      }}
+    >
+      <div className="tiles">
+        <label className="field">
+          <span>Why</span>
+          <select
+            className="input"
+            value={why}
+            disabled={busy}
+            onChange={(event) => setWhy(event.target.value as ExceptionWhy)}
+          >
+            {WHY_NOT.map(({ id, label }) => (
+              <option key={id} value={id}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          <span>Note</span>
+          <input
+            className="input"
+            value={note}
+            maxLength={2000}
+            disabled={busy}
+            aria-describedby={hint}
+            onChange={(event) => setNote(event.target.value)}
+          />
+        </label>
+      </div>
+      <p id={hint} className="small muted">
+        It becomes an exception, so it doesn’t come back, whatever its list. You can take the
+        exception out on the brand rule’s card.
+      </p>
+      <Problem text={error} />
+      <div className="row">
+        <button
+          type="submit"
+          className="button button-primary"
+          disabled={busy || note.trim() === ''}
+        >
+          {busy ? 'Working…' : 'Make it an exception'}
+        </button>
+        <button type="button" className="button" disabled={busy} onClick={cancel}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/** With none ticked: all of them are looked at, and none is this brand rule's for now. */
+function PutAway({
+  ready,
+  putAway,
+  wait,
+}: {
+  ready: readonly Judged[];
+  putAway: Adding['putAway'];
+  wait: boolean;
+}) {
+  const { busy, error, go } = useAction();
+  return (
+    <div className="stack">
+      <p className="small muted">
+        Tick those the evidence covers. If it covers none of them, put them away: each comes back if
+        its list changes.
+      </p>
+      <Problem text={error} />
+      <div className="row">
+        <button
+          type="button"
+          className="button"
+          disabled={busy || wait}
+          onClick={() => void go(() => putAway(ready))}
+        >
+          {busy ? 'Working…' : ready.length === 1 ? 'Put it away' : `Put all ${ready.length} away`}
+        </button>
+      </div>
+    </div>
   );
 }

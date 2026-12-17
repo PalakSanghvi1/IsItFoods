@@ -15,10 +15,12 @@ import type {
   BrandProducts,
   BrandRuleDraft,
   BrandRuleMember,
+  BrandRuleNewsPage,
   BrandRuleRow,
   FoundProduct,
   LabelChanges,
   ListRow,
+  LookedAt,
   Lookup,
   ProductFacts,
   QueueItem,
@@ -206,6 +208,46 @@ export const brandRuleMembers = (id: string, after: string | null) =>
     after_barcode: after,
     max_rows: PAGE,
   });
+/**
+ * One page of what a brand rule has for the owner to look at, in barcode order, without the products
+ * recorded with the same `judgedWith` as not having the ingredient.
+ */
+export const brandRuleNews = (id: string, judgedWith: string, after: string | null) =>
+  rpc<BrandRuleNewsPage>('admin_brand_rule_news', {
+    brand_rule: id,
+    judged_with: judgedWith,
+    after_barcode: after,
+    max_rows: PAGE,
+  });
+/** At most this many products to a request about what was looked at. */
+export const MOST_LOOKED_AT = 500;
+/** Records products that don't have the ingredient where the brand rule says it is. */
+export const noteNotAtSpot = (id: string, judgedWith: string, products: readonly LookedAt[]) =>
+  rpc<number>('admin_note_not_at_spot', { brand_rule: id, judged_with: judgedWith, products });
+/**
+ * Puts away products the owner didn't tick, until their list changes. `changed`: those whose list
+ * isn't the one they saw, which stay.
+ */
+export async function putAwayProducts(
+  id: string,
+  products: readonly LookedAt[],
+): Promise<{ changed: string[] }> {
+  const changed: string[] = [];
+  for (let i = 0; i < products.length; i += MOST_LOOKED_AT) {
+    const answer = await rpc<{ changed: string[] }>('admin_put_away_products', {
+      brand_rule: id,
+      products: products.slice(i, i + MOST_LOOKED_AT),
+    });
+    changed.push(...answer.changed);
+  }
+  return { changed };
+}
+/** Brings back the products the owner didn't tick. */
+export const showProductsAgain = (id: string) =>
+  rpc<number>('admin_show_products_again', { brand_rule: id });
+/** Keeps a product its brand rule wouldn't take in now, as the owner saw it. */
+export const keepMember = (rule: string, factsKey: string) =>
+  rpc<null>('admin_keep_member', { rule, facts_key: factsKey });
 export const brandRuleDrafts = (id: string) =>
   rpc<BrandRuleDraft[]>('admin_brand_rule_drafts', {
     brand_rule: id,

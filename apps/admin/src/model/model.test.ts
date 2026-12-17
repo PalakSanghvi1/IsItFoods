@@ -13,7 +13,8 @@ import { diffWords } from './diff.ts';
 import { dayMonthYear, longAge, modelName, shortAge, shownLink, todayUtc } from './format.ts';
 import { labelChangesCount, listChanges, overdueNote } from './label-changes.ts';
 import { nextRelease, publication, publicationNote, whatChanged } from './publication.ts';
-import { cardsFor, directionPill, productTitle, suggestionTitle } from './queue.ts';
+import { BRAND } from './brand-fixtures.ts';
+import { brandCardKey, cardsFor, directionPill, productTitle, suggestionTitle } from './queue.ts';
 import { sourceRule } from './review.ts';
 import { productsWith, unknownIngredients } from './unrecognized.ts';
 
@@ -68,6 +69,25 @@ describe('the queue', () => {
     expect(keys('new', false)).toEqual(['new-zorblin']);
     expect(keys('all', true)).toEqual(['old', 'closed']);
     expect(keys('new', true)).toEqual([]);
+  });
+
+  it('has a card for each brand rule with products to look at, after the suggestions', () => {
+    const news = { products: [], ready: 2, members: [], putAway: 0 };
+    const shown = (filter: Parameters<typeof cardsFor>[0], decided: boolean) =>
+      cardsFor(filter, decided, queue, unknown, [{ brand: BRAND, news }]).map((c) => c.key);
+    expect(shown('all', false)).toEqual([
+      'safer',
+      'stricter',
+      'mixed',
+      'else',
+      brandCardKey(BRAND.id),
+      'new-zorblin',
+    ]);
+    expect(shown('brands', false)).toEqual(['brand-brand-1']);
+    expect(shown('safer', false)).toEqual(['safer', 'mixed']);
+    expect(shown('new', false)).toEqual(['new-zorblin']);
+    expect(shown('all', true)).toEqual(['old', 'closed']);
+    expect(shown('brands', true)).toEqual([]);
   });
 
   it('keeps a word the owner has reviewed with what’s decided', () => {

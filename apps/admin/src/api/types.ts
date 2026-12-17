@@ -241,6 +241,23 @@ export interface BrandRuleMember {
   facts: ProductFacts;
 }
 
+/** A product with the fingerprint of the list that was looked at. */
+export interface LookedAt {
+  barcode: string;
+  fingerprint: string;
+}
+
+/** A page of admin_brand_rule_news' answer: what a brand rule has for the owner to look at. */
+export interface BrandRuleNewsPage {
+  /** Products its names find that nobody has decided about. */
+  products: ProductFacts[];
+  /** Its own products whose list changed, or that it may not take in now. */
+  members: (BrandRuleMember & { facts_key: string })[];
+  /** Products the owner didn't tick, which stay away until their list changes. */
+  put_away: number;
+  next: string | null;
+}
+
 /** A product of a brand rule that isn't approved yet, left by a run that stopped. */
 export interface BrandRuleDraft {
   rule_id: string;

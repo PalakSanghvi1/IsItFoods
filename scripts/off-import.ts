@@ -32,7 +32,8 @@
 // the most recently edited listing that has one. Only claims that tell versions of a product apart
 // are kept (see CLAIMS); diet claims such as "vegan" are left out, so they never sit next to a
 // different verdict from the rules. While it writes it vacuums off_products every 20,000 changed
-// rows, so the space is reused. It writes to the same database as `npm run usda:import`.
+// rows, so the space is reused. It writes to the same database as `npm run usda:import`. It
+// ends by saying how many brand rules have new or changed products, as the USDA import does.
 import { Buffer } from 'node:buffer';
 import { createReadStream } from 'node:fs';
 import process from 'node:process';
@@ -46,6 +47,7 @@ import {
   parseLabel,
   type MatchedIngredient,
 } from '@isitfoods/engine';
+import { sayBrandRuleNews } from './brand-rule-news';
 import { databaseClient } from './database';
 import { packageSize } from './package-size';
 
@@ -240,6 +242,7 @@ try {
           `${(facts.size - result.written).toLocaleString()} unchanged.`,
       );
     }
+    await sayBrandRuleNews(client);
   }
 
   /** The listing's photo and claims, if it's sold in the US with a valid barcode and a date. */
