@@ -4,8 +4,9 @@ What App Store Connect asks for before people outside your team can test the app
 
 Apple reviews the first build you give an external group. Before sending one:
 
-- [ ] The privacy policy is published, and its address is in `apps/mobile/privacy-policy.json` (see "Publishing the policy" in [privacy.md](privacy.md))
-- [ ] The build was made after that, so the app links to it
+- [x] The privacy policy is published, and its address is in `apps/mobile/privacy-policy.json`
+- [ ] Your name and a public contact email are filled in on that page (see "Publishing the policy" in [privacy.md](privacy.md))
+- [ ] The build was made after the address was added, so the app links to the policy (filling in the page's blanks doesn't need a new build)
 - [ ] You've tried the build yourself, including the question about Claude, both yes and no
 - [ ] The admin page's Label changes doesn't warn about overdue photos, so the daily clean-up the policy promises is running
 
