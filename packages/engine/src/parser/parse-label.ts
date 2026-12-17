@@ -5,7 +5,8 @@
  * Known limits:
  * - "and" never splits ingredients, so "mono- and diglycerides" stays whole. A joined phrase such
  *   as "citric acid and ascorbic acid" is left for the matcher to split.
- * - A period followed by a space ends a sentence, so an abbreviation like "vit. b12" splits.
+ * - Outside brackets, a period followed by a space ends a sentence, so an abbreviation like
+ *   "vit. b12" splits.
  * - A country whose name is also another word ("Turkey", "Malta") is read as a place only straight
  *   after "product of" and the like, so "Product of USA, Turkey" keeps a turkey ingredient: when
  *   in doubt, an item stays an ingredient.
@@ -362,13 +363,48 @@ function placeNames(text: string): string[] {
   return names.includes('') ? [] : names;
 }
 
-/** Commas and semicolons separate items, and so does a section header after a closing bracket. */
+/**
+ * Commas and semicolons separate items, and so do a period printed for a comma and a section header
+ * after a closing bracket.
+ */
 function separatorAt(text: string, i: number): number {
-  if (text[i] === ',' || text[i] === ';') return 1;
+  if (text[i] === ',' || text[i] === ';' || isPeriodForComma(text, i)) return 1;
   if (!CLOSERS.has(text.charAt(i - 1))) return 0;
   HEADER_AFTER_GROUP.lastIndex = i;
   return HEADER_AFTER_GROUP.exec(text)?.[0].length ?? 0;
 }
+
+/**
+ * Whether the period at `i` stands where a comma should: "cheese (milk. salt. enzymes)". Outside
+ * brackets a period has already ended the sentence, so this is for the ones inside. It isn't one
+ * when it belongs to a number ("3. 5%", "Red No. 40"), an initial ("L. acidophilus", "F.D. & C.") or
+ * an abbreviation ("vit. B6"). When in doubt the words stay together: the matcher still finds each
+ * ingredient in them.
+ *
+ * Nor before words about the items around them, which would change what those mean: "or soybean oil"
+ * and "one or more of" make a whole list options, "contains soy" makes it a partial one, and "diluted
+ * with water and gelatin" would be set aside as a note.
+ */
+function isPeriodForComma(text: string, i: number): boolean {
+  if (text[i] !== '.') return false;
+  const rest = text.slice(i + 1);
+  if (!/^\s+[*†‡]?\p{L}/u.test(rest) || /^\s+no\.?\s*#?\d/i.test(rest)) return false;
+  const next = rest.trimStart();
+  if (LEADING_OR.test(next) || ALTERNATIVES_HEADER.test(next) || NOTE_ITEM.test(next)) return false;
+  if (/^contain/i.test(next) && !PERCENT_HEADER.test(next)) return false;
+  const word = /[\p{L}\p{N}]*$/u.exec(text.slice(Math.max(0, i - 40), i))![0].toLowerCase();
+  if (word === '') return /[)\]}*†‡%®™]/.test(text.charAt(i - 1));
+  return /\d/.test(word) || (word.length > 2 && !ABBREVIATIONS.has(word));
+}
+
+/** Short forms printed with a period, from the lists in our data. Two letters or fewer always are. */
+const ABBREVIATIONS = new Set(
+  (
+    'alc alum approx art artif bifido biovar choc comp conc dehyd dist emuls evap ext flv fract hyd ' +
+    'hydr hydrog inc incl max med mfg min mono mtn nat natl org part past phos pot spp ssp ' +
+    'std subsp usp var veg vit vits vol'
+  ).split(' '),
+);
 
 interface ParsedItem {
   items: ParsedIngredient[];

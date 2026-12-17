@@ -340,8 +340,7 @@ function matchNode(node: ParsedIngredient, index: MatchIndex): MatchedIngredient
 
 /**
  * The ingredient that a parenthetical describes when the name has several, because a comma is
- * missing or was printed as a period: in "salt enzymes (non-animal)" it's the enzymes, the one right
- * before it. Only when each qualifier says something about where that one comes from. Otherwise it
+ * missing: in "salt enzymes (non-animal)" it's the enzymes, the one right before it. Only when each qualifier says something about where that one comes from. Otherwise it
  * could be about another ingredient in the name, and the parenthetical stays unrecognized.
  */
 function lastNamed(a: Analysis, groups: Group[], index: MatchIndex): MatchPiece | undefined {
