@@ -16,6 +16,9 @@
 // - an approval that lost answers on the way is carried on with, as the page does (step 5.6d)
 // - retiring the brand rule at the same moment as a publish: phones get all of its products or none
 // - a brand rule whose maker uses several sources and won't say where is No on phones (step 5.7)
+// - new and changed products after a real USDA import (step 5.6e): the import says which brand rule
+//   has some, the queue finds them, covers one, puts one away until its list changes, makes one an
+//   exception, checks a changed one again while it holds its place, and keeps one whose maker changed
 //
 // CI runs it after check-admin.ts, which publishes the ingredient database's rules.
 //
@@ -24,7 +27,11 @@
 //   npx tsx --env-file=supabase.env scripts/check-brand-rules.ts
 //
 // It makes accounts and an admin, so never point it at the hosted project.
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import process from 'node:process';
 import { isDeepStrictEqual } from 'node:util';
 import {
@@ -37,6 +44,7 @@ import {
 } from 'node:zlib';
 import {
   buildRelease,
+  checkDigit,
   contentHash,
   draftsKey,
   judgeLabel,
@@ -53,10 +61,13 @@ import {
 import type {
   BrandName,
   BrandRuleMember,
+  BrandRuleNewsPage,
   BrandRuleRow,
+  LookedAt,
   RuleRow,
 } from '../apps/admin/src/api/types.ts';
 import { countsOf, memberViews, readMemberRow } from '../apps/admin/src/model/brand-cards.ts';
+import { isWaiting, lookedAt, newsLines, readNews } from '../apps/admin/src/model/brand-news.ts';
 import {
   judgeContext,
   judgeProduct,
@@ -66,6 +77,7 @@ import {
   type Judged,
 } from '../apps/admin/src/model/brand-rule.ts';
 import {
+  checkAgain,
   newRun,
   runApproval,
   type Approval,
@@ -776,6 +788,11 @@ const requests: RunRequests = {
   drop: async (id, dropped) =>
     (await rpc(owner.token, 'admin_drop_brand_rule_drafts', { brand_rule: id, barcodes: dropped }))
       .body,
+  putAway: async (id, products) => {
+    const answer = await rpc(owner.token, 'admin_put_away_products', { brand_rule: id, products });
+    if (answer.status !== 200) throw new Error(JSON.stringify(answer.body));
+    return answer.body;
+  },
 };
 const smallProducts = (
   (await rpc(owner.token, 'admin_brand_rule_products', {
@@ -920,8 +937,331 @@ for (const usesAll of [false, true]) {
 }
 await call(owner.token, await publish(await phone()));
 
-// 10. A brand rule with 5,000 products (step 5.6c): made active through admin-review, published, and
-//    downloaded and read as a phone does, with what each takes in time and space.
+// 10. New and changed products after an import (step 5.6e), found, covered and put away with the page's
+//     own code. The imports are the real script's, from files in USDA's format.
+
+const NEWS = 'NEWS DAIRY';
+const NEWS_MAKER = 'News Dairy Inc';
+const CHEESE = 'Pasteurized milk, cheese cultures, salt, enzymes.';
+const CHEESE_NOW = 'Pasteurized milk, cheese cultures, salt, enzymes, annatto (color).';
+const BUTTER = 'Cream, salt.';
+const newsCode = (n: number) => {
+  const digits = `0099940000${n}`;
+  return digits + checkDigit(digits);
+};
+const stored14 = (n: number) => newsCode(n).padStart(14, '0');
+const food = (
+  n: number,
+  name: string,
+  ingredients = CHEESE,
+  more: Record<string, string> = {},
+) => ({
+  fdcId: 900_000 + n,
+  gtinUpc: newsCode(n),
+  description: name,
+  brandName: NEWS,
+  brandOwner: NEWS_MAKER,
+  ingredients,
+  marketCountry: 'United States',
+  modifiedDate: '4/1/2026',
+  ...more,
+});
+/** Runs `npm run usda:import` on these, and gives what it printed. */
+function usdaImport(foods: object[]): string {
+  const dir = mkdtempSync(join(tmpdir(), 'news-'));
+  try {
+    const file = join(dir, 'foods.json');
+    writeFileSync(file, JSON.stringify({ BrandedFoods: foods }));
+    const ran = spawnSync(process.execPath, [...process.execArgv, 'scripts/usda-import.ts', file], {
+      encoding: 'utf8',
+    });
+    if (ran.status !== 0) throw new Error(`The import failed: ${ran.stderr}`);
+    return ran.stdout;
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+}
+const [COLBY, GOUDA, SWISS, BUTTERY, FETA, BRIE, CURDS] = [1, 2, 3, 4, 5, 6, 7];
+const before = [
+  food(COLBY!, 'Colby'),
+  food(GOUDA!, 'Gouda'),
+  food(SWISS!, 'Swiss'),
+  food(BUTTERY!, 'Salted Butter', BUTTER),
+];
+const quiet = usdaImport(before);
+
+release = await phone();
+const newsRule = {
+  name: 'News Dairy',
+  rule: {
+    ...storedRule(brand).rule,
+    brandTexts: ['news dairy'],
+    brandOwners: ['news dairy inc'],
+    within: undefined,
+    exceptions: [],
+  },
+  evidence: storedRule(brand).evidence,
+};
+delete newsRule.rule.within;
+const turnsHere = {
+  pause: () => Promise.resolve(),
+  now: () => performance.now(),
+  stopped: () => false,
+};
+const runHooks = { id: () => crypto.randomUUID(), progress: () => {}, stopped: () => false };
+const firstOnes = readyOnes(
+  readProducts(
+    await deps.loadBrandProducts([COLBY!, GOUDA!, SWISS!].map(stored14), true),
+    release.knowledgeBase,
+  ).map((p) => judgeProduct(p, newsRule, judgeContext([], null, release, today))),
+);
+const newsRun = newRun(null, () => crypto.randomUUID());
+const first = await runApproval(
+  { stated: newsRule, exceptions: [], chosen: firstOnes, leftOut: [], opened: true, note: null },
+  newsRun,
+  requests,
+  runHooks,
+);
+const newsId = newsRun.brandRuleId ?? '';
+await call(owner.token, await publish(await phone()));
+
+/** What the queue reads, and what it records as not having the ingredient. */
+let newsPages = 0;
+async function queueReads(judged = 'this engine') {
+  release = await phone();
+  const row = await cardRow(newsId);
+  const rules = await rulesNow();
+  const context = judgeContext(rules, newsId, release, today);
+  const { news, notAtSpot } = await readNews(
+    storedRule(row),
+    context,
+    async (after) => {
+      newsPages++;
+      return (
+        await rpc(owner.token, 'admin_brand_rule_news', {
+          brand_rule: newsId,
+          judged_with: judged,
+          after_barcode: after,
+          // A page for each product or two, so paging is checked too.
+          max_rows: 2,
+        })
+      ).body as BrandRuleNewsPage;
+    },
+    turnsHere,
+  );
+  if (notAtSpot.length > 0) {
+    await rpc(owner.token, 'admin_note_not_at_spot', {
+      brand_rule: newsId,
+      judged_with: judged,
+      products: notAtSpot,
+    });
+  }
+  const ready = readyOnes(news.products.map((p) => judgeProduct(p, storedRule(row), context)));
+  const members = memberViews(news.members, row, rules, release, today);
+  return { row, news, notAtSpot, ready, members, lines: newsLines(news, storedRule(row).rule) };
+}
+const barcodesOf = (these: { barcode: string }[]) => these.map((t) => t.barcode).sort();
+const looked = (these: LookedAt[]) => these.map((t) => t.barcode);
+
+const atFirst = await queueReads();
+const atFirstAgain = await queueReads();
+check(
+  first.covered === 3 &&
+    !quiet.includes('News Dairy') &&
+    !isWaiting(atFirst.news) &&
+    isDeepStrictEqual(looked(atFirst.notAtSpot), [stored14(BUTTERY!)]) &&
+    atFirstAgain.notAtSpot.length === 0,
+  'a brand rule with nothing new has no card, and a product without the ingredient is read once',
+  { first, lines: atFirst.lines, notAtSpot: [atFirst.notAtSpot, atFirstAgain.notAtSpot] },
+);
+check(
+  isDeepStrictEqual(looked((await queueReads('another engine')).notAtSpot), [stored14(BUTTERY!)]),
+  'and again when the engine or the ingredient database is another',
+  null,
+);
+
+// An import brings three new cheeses, another list for one it covers, and another maker for one.
+const after2 = [
+  food(COLBY!, 'Colby'),
+  food(GOUDA!, 'Gouda', CHEESE_NOW, { modifiedDate: '10/1/2026' }),
+  food(SWISS!, 'Swiss', CHEESE, { brandOwner: 'Another Dairy LLC' }),
+  food(BUTTERY!, 'Salted Butter', BUTTER),
+  food(FETA!, 'Feta'),
+  food(BRIE!, 'Brie'),
+  food(CURDS!, 'Curds'),
+];
+const imported = usdaImport(after2);
+const LINES = [
+  'Could cover 3 new products',
+  '1 product’s list changed',
+  '1 product isn’t this brand’s any more',
+];
+check(
+  imported.includes('Brand rules with new products: 1 of') &&
+    imported.includes(
+      'News Dairy: could cover 3 new products, 1 product’s list changed, 1 product isn’t this brand’s any more',
+    ),
+  'the import ends by saying which brand rules have products to look at',
+  imported.slice(-500),
+);
+newsPages = 0;
+const found = await queueReads();
+const held = await db.query<{ status: string; stale: boolean }>(
+  `select r.status, l.fingerprint <> $2 as stale from public.rules r
+   join public.rule_labels l on l.rule_id = r.id where r.brand_rule_id = $1 and r.scope_id = $3`,
+  [newsId, labelFingerprint(CHEESE_NOW), stored14(GOUDA!)],
+);
+check(
+  newsPages > 2 &&
+    isDeepStrictEqual(found.lines, LINES) &&
+    isDeepStrictEqual(barcodesOf(found.ready), [FETA!, BRIE!, CURDS!].map(stored14).sort()) &&
+    isDeepStrictEqual(
+      found.members.map((m) => [m.barcode, m.changed, m.notTakenIn !== null]).sort(),
+      [
+        [stored14(GOUDA!), true, false],
+        [stored14(SWISS!), false, true],
+      ],
+    ),
+  'the queue finds them, page after page',
+  { pages: newsPages, lines: found.lines, ready: barcodesOf(found.ready) },
+);
+check(
+  isDeepStrictEqual(held.rows, [{ status: 'active', stale: true }]),
+  'and the product whose list changed holds its place meanwhile, checked against its old list',
+  held.rows,
+);
+
+// "Not this one" for the curds, the feta covered, and the brie not ticked.
+const isNot = (n: number) => found.ready.find((j) => j.barcode === stored14(n))!;
+const notThisOne = await call(owner.token, {
+  action: 'add_exception',
+  brand_rule_id: newsId,
+  request_id: crypto.randomUUID(),
+  exception: { barcode: stored14(CURDS!), why: 'evidence', note: 'The reply leaves curds out.' },
+  retire: [],
+  note: null,
+});
+const more = await runApproval(
+  {
+    stated: storedRule(found.row),
+    exceptions: [],
+    chosen: [isNot(FETA!)],
+    leftOut: [],
+    putAway: [lookedAt(isNot(BRIE!))],
+    opened: true,
+    note: null,
+  },
+  newRun(newsId, () => crypto.randomUUID()),
+  requests,
+  runHooks,
+);
+const covered = await queueReads();
+check(
+  notThisOne.status === 200 &&
+    more.covered === 1 &&
+    !more.stillWaiting &&
+    covered.ready.length === 0 &&
+    covered.news.putAway === 1 &&
+    isDeepStrictEqual(covered.lines, LINES.slice(1)),
+  'one is made an exception, one is covered from the queue, and one that isn’t ticked is put away',
+  { notThisOne, more, lines: covered.lines, putAway: covered.news.putAway },
+);
+
+// The changed one is checked again with the brand rule's evidence, and the other maker's is kept.
+const gouda = covered.members.find((m) => m.barcode === stored14(GOUDA!))!;
+const checkedNow = await checkAgain(
+  [
+    {
+      ruleId: gouda.ruleId,
+      title: gouda.title,
+      statement: gouda.recheck?.statement ?? '',
+      needsOpened: gouda.recheck?.needsOpened ?? false,
+      key: gouda.recheck?.key ?? '',
+    },
+  ],
+  new Map(),
+  (sent) => asPage('recheck_member', sent),
+  runHooks,
+);
+const swiss = covered.news.members.find((m) => m.facts.barcode === stored14(SWISS!))!;
+const kept = await rpc(owner.token, 'admin_keep_member', {
+  rule: swiss.rule_id,
+  facts_key: swiss.facts_key,
+});
+const settled = await queueReads();
+check(
+  checkedNow.checked === 1 &&
+    kept.status === 204 &&
+    !isWaiting(settled.news) &&
+    !usdaImport(after2).includes('News Dairy:'),
+  'the changed one is checked again, the other maker’s is kept, and nothing is left to look at',
+  { checkedNow, kept, lines: settled.lines },
+);
+const sentNews = await call(owner.token, await publish(await phone()));
+const onPhone = (await phone()).rules.filter((r) =>
+  [COLBY!, GOUDA!, SWISS!, FETA!, BRIE!, CURDS!].some((n) => r.scopeId === stored14(n)),
+);
+check(
+  sentNews.status === 200 &&
+    isDeepStrictEqual(
+      onPhone.map((r) => [r.scopeId, r.verifiedLabels[0]?.fingerprint]).sort(),
+      [
+        [stored14(COLBY!), labelFingerprint(CHEESE)],
+        [stored14(GOUDA!), labelFingerprint(CHEESE_NOW)],
+        [stored14(SWISS!), labelFingerprint(CHEESE)],
+        [stored14(FETA!), labelFingerprint(CHEESE)],
+      ].sort(),
+    ),
+  'phones get the one covered from the queue, and the one checked again with its new list',
+  onPhone,
+);
+
+// What was put away comes back with another list, and an exception's product when it's taken out.
+const brieNow = after2.map((f) =>
+  f.fdcId === 900_000 + BRIE! ? { ...f, ingredients: CHEESE_NOW, modifiedDate: '11/1/2026' } : f,
+);
+const backAgain = usdaImport(brieNow);
+const brieBack = await queueReads();
+const curds = (await cardRow(newsId)).exceptions.find((x) => x.barcode === stored14(CURDS!))!;
+const takenOut = await rpc(owner.token, 'admin_remove_brand_rule_exception', {
+  exception_id: curds.id,
+  note: 'The maker says curds too.',
+});
+const curdsBack = await queueReads();
+check(
+  backAgain.includes('News Dairy: could cover 1 new product') &&
+    isDeepStrictEqual(barcodesOf(brieBack.ready), [stored14(BRIE!)]) &&
+    takenOut.status === 204 &&
+    isDeepStrictEqual(barcodesOf(curdsBack.ready), [BRIE!, CURDS!].map(stored14).sort()),
+  'one put away is back once its list changes, and an exception taken out puts its product back',
+  { ready: [barcodesOf(brieBack.ready), barcodesOf(curdsBack.ready)], takenOut },
+);
+const { rows: newsLog } = await db.query<{ action: string; n: number }>(
+  `select action, count(*)::integer as n from public.admin_actions where brand_rule_id = $1
+   group by action order by action`,
+  [newsId],
+);
+check(
+  isDeepStrictEqual(
+    newsLog.map((l) => [l.action, l.n]),
+    [
+      ['add_exception', 1],
+      ['add_members', 1],
+      ['keep_member', 1],
+      ['put_away_products', 1],
+      ['recheck_member', 1],
+      ['remove_exception', 1],
+      ['write_brand_rule', 1],
+    ],
+  ),
+  'and each thing the owner did is in the log once',
+  newsLog,
+);
+await rpc(owner.token, 'admin_retire_brand_rule', { brand_rule: newsId, note: 'Only a check.' });
+await call(owner.token, await publish(await phone()));
+
+// 11. A brand rule with 5,000 products (step 5.6c): made active through admin-review, published, and
+//     downloaded and read as a phone does, with what each takes in time and space.
 
 const SCALE = 5_000;
 /** A batch stored once the 5,000 are published, when every request loads a release that big. */
@@ -1229,6 +1569,56 @@ check(
   { ready: extraShown.ready.length, status: extraBatch.result.status, cpu: extraBatch.cpuMs },
 );
 
+// What the review queue reads for a brand rule that size (step 5.6e): 5,000 products of its own, whose
+// lists and makers are compared with what they were checked against, and 5,000 of the brand's that
+// don't have the ingredient, recorded as looked at.
+const LOOKED_AT = 5_000;
+const { rows: emptySeen } = await db.query<{ bytes: string }>(
+  `select pg_total_relation_size('public.brand_rule_seen') as bytes`,
+);
+await db.query(
+  `with added as (
+     insert into public.products (barcode, name, brand_name, brand_owner)
+     select '00999201' || lpad(n::text, 6, '0'), 'Scale Dairy butter ' || n, 'SCALE DAIRY',
+       'Scale Dairy Inc'
+     from generate_series(1, $1) n
+     returning id, barcode),
+   listed as (
+     insert into public.ingredient_snapshots (product_id, source, source_date, raw_text, fingerprint)
+     select id, 'usda', '2026-04-01', $2, $3 from added)
+   insert into public.brand_rule_seen (brand_rule_id, barcode, fingerprint, judged_with, why)
+   select $4, barcode, $3, $5, 'not_at_spot' from added`,
+  [LOOKED_AT, BUTTER, labelFingerprint(BUTTER), scaleId, contentHash('this engine')],
+);
+await db.query('analyze public.products, public.ingredient_snapshots');
+await db.query('vacuum full analyze public.brand_rule_seen');
+const { rows: fullSeen } = await db.query<{ bytes: string }>(
+  `select pg_total_relation_size('public.brand_rule_seen') as bytes`,
+);
+const newsStart = performance.now();
+const scaleNews = await rpc(owner.token, 'admin_brand_rule_news', {
+  brand_rule: scaleId,
+  judged_with: contentHash('this engine'),
+});
+const newsMs = Math.round(performance.now() - newsStart);
+const scalePage = scaleNews.body as BrandRuleNewsPage;
+const seenBytes = Math.round(
+  (Number(fullSeen[0]!.bytes) - Number(emptySeen[0]!.bytes)) / LOOKED_AT,
+);
+check(
+  scaleNews.status === 200 &&
+    scalePage.members.length === 0 &&
+    // The batch above is still drafts.
+    scalePage.products.length === EXTRA &&
+    newsMs < 4_000,
+  'the queue reads a brand rule with 5,000 products and 5,000 looked at in under 4 s',
+  { status: scaleNews.status, newsMs, products: scalePage.products?.length },
+);
+check(seenBytes < 256, 'and each product looked at takes under 256 bytes', seenBytes);
+measured.push(
+  `admin_brand_rule_news, ${SCALE} members and ${LOOKED_AT} looked at: wall ${newsMs} ms; brand_rule_seen ${seenBytes} B a product`,
+);
+
 const retireStart = performance.now();
 const scaleRetired = await rpc(owner.token, 'admin_retire_brand_rule', {
   brand_rule: scaleId,
@@ -1315,7 +1705,7 @@ await db.query('delete from public.rules where brand_rule_id = any ($1)', [[bran
 await db.end();
 
 console.log(
-  '\nStep 5.6c measurements (handler CPU is this Node process’s, a stand-in for the Edge Function’s):',
+  '\nMeasurements of steps 5.6c and 5.6e (handler CPU is this Node process’s, a stand-in for the Edge Function’s):',
 );
 for (const line of measured) console.log(`  ${line}`);
 

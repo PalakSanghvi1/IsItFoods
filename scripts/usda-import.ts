@@ -23,10 +23,14 @@
 //
 // The database has little room to spare, and every changed row is written again, so while it
 // writes it vacuums products every 20,000 changed rows, so the space is reused.
+//
+// It ends by saying how many brand rules have new or changed products for the owner to look at, in
+// the admin page's review queue (brand-rule-news.ts).
 import { closeSync, createReadStream, openSync, readFileSync, readSync } from 'node:fs';
 import process from 'node:process';
 import type { Readable } from 'node:stream';
 import { checkDigit, cleanLabelText, labelFingerprint, normalizeBarcode } from '@isitfoods/engine';
+import { sayBrandRuleNews } from './brand-rule-news';
 import { databaseClient } from './database';
 import { packageSize } from './package-size';
 import yauzl from 'yauzl';
@@ -150,6 +154,7 @@ try {
       `${(all.length - listsWritten - listsRefingerprinted).toLocaleString()} unchanged, ` +
       `${listsRemoved.toLocaleString()} removed because they can't be separated from package text.`,
   );
+  await sayBrandRuleNews(client);
 } finally {
   await client.end();
 }
