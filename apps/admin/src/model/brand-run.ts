@@ -131,7 +131,7 @@ export interface Done {
   not: NotStored[];
   /** How many that weren't ticked are put away now. */
   putAway: number;
-  /** How many of those to put away weren't, so they're still waiting. */
+  /** How many of those to put away weren't, or may not be, so they can still be waiting. */
   stillWaiting: number;
 }
 
@@ -212,9 +212,13 @@ export async function runApproval(
   // Last, so a run that stops hides nothing. If it fails, they only come up again.
   const putThemAway = async (brandRuleId: string, products: readonly LookedAt[]) => {
     if (products.length === 0) return 0;
-    try {
+    const put = async () => {
       const { changed } = await requests.putAway(brandRuleId, products);
       return products.length - changed.length;
+    };
+    try {
+      // Sent twice, it's done once, so a lost answer only takes asking again.
+      return await put().catch(put);
     } catch {
       return 0;
     }

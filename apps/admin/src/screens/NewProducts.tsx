@@ -124,7 +124,7 @@ function whatCame(name: string, done: Done, titles: ReadonlyMap<string, string>)
   }
   if (done.stillWaiting > 0) {
     said.push(
-      `${productCount(done.stillWaiting)} you didn’t tick couldn’t be put away, so look again.`,
+      `${productCount(done.stillWaiting)} you didn’t tick can still be waiting, so look again.`,
     );
   }
   return said.join(' ');

@@ -376,9 +376,22 @@ describe('covering more products with a brand rule in use', () => {
     expect(backend.away).toEqual([code(900)]);
   });
 
+  it('asks again when the answer about putting them away is lost', async () => {
+    const backend = new Backend();
+    backend.fail = { call: 4, when: 'after' };
+    expect(await runner(backend, MORE, 'rule-9').go()).toMatchObject({
+      covered: 3,
+      putAway: 1,
+      stillWaiting: 0,
+    });
+    expect(backend.calls.slice(3)).toEqual(['put away 1', 'put away 1']);
+  });
+
   it('still covers them when the others can’t be put away, and says so', async () => {
     const backend = new Backend();
-    backend.fail = { call: 4, when: 'before' };
+    backend.putAway = async () => {
+      throw new Error('No answer.');
+    };
     expect(await runner(backend, MORE, 'rule-9').go()).toMatchObject({
       covered: 3,
       putAway: 0,
