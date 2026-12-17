@@ -252,6 +252,16 @@ Each time is from when the photo was taken, plus up to a day until the next clea
 - **Watching it:** the admin page's Label changes says when any photo is more than two days past its time (`label_photos_overdue`), which means the job isn't running.
 - *Decided against:* checking for old photos on each label read. Nothing would be deleted while nobody reads a label, so the times above couldn't be promised.
 
+### Asking before Claude reads anything (step 6.1)
+
+Label photos and the evidence in suggestions go to Claude, so the app asks the shopper first, once for both (App Review Guideline 5.1.2(i)). [privacy.md](privacy.md) has the whole picture: what leaves the phone and what's kept, what a no does, how to answer someone who wants their data deleted, and the App Store's privacy answers. The [privacy policy](privacy-policy.md) says it to shoppers. In short:
+
+- **The question takes the place of sending.** On the label screen it shows instead of "Reading the label", and in the correction form instead of "Send for review", when there's a photo, note or link. It names Claude and Anthropic, what they get, why, and for how long.
+- **No yes, no sending.** `readLabel` and `submitCorrection` need an `AiPermission` (`src/privacy/ai-permission.ts`), which only a yes to the current notice gives. They throw without one, and a new caller that forgets it doesn't compile.
+- **After a no,** the shopper types the list, and a suggestion that needs no evidence still goes.
+- **The answer stays on the phone,** with the notice's version. Raising `AI_NOTICE_VERSION` asks everyone again. My diets, under Privacy, changes it.
+- **The server doesn't check it.** The answer is the app's to keep, and the owner's "check again" reads evidence sent earlier without asking again, which the notice says.
+
 ## Verdicts
 
 The full rules are in [diet-definitions.md](diet-definitions.md). In short:

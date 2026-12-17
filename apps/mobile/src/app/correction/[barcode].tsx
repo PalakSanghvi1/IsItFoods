@@ -18,6 +18,7 @@ import { api } from '../../api/client';
 import { AppText } from '../../components/AppText';
 import { Card, hitSlopFor, PrimaryButton, RadioCard } from '../../components/controls';
 import { Icon } from '../../components/Icon';
+import { AiNotice } from '../../components/privacy/AiNotice';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { VerdictChip } from '../../components/VerdictChip';
 import {
@@ -37,6 +38,7 @@ import {
   type Scope,
 } from '../../correction/form';
 import {
+  claudeReads,
   newRequestId,
   submitCorrection,
   submitErrorMessage,
@@ -45,6 +47,8 @@ import {
 import { usePreferences } from '../../diets/PreferencesProvider';
 import { useKnowledge } from '../../knowledge/KnowledgeProvider';
 import { photoFile } from '../../label/photo-file';
+import type { AiPermission } from '../../privacy/ai-permission';
+import { useAiPermission } from '../../privacy/AiPermissionProvider';
 import { entryInProduct } from '../../result/explain';
 import { displayName, judgeProduct, productName, ruleProduct } from '../../scan/product';
 import { useScans } from '../../scan/ScansProvider';
@@ -59,11 +63,17 @@ import {
 } from '../../theme/tokens';
 
 const TITLE = 'Suggest a correction';
+/** After a no. The form stays as it was. */
+const NOT_SENT =
+  'Your suggestion wasn’t sent. We can only take a photo, link or note if Claude may read it.';
 
 /**
  * "Suggest a correction", from the mockup (build plan step 5.2): the ingredient it's about, where it
  * comes from, which products that's true for, and the evidence. Opened from a product's
  * result ("Something look wrong?"), or from one of its ingredients ("I know the answer").
+ *
+ * Claude reads the evidence for the reviewer, so a suggestion with any isn't sent until the shopper
+ * has said Claude may (step 6.1). One without goes either way.
  */
 export default function CorrectionScreen() {
   const { barcode, ingredient } = useLocalSearchParams<{ barcode: string; ingredient?: string }>();
@@ -126,6 +136,7 @@ function CorrectionForm({
 }) {
   const { prefs } = usePreferences();
   const { kb, rules } = useKnowledge();
+  const { choice, permission, answer } = useAiPermission();
   // As the result screen judges it: the downloaded database, with the product's verified rules.
   const judgements = useMemo(
     () => judgeProduct(text, prefs, kb, { rules, product }),
@@ -142,6 +153,8 @@ function CorrectionForm({
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
+  // Asking whether Claude may read the evidence, before sending it.
+  const [asking, setAsking] = useState(false);
   // The same suggestion sent again keeps its request id, so it's stored once; a changed one
   // gets a new id.
   const attempt = useRef<{ key: string; id: string } | null>(null);
@@ -164,9 +177,17 @@ function CorrectionForm({
     (value: T) => {
       set(value);
       setError(null);
+      setAsking(false);
     };
 
-  async function send() {
+  function answerNotice(allowed: boolean) {
+    const given = answer(allowed);
+    setAsking(false);
+    if (given) void send(given);
+    else setError(NOT_SENT);
+  }
+
+  async function send(allowed: AiPermission | null) {
     const problem = correctionProblem(
       { subject, claim, hasPhoto: photo !== null, link, note },
       option,
@@ -183,6 +204,11 @@ function CorrectionForm({
       note: note.trim() || null,
       photo,
     };
+    if (claudeReads(content) && !allowed) {
+      setError(null);
+      setAsking(true);
+      return;
+    }
     const key = JSON.stringify({ ...content, fingerprint, photo: photo?.uri ?? null });
     if (attempt.current?.key !== key) attempt.current = { key, id: newRequestId() };
     setSending(true);
@@ -191,7 +217,7 @@ function CorrectionForm({
       await submitCorrection(
         api,
         { requestId: attempt.current.id, barcode, labelFingerprint: fingerprint, ...content },
-        { photoPart: photoFile },
+        { photoPart: photoFile, permission: allowed },
       );
       setSent(true);
     } catch (e) {
@@ -209,6 +235,7 @@ function CorrectionForm({
         if (result.kind === 'picked') {
           setPhoto(result.photo);
           setError(null);
+          setAsking(false);
         } else if (result.kind === 'denied') {
           setError('Camera access is off. Turn it on in Settings, or choose a screenshot instead.');
         }
@@ -440,18 +467,33 @@ function CorrectionForm({
             style={[styles.input, styles.noteInput]}
           />
         </View>
+        <AppText variant="caption" color={colors.textMuted}>
+          We read what you send, and so does Claude, an AI service made by Anthropic. Crop or cover
+          anything private first, like your name or email address.
+        </AppText>
       </View>
 
       <AppText variant="caption" color={colors.textMuted}>
         We review every suggestion. Nothing changes for other shoppers until it’s verified.
       </AppText>
 
-      <View style={styles.sendGroup}>
-        <PrimaryButton
-          label={sending ? 'Sending…' : 'Send for review'}
-          onPress={() => void send()}
-          disabled={sending}
+      {asking && (
+        <AiNotice
+          choice={choice}
+          allowLabel="Yes, send for review"
+          declineLabel="No, don’t send it"
+          onAnswer={answerNotice}
         />
+      )}
+
+      <View style={styles.sendGroup}>
+        {!asking && (
+          <PrimaryButton
+            label={sending ? 'Sending…' : 'Send for review'}
+            onPress={() => void send(permission)}
+            disabled={sending}
+          />
+        )}
         {error !== null && (
           <AppText variant="captionStrong" color={verdictTones.no.text} accessibilityRole="alert">
             {error}

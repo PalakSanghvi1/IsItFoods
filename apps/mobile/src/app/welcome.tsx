@@ -5,6 +5,7 @@ import { APP_NAME } from '../app-name';
 import { AppText } from '../components/AppText';
 import { PrimaryButton } from '../components/controls';
 import { MyDiets } from '../components/my-diets/MyDiets';
+import { PolicyLink } from '../components/privacy/PolicyLink';
 import { enabledDiets, finishOnboarding } from '../diets/preferences';
 import { usePreferences } from '../diets/PreferencesProvider';
 import { useKnowledge } from '../knowledge/KnowledgeProvider';
@@ -35,6 +36,11 @@ export default function WelcomeScreen() {
           <AppText variant="bodySmall" color={colors.textMuted}>
             {CHECK_PACKAGE_NOTE}
           </AppText>
+          <AppText variant="bodySmall" color={colors.textMuted}>
+            There’s no account to make. Our server knows this phone by a random ID, and your diets
+            stay on the phone.
+          </AppText>
+          <PolicyLink />
         </View>
         <MyDiets firstRun />
       </ScrollView>

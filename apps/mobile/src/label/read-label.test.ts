@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { Api, ApiError, type Session } from '../api/supabase';
+import { answerNow, permissionFrom, type AiPermission } from '../privacy/ai-permission';
 import {
   canRetryRead,
   confirmErrorMessage,
@@ -17,6 +18,9 @@ const FUNCTION_URL = `${URL_}/functions/v1/read-label`;
 const PHOTO: LabelPhoto = { uri: 'file:///photos/label.jpg', width: 1200, height: 1600 };
 const LIST = 'Organic dried strawberries, organic rice flour.';
 const LIMIT = "You've reached the limit of 20 label reads an hour. Try again in 12 minutes.";
+
+/** The shopper said Claude may read what they send. */
+const YES = permissionFrom(answerNow(true, new Date(NOW)))!;
 
 /** A tiny JPEG, standing in for the photo file the app uploads (photo-file.ts). */
 const jpeg = () => new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xd9])], { type: 'image/jpeg' });
@@ -85,10 +89,21 @@ function answer(overrides: Record<string, unknown> = {}) {
 }
 
 function read(barcode?: string | null, network = fakeNetwork(() => json(answer()))) {
-  return readLabel(api(network.fetch), PHOTO, barcode, { photoPart: jpeg });
+  return readLabel(api(network.fetch), PHOTO, barcode, { photoPart: jpeg, permission: YES });
 }
 
 describe('readLabel', () => {
+  it('sends nothing until the shopper has said Claude may read it', async () => {
+    const network = fakeNetwork(() => json(answer()));
+    for (const said of [null, answerNow(false, new Date(NOW))]) {
+      const permission = permissionFrom(said) as AiPermission;
+      await expect(
+        readLabel(api(network.fetch), PHOTO, null, { photoPart: jpeg, permission }),
+      ).rejects.toThrow('hasn’t said Claude can read this');
+    }
+    expect(network.calls).toHaveLength(0);
+  });
+
   it('posts the photo and the barcode to the function as the signed-in shopper', async () => {
     const network = fakeNetwork(() => json(answer()));
     await read('0 12345 67890 5', network);
@@ -267,7 +282,7 @@ describe('readLabel', () => {
             reject(new Error('aborted'));
           });
         })) as typeof globalThis.fetch;
-      const result = readLabel(api(fetch), PHOTO, null, { photoPart: jpeg }).catch(
+      const result = readLabel(api(fetch), PHOTO, null, { photoPart: jpeg, permission: YES }).catch(
         (e: unknown) => e,
       );
       await vi.advanceTimersByTimeAsync(60_000);
