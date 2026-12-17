@@ -72,28 +72,6 @@ export function coveredLine({ covered, automatic }: Counts): string {
   return automatic === 0 ? products : `${products} (${automatic} covered automatically)`;
 }
 
-/**
- * What the count of products a brand rule could still cover rests on: the count is made again when
- * this changes, and not each time the page loads.
- */
-export function waitingKey(
-  brand: BrandRuleRow,
-  rules: readonly RuleRow[],
-  /** Of the ingredient database it's judged with. Publishing rules alone doesn't change it. */
-  kbVersion: string,
-): string {
-  return JSON.stringify([
-    kbVersion,
-    brand.brand_texts,
-    brand.brand_owners,
-    brand.exceptions.map((x) => x.barcode ?? x.words),
-    rules
-      .filter((r) => r.status === 'active' && r.ingredient_id === brand.ingredient_id)
-      .map((r) => r.id)
-      .sort(),
-  ]);
-}
-
 /** The product rules with a card of their own: a brand rule's products are on its card. */
 export function productRules(rules: readonly RuleRow[]): RuleRow[] {
   return rules.filter((r) => (r.brand_rule_id ?? null) === null);

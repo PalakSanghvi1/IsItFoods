@@ -55,8 +55,8 @@ type SaveState =
  *
  * A trusted read of a product's label can also be saved for other shoppers, but only once the
  * shopper says "This matches the package". It then becomes the product's list for everyone if it's
- * the list already shown; a changed or first list waits for another shopper's photo of the same
- * list, or the owner's review, so one wrong photo can't mislead everyone.
+ * the list already shown; a changed or first list waits for the owner's review, so a wrong photo
+ * can't mislead everyone.
  *
  * When part of the label couldn't be read, Claude leaves it out rather than guess, so the list
  * may be incomplete: then no verdict shows until the shopper has compared the list with the
@@ -284,8 +284,8 @@ export default function LabelScreen() {
               <>
                 <AppText variant="cardTitle">Thanks, it’s saved</AppText>
                 <AppText variant="bodySmall" color={colors.textBody}>
-                  Other shoppers will see this list once another photo of the package matches it, or
-                  once it’s reviewed. Your verdict below uses your photo.
+                  Other shoppers will see this list once we’ve reviewed and approved it. Your
+                  verdict below already uses your photo.
                 </AppText>
               </>
             ) : (

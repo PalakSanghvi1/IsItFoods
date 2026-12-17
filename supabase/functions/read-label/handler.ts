@@ -8,9 +8,9 @@
  *    package, or a read that silently stops early, would give all of them a wrong answer.
  * 2. Confirm. The shopper checked the list against the package and tapped "This matches the
  *    package". The database (confirm_label_read) then publishes the read as the product's newest
- *    list only when it matches the list shoppers already see, or when another shopper confirmed
- *    the same list from a different photo. Otherwise it stays pending, for a second photo or the
- *    owner's approval.
+ *    list only when it matches the list shoppers already see. Otherwise it stays pending until the
+ *    owner approves it, however many shoppers' photos say the same: another shopper is only another
+ *    install, so one person could be both.
  *
  * A shopper's repeat of a photo or a list they sent before isn't kept again (label_read_repeat says
  * when): the answer carries the earlier read's read_id, which they confirm as before (step 6.1b).

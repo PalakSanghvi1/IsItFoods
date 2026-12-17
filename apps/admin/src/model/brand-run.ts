@@ -3,10 +3,13 @@
  * write_brand_rule, store_members and activate_members): the brand rule as a draft, its products as
  * drafts a batch at a time, then all of them made to count together. Nothing counts until the last
  * one, so a run that stops leaves only drafts, and running it again carries on without storing
- * anything twice. Plain and tested, with the requests passed in.
+ * anything twice. Covering more products with a brand rule in use is the same run without writing it
+ * (step 5.6e), and so is checking its changed products again, one request each. Plain and tested,
+ * with the requests passed in.
  */
 import { draftsKey } from '@isitfoods/engine';
-import type { SentException } from '../api/types.ts';
+import type { LookedAt, SentException } from '../api/types.ts';
+import { lookedAt } from './brand-news.ts';
 import { NOT_TAKEN_IN, type Judged, type Stated } from './brand-rule.ts';
 
 /** The requests, as api/client.ts makes them. */
@@ -42,6 +45,8 @@ export interface RunRequests {
     drafts: string;
     note: string | null;
   }): Promise<{ rule_ids: string[]; refused: { barcode: string; why: string }[] }>;
+  /** `changed`: those whose list isn't the one that was looked at, which stay. */
+  putAway(brandRuleId: string, products: readonly LookedAt[]): Promise<{ changed: string[] }>;
 }
 
 /** What the owner approved. */
@@ -51,8 +56,42 @@ export interface Approval {
   chosen: readonly Pick<Judged, 'barcode' | 'key' | 'statement'>[];
   /** Products it could cover that aren't ticked: kept out, as the brand rule is being written. */
   leftOut: readonly string[];
+  /** The same for a brand rule in use: put away once the others count, until their list changes. */
+  putAway?: readonly LookedAt[];
   opened: boolean;
   note: string | null;
+}
+
+/**
+ * What the owner approves, from what's on screen. The products it could cover that aren't ticked
+ * become exceptions while the brand rule is being written, and are put away once it's in use.
+ */
+export function approvalOf({
+  stated,
+  exceptions,
+  chosen,
+  notTicked,
+  inUse,
+  opened,
+  note,
+}: {
+  stated: Stated;
+  exceptions: SentException[];
+  chosen: readonly Judged[];
+  notTicked: readonly Judged[];
+  inUse: boolean;
+  opened: boolean;
+  note: string;
+}): Approval {
+  return {
+    stated,
+    exceptions: inUse ? [] : exceptions,
+    chosen,
+    leftOut: inUse ? [] : notTicked.map((j) => j.barcode),
+    putAway: inUse ? notTicked.map(lookedAt) : [],
+    opened,
+    note: note.trim() || null,
+  };
 }
 
 /**
@@ -67,8 +106,11 @@ export interface RunState {
   /** The stored draft's id, once it's known. */
   brandRuleId: string | null;
   activateId: string;
-  /** Sent to be made active, with no answer yet: which drafts, and why others weren't stored. */
-  activating: { drafts: string; not: NotStored[] } | null;
+  /**
+   * Sent to be made active, with no answer yet: which drafts, why others weren't stored, and what
+   * was to be put away then.
+   */
+  activating: { drafts: string; not: NotStored[]; putAway: readonly LookedAt[] } | null;
 }
 
 export function newRun(brandRuleId: string | null, id: () => string): RunState {
@@ -87,6 +129,10 @@ export interface Done {
   covered: number;
   /** Products that were ticked and aren't covered, and why. */
   not: NotStored[];
+  /** How many that weren't ticked are put away now. */
+  putAway: number;
+  /** How many of those to put away weren't, or may not be, so they can still be waiting. */
+  stillWaiting: number;
 }
 
 export interface Progress {
@@ -159,40 +205,63 @@ export async function runApproval(
     stopped,
   }: { id: () => string; progress: (p: Progress) => void; stopped: () => boolean },
 ): Promise<Done> {
-  const { stated, exceptions, chosen, leftOut, opened, note } = approval;
+  const { stated, exceptions, chosen, leftOut, putAway = [], opened, note } = approval;
   const go = () => {
     if (stopped()) throw new Stopped();
   };
-  const activate = async (drafts: string, not: NotStored[]): Promise<Done> => {
-    const brandRuleId = state.brandRuleId!;
-    state.activating = { drafts, not };
+  // Last, so a run that stops hides nothing. If it fails, they only come up again.
+  const putThemAway = async (brandRuleId: string, products: readonly LookedAt[]) => {
+    if (products.length === 0) return 0;
+    const put = async () => {
+      const { changed } = await requests.putAway(brandRuleId, products);
+      return products.length - changed.length;
+    };
     try {
-      const { rule_ids: ids, refused } = await requests.activate({
+      // Sent twice, it's done once, so a lost answer only takes asking again.
+      return await put().catch(put);
+    } catch {
+      return 0;
+    }
+  };
+  const activate = async (
+    drafts: string,
+    not: NotStored[],
+    away: readonly LookedAt[],
+  ): Promise<Done> => {
+    const brandRuleId = state.brandRuleId!;
+    state.activating = { drafts, not, putAway: away };
+    let answer: Awaited<ReturnType<RunRequests['activate']>>;
+    try {
+      answer = await requests.activate({
         brand_rule_id: brandRuleId,
         request_id: state.activateId,
         drafts,
         note,
       });
-      // Answered, so it's done: anything after this would be another approval.
-      state.activating = null;
-      state.activateId = id();
-      return {
-        brandRuleId,
-        active: true,
-        covered: ids.length,
-        not: [...not, ...refused.map((r) => ({ barcode: r.barcode, why: whyNot(r.why) }))],
-      };
     } catch (e) {
       // Refused: nothing was made active, so the products are stored again first.
       if (isRefusal(e)) state.activating = null;
       throw e;
     }
+    // Answered, so it's done: anything after this would be another approval.
+    state.activating = null;
+    state.activateId = id();
+    const gone = await putThemAway(brandRuleId, away);
+    return {
+      brandRuleId,
+      active: true,
+      covered: answer.rule_ids.length,
+      not: [...not, ...answer.refused.map((r) => ({ barcode: r.barcode, why: whyNot(r.why) }))],
+      putAway: gone,
+      stillWaiting: away.length - gone,
+    };
   };
 
   // Its answer was lost: the same request again says what it did, or does it now. It's for what was
   // confirmed then, whatever the page shows since: once they count, they can't be ticked any more.
   if (state.activating !== null && state.brandRuleId !== null) {
-    return activate(state.activating.drafts, state.activating.not);
+    const { drafts, not, putAway: away } = state.activating;
+    return activate(drafts, not, away);
   }
 
   if (state.brandRuleId === null) {
@@ -249,9 +318,83 @@ export async function runApproval(
     .filter((b) => !ours.has(b));
   if (strays.length > 0) await requests.drop(brandRuleId, strays);
 
-  if (stored.length === 0) return { brandRuleId, active: false, covered: 0, not };
+  if (stored.length === 0) {
+    const stillWaiting = putAway.length;
+    return { brandRuleId, active: false, covered: 0, not, putAway: 0, stillWaiting };
+  }
   go();
-  return activate(draftsKey(stored), not);
+  return activate(draftsKey(stored), not, putAway);
+}
+
+// Checking its changed products again
+
+/** A product to check against its new list, as it was on screen (memberViews). */
+export interface ToCheck {
+  ruleId: string;
+  title: string;
+  statement: string;
+  needsOpened: boolean;
+  key: string;
+}
+
+export interface Checked {
+  /** How many are checked against their new lists now. */
+  checked: number;
+  /** Those that were refused, and why. */
+  not: { title: string; why: string }[];
+  /**
+   * The one without an answer, and why, or null when it went through them all. It can be checked all
+   * the same, and the rest aren't.
+   */
+  stopped: { title: string; why: string } | null;
+}
+
+/**
+ * Checks products against their new lists with the brand rule's evidence, one request at a time
+ * (admin-review's recheck_member). One that's refused doesn't hold up the others; with no answer, it
+ * stops. `ids` keeps each one's request id between tries, so one whose answer was lost is done once.
+ */
+export async function checkAgain(
+  these: readonly ToCheck[],
+  ids: Map<string, string>,
+  send: (sent: {
+    rule_id: string;
+    request_id: string;
+    confirmed: string[];
+    opened: boolean;
+    key: string;
+    note: null;
+  }) => Promise<unknown>,
+  {
+    id,
+    progress,
+    stopped,
+  }: { id: () => string; progress: (p: Progress) => void; stopped: () => boolean },
+): Promise<Checked> {
+  const result: Checked = { checked: 0, not: [], stopped: null };
+  for (const [i, one] of these.entries()) {
+    if (stopped()) throw new Stopped();
+    progress({ sent: i, of: these.length });
+    const about = `${one.ruleId}/${one.key}`;
+    const request = ids.get(about) ?? id();
+    ids.set(about, request);
+    try {
+      await send({
+        rule_id: one.ruleId,
+        request_id: request,
+        confirmed: [one.statement],
+        opened: one.needsOpened,
+        key: one.key,
+        note: null,
+      });
+      result.checked++;
+    } catch (e) {
+      const why = e instanceof Error ? e.message : 'That didn’t work.';
+      if (!isRefusal(e)) return { ...result, stopped: { title: one.title, why } };
+      result.not.push({ title: one.title, why });
+    }
+  }
+  return result;
 }
 
 /** A refusal leaves everything as it was; after anything else, what was done isn't known. */

@@ -14,7 +14,12 @@ import {
 } from '../components/pieces.tsx';
 import { RuleEditor } from '../components/RuleEditor.tsx';
 import { dayMonthYear, listOrigin, todayUtc } from '../model/format.ts';
-import { listChanges, overdueNote, splitRechecks } from '../model/label-changes.ts';
+import {
+  brandProductsChanged,
+  listChanges,
+  overdueNote,
+  ownRechecks,
+} from '../model/label-changes.ts';
 import { productTitle } from '../model/queue.ts';
 import { readProduct, sourceRule } from '../model/review.ts';
 
@@ -27,7 +32,8 @@ export function LabelChangesScreen({
 }) {
   const [notice, setNotice] = useState<{ text: string; ok: boolean } | null>(null);
   const { rechecks, photos } = data.changes;
-  const { own, brands } = splitRechecks(rechecks, data.rules);
+  const own = ownRechecks(rechecks, data.rules);
+  const ofBrands = brandProductsChanged(data.rules);
   const { unseen, seen } = listChanges(data.changes);
   const overdue = overdueNote(data.changes);
   const done = async (text: string, ok = true) => {
@@ -39,8 +45,7 @@ export function LabelChangesScreen({
       <div className="page-head">
         <h1>Label changes</h1>
         <p className="muted">
-          Lists shoppers’ photos changed, rules whose product’s list has changed, and label photos
-          waiting for you.
+          Rules whose product’s list has changed, and label photos waiting for you.
         </p>
       </div>
       {notice !== null && (
@@ -49,12 +54,57 @@ export function LabelChangesScreen({
         </p>
       )}
       {overdue !== null && <p className="banner">{overdue}</p>}
+      <ChangedWithoutYou unseen={unseen} seen={seen} done={done} />
+      <h2>Rules to check again</h2>
+      {own.length === 0 && (
+        <p className="empty">
+          Every active {ofBrands > 0 ? 'product rule' : 'rule'} matches its list.
+        </p>
+      )}
+      {ofBrands > 0 && (
+        <p className="muted">
+          Brand rules have {ofBrands === 1 ? '1 product' : `${ofBrands} products`} with another list
+          now. {ofBrands === 1 ? 'It waits' : 'They wait'} in the <a href="#queue">review queue</a>,
+          on their brand rule’s card.
+        </p>
+      )}
+      {own.map((r) => (
+        <RecheckCard key={`${r.rule_id}/${r.barcode}`} recheck={r} data={data} done={done} />
+      ))}
+      <h2>Label photos waiting</h2>
+      <p className="muted">
+        Each would change a product’s list, or be its first. Nobody else sees it until you publish
+        it. Publishing one settles other shoppers’ photos of the same list too.
+      </p>
+      {photos.length === 0 && <p className="empty">No label photo is waiting.</p>}
+      {photos.map((p) => (
+        <PhotoCard key={p.id} photo={p} done={done} />
+      ))}
+    </>
+  );
+}
+
+/**
+ * The lists two shoppers' photos published by themselves, before the owner approved each one (step
+ * 6.1b, 2026-12-17). Nothing adds to them any more, so with none there's nothing to show.
+ */
+function ChangedWithoutYou({
+  unseen,
+  seen,
+  done,
+}: {
+  unseen: LabelListChange[];
+  seen: LabelListChange[];
+  done: (message: string, ok?: boolean) => Promise<void>;
+}) {
+  if (unseen.length === 0 && seen.length === 0) return null;
+  return (
+    <>
       <h2>Lists shoppers’ photos changed</h2>
       <p className="muted">
-        Two shoppers confirmed the same new list from different photos, so it’s what everyone sees
-        now. “Another shopper” is another install until device checks come in, so look at each one.
+        Two shoppers’ photos published these before you approved each list yourself. Now every new
+        or changed list waits for you, under Label photos waiting.
       </p>
-      {unseen.length === 0 && <p className="empty">Nothing new since you last looked.</p>}
       {unseen.map((c) => (
         <ListChangeCard key={c.id} change={c} done={done} />
       ))}
@@ -66,23 +116,6 @@ export function LabelChangesScreen({
           ))}
         </details>
       )}
-      <h2>Rules to check again</h2>
-      {rechecks.length === 0 && <p className="empty">Every active rule matches its list.</p>}
-      {brands.map(({ brandRuleId, products }) => (
-        <p key={brandRuleId} className="banner">
-          {data.brandRules?.find((b) => b.id === brandRuleId)?.name ?? 'A brand rule'}:{' '}
-          {products === 1 ? '1 product’s list has' : `${products} products’ lists have`} changed.{' '}
-          <a href={`#rules/${brandRuleId}`}>Check {products === 1 ? 'it' : 'them'} on its card</a>
-        </p>
-      ))}
-      {own.map((r) => (
-        <RecheckCard key={`${r.rule_id}/${r.barcode}`} recheck={r} data={data} done={done} />
-      ))}
-      <h2>Label photos waiting</h2>
-      {photos.length === 0 && <p className="empty">No label photo is waiting.</p>}
-      {photos.map((p) => (
-        <PhotoCard key={p.id} photo={p} done={done} />
-      ))}
     </>
   );
 }

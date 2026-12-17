@@ -1,28 +1,22 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import {
-  contentHash,
   namesFrom,
   printedBarcode,
   type BrandRuleException,
   type KnowledgeBase,
-  type KnowledgeBaseRelease,
 } from '@isitfoods/engine';
 import { brandRuleProducts } from '../api/client.ts';
-import type { BrandRuleRow, ProductFacts, RuleRow } from '../api/types.ts';
-import { waitingKey } from '../model/brand-cards.ts';
+import type { ProductFacts } from '../api/types.ts';
 import {
-  judgeContext,
   judgeProduct,
   PAGE_SIZE,
   readProducts,
-  readyOnes,
-  storedRule,
   type BrandProductRead,
   type JudgeContext,
   type Judged,
   type Stated,
 } from '../model/brand-rule.ts';
-import { dayMonthYear, joinAnd, listOrigin, todayUtc } from '../model/format.ts';
+import { dayMonthYear, joinAnd, listOrigin } from '../model/format.ts';
 import { everyPage, inTurns } from '../model/in-turns.ts';
 import { Facts, ShopperLink } from './pieces.tsx';
 
@@ -77,58 +71,6 @@ export function useJudged(
   }, [products, stated, context]);
   const now = [products, stated, context];
   return done !== null && done.of.every((x, i) => x === now[i]) ? done.judged : null;
-}
-
-/** Counted already while this page is open, so going back and forth doesn't count them again. */
-const counted = new Map<string, { key: string; judged: Judged[] }>();
-
-/**
- * The products each brand rule in use could cover and doesn't, counted one brand rule at a time in
- * the background: each takes reading all of the brand's products.
- */
-export function useWaiting(
-  brands: readonly BrandRuleRow[],
-  rules: readonly RuleRow[],
-  release: KnowledgeBaseRelease,
-): ReadonlyMap<string, Judged[] | 'failed'> {
-  const [known, setKnown] = useState<ReadonlyMap<string, Judged[] | 'failed'>>(
-    () => new Map([...counted].map(([id, { judged }]) => [id, judged])),
-  );
-  useEffect(() => {
-    let gone = false;
-    const stopped = () => gone;
-    const count = async () => {
-      const today = todayUtc(new Date());
-      const kbVersion = contentHash(JSON.stringify(release.knowledgeBase));
-      for (const brand of brands) {
-        const key = waitingKey(brand, rules, kbVersion);
-        if (brand.status !== 'active' || counted.get(brand.id)?.key === key) continue;
-        let judged: Judged[] | 'failed';
-        try {
-          const kb = release.knowledgeBase;
-          const products = await loadBrandProducts(brand.brand_texts, kb, { stopped });
-          const stated = storedRule(brand);
-          const context = judgeContext(rules, brand.id, release, today);
-          const all = await inTurns(
-            products,
-            (p) => judgeProduct(p, stated, context),
-            turns(stopped),
-          );
-          judged = readyOnes(all);
-          counted.set(brand.id, { key, judged });
-        } catch {
-          judged = 'failed';
-        }
-        if (gone) return;
-        setKnown((k) => new Map([...k, [brand.id, judged]]));
-      }
-    };
-    void count();
-    return () => {
-      gone = true;
-    };
-  }, [brands, rules, release]);
-  return known;
 }
 
 /** What a brand rule says, as its card and its approval show it. */

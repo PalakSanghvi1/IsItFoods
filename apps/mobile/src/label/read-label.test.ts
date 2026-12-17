@@ -399,7 +399,7 @@ describe('confirmLabelRead', () => {
     expect(form.has('photo')).toBe(false);
   });
 
-  it('says when the list waits for a second photo or a review', async () => {
+  it('says when the list waits for the owner’s review', async () => {
     const network = fakeNetwork(() => json({ status: 'pending', repeat: false }));
     expect(await confirmLabelRead(api(network.fetch), READ_ID)).toEqual({
       status: 'pending',
