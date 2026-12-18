@@ -31,7 +31,7 @@ App Review Guideline 5.1.2(i) wants the app to say where personal data goes, "in
 
 - One question covers label photos and evidence. It shows the first time either would be sent, in place of sending it, and names Claude and Anthropic, what they get and why, with a yes and a no.
 - `readLabel` and `submitCorrection` need an `AiPermission`, which only a yes to the current notice gives. Without one they throw before anything is sent.
-- The answer is kept on the phone with the notice's version. An answer to another version counts as none.
+- The answer is kept on the phone with the notice's version. An answer to another version counts as none, and "Delete my data" clears it, so the app asks again.
 - **After a no,** a label photo stays on the phone and the shopper types the list. A suggestion can still go without evidence, when it can only make a verdict stricter. Anything else works as before. Trying again shows the question again, with nothing sent.
 - **Changing it:** My diets, then Privacy.
 - **What a no can't do:** reach a check that has started on the server, or stop the owner's "check again" on a suggestion sent earlier. The notice and the policy say so.
@@ -71,7 +71,9 @@ Apple counts our automatic sign-in as a "guest" account, which people must be ab
 - **What Claude has read.** Anthropic deletes it within 30 days, or later if it's flagged. If a check of their suggestion is running at that moment, Claude finishes reading, and the answer is thrown away.
 - **The connection logs,** which go at Supabase's own times.
 
-**Right after,** the phone gets a new ID. The old sign-in token works for up to an hour, but only to look products up: it can't send, store or read anything of theirs.
+**On the phone,** once the server has said it's done (and only then), the app clears the diets, settings and overrides, the recent scans and the answer about Claude, and opens the first-run screen as after a fresh install, with nothing to go back to. They pick their diets again, and the app asks about Claude again before the next label photo or evidence. It keeps the downloaded rules, which are the same for everyone, and leaves temporary copies of photos to iOS. If the phone can't clear something, the first-run screen says so, since it could come back the next time the app opens. ([`start-over.ts`](../apps/mobile/src/privacy/start-over.ts) lists every key the app saves, and what starting over does with it.)
+
+**Then** the phone gets a new ID the next time it connects: at launch, when it checks for newer rules (when the app comes back to the front, and every half hour while it's open), or at the first scan. The old sign-in token works for up to an hour, but only to look products up: it can't send, store or read anything of theirs.
 
 ## App Store Connect's privacy questions
 

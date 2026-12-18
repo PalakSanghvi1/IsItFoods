@@ -33,14 +33,6 @@ export default function PrivacyScreen() {
     };
   }, []);
 
-  /** Carries on as someone new. Without a connection, the next call signs in instead. */
-  const startAgain = async () => {
-    setId(null);
-    setCopied(false);
-    await api.signIn().catch(() => {});
-    setId(await api.shopperId());
-  };
-
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
       <ScreenHeader title="Privacy" backLabel="Back to My diets" />
@@ -71,8 +63,8 @@ export default function PrivacyScreen() {
             What stays on this phone
           </AppText>
           <AppText variant="bodySmall" color={colors.textBody}>
-            Your diets, settings, overrides and recent scans, and any list you type. Deleting the
-            app deletes them.
+            Your diets, settings, overrides and recent scans, your answer about Claude, and any list
+            you type. “Delete my data” below clears them, and so does deleting the app.
           </AppText>
         </Card>
 
@@ -103,7 +95,7 @@ export default function PrivacyScreen() {
             </>
           )}
           <PolicyLink />
-          <DeleteMyData id={id} onDeleted={startAgain} />
+          <DeleteMyData id={id} />
         </Card>
       </ScrollView>
     </SafeAreaView>

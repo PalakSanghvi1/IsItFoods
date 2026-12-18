@@ -2,14 +2,8 @@ import { useState } from 'react';
 import { AccessibilityInfo, ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { api } from '../../api/client';
-import {
-  DELETE_QUESTION,
-  DELETED,
-  DELETING,
-  notFinished,
-  UNKNOWN_ID,
-  type Outcome,
-} from '../../privacy/delete-data';
+import { DELETE_QUESTION, DELETING, deleteMyData, type Outcome } from '../../privacy/delete-data';
+import { useStartOver } from '../../privacy/StartOverProvider';
 import { colors, spacing, verdictTones } from '../../theme/tokens';
 import { AppText } from '../AppText';
 import { PrimaryButton, SecondaryButton } from '../controls';
@@ -22,17 +16,17 @@ type Stage =
 
 /**
  * Deletes what our server has from this shopper, after saying what goes and what stays. It says it's
- * done only when the server has said so, and otherwise offers to try again.
+ * done only when the server has said so, and otherwise offers to try again. Once it's done, the app
+ * starts over on the phone, and the first-run screen takes over and says so.
  */
 export function DeleteMyData({
   id,
-  onDeleted,
 }: {
   /** The id on screen, which is the one deleted, or null when the phone hasn't one yet. */
   id: string | null;
-  onDeleted: () => void;
 }) {
   const [stage, setStage] = useState<Stage>({ kind: 'idle' });
+  const { startOver } = useStartOver();
 
   const end = (outcome: Outcome, again = false) => {
     setStage({ kind: 'ended', outcome, again });
@@ -42,17 +36,9 @@ export function DeleteMyData({
   const deleteAll = async (shopper: string) => {
     setStage({ kind: 'deleting' });
     AccessibilityInfo.announceForAccessibility(DELETING);
-    try {
-      if ((await api.deleteShopper(shopper)) === 'unknown') {
-        end(UNKNOWN_ID);
-        return;
-      }
-    } catch (error) {
-      end(notFinished(error), true);
-      return;
-    }
-    end(DELETED);
-    onDeleted();
+    const ended = await deleteMyData(() => api.deleteShopper(shopper));
+    end(ended.outcome, ended.again);
+    if (ended.startOver) startOver();
   };
 
   if (stage.kind === 'deleting') {

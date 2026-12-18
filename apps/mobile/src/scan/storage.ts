@@ -18,3 +18,8 @@ export async function loadRecentScans(): Promise<RecentScan[]> {
 export async function saveRecentScans(scans: RecentScan[]): Promise<void> {
   await AsyncStorage.setItem(KEY, JSON.stringify(scans));
 }
+
+/** Forgets the recent scans, when the app starts over after "Delete my data". */
+export async function removeRecentScans(): Promise<void> {
+  await AsyncStorage.removeItem(KEY);
+}
