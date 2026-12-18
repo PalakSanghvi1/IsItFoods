@@ -1,9 +1,10 @@
 /**
  * How big the label photo is on the label screen, so the shopper can compare it with the list read
  * from it: the photo stays in a fixed area at the top, and the list scrolls below it. The area takes
- * a share of the space under the screen's title, smaller while the keyboard is up, and always leaves
- * the list room for its first lines and a button, even on the smallest iPhones. Plain TypeScript, so
- * the tests run it in Node.
+ * a share of the space under the screen's title, smaller while the keyboard is up. The list always
+ * keeps room for the text box and "Check it", at the shopper's text size: on the smallest iPhones
+ * with the keyboard up, the photo shrinks to a strip or hides. Plain TypeScript, so the tests run it
+ * in Node.
  */
 import { minTouchTarget, spacing } from '../theme/tokens';
 
@@ -19,21 +20,42 @@ const SHARE: Record<PhotoSize, { rest: number; keyboard: number }> = {
   large: { rest: 0.62, keyboard: 0.46 },
 };
 
-/** The photo is never shorter than this, so it's still worth looking at. */
+/** The photo is never shorter than this when there's room for it, so it's worth looking at. */
 export const MIN_PHOTO_HEIGHT = 96;
 
 /**
- * Around the text box once it's scrolled to the top of the list: the gap above it, its label, the
- * "Check it" button and the gaps between them.
+ * With less room than that, the list wins: a photo this tall still shows a line of zoomed-in print,
+ * and with less room still it hides until the keyboard goes down. Only the smallest screens with
+ * the keyboard up get there.
  */
-const TEXT_BOX_CHROME = 112;
-const TEXT_BOX = { least: 88, usual: 140 };
+export const MIN_PEEK_HEIGHT = 64;
 
 /**
- * The list always keeps this much: its first lines and a button, or the text box at its least with
- * "Check it" while typing.
+ * Around the text box once it's scrolled to the top of the list, at the standard text size: the
+ * gaps above it and between its parts, its label's line, and "Check it", which is 50 points tall
+ * until its text needs more.
  */
-const MIN_LIST_HEIGHT = TEXT_BOX.least + TEXT_BOX_CHROME;
+const TEXT_BOX_GAPS = 44;
+const LABEL_LINE = 18;
+const BUTTON = { height: 50, line: 20 };
+/** The text box: its least height under the photo, its usual height, and its least without one. */
+const TEXT_BOX = { least: 88, usual: 140, tiny: 64 };
+
+/**
+ * The height around the text box, at the shopper's text size (iOS's Larger Text setting), so the
+ * box and "Check it" still fit above the keyboard when the text is bigger.
+ */
+export function textBoxChrome(fontScale: number): number {
+  const scale = Math.max(1, fontScale);
+  return Math.round(
+    TEXT_BOX_GAPS + LABEL_LINE * scale + Math.max(BUTTON.height, BUTTON.line * scale),
+  );
+}
+
+/** Under the photo the list keeps room for the text box at its least, its label and "Check it". */
+function minListHeight(fontScale: number): number {
+  return TEXT_BOX.least + textBoxChrome(fontScale);
+}
 
 /** The strip under the photo, with the zoom hint and the size buttons. Hidden while typing. */
 export const PHOTO_BAR_HEIGHT = minTouchTarget + spacing.md;
@@ -52,10 +74,12 @@ export interface Space {
   /** The photo area's width. */
   width: number;
   keyboard: boolean;
+  /** The shopper's text size, as a multiple of the standard size. */
+  fontScale: number;
 }
 
 export interface PaneLayout {
-  /** The photo area's height, or 0 without a photo. */
+  /** The photo area's height, or 0 without a photo or room for one. */
   photo: number;
   /** Whether the strip with the size buttons shows. */
   bar: boolean;
@@ -72,9 +96,16 @@ export function paneLayout(space: Space, photo: Dimensions | null, size: PhotoSi
   const chrome = PHOTO_MARGIN + (bar ? PHOTO_BAR_HEIGHT : 0);
   // No taller than the whole photo at the area's width: more would only add empty space.
   const whole = isSized(photo) ? (space.width * photo.height) / photo.width : Infinity;
-  const room = available - chrome - MIN_LIST_HEIGHT;
+  // The most the photo can take and still leave the list its room.
+  const room = available - chrome - minListHeight(space.fontScale);
   const wanted = available * SHARE[size][mode];
-  const height = Math.round(Math.max(MIN_PHOTO_HEIGHT, Math.min(wanted, whole, room)));
+  const height =
+    room >= MIN_PHOTO_HEIGHT
+      ? Math.round(Math.max(MIN_PHOTO_HEIGHT, Math.min(wanted, whole, room)))
+      : room >= MIN_PEEK_HEIGHT
+        ? Math.round(room)
+        : 0;
+  if (height === 0) return { photo: 0, bar: false, list: available };
   return { photo: height, bar, list: Math.max(0, available - chrome - height) };
 }
 
@@ -129,6 +160,11 @@ export const DOUBLE_TAP_ZOOM = 3;
 
 /** Above this zoom, the photo counts as zoomed in. */
 export const ZOOMED_IN = 1.01;
+
+/** Whether the photo has reached a zoom, give or take the rounding of its fitted size. */
+export function sameZoom(zoom: number, target: number): boolean {
+  return target > 0 && Math.abs(zoom / target - 1) < 0.02;
+}
 
 export interface Rect {
   x: number;
@@ -197,8 +233,8 @@ export function placeRect(fit: FittedPhoto, place: PhotoPlace | null): Rect | nu
  * How tall the text box can be in a list area of this height, so the box and "Check it" both show
  * above the keyboard. A longer list scrolls inside the box, which keeps the cursor in view.
  */
-export function textBoxHeights(list: number): { min: number; max: number } {
-  const max = Math.max(TEXT_BOX.least, Math.round(list - TEXT_BOX_CHROME));
+export function textBoxHeights(list: number, fontScale: number): { min: number; max: number } {
+  const max = Math.max(TEXT_BOX.tiny, Math.round(list - textBoxChrome(fontScale)));
   return { min: Math.min(TEXT_BOX.usual, max), max };
 }
 

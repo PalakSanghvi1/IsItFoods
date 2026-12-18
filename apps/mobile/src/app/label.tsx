@@ -7,6 +7,7 @@ import {
   StyleSheet,
   TextInput,
   View,
+  useWindowDimensions,
   type HostInstance,
   type ScrollViewInstance,
 } from 'react-native';
@@ -119,6 +120,8 @@ export default function LabelScreen() {
   // Where the shopper zoomed in on the photo, kept while the photo changes size.
   const photoPlace = useRef<PhotoPlace | null>(null);
   const keyboard = useKeyboardOverlap();
+  // The shopper's text size (iOS's Larger Text), which the text box's label and button grow with.
+  const { fontScale } = useWindowDimensions();
   const list = useRef<ScrollViewInstance>(null);
   const listContent = useRef<HostInstance>(null);
   const editor = useRef<HostInstance>(null);
@@ -233,9 +236,14 @@ export default function LabelScreen() {
   // list gets the rest.
   const width = (body?.width ?? 0) - 2 * spacing.gutter;
   const size = chosenSize ?? (asking ? 'small' : 'medium');
-  const space = { available: (body?.height ?? 0) - keyboard, width, keyboard: keyboard > 0 };
+  const space = {
+    available: (body?.height ?? 0) - keyboard,
+    width,
+    keyboard: keyboard > 0,
+    fontScale,
+  };
   const layout = paneLayout(space, photo ?? null, size);
-  const box = textBoxHeights(layout.list);
+  const box = textBoxHeights(layout.list, fontScale);
   const smaller = photo ? stepSize(space, photo, size, -1) : null;
   const bigger = photo ? stepSize(space, photo, size, 1) : null;
 
@@ -305,7 +313,8 @@ export default function LabelScreen() {
           setBody({ width: w, height: h });
         }}
       >
-        {body !== null && photo && (
+        {/* On the smallest screens with the keyboard up, the photo gives way to the text box. */}
+        {body !== null && photo && layout.photo > 0 && (
           <View style={styles.photoArea}>
             <ZoomablePhoto
               key={`${width}x${layout.photo}`}

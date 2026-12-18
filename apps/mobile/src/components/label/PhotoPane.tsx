@@ -6,6 +6,8 @@ import {
   StyleSheet,
   View,
   type GestureResponderEvent,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   type ScrollViewInstance,
 } from 'react-native';
 
@@ -15,6 +17,7 @@ import {
   PHOTO_BAR_HEIGHT,
   placeOf,
   placeRect,
+  sameZoom,
   ZOOMED_IN,
   zoomRect,
   type PhotoPlace,
@@ -53,6 +56,9 @@ export function ZoomablePhoto({
   const zoom = useRef(1);
   const lastTap = useRef(0);
   const restored = useRef(false);
+  // The zoom the photo is being taken back to. Until it gets there, or the shopper moves it, what
+  // shows isn't their place, so it isn't kept.
+  const restoring = useRef<number | null>(null);
 
   // Once, at this size: back to the same place, with the print the same size. The zoom comes after
   // the scroll view is on screen, since React Native carries out commands in order.
@@ -60,11 +66,33 @@ export function ZoomablePhoto({
     if (restored.current) return;
     restored.current = true;
     const rect = placeRect(fit, placeRef.current);
-    if (rect) scroll.current?.scrollResponderZoomTo({ ...rect, animated: false });
+    if (!rect) return;
+    restoring.current = fit.width / rect.width;
+    // React Native 0.88 animates unless `animated` is false as the second argument too: it ignores
+    // the one in the rect, and warns about the second one alone.
+    scroll.current?.scrollResponderZoomTo({ ...rect, animated: false }, false);
   }, [fit, placeRef]);
+
+  /** Notes how far the photo is zoomed, and where the shopper is looking. */
+  function track(event: NativeSyntheticEvent<NativeScrollEvent>) {
+    const { contentOffset, layoutMeasurement, zoomScale = 1 } = event.nativeEvent;
+    if (restoring.current !== null) {
+      if (!sameZoom(zoomScale, restoring.current)) return;
+      restoring.current = null;
+    }
+    zoom.current = zoomScale;
+    placeRef.current = placeOf(fit, {
+      offsetX: contentOffset.x,
+      offsetY: contentOffset.y,
+      width: layoutMeasurement.width,
+      height: layoutMeasurement.height,
+      zoom: zoomScale,
+    });
+  }
 
   /** Zooms in around a point on the photo, or back out when it's zoomed in. */
   function toggleZoom(x: number, y: number) {
+    restoring.current = null;
     const rect =
       zoom.current > ZOOMED_IN
         ? { x: 0, y: 0, width: fit.width, height: fit.height }
@@ -98,17 +126,16 @@ export function ZoomablePhoto({
         showsHorizontalScrollIndicator={false}
         // A tap on the status bar scrolls the list instead.
         scrollsToTop={false}
+        // Touching the photo while typing keeps the keyboard up, so the shopper can zoom to compare.
+        keyboardShouldPersistTaps="always"
         scrollEventThrottle={32}
-        onScroll={(event) => {
-          const { contentOffset, layoutMeasurement, zoomScale = 1 } = event.nativeEvent;
-          zoom.current = zoomScale;
-          placeRef.current = placeOf(fit, {
-            offsetX: contentOffset.x,
-            offsetY: contentOffset.y,
-            width: layoutMeasurement.width,
-            height: layoutMeasurement.height,
-            zoom: zoomScale,
-          });
+        onScroll={track}
+        // The last scroll event can be dropped, so the ends of a drag or pinch count too.
+        onScrollEndDrag={track}
+        onMomentumScrollEnd={track}
+        // The shopper moved it: what shows is their place now.
+        onScrollBeginDrag={() => {
+          restoring.current = null;
         }}
       >
         <Pressable
@@ -116,12 +143,8 @@ export function ZoomablePhoto({
           accessibilityRole="image"
           accessibilityLabel="Your photo of the label"
           accessibilityHint="Double-tap to zoom in or out."
-          accessibilityActions={[{ name: 'activate', label: 'Zoom in or out' }]}
-          onAccessibilityAction={(event) => {
-            if (event.nativeEvent.actionName === 'activate') {
-              toggleZoom(fit.width / 2, fit.height / 2);
-            }
-          }}
+          // VoiceOver's double-tap: it doesn't reach onPress as two taps.
+          onAccessibilityTap={() => toggleZoom(fit.width / 2, fit.height / 2)}
           style={{ width: fit.width, height: fit.height }}
         >
           <Image

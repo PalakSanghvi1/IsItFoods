@@ -2,23 +2,30 @@ import { describe, expect, it } from 'vitest';
 
 import {
   fitPhoto,
+  MIN_PEEK_HEIGHT,
   MIN_PHOTO_HEIGHT,
   paneLayout,
   PHOTO_BAR_HEIGHT,
   PHOTO_MARGIN,
   placeOf,
   placeRect,
+  sameZoom,
   stepSize,
+  textBoxChrome,
   textBoxHeights,
   zoomRect,
 } from './photo-pane';
 
 // An iPhone SE (375 by 667 points): 583 points under the title, 335 across inside the margins, and
 // a keyboard about 260 points tall.
-const SE = { available: 583, width: 335, keyboard: false };
-const SE_TYPING = { available: 323, width: 335, keyboard: true };
+const SE = { available: 583, width: 335, keyboard: false, fontScale: 1 };
+const SE_TYPING = { available: 323, width: 335, keyboard: true, fontScale: 1 };
+// An iPhone SE with Display Zoom set to Larger Text (320 by 568), with a 216-point keyboard, and
+// a 253-point one with its suggestion bar.
+const SE_ZOOMED_TYPING = { available: 268, width: 280, keyboard: true, fontScale: 1 };
+const SE_ZOOMED_SUGGESTING = { ...SE_ZOOMED_TYPING, available: 231 };
 // A Pro Max (430 by 932).
-const PRO_MAX = { available: 809, width: 390, keyboard: false };
+const PRO_MAX = { available: 809, width: 390, keyboard: false, fontScale: 1 };
 
 const PORTRAIT = { width: 1200, height: 1600 };
 const LANDSCAPE = { width: 1600, height: 1200 };
@@ -46,17 +53,43 @@ describe('the photo area', () => {
     });
   });
 
-  it('leaves room for the text box and "Check it" above the keyboard at every size', () => {
-    for (const size of ['small', 'medium', 'large'] as const) {
-      const { list } = paneLayout(SE_TYPING, PORTRAIT, size);
-      expect(list).toBeGreaterThanOrEqual(200);
-      expect(textBoxHeights(list).max).toBeLessThanOrEqual(list - 112);
+  it('leaves room for the text box and "Check it" above the keyboard, at any size and text size', () => {
+    for (const space of [SE_TYPING, SE_ZOOMED_TYPING, SE_ZOOMED_SUGGESTING]) {
+      for (const fontScale of [1, 1.35, 2, 3]) {
+        for (const size of ['small', 'medium', 'large'] as const) {
+          const { list } = paneLayout({ ...space, fontScale }, PORTRAIT, size);
+          expect(
+            textBoxHeights(list, fontScale).max + textBoxChrome(fontScale),
+          ).toBeLessThanOrEqual(list);
+        }
+      }
     }
   });
 
-  it('stays big enough to be worth looking at when space is short', () => {
-    const tight = { available: 250, width: 335, keyboard: true };
-    expect(paneLayout(tight, PORTRAIT, 'small').photo).toBe(MIN_PHOTO_HEIGHT);
+  it('is never shorter than a useful photo when there is room for one', () => {
+    const roomy = { available: 340, width: 335, keyboard: true, fontScale: 1 };
+    expect(paneLayout(roomy, PORTRAIT, 'small').photo).toBe(MIN_PHOTO_HEIGHT);
+  });
+
+  it('gives way to the list on the smallest screens: a strip of photo, or none', () => {
+    expect(paneLayout(SE_ZOOMED_TYPING, PORTRAIT, 'medium')).toEqual({
+      photo: MIN_PEEK_HEIGHT,
+      bar: false,
+      list: 200,
+    });
+    expect(paneLayout(SE_ZOOMED_SUGGESTING, PORTRAIT, 'medium')).toEqual({
+      photo: 0,
+      bar: false,
+      list: 231,
+    });
+  });
+
+  it('leaves the list more room when the text is larger', () => {
+    expect(paneLayout({ ...SE_TYPING, fontScale: 2 }, PORTRAIT, 'medium')).toEqual({
+      photo: 101,
+      bar: false,
+      list: 218,
+    });
   });
 
   it('is no taller than the whole photo at its width', () => {
@@ -157,6 +190,13 @@ describe('keeping the place on a zoomed photo when it changes size', () => {
     expect(rect?.width).toBeCloseTo(big.width / big.maxZoom, 4);
   });
 
+  it('knows when the photo has got back to its zoom', () => {
+    expect(sameZoom(6.79, 6.8)).toBe(true);
+    expect(sameZoom(1, 6.8)).toBe(false);
+    expect(sameZoom(4.5, 6.8)).toBe(false);
+    expect(sameZoom(1, 0)).toBe(false);
+  });
+
   it('shows the whole photo when there was no place, or it would barely be zoomed', () => {
     expect(placeRect(small, null)).toBeNull();
     expect(placeRect(small, { x: 0.5, y: 0.5, width: small.width })).toBeNull();
@@ -165,14 +205,22 @@ describe('keeping the place on a zoomed photo when it changes size', () => {
 
 describe('the text box', () => {
   it('fits above the keyboard with its button', () => {
-    expect(textBoxHeights(203)).toEqual({ min: 91, max: 91 });
+    expect(textBoxHeights(203, 1)).toEqual({ min: 91, max: 91 });
   });
 
   it('has its usual height when there is room, and grows to fill it', () => {
-    expect(textBoxHeights(400)).toEqual({ min: 140, max: 288 });
+    expect(textBoxHeights(400, 1)).toEqual({ min: 140, max: 288 });
   });
 
-  it('keeps a few lines however little room there is', () => {
-    expect(textBoxHeights(50)).toEqual({ min: 88, max: 88 });
+  it('keeps a couple of lines however little room there is', () => {
+    expect(textBoxHeights(50, 1)).toEqual({ min: 64, max: 64 });
+  });
+
+  it('leaves its label and button more room when the text is larger, never less', () => {
+    expect(textBoxChrome(1)).toBe(112);
+    expect(textBoxChrome(0.8)).toBe(112);
+    expect(textBoxChrome(2)).toBe(130);
+    expect(textBoxChrome(3)).toBe(158);
+    expect(textBoxHeights(400, 2).max).toBe(270);
   });
 });
