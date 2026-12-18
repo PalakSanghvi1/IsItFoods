@@ -77,6 +77,8 @@ export class Api {
   #session: Session | null | undefined;
   /** A sign-in or renewal in progress, which other calls wait for instead of starting their own. */
   #pending: Promise<Session> | undefined;
+  /** `deleteShopper` forgot the session, but the phone couldn't remove its copy. */
+  #notCleared = false;
 
   constructor(options: ApiOptions) {
     this.#options = options;
@@ -92,7 +94,8 @@ export class Api {
    * from them. Null before the first sign-in. Never connects.
    */
   async shopperId(): Promise<string | null> {
-    const session = this.#session ?? (await this.#options.store.load());
+    // Once known, even as none: a deleted shopper's copy the phone couldn't remove doesn't count.
+    const session = this.#session !== undefined ? this.#session : await this.#options.store.load();
     return session ? userIdIn(session.accessToken) : null;
   }
 
@@ -137,8 +140,31 @@ export class Api {
     await this.#pending?.catch(() => undefined);
     if (!this.#session || userIdIn(this.#session.accessToken) !== shopper) return;
     this.#session = null;
-    // If the phone can't forget it, the next sign-in is saved over it.
-    await this.#options.store.clear().catch(() => undefined);
+    // If the phone can't forget it, the next sign-in is saved over it, and starting over tries
+    // again (`clearForgottenSession`), so a restart before then doesn't bring it back.
+    try {
+      await this.#options.store.clear();
+      this.#notCleared = false;
+    } catch {
+      this.#notCleared = true;
+    }
+  }
+
+  /**
+   * Removes the copy of a session `deleteShopper` forgot but the phone couldn't remove, which would
+   * otherwise come back after a restart. Rejects if it still can't. Does nothing when there's none,
+   * or once a sign-in since has saved over it.
+   */
+  async clearForgottenSession(): Promise<void> {
+    if (!this.#notCleared) return;
+    // A sign-in under way saves its session when it's done: after this, not before.
+    await this.#pending?.catch(() => undefined);
+    if (this.#session) {
+      this.#notCleared = false;
+      return;
+    }
+    await this.#options.store.clear();
+    this.#notCleared = false;
   }
 
   /** Calls a database function, like `lookup_product`, as the signed-in shopper. */

@@ -19,7 +19,7 @@ export const DELETE_QUESTION = {
       'This phone’s ID on our server.',
       'Every photo you’ve sent us, and our record of each label we read for you.',
       'Your suggestions, with their notes, links and photos.',
-      'On this phone: your diets, settings and recent scans, and your answer about Claude.',
+      'On this phone: your diets, settings, overrides and recent scans, and your answer about Claude.',
     ],
   },
   stays: {
@@ -53,20 +53,42 @@ export const DELETED: Outcome = {
 };
 
 /**
- * Added to DELETED when the phone's storage couldn't clear part of it. That part is already gone
- * from the screens, but could come back the next time the app opens.
+ * Clearing only this phone, as a fresh install: after an ID our server no longer accepts, or when
+ * the phone has no ID yet, so there's nothing on the server to delete.
+ */
+export const CLEAR_PHONE = {
+  /** After an ID the server doesn't accept, below UNKNOWN_ID, which says what it clears. */
+  also: 'Clear this phone too',
+  title: 'Clear this phone?',
+  detail:
+    'Your diets, settings, overrides and recent scans, and your answer about Claude, go from this phone, and the app starts over as if it were new. This phone doesn’t have an ID on our server yet, so there’s nothing there to delete.',
+  yes: 'Clear this phone',
+  no: 'Keep it',
+} as const;
+
+/** On the first-run screen, once only the phone has been cleared. */
+export const PHONE_CLEARED: Outcome = {
+  title: 'This phone has started over',
+  detail:
+    'Your diets, settings, overrides, recent scans and answer about Claude are gone from it. Pick your diets to carry on. The app will ask again before Claude reads anything.',
+};
+
+/**
+ * Added to DELETED or PHONE_CLEARED when the phone's storage couldn't clear part of it. That part
+ * is already gone from the screens, but could come back the next time the app opens.
  */
 export const NOT_CLEARED =
   'This phone couldn’t clear all of it, so some may come back the next time you open the app. Deleting the app clears it for sure.';
 
 /**
  * The server no longer accepts the ID, so nothing could be deleted with it (`unknown`). A deletion
- * whose answer got lost looks like this an hour later, but we can't be sure that's why.
+ * whose answer got lost looks like this an hour later, but we can't be sure that's why, so the
+ * phone isn't cleared by itself: CLEAR_PHONE.also offers it, with the ID still on screen to copy.
  */
 export const UNKNOWN_ID: Outcome = {
   title: 'Our server doesn’t accept this ID any more',
   detail:
-    'That’s what happens once the data under it is deleted. If you haven’t deleted it before, copy the ID and send it to us, so we can check. The privacy policy says where.',
+    'That’s what happens once the data under it is deleted. If you haven’t deleted it before, copy the ID and send it to us, so we can check. The privacy policy says where. This phone hasn’t been cleared: your diets, settings, overrides, recent scans and answer about Claude are still on it. Copy the ID before you clear it.',
 };
 
 const CARRIES_ON = 'It carries on from where it stopped.';
@@ -98,29 +120,50 @@ export function notFinished(error: unknown): Outcome {
   };
 }
 
-/** How deleting ended: what to say, whether to offer to try again, and whether the phone starts over. */
+/**
+ * How deleting ended: what to say, whether to offer to try again, and whether to offer to clear
+ * the phone alone.
+ */
 export interface Ended {
   outcome: Outcome;
   again: boolean;
-  startOver: boolean;
+  offerClearing: boolean;
 }
 
+/** The deletion on its way, if there is one. */
+let underWay: Promise<Ended> | undefined;
+
 /**
- * Asks our server to delete the shopper's data (`Api.deleteShopper` for the id on screen). The phone
- * starts over only once the server has said it's done. Otherwise it stays as it is, so "Try again"
- * can finish the job, and an id the server no longer accepts doesn't wipe the phone of someone whose
- * data may still be there.
+ * Asks our server to delete the shopper's data (`Api.deleteShopper` for the ID on screen), and
+ * starts the phone over only once it has said it's done. Otherwise the phone stays as it is, so
+ * "Try again" can finish the job, and an ID the server no longer accepts doesn't wipe the phone of
+ * someone whose data may still be there.
+ *
+ * One at a time: asking again while a deletion is on its way (from the Privacy screen opened a
+ * second time) gets the same answer, and the phone starts over once. So a late answer can't wipe
+ * the diets someone has just picked after the first one.
  */
-export async function deleteMyData(
+export function deleteMyData(
   deleteShopper: () => Promise<'deleted' | 'unknown'>,
+  startOver: () => void,
+): Promise<Ended> {
+  underWay ??= deleteThenStartOver(deleteShopper, startOver).finally(() => {
+    underWay = undefined;
+  });
+  return underWay;
+}
+
+async function deleteThenStartOver(
+  deleteShopper: () => Promise<'deleted' | 'unknown'>,
+  startOver: () => void,
 ): Promise<Ended> {
   let answer: 'deleted' | 'unknown';
   try {
     answer = await deleteShopper();
   } catch (error) {
-    return { outcome: notFinished(error), again: true, startOver: false };
+    return { outcome: notFinished(error), again: true, offerClearing: false };
   }
-  return answer === 'deleted'
-    ? { outcome: DELETED, again: false, startOver: true }
-    : { outcome: UNKNOWN_ID, again: false, startOver: false };
+  if (answer === 'unknown') return { outcome: UNKNOWN_ID, again: false, offerClearing: true };
+  startOver();
+  return { outcome: DELETED, again: false, offerClearing: false };
 }

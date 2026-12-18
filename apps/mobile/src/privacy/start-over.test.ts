@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { SAVED_ON_PHONE, SaveQueue, startEachOver, type KeptPart } from './start-over';
+import { SAVED_ON_PHONE, SaveQueue, startEachOver, StartOvers, type KeptPart } from './start-over';
 
 /** A promise to settle by hand, for writes that are still on their way. */
 function later() {
@@ -180,5 +180,17 @@ describe('starting over', () => {
   it('names nothing when everything is cleared', async () => {
     expect(await startEachOver([{ name: 'diets', startOver: async () => {} }])).toEqual([]);
     expect(warned).not.toHaveBeenCalled();
+  });
+});
+
+describe('work begun before a start over', () => {
+  it('can tell, and stop before it opens a screen', () => {
+    const startOvers = new StartOvers();
+    const before = startOvers.watch();
+    expect(before()).toBe(true);
+    startOvers.add();
+    expect(before()).toBe(false);
+    // Work begun after it carries on.
+    expect(startOvers.watch()()).toBe(true);
   });
 });

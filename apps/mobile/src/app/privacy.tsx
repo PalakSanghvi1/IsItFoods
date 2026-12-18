@@ -20,7 +20,8 @@ import { colors, spacing, verdictTones } from '../theme/tokens';
  */
 export default function PrivacyScreen() {
   const { choice, answer, notSaved } = useAiPermission();
-  const [id, setId] = useState<string | null>(null);
+  // Undefined until it's been read, so the screen doesn't offer the wrong button meanwhile.
+  const [id, setId] = useState<string | null | undefined>(undefined);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -64,7 +65,7 @@ export default function PrivacyScreen() {
           </AppText>
           <AppText variant="bodySmall" color={colors.textBody}>
             Your diets, settings, overrides and recent scans, your answer about Claude, and any list
-            you type. “Delete my data” below clears them, and so does deleting the app.
+            you type. You can clear them below, and deleting the app deletes them too.
           </AppText>
         </Card>
 
@@ -77,7 +78,7 @@ export default function PrivacyScreen() {
             ID. The privacy policy says where. If you want your data deleted, do it here before you
             delete the app, because we can’t tell which data is yours without the ID.
           </AppText>
-          {id === null ? (
+          {id === undefined ? null : id === null ? (
             <AppText variant="bodySmall" color={colors.textMuted}>
               This phone doesn’t have an ID yet. It gets one when it first connects.
             </AppText>

@@ -20,7 +20,11 @@ export const SAVED_ON_PHONE = {
   recentScans: 'cleared',
   /** The answer about Claude (src/privacy/storage.ts), so the app asks again. */
   aiAnswer: 'cleared',
-  /** The sign-in (src/api/client.ts): `Api.deleteShopper` forgets it before it says it's done. */
+  /**
+   * The sign-in (src/api/client.ts): `Api.deleteShopper` forgets the deleted shopper's before it
+   * says it's done, and starting over tries again if the phone couldn't. A newer one, with nothing
+   * under it, stays.
+   */
   session: 'cleared',
   /** The downloaded ingredient database and rules, which are the same for everyone. */
   'knowledge-base-release': 'kept',
@@ -74,6 +78,25 @@ export class SaveQueue {
     const removed = this.#tail.then(remove);
     this.#tail = removed.catch(() => undefined);
     return removed;
+  }
+}
+
+/**
+ * Counts how often the app has started over, so work begun before (a lookup that would open a
+ * result, say) can tell, and not open a screen over the first-run screen.
+ */
+export class StartOvers {
+  #count = 0;
+
+  /** The app has started over. */
+  add(): void {
+    this.#count += 1;
+  }
+
+  /** A check that stays true until the app next starts over. */
+  watch(): () => boolean {
+    const at = this.#count;
+    return () => this.#count === at;
   }
 }
 

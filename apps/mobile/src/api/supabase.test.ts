@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { Api, ApiError, type Session, type SessionStore } from './supabase';
 
@@ -551,8 +551,40 @@ describe('Api.deleteShopper', () => {
     const store = { ...memoryStore(session()), clear: () => Promise.reject(new Error('full')) };
     const client = api(project, store);
     await expect(client.deleteShopper(ID)).resolves.toBe('deleted');
+    // The copy left on the phone isn't shown as the phone's ID.
+    await expect(client.shopperId()).resolves.toBeNull();
     await client.signIn();
     await expect(client.shopperId()).resolves.toBe(OTHER);
+    // The new session has been saved over it, so there's nothing left to clear.
+    await expect(client.clearForgottenSession()).resolves.toBeUndefined();
+  });
+
+  it('tries again to remove a forgotten session the phone kept, and says if it still can’t', async () => {
+    const project = fakeProject(() => json({ deleted: true }));
+    let broken = true;
+    const inner = memoryStore(session());
+    const store = {
+      ...inner,
+      clear: () => (broken ? Promise.reject(new Error('full')) : inner.clear()),
+    };
+    const client = api(project, store);
+    await expect(client.deleteShopper(ID)).resolves.toBe('deleted');
+    expect(inner.saved).toEqual(session());
+
+    await expect(client.clearForgottenSession()).rejects.toThrow('full');
+    broken = false;
+    await client.clearForgottenSession();
+    expect(inner.saved).toBeNull();
+    await expect(client.shopperId()).resolves.toBeNull();
+  });
+
+  it('has nothing to clear when the phone forgot the session', async () => {
+    const project = fakeProject(() => json({ deleted: true }));
+    const store = { ...memoryStore(session()), clear: vi.fn(async () => {}) };
+    const client = api(project, store);
+    await client.deleteShopper(ID);
+    await client.clearForgottenSession();
+    expect(store.clear).toHaveBeenCalledTimes(1);
   });
 
   it('leaves alone a session that has taken the old one’s place', async () => {
