@@ -174,16 +174,20 @@ export function SecondaryButton({
   label,
   onPress,
   disabled = false,
+  accessibilityLabel,
 }: {
   label: string;
   onPress: () => void;
   disabled?: boolean;
+  /** What VoiceOver says, when the label alone is too short, like "Bigger". */
+  accessibilityLabel?: string;
 }) {
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled }}
       style={({ pressed }) => [styles.secondary, pressed && styles.secondaryPressed]}
     >

@@ -1,0 +1,165 @@
+/**
+ * How big the label photo is on the label screen, so the shopper can compare it with the list read
+ * from it: the photo stays in a fixed area at the top, and the list scrolls below it. The area takes
+ * a share of the space under the screen's title, smaller while the keyboard is up, and always leaves
+ * the list room for its first lines and a button, even on the smallest iPhones. Plain TypeScript, so
+ * the tests run it in Node.
+ */
+import { minTouchTarget, spacing } from '../theme/tokens';
+
+/** The shopper can make the photo smaller or bigger. */
+export type PhotoSize = 'small' | 'medium' | 'large';
+
+const SIZES: readonly PhotoSize[] = ['small', 'medium', 'large'];
+
+/** The share of the space under the title the photo takes at each size, with the keyboard down or up. */
+const SHARE: Record<PhotoSize, { rest: number; keyboard: number }> = {
+  small: { rest: 0.3, keyboard: 0.28 },
+  medium: { rest: 0.45, keyboard: 0.36 },
+  large: { rest: 0.62, keyboard: 0.46 },
+};
+
+/** The photo is never shorter than this, so it's still worth looking at. */
+export const MIN_PHOTO_HEIGHT = 96;
+
+/** The list always keeps this much: its first lines and a button, or the text box while typing. */
+const MIN_LIST_HEIGHT = { rest: 200, keyboard: 170 };
+
+/** The strip under the photo, with the zoom hint and the size buttons. Hidden while typing. */
+export const PHOTO_BAR_HEIGHT = minTouchTarget + spacing.md;
+
+/** The space above the photo. */
+export const PHOTO_MARGIN = spacing.xs;
+
+export interface Dimensions {
+  width: number;
+  height: number;
+}
+
+export interface Space {
+  /** The height under the screen's title, down to the keyboard when it's up. */
+  available: number;
+  /** The photo area's width. */
+  width: number;
+  keyboard: boolean;
+}
+
+export interface PaneLayout {
+  /** The photo area's height, or 0 without a photo. */
+  photo: number;
+  /** Whether the strip with the size buttons shows. */
+  bar: boolean;
+  /** The height left for the list. */
+  list: number;
+}
+
+/** Where the photo and the list go, for a photo (or none, for a typed list) at a size. */
+export function paneLayout(space: Space, photo: Dimensions | null, size: PhotoSize): PaneLayout {
+  const available = Math.max(0, space.available);
+  if (!photo) return { photo: 0, bar: false, list: available };
+  const mode = space.keyboard ? 'keyboard' : 'rest';
+  const bar = !space.keyboard;
+  const chrome = PHOTO_MARGIN + (bar ? PHOTO_BAR_HEIGHT : 0);
+  // No taller than the whole photo at the area's width: more would only add empty space.
+  const whole = isSized(photo) ? (space.width * photo.height) / photo.width : Infinity;
+  const room = available - chrome - MIN_LIST_HEIGHT[mode];
+  const wanted = available * SHARE[size][mode];
+  const height = Math.round(Math.max(MIN_PHOTO_HEIGHT, Math.min(wanted, whole, room)));
+  return { photo: height, bar, list: Math.max(0, available - chrome - height) };
+}
+
+/**
+ * The next size up (`1`) or down (`-1`), or null when there's none, or when it wouldn't change the
+ * photo's height: a wide photo is already whole at a smaller size.
+ */
+export function stepSize(
+  space: Space,
+  photo: Dimensions,
+  size: PhotoSize,
+  step: 1 | -1,
+): PhotoSize | null {
+  const next = SIZES[SIZES.indexOf(size) + step];
+  if (next === undefined) return null;
+  const now = paneLayout(space, photo, size).photo;
+  return paneLayout(space, photo, next).photo === now ? null : next;
+}
+
+export interface FittedPhoto {
+  /** The whole photo's size in the area, before zooming. */
+  width: number;
+  height: number;
+  /** How far the shopper can zoom in. */
+  maxZoom: number;
+}
+
+/** How far in a pinch can zoom at least, and at most. */
+const ZOOM_LIMITS = { min: 3, max: 10 };
+/** At the deepest zoom, one pixel of the photo is about this many points across. */
+const POINTS_PER_PIXEL = 1.5;
+
+/**
+ * The whole photo fitted in an area of this size, and how far it can zoom in: until one of its
+ * pixels is about 1.5 points across, enough to read small print in a 1,600-pixel photo.
+ */
+export function fitPhoto(photo: Dimensions, width: number, height: number): FittedPhoto {
+  if (!isSized(photo) || width <= 0 || height <= 0) {
+    return { width: Math.max(0, width), height: Math.max(0, height), maxZoom: ZOOM_LIMITS.min };
+  }
+  const scale = Math.min(width / photo.width, height / photo.height);
+  const fitted = {
+    width: Math.round(photo.width * scale),
+    height: Math.round(photo.height * scale),
+  };
+  const zoom = (POINTS_PER_PIXEL * photo.width) / fitted.width;
+  return { ...fitted, maxZoom: Math.min(ZOOM_LIMITS.max, Math.max(ZOOM_LIMITS.min, zoom)) };
+}
+
+/** How far a double tap zooms in. */
+export const DOUBLE_TAP_ZOOM = 3;
+
+export interface Rect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * The part of the fitted photo to show when zooming in by `zoom` around a point on it, kept inside
+ * the photo.
+ */
+export function zoomRect(fit: FittedPhoto, x: number, y: number, zoom: number): Rect {
+  const scale = Math.max(1, Math.min(zoom, fit.maxZoom));
+  const width = fit.width / scale;
+  const height = fit.height / scale;
+  return {
+    x: clamp(x - width / 2, 0, fit.width - width),
+    y: clamp(y - height / 2, 0, fit.height - height),
+    width,
+    height,
+  };
+}
+
+/**
+ * Around the text box once it's scrolled to the top of the list: the gap above it, its label, the
+ * "Check it" button and the gaps between them.
+ */
+const TEXT_BOX_CHROME = 112;
+const TEXT_BOX = { least: 88, usual: 140 };
+
+/**
+ * How tall the text box can be in a list area of this height, so the box and "Check it" both show
+ * above the keyboard. A longer list scrolls inside the box, which keeps the cursor in view.
+ */
+export function textBoxHeights(list: number): { min: number; max: number } {
+  const max = Math.max(TEXT_BOX.least, Math.round(list - TEXT_BOX_CHROME));
+  return { min: Math.min(TEXT_BOX.usual, max), max };
+}
+
+function isSized(photo: Dimensions): boolean {
+  return photo.width > 0 && photo.height > 0;
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(Math.max(value, min), Math.max(min, max));
+}
