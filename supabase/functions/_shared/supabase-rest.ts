@@ -60,18 +60,35 @@ function shopperHeaders(env: SupabaseEnv, req: Request): Record<string, string> 
 }
 
 /**
- * The signed-in shopper's id, checked with Supabase Auth (GET /auth/v1/user), or null without a
- * valid session. A function that acts for the shopper with the service role checks the token
- * itself rather than only trusting the gateway.
+ * Who sent the request, checked with Supabase Auth (GET /auth/v1/user): a signed-in shopper's id, or
+ * `deleted` for a good token whose user is gone, or null without a valid session. Supabase Auth checks
+ * the token's signature and expiry before it looks for the user, and a token outlives its user by up to
+ * an hour.
  */
-export async function verifyShopper(env: SupabaseEnv, req: Request): Promise<string | null> {
+export async function checkSession(
+  env: SupabaseEnv,
+  req: Request,
+): Promise<{ id: string } | 'deleted' | null> {
   if (!req.headers.get('Authorization')) return null;
   const res = await fetch(`${env.url}/auth/v1/user`, { headers: shopperHeaders(env, req) });
   // 401 or 403: no valid session. Anything else unexpected is an error.
-  if (res.status === 401 || res.status === 403) return null;
+  if (res.status === 401 || res.status === 403) {
+    const refusal = (await res.json().catch(() => null)) as { error_code?: unknown } | null;
+    return refusal?.error_code === 'user_not_found' ? 'deleted' : null;
+  }
   if (!res.ok) throw new Error(`/auth/v1/user: HTTP ${res.status} ${await res.text()}`);
   const user = (await res.json()) as { id?: unknown };
-  return typeof user.id === 'string' ? user.id : null;
+  return typeof user.id === 'string' ? { id: user.id } : null;
+}
+
+/**
+ * The signed-in shopper's id, checked with Supabase Auth, or null without a valid session. A function
+ * that acts for the shopper with the service role checks the token itself rather than only trusting
+ * the gateway.
+ */
+export async function verifyShopper(env: SupabaseEnv, req: Request): Promise<string | null> {
+  const session = await checkSession(env, req);
+  return session === null || session === 'deleted' ? null : session.id;
 }
 
 /**
@@ -272,6 +289,26 @@ export async function serviceGetAll<T>(env: SupabaseEnv, path: string): Promise<
     const total = Number(res.headers.get('Content-Range')?.split('/')[1] ?? Number.NaN);
     if (page.length === 0 || rows.length >= total) return rows;
   }
+}
+
+/**
+ * Deletes photos from a bucket through the Storage API, the only way to remove the files themselves:
+ * at most 1,000 at once. Answers with the paths it deleted. One that isn't there is left out, not an
+ * error.
+ */
+export async function deletePhotos(
+  env: SupabaseEnv,
+  bucket: string,
+  paths: string[],
+): Promise<string[]> {
+  const res = await fetch(`${env.url}/storage/v1/object/${bucket}`, {
+    method: 'DELETE',
+    headers: { ...serviceHeaders(env.serviceKey), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ prefixes: paths }),
+  });
+  if (!res.ok) throw new Error(`deleting photos: HTTP ${res.status} ${await res.text()}`);
+  const objects = (await res.json()) as { name?: unknown }[];
+  return objects.flatMap((o) => (typeof o.name === 'string' ? [o.name] : []));
 }
 
 /** Calls a database function with the service role. Throws only when the database can't be reached. */

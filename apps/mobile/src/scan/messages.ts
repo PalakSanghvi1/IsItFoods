@@ -4,7 +4,7 @@
  */
 import { ApiError } from '../api/supabase';
 
-const CONFIG_MESSAGE = 'This copy of the app can’t reach our server.';
+export const CONFIG_MESSAGE = 'This copy of the app can’t reach our server.';
 
 /**
  * Whether the call failed for want of a working connection: no signal, a connection lost, or no

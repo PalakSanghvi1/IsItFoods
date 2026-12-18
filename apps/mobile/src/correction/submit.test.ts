@@ -48,7 +48,7 @@ function api(answer: (form: FormData, url: string) => Response) {
       url: URL_,
       key: 'k',
       fetch,
-      store: { load: async () => session, save: async () => {} },
+      store: { load: async () => session, save: async () => {}, clear: async () => {} },
       now: () => NOW,
     }),
   };

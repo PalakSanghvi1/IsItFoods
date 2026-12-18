@@ -16,6 +16,8 @@ export interface Session {
 export interface SessionStore {
   load(): Promise<Session | null>;
   save(session: Session): Promise<void>;
+  /** Forgets the saved session. */
+  clear(): Promise<void>;
 }
 
 export interface ApiOptions {
@@ -65,6 +67,8 @@ export interface CallFunctionOptions {
 /** Renew the access token this long before it expires, so a call never races the expiry. */
 const EXPIRY_MARGIN_SECONDS = 60;
 const DEFAULT_TIMEOUT_MS = 15_000;
+/** Deleting someone's photos can take a while, and waiting beats not knowing whether it's done. */
+const DELETE_TIMEOUT_MS = 60_000;
 const LIMIT_MESSAGE = 'You’ve reached the limit for now. Try again later.';
 
 export class Api {
@@ -90,6 +94,51 @@ export class Api {
   async shopperId(): Promise<string | null> {
     const session = this.#session ?? (await this.#options.store.load());
     return session ? userIdIn(session.accessToken) : null;
+  }
+
+  /**
+   * Deletes everything our server has from this shopper (the `delete-my-data` Edge Function), then
+   * forgets the session, so the next call signs in as someone new. `shopper` is the id they were shown.
+   *
+   * - `deleted`: the server said so. Anything else that goes wrong throws, and it may not be done:
+   *   calling again finishes it.
+   * - `unknown`: the server no longer accepts this id's sign-in, so nothing was deleted for it now. A
+   *   deletion that finished leaves it so, and so can a sign-in that ended some other way. The app has
+   *   a new id by then, and deleting that one instead would say "deleted" about the wrong data.
+   */
+  async deleteShopper(shopper: string): Promise<'deleted' | 'unknown'> {
+    let session = await this.#currentSession(false);
+    const ask = () =>
+      this.#send(
+        '/functions/v1/delete-my-data',
+        { 'Content-Type': 'application/json' },
+        '{}',
+        session.accessToken,
+        DELETE_TIMEOUT_MS,
+      );
+    if (userIdIn(session.accessToken) !== shopper) return 'unknown';
+    let res = await ask();
+    if (res.status === 401) {
+      session = await this.#currentSession(true);
+      if (userIdIn(session.accessToken) !== shopper) return 'unknown';
+      res = await ask();
+    }
+    const answer = this.#readAnswer<{ deleted?: unknown } | null>(res, 'delete-my-data');
+    if (answer?.deleted !== true) {
+      throw new ApiError('server', 'delete-my-data answered without saying it’s done', res.status);
+    }
+    await this.#forget(shopper);
+    return 'deleted';
+  }
+
+  /** Forgets this shopper's session, here and on the phone, unless another has taken its place. */
+  async #forget(shopper: string): Promise<void> {
+    // One being renewed right now would be saved again after this. It's refused, or someone new.
+    await this.#pending?.catch(() => undefined);
+    if (!this.#session || userIdIn(this.#session.accessToken) !== shopper) return;
+    this.#session = null;
+    // If the phone can't forget it, the next sign-in is saved over it.
+    await this.#options.store.clear().catch(() => undefined);
   }
 
   /** Calls a database function, like `lookup_product`, as the signed-in shopper. */

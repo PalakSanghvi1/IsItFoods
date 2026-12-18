@@ -53,7 +53,7 @@ function api(fetch: typeof globalThis.fetch) {
     url: URL_,
     key: KEY,
     fetch,
-    store: { load: async () => session, save: async () => {} },
+    store: { load: async () => session, save: async () => {}, clear: async () => {} },
     now: () => NOW,
   });
 }

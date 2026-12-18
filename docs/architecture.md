@@ -259,13 +259,28 @@ Each time is from when the photo was taken, plus up to a day until the next clea
 
 ### Asking before Claude reads anything (step 6.1)
 
-Label photos and the evidence in suggestions go to Claude, so the app asks the shopper first, once for both (App Review Guideline 5.1.2(i)). [privacy.md](privacy.md) has the whole picture: what leaves the phone and what's kept, what a no does, how to answer someone who wants their data deleted, and the App Store's privacy answers. The [privacy policy](privacy-policy.md) says it to shoppers. In short:
+Label photos and the evidence in suggestions go to Claude, so the app asks the shopper first, once for both (App Review Guideline 5.1.2(i)). [privacy.md](privacy.md) has the whole picture: what leaves the phone and what's kept, what a no does, what deleting their data does, and the App Store's privacy answers. The [privacy policy](privacy-policy.md) says it to shoppers. In short:
 
 - **The question takes the place of sending.** On the label screen it shows instead of "Reading the label", and in the correction form instead of "Send for review", when there's a photo, note or link. It names Claude and Anthropic, what they get, why, and for how long.
 - **No yes, no sending.** `readLabel` and `submitCorrection` need an `AiPermission` (`src/privacy/ai-permission.ts`), which only a yes to the current notice gives. They throw without one, and a new caller that forgets it doesn't compile.
 - **After a no,** the shopper types the list, and a suggestion that needs no evidence still goes.
 - **The answer stays on the phone,** with the notice's version. Raising `AI_NOTICE_VERSION` asks everyone again. My diets, under Privacy, changes it.
 - **The server doesn't check it.** The answer is the app's to keep, and the owner's "check again" reads evidence sent earlier without asking again, which the notice says.
+
+### Deleting a shopper's data (step 7.2)
+
+"Delete my data" on the Privacy screen deletes everything we have from one shopper, after saying what goes and what stays. [privacy.md](privacy.md) says what stays and why, and how to do it by hand. App Review Guideline 5.1.1(v) asks for it, even for an automatic sign-in.
+
+- **The database says when it's done.** Only the Storage API can remove a photo's file, so the `delete-my-data` Edge Function and `delete_shopper` in the database take turns. While any of the shopper's photos is in storage, `delete_shopper` changes nothing and names them, up to 500 a bucket, and the function deletes those. Once none is left, it deletes the rest in one transaction, the user last. So a run that stops anywhere is finished by running it again.
+- **Who:** the function takes the shopper's ID from their session, checked with Supabase Auth, and reads nothing from the request. It refuses the owner's account (`admins`).
+- **Nothing slips in between.** Every row a shopper adds has a foreign key to their user. `delete_shopper` locks the user's row first, so a label read or a suggestion being stored right then finishes first and is deleted too, and one stored later fails, which makes its function remove its photo. It takes the rules lock before that, so an approval resting on their evidence finishes first or finds the suggestion gone.
+- **New tables:** a column for a shopper needs a foreign key to `auth.users` with `on delete cascade`, or `delete_shopper` has to delete its rows. `delete_shopper.test.sql` fails for one with neither, and searches every public table for the ID afterwards.
+- **A lost answer.** The app says it's deleted only when the server has said so. Otherwise it says that it isn't finished, and offers to try again. The old token outlives its user by up to an hour, and Supabase Auth then says the user is gone (`user_not_found`), which the function answers as deleted. After that hour, or whenever the sign-in is refused, the app has signed up again by itself, so `Api.deleteShopper` compares IDs first: it never deletes the new, empty one and calls that "deleted". It says the server doesn't accept the old ID any more.
+- **Afterwards** the app forgets the session and signs in as someone new. What's only on the phone stays.
+- **What's left:** a suggestion's photo that arrives after the last look, if the function then fails to remove it too. It would sit in the private `evidence-photos` bucket, in a folder named after an ID that no longer exists. A label photo in the same spot goes with the daily clean-up.
+- **Limits:** deleting gives a new ID with fresh AI limits, as installing the app again does. The daily budget still holds.
+
+`scripts/check-delete-my-data.ts` runs the app's own client and the function's handler against a local Supabase in CI. Deploy with `npx supabase functions deploy delete-my-data --use-api`, after the migration.
 
 ## Verdicts
 
@@ -756,7 +771,7 @@ The migrations are in `supabase/migrations`, and `supabase/tests` checks who can
 | `scans` | User (each install, until accounts exist), product, snapshot used, time. Used for history and for "this verdict changed" alerts later. |
 | `admins` | The owner's account, by user id (step 5.4). Only the database owner writes it |
 | `reviewed_words` | The words on labels that the ingredient database doesn't have and the owner has looked at, with a note. Read and written only through the `admin_*` functions, and no verdict reads it |
-| `admin_actions` | Everything the owner does in the admin app: what, when, on which suggestion, rule, label photo or word, and what it was judged with. Append-only |
+| `admin_actions` | Everything the owner does in the admin app: what, when, on which suggestion, rule, label photo or word, and what it was judged with. Append-only, except that deleting a shopper's data takes their evidence out of it (`delete_shopper`) |
 | `ai_limits`, `ai_usage` | Per-shopper limits on the AI features, with what one run can cost at most, and each shopper's uses in the last day, with the request a use was for and its tries. Only `use_ai_quota` writes the usage, and `reserve_ai_budget` gives back a use it refuses. |
 | `ai_budget`, `ai_spend` | The most all shoppers' AI runs can cost in any 24 hours (one row), and each run of calls to Claude across all shoppers: what it reserved and when, and what it cost once settled (step 6.1b). Only `reserve_ai_budget` and `settle_ai_spend` write the runs. |
 | `label_reads` | Every label read: shopper, barcode, outcome, the published list, prompt version, for a trusted read with a barcode the private candidate (text, fingerprint, photo, photo SHA-256, when it was confirmed and published, and when its photo was deleted), the earlier read a repeat repeats, each call to Claude (model, doubts, the comparison with the OCR text, tokens, cost, time), and the total cost |
@@ -798,6 +813,7 @@ The ingredient database tables mirror the JSON in `packages/engine/data`, which 
 - Only the owner can call the `admin_*` functions and see evidence and label photos (see "The admin app"). Nobody can read `admins` or `admin_actions` directly but the service role, which can't write them, and nobody can read `reviewed_words`.
 - Shoppers can read the AI limits, but can't see or change the usage records.
 - Label photos are in a private storage bucket. Only the service role can read or write them, the label-read log and `rules_to_recheck`, or call `store_label_snapshot`, `confirm_label_read`, `label_read_repeat`, `label_photos_to_delete` and `label_photos_deleted`. The owner can see them, and publish a waiting one, in the admin app. Only the daily job can ask for the clean-up (`request_photo_cleanup`).
+- Only the service role can delete a shopper (`delete_shopper`), for the `delete-my-data` function, which deletes whoever's session it gets.
 - Only the service role can reserve from the daily AI budget, settle a run or give back a shopper's use (`reserve_ai_budget`, `settle_ai_spend`, `give_back_ai_use`), read the runs, and read or change the budget. Shoppers can't read either.
 - Nobody adds to `label_list_changes` any more, and only the owner reads it and marks a change seen, through the admin functions.
 - Signed-in users get the ingredient database releases only through `knowledge_base_update`. Only the publish script, connected as the database owner, writes them.

@@ -36,6 +36,9 @@ export const colors = {
   /** The "On" chip for a setting. */
   accentSoft: '#E6F1EE',
   onAccent: '#FFFFFF',
+  /** A button that deletes something for good. The mockup has none, so it's the No verdict's red. */
+  danger: '#A3221B',
+  dangerPressed: '#7E1812',
   switchOff: '#B9C4BF',
   /** Drop shadows (the selected segment, switch knobs), used with an opacity. */
   shadow: '#15201C',

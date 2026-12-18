@@ -137,15 +137,17 @@ export function RadioCard({
   );
 }
 
-/** The screen's main action, like "Start scanning". */
+/** The screen's main action, like "Start scanning". Red when it deletes something for good. */
 export function PrimaryButton({
   label,
   onPress,
   disabled = false,
+  destructive = false,
 }: {
   label: string;
   onPress: () => void;
   disabled?: boolean;
+  destructive?: boolean;
 }) {
   return (
     <Pressable
@@ -155,7 +157,8 @@ export function PrimaryButton({
       accessibilityState={{ disabled }}
       style={({ pressed }) => [
         styles.primary,
-        pressed && styles.primaryPressed,
+        destructive && styles.destructive,
+        pressed && (destructive ? styles.destructivePressed : styles.primaryPressed),
         disabled && styles.primaryDisabled,
       ]}
     >
@@ -291,6 +294,12 @@ const styles = StyleSheet.create({
   },
   primaryPressed: {
     backgroundColor: colors.accentPressed,
+  },
+  destructive: {
+    backgroundColor: colors.danger,
+  },
+  destructivePressed: {
+    backgroundColor: colors.dangerPressed,
   },
   primaryDisabled: {
     backgroundColor: colors.sunken,

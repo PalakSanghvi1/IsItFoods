@@ -21,7 +21,7 @@ For the owner, and for anyone changing what the app sends. It goes with the [pri
 
 **Only on the phone:** the diets, settings and overrides, the last 20 scans, the downloaded rules, typed lists (never saved), the answer about Claude, and temporary copies of photos. The diets matter most here: a Jain diet can say something about someone's religion. The app never sends them to us, so keep it that way.
 
-**What other services log.** Supabase's gateway logs have each request's IP address, path and software, never its body. We see a day of them on the free plan, and Supabase may keep its own for longer. Supabase Auth's own log table (`auth.audit_log_entries`) was empty in the hosted project on 2026-12-17. If "Audit Logs" is ever turned on to write to the database, it keeps user IDs, and the steps below need to clear it. The free plan has no automatic backups. The project is in Oregon (us-west-2).
+**What other services log.** Supabase's gateway logs have each request's IP address, path and software, never its body. We see a day of them on the free plan, and Supabase may keep its own for longer. Supabase Auth's own log table (`auth.audit_log_entries`) was empty in the hosted project on 2026-12-17. If "Audit Logs" is ever turned on to write to the database, it keeps user IDs, and "Delete my data" clears a shopper's entries there too. The free plan has no automatic backups. The project is in Oregon (us-west-2).
 
 **Nothing goes to Expo** from the built app: it has no updates, notifications or insights package. That's from reading the packages and Expo's docs, not from watching a build's traffic.
 
@@ -38,44 +38,40 @@ App Review Guideline 5.1.2(i) wants the app to say where personal data goes, "in
 
 ## When someone asks to see or delete their data
 
-Until the app has a button for it (below), they send you the ID from the Privacy screen. Do it within 30 days, as the policy promises, and write back when it's done. In the Supabase dashboard, put their ID where it says `ID`:
+**Deleting** is in the app: My diets, then Privacy, then "Delete my data". If someone writes to ask, tell them that. Do it for them only if the button doesn't work, within 30 days, as the policy promises, and write back when it's done. They send you the ID from the Privacy screen. In the Supabase dashboard, put it where it says `ID`:
 
-1. **Look first.** In the SQL editor:
+1. In the SQL editor, run `select public.delete_shopper('ID');`, which is what the button runs.
+2. If it answers `{"deleted": true}`, it's done. (An ID we don't have answers the same, so check it with the list below first.)
+3. If it lists photos, nothing is deleted yet. In Storage, delete each one it lists, then run step 1 again.
 
-   ```sql
-   select 'sign-in' as what, created_at::text as "when", null as barcode, null as photo, null as says from auth.users where id = 'ID'
-   union all select 'label', created_at::text, barcode, photo_path, raw_text from public.label_reads where user_id = 'ID'
-   union all select 'suggestion', created_at::text, barcode, null, claim from public.submissions where submitted_by = 'ID'
-   union all select 'evidence', created_at::text, null, file_path, concat_ws(' ', link, note) from public.evidence where submitted_by = 'ID';
-   ```
+**Seeing** takes the same ID. In the SQL editor:
 
-   Nothing listed at all means the ID is wrong. To answer someone who wants to *see* their data, send them this list with the photos in it, which are in Storage, and stop here.
-2. **Delete the photos.** In Storage, delete the folder named after the ID in `evidence-photos`, and each `label` photo from the list above in `label-photos`. Do this before step 3, which loses the list.
-3. **Delete the rest.** In the SQL editor:
+```sql
+select 'sign-in' as what, created_at::text as "when", null as barcode, null as photo, null as says from auth.users where id = 'ID'
+union all select 'label', created_at::text, barcode, photo_path, raw_text from public.label_reads where user_id = 'ID'
+union all select 'suggestion', created_at::text, barcode, null, claim from public.submissions where submitted_by = 'ID'
+union all select 'evidence', created_at::text, null, file_path, concat_ws(' ', link, note) from public.evidence where submitted_by = 'ID';
+```
 
-   ```sql
-   begin;
-   delete from public.evidence where submitted_by = 'ID';
-   delete from auth.users where id = 'ID';
-   commit;
-   ```
-
-   Deleting the user deletes its sign-ins, label reads, suggestions and uses. What stays: published ingredient lists, the rules you approved, which lose their link to the evidence, and the log of what you did in the admin page.
-4. **If you used their evidence again,** for more products or a brand rule, a copy of their link and note is stored under you, and a brand rule can't go without it. The policy says we may keep a maker's words or a link that a fact rests on. If the copy has anything personal in it, such as a name, ask Claude to take that out.
+Nothing listed at all means the ID is wrong, or its data is deleted already. Send them the list with the photos in it, which are in Storage.
 
 Someone who deletes the app first has lost their ID, and we can't find their data. Installing it again makes a new one, and so does a sign-in that the server no longer accepts.
 
-## Still missing: a delete button
+## What "Delete my data" does
 
-Apple counts our automatic sign-in as a "guest" account, which people must be able to delete **in the app**, without having to send an email ([App Review help, 5.1.1(v)](https://developer.apple.com/help/app-review/guideline-reference/5-1-1-account-deletion)). The steps above are honest, but they're a stopgap for a small test, not enough for the App Store.
+Apple counts our automatic sign-in as a "guest" account, which people must be able to delete **in the app**, without having to send an email ([App Review help, 5.1.1(v)](https://developer.apple.com/help/app-review/guideline-reference/5-1-1-account-deletion)). How it's built is in [architecture.md](architecture.md), "Deleting a shopper's data".
 
-**Proposed, as its own pull request:** "Delete my data" on the Privacy screen, after a confirmation. It calls a new Edge Function, which takes the ID from the shopper's checked session, never from the request, and:
+**What goes:** their ID with its sign-ins and IP address, every photo in both buckets (published lists' photos of theirs included), their label reads, suggestions, notes, links, Claude's reading of them, and their uses of the limits. The copy of their evidence in the log of what you approved goes too.
 
-1. deletes the photos in both buckets, published lists' photos of theirs included
-2. deletes their evidence, and then the user, which takes the rest with it (a migration adds the database function)
-3. answers only once it's done, so the app can say so, clear the phone's sign-in and start fresh. If it stops partway, running it again finishes it.
+**What stays, and why:**
 
-It needs a migration and a function deployed to the hosted project. The policy's "Deleting your data" then becomes one sentence.
+- **Published ingredient lists,** without the photo, and the words of the list in your log. Neither says who sent it.
+- **The rules you approved.** They keep the kind of evidence and its date, such as "a statement from the maker, Mar 2026", but the evidence itself is gone. If you'd want to look at the maker's words again later, write them in your own evidence when you approve, without anyone's name.
+- **Evidence you used again,** for more products or a brand rule. That stored a copy of the link and note under you, and those rules rest on it: a brand rule can't go without it. The app and the policy say we may keep a maker's words or a link. Only a maker's statement or a certification can be used again, never a shopper's own word. If a copy has anything personal in it, such as a name, ask Claude to take that out.
+- **What Claude has read.** Anthropic deletes it within 30 days, or later if it's flagged. If a check of their suggestion is running at that moment, Claude finishes reading, and the answer is thrown away.
+- **The connection logs,** which go at Supabase's own times.
+
+**Right after,** the phone gets a new ID. The old sign-in token works for up to an hour, but only to look products up: it can't send, store or read anything of theirs.
 
 ## App Store Connect's privacy questions
 
@@ -104,7 +100,7 @@ Needed to submit to the App Store (step 7.4). Apple doesn't ask for them for Tes
 GitHub Pages doesn't work from a private repo on GitHub's free plan, but does from a public one ([GitHub's docs](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages)). So the policy lives in a small public repo of its own, [isitfoods-app](https://github.com/PalakSanghvi1/isitfoods-app), with a short README (published on 2026-12-17). It stays public if this repo becomes private.
 
 - **Its address** is in `apps/mobile/privacy-policy.json`, the one place the app and its build read it from. A build on EAS stops without one.
-- **Still blank there: the owner's name and the contact email.** Until they're filled in, nobody can ask us to delete their data, so fill them in **before inviting outside testers**. Use an address you're happy to have public, not your own private one. They go only in the public repo's `privacy-policy.md`, not here.
+- **Still blank there: the owner's name and the contact email.** Until they're filled in, nobody can ask to see their data, or get help if "Delete my data" doesn't work, so fill them in **before inviting outside testers**. Use an address you're happy to have public, not your own private one. They go only in the public repo's `privacy-policy.md`, not here.
 - **Then put the address in App Store Connect:** under App Privacy, and in TestFlight's test information.
 
 **When the policy changes here,** copy [privacy-policy.md](privacy-policy.md) to `privacy-policy.md` in the public repo again, with the app's name, the owner's name and the email filled in, and a new date at the top. Nothing does that by itself.

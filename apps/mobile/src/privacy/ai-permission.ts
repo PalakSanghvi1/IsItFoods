@@ -22,7 +22,7 @@ export const AI_NOTICE = {
     'Claude is an AI service made by Anthropic. When you photograph an ingredient list, the app sends the photo to our server and to Claude, which reads the list.',
     'When you suggest a correction, Claude reads your photo, your note and the page you link to, with what you say about the ingredient and the product’s name and list, to help us check it.',
     'Claude doesn’t get your diets or your ID, and our own rules decide your verdict. Anthropic deletes what we send within 30 days, or later if it’s flagged as breaking its rules, and doesn’t train its AI on it.',
-    'We keep label photos privately for up to a year, and suggestions until you ask us to delete them.',
+    'We keep label photos privately for up to a year, and suggestions until you delete your data.',
   ],
   /** That it's asked once for both, what saying no leaves, and where to change the answer. */
   ifNot:
