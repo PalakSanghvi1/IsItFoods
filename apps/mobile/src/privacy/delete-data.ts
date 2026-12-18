@@ -19,7 +19,7 @@ export const DELETE_QUESTION = {
       'This phone’s ID on our server.',
       'Every photo you’ve sent us, and our record of each label we read for you.',
       'Your suggestions, with their notes, links and photos.',
-      'On this phone: your diets, settings, overrides and recent scans, and your answer about Claude.',
+      'On this phone: your diets, settings, overrides and recent scans, your answer about Claude, and its copies of package photos.',
     ],
   },
   stays: {
@@ -54,14 +54,14 @@ export const DELETED: Outcome = {
 
 /**
  * Clearing only this phone, as a fresh install: after an ID our server no longer accepts, or when
- * the phone has no ID yet, so there's nothing on the server to delete.
+ * the phone has no ID, so there's nothing on the server the app can delete.
  */
 export const CLEAR_PHONE = {
   /** After an ID the server doesn't accept, below UNKNOWN_ID, which says what it clears. */
   also: 'Clear this phone too',
   title: 'Clear this phone?',
   detail:
-    'Your diets, settings, overrides and recent scans, and your answer about Claude, go from this phone, and the app starts over as if it were new. This phone doesn’t have an ID on our server yet, so there’s nothing there to delete.',
+    'Your diets, settings, overrides and recent scans, your answer about Claude, and the app’s copies of package photos go from this phone, and the app starts over as if it were new. This phone has no ID on our server now, so there’s nothing the app can delete there.',
   yes: 'Clear this phone',
   no: 'Keep it',
 } as const;
@@ -70,7 +70,7 @@ export const CLEAR_PHONE = {
 export const PHONE_CLEARED: Outcome = {
   title: 'This phone has started over',
   detail:
-    'Your diets, settings, overrides, recent scans and answer about Claude are gone from it. Pick your diets to carry on. The app will ask again before Claude reads anything.',
+    'Your diets, settings, overrides, recent scans, answer about Claude and copies of package photos are gone from it. Pick your diets to carry on. The app will ask again before Claude reads anything.',
 };
 
 /**
@@ -130,8 +130,8 @@ export interface Ended {
   offerClearing: boolean;
 }
 
-/** The deletion on its way, if there is one. */
-let underWay: Promise<Ended> | undefined;
+/** The deletion on its way, if there is one, and the ID it's for. */
+let underWay: { shopper: string; ended: Promise<Ended> } | undefined;
 
 /**
  * Asks our server to delete the shopper's data (`Api.deleteShopper` for the ID on screen), and
@@ -139,20 +139,33 @@ let underWay: Promise<Ended> | undefined;
  * "Try again" can finish the job, and an ID the server no longer accepts doesn't wipe the phone of
  * someone whose data may still be there.
  *
- * One at a time: asking again while a deletion is on its way (from the Privacy screen opened a
- * second time) gets the same answer, and the phone starts over once. So a late answer can't wipe
- * the diets someone has just picked after the first one.
+ * One at a time: asking again for the same ID while it's on its way (from the Privacy screen opened
+ * a second time) gets the same answer, and the phone starts over once, so a late answer can't wipe
+ * the diets someone has just picked. Another ID waits its turn, and doesn't run at all once the
+ * first has started the phone over: the screen it came from is gone by then.
  */
 export function deleteMyData(
-  deleteShopper: () => Promise<'deleted' | 'unknown'>,
+  shopper: string,
+  deleteShopper: (shopper: string) => Promise<'deleted' | 'unknown'>,
   startOver: () => void,
 ): Promise<Ended> {
-  underWay ??= deleteThenStartOver(deleteShopper, startOver).finally(() => {
-    underWay = undefined;
-  });
-  return underWay;
+  if (underWay?.shopper === shopper) return underWay.ended;
+  const run = () => deleteThenStartOver(() => deleteShopper(shopper), startOver);
+  const before = underWay?.ended;
+  const ended = before
+    ? before.then((first) => (first.outcome === DELETED ? first : run()))
+    : run();
+  const mine = {
+    shopper,
+    ended: ended.finally(() => {
+      if (underWay === mine) underWay = undefined;
+    }),
+  };
+  underWay = mine;
+  return mine.ended;
 }
 
+/** Never throws, so the screen always gets an answer. */
 async function deleteThenStartOver(
   deleteShopper: () => Promise<'deleted' | 'unknown'>,
   startOver: () => void,
@@ -164,6 +177,11 @@ async function deleteThenStartOver(
     return { outcome: notFinished(error), again: true, offerClearing: false };
   }
   if (answer === 'unknown') return { outcome: UNKNOWN_ID, again: false, offerClearing: true };
-  startOver();
+  try {
+    startOver();
+  } catch (error) {
+    // The server has deleted it all the same.
+    console.warn('Could not start the phone over', error);
+  }
   return { outcome: DELETED, again: false, offerClearing: false };
 }

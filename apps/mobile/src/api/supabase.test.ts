@@ -578,6 +578,32 @@ describe('Api.deleteShopper', () => {
     await expect(client.shopperId()).resolves.toBeNull();
   });
 
+  it('never removes a new session saved while it tries again', async () => {
+    const project = fakeProject((call) =>
+      call.path === DELETE ? json({ deleted: true }) : issue(OTHER),
+    );
+    let broken = true;
+    let finish: () => void = () => {};
+    const inner = memoryStore(session());
+    const store = {
+      ...inner,
+      clear: () =>
+        broken
+          ? Promise.reject(new Error('full'))
+          : new Promise<void>((resolve) => (finish = resolve)).then(() => inner.clear()),
+    };
+    const client = api(project, store);
+    await client.deleteShopper(ID);
+    broken = false;
+    // The old copy is being removed, slowly, when a new sign-in starts.
+    const clearing = client.clearForgottenSession();
+    const signingIn = client.signIn();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    finish();
+    await Promise.all([clearing, signingIn]);
+    expect(inner.saved?.accessToken).toBe(token(OTHER));
+  });
+
   it('has nothing to clear when the phone forgot the session', async () => {
     const project = fakeProject(() => json({ deleted: true }));
     const store = { ...memoryStore(session()), clear: vi.fn(async () => {}) };

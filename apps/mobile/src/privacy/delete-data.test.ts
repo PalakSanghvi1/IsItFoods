@@ -40,7 +40,7 @@ describe('deleting what we have', () => {
     expect(UNKNOWN_ID.detail).toMatch(KEPT);
     expect(UNKNOWN_ID.detail).toMatch(/Copy the ID before you clear it/);
     expect(CLEAR_PHONE.detail).toMatch(KEPT);
-    expect(CLEAR_PHONE.detail).toMatch(/starts over.*nothing there to delete/);
+    expect(CLEAR_PHONE.detail).toMatch(/starts over.*nothing the app can delete there/);
     expect(PHONE_CLEARED.title).not.toMatch(/deleted/);
     expect(PHONE_CLEARED.detail).toMatch(/Pick your diets.*ask again.*Claude/);
   });
@@ -84,9 +84,9 @@ describe('deleting what we have', () => {
   });
 
   describe('starting the phone over', () => {
-    const run = (answer: () => Promise<'deleted' | 'unknown'>) => {
+    const run = (answer: () => Promise<'deleted' | 'unknown'>, shopper = 'phone-1') => {
       const startOver = vi.fn();
-      return { startOver, ended: deleteMyData(answer, startOver) };
+      return { startOver, ended: deleteMyData(shopper, answer, startOver) };
     };
 
     it('only once the server says it’s done', async () => {
@@ -129,6 +129,37 @@ describe('deleting what we have', () => {
       const third = run(async () => 'deleted');
       await third.ended;
       expect(third.startOver).toHaveBeenCalledTimes(1);
+    });
+
+    it('lets another ID wait its turn, and drops it once the first has started over', async () => {
+      for (const firstAnswer of ['unknown', 'deleted'] as const) {
+        let answer!: (value: 'deleted' | 'unknown') => void;
+        const first = run(() => new Promise((resolve) => (answer = resolve)), 'old');
+        const second = run(async () => 'deleted', 'new');
+        answer(firstAnswer);
+        await first.ended;
+        const ended = await second.ended;
+        if (firstAnswer === 'unknown') {
+          expect(second.startOver).toHaveBeenCalledTimes(1);
+        } else {
+          // Its screen went with the start over: the phone starts over once.
+          expect(ended).toEqual(await first.ended);
+          expect(second.startOver).not.toHaveBeenCalled();
+        }
+      }
+    });
+
+    it('says it’s deleted even if starting the phone over fails', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const ended = deleteMyData(
+        'phone-1',
+        async () => 'deleted',
+        () => {
+          throw new Error('a bug');
+        },
+      );
+      expect((await ended).outcome).toBe(DELETED);
+      vi.restoreAllMocks();
     });
   });
 });

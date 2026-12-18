@@ -79,6 +79,8 @@ export class Api {
   #pending: Promise<Session> | undefined;
   /** `deleteShopper` forgot the session, but the phone couldn't remove its copy. */
   #notCleared = false;
+  /** That copy being removed now, which a new session's save waits for. */
+  #clearing: Promise<void> | undefined;
 
   constructor(options: ApiOptions) {
     this.#options = options;
@@ -163,8 +165,15 @@ export class Api {
       this.#notCleared = false;
       return;
     }
-    await this.#options.store.clear();
-    this.#notCleared = false;
+    // A sign-in that starts now saves after this, so it isn't removed with the old one.
+    const clearing = this.#options.store.clear();
+    this.#clearing = clearing;
+    try {
+      await clearing;
+      this.#notCleared = false;
+    } finally {
+      if (this.#clearing === clearing) this.#clearing = undefined;
+    }
   }
 
   /** Calls a database function, like `lookup_product`, as the signed-in shopper. */
@@ -230,6 +239,7 @@ export class Api {
     // No session yet, or the project no longer accepts this one: start a new anonymous one.
     next ??= await this.#signUp();
     this.#session = next;
+    await this.#clearing?.catch(() => undefined);
     await this.#options.store.save(next);
     return next;
   }

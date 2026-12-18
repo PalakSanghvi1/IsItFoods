@@ -64,8 +64,9 @@ export default function PrivacyScreen() {
             What stays on this phone
           </AppText>
           <AppText variant="bodySmall" color={colors.textBody}>
-            Your diets, settings, overrides and recent scans, your answer about Claude, and any list
-            you type. You can clear them below, and deleting the app deletes them too.
+            Your diets, settings, overrides and recent scans, your answer about Claude, and the
+            app’s copies of package photos. You can clear them below, and deleting the app deletes
+            them too.
           </AppText>
         </Card>
 

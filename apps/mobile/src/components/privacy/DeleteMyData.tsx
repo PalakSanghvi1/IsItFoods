@@ -39,7 +39,8 @@ export function DeleteMyData({
     setStage({ kind: 'deleting' });
     AccessibilityInfo.announceForAccessibility(DELETING);
     const ended = await deleteMyData(
-      () => api.deleteShopper(shopper),
+      shopper,
+      (id) => api.deleteShopper(id),
       () => startOver('deleted'),
     );
     setStage({ kind: 'ended', ended });
