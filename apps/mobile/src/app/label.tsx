@@ -39,6 +39,7 @@ import {
   PHOTO_MARGIN,
   stepSize,
   textBoxHeights,
+  type PhotoPlace,
   type PhotoSize,
 } from '../label/photo-pane';
 import { keptPhoto } from '../label/photo-store';
@@ -115,6 +116,8 @@ export default function LabelScreen() {
   // The space under the title, measured once the screen is laid out, and the photo's size in it.
   const [body, setBody] = useState<{ width: number; height: number } | null>(null);
   const [chosenSize, setChosenSize] = useState<PhotoSize | null>(null);
+  // Where the shopper zoomed in on the photo, kept while the photo changes size.
+  const photoPlace = useRef<PhotoPlace | null>(null);
   const keyboard = useKeyboardOverlap();
   const list = useRef<ScrollViewInstance>(null);
   const listContent = useRef<HostInstance>(null);
@@ -309,6 +312,7 @@ export default function LabelScreen() {
               photo={photo}
               width={width}
               height={layout.photo}
+              placeRef={photoPlace}
             />
             {layout.bar && (
               <PhotoSizeBar
@@ -443,7 +447,7 @@ function SaveSection({ part, onConfirm }: { part: SavePart; onConfirm: () => voi
       <AppText variant="bodySmall" color={colors.textBody}>
         {part.text}
       </AppText>
-      {part.kind === 'ask' && (
+      {part.kind === 'ask' && part.button !== null && (
         <PrimaryButton label={part.button} onPress={onConfirm} disabled={part.saving} />
       )}
       {part.error !== null && (

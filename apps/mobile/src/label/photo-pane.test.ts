@@ -6,6 +6,8 @@ import {
   paneLayout,
   PHOTO_BAR_HEIGHT,
   PHOTO_MARGIN,
+  placeOf,
+  placeRect,
   stepSize,
   textBoxHeights,
   zoomRect,
@@ -42,7 +44,14 @@ describe('the photo area', () => {
       bar: false,
       list: 203,
     });
-    expect(paneLayout(SE_TYPING, PORTRAIT, 'large').list).toBe(170);
+  });
+
+  it('leaves room for the text box and "Check it" above the keyboard at every size', () => {
+    for (const size of ['small', 'medium', 'large'] as const) {
+      const { list } = paneLayout(SE_TYPING, PORTRAIT, size);
+      expect(list).toBeGreaterThanOrEqual(200);
+      expect(textBoxHeights(list).max).toBeLessThanOrEqual(list - 112);
+    }
   });
 
   it('stays big enough to be worth looking at when space is short', () => {
@@ -115,6 +124,42 @@ describe('fitting and zooming the photo', () => {
 
   it('zooms no further than the photo allows', () => {
     expect(zoomRect({ width: 200, height: 300, maxZoom: 2 }, 100, 150, 3).width).toBe(100);
+  });
+});
+
+describe('keeping the place on a zoomed photo when it changes size', () => {
+  const big = fitPhoto(PORTRAIT, 335, 262);
+  const small = fitPhoto(PORTRAIT, 335, 116);
+  const zoomedIn = { offsetX: 100, offsetY: 200, width: 335, height: 262, zoom: 3 };
+
+  it('notes the middle of what shows, and how big the photo is drawn', () => {
+    const place = placeOf(big, zoomedIn);
+    expect(place?.x).toBeCloseTo(267.5 / 3 / 197, 4);
+    expect(place?.y).toBeCloseTo(331 / 3 / 262, 4);
+    expect(place?.width).toBe(591);
+  });
+
+  it('notes nothing while the whole photo shows', () => {
+    expect(placeOf(big, { ...zoomedIn, zoom: 1 })).toBeNull();
+  });
+
+  it('zooms the smaller photo to the same place, with the print the same size', () => {
+    const place = placeOf(big, zoomedIn);
+    const rect = placeRect(small, place);
+    if (!rect || !place) throw new Error('expected a place');
+    expect((rect.x + rect.width / 2) / small.width).toBeCloseTo(place.x, 4);
+    expect((rect.y + rect.height / 2) / small.height).toBeCloseTo(place.y, 4);
+    expect((small.width * small.width) / rect.width).toBeCloseTo(591, 4);
+  });
+
+  it('zooms no further than the photo allows', () => {
+    const rect = placeRect(big, { x: 0.5, y: 0.5, width: 5000 });
+    expect(rect?.width).toBeCloseTo(big.width / big.maxZoom, 4);
+  });
+
+  it('shows the whole photo when there was no place, or it would barely be zoomed', () => {
+    expect(placeRect(small, null)).toBeNull();
+    expect(placeRect(small, { x: 0.5, y: 0.5, width: small.width })).toBeNull();
   });
 });
 

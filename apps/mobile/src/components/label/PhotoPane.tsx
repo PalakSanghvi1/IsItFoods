@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { useRef } from 'react';
+import { useEffect, useRef, type RefObject } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -9,7 +9,16 @@ import {
   type ScrollViewInstance,
 } from 'react-native';
 
-import { DOUBLE_TAP_ZOOM, fitPhoto, PHOTO_BAR_HEIGHT, zoomRect } from '../../label/photo-pane';
+import {
+  DOUBLE_TAP_ZOOM,
+  fitPhoto,
+  PHOTO_BAR_HEIGHT,
+  placeOf,
+  placeRect,
+  ZOOMED_IN,
+  zoomRect,
+  type PhotoPlace,
+} from '../../label/photo-pane';
 import type { LabelPhoto } from '../../label/read-label';
 import { colors, radii, spacing } from '../../theme/tokens';
 import { AppText } from '../AppText';
@@ -17,8 +26,6 @@ import { SecondaryButton } from '../controls';
 
 /** Two taps this close together, in milliseconds, zoom in or back out. */
 const DOUBLE_TAP_MS = 300;
-/** Above this zoom, a double tap zooms back out to the whole photo. */
-const ZOOMED = 1.01;
 
 /**
  * The label photo, as large as its area allows, which the shopper can pinch to zoom and drag to read
@@ -26,26 +33,40 @@ const ZOOMED = 1.01;
  * own zooming, so it needs no native module beyond React Native's.
  *
  * Give it a `key` that changes with its size: React Native sets the zoomed view's frame when its
- * content changes size, which goes wrong under a zoom, so a new size starts again unzoomed.
+ * content changes size, which goes wrong under a zoom, so a new size starts again, and zooms back to
+ * where the shopper was looking, which `placeRef` keeps across sizes.
  */
 export function ZoomablePhoto({
   photo,
   width,
   height,
+  placeRef,
 }: {
   photo: LabelPhoto;
   width: number;
   height: number;
+  /** Where the shopper is looking, kept by the screen; null for the whole photo. */
+  placeRef: RefObject<PhotoPlace | null>;
 }) {
   const fit = fitPhoto(photo, width, height);
   const scroll = useRef<ScrollViewInstance>(null);
   const zoom = useRef(1);
   const lastTap = useRef(0);
+  const restored = useRef(false);
+
+  // Once, at this size: back to the same place, with the print the same size. The zoom comes after
+  // the scroll view is on screen, since React Native carries out commands in order.
+  useEffect(() => {
+    if (restored.current) return;
+    restored.current = true;
+    const rect = placeRect(fit, placeRef.current);
+    if (rect) scroll.current?.scrollResponderZoomTo({ ...rect, animated: false });
+  }, [fit, placeRef]);
 
   /** Zooms in around a point on the photo, or back out when it's zoomed in. */
   function toggleZoom(x: number, y: number) {
     const rect =
-      zoom.current > ZOOMED
+      zoom.current > ZOOMED_IN
         ? { x: 0, y: 0, width: fit.width, height: fit.height }
         : zoomRect(fit, x, y, DOUBLE_TAP_ZOOM);
     scroll.current?.scrollResponderZoomTo({ ...rect, animated: true });
@@ -79,7 +100,15 @@ export function ZoomablePhoto({
         scrollsToTop={false}
         scrollEventThrottle={32}
         onScroll={(event) => {
-          zoom.current = event.nativeEvent.zoomScale ?? 1;
+          const { contentOffset, layoutMeasurement, zoomScale = 1 } = event.nativeEvent;
+          zoom.current = zoomScale;
+          placeRef.current = placeOf(fit, {
+            offsetX: contentOffset.x,
+            offsetY: contentOffset.y,
+            width: layoutMeasurement.width,
+            height: layoutMeasurement.height,
+            zoom: zoomScale,
+          });
         }}
       >
         <Pressable

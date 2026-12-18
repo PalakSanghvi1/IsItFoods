@@ -22,8 +22,18 @@ const SHARE: Record<PhotoSize, { rest: number; keyboard: number }> = {
 /** The photo is never shorter than this, so it's still worth looking at. */
 export const MIN_PHOTO_HEIGHT = 96;
 
-/** The list always keeps this much: its first lines and a button, or the text box while typing. */
-const MIN_LIST_HEIGHT = { rest: 200, keyboard: 170 };
+/**
+ * Around the text box once it's scrolled to the top of the list: the gap above it, its label, the
+ * "Check it" button and the gaps between them.
+ */
+const TEXT_BOX_CHROME = 112;
+const TEXT_BOX = { least: 88, usual: 140 };
+
+/**
+ * The list always keeps this much: its first lines and a button, or the text box at its least with
+ * "Check it" while typing.
+ */
+const MIN_LIST_HEIGHT = TEXT_BOX.least + TEXT_BOX_CHROME;
 
 /** The strip under the photo, with the zoom hint and the size buttons. Hidden while typing. */
 export const PHOTO_BAR_HEIGHT = minTouchTarget + spacing.md;
@@ -62,7 +72,7 @@ export function paneLayout(space: Space, photo: Dimensions | null, size: PhotoSi
   const chrome = PHOTO_MARGIN + (bar ? PHOTO_BAR_HEIGHT : 0);
   // No taller than the whole photo at the area's width: more would only add empty space.
   const whole = isSized(photo) ? (space.width * photo.height) / photo.width : Infinity;
-  const room = available - chrome - MIN_LIST_HEIGHT[mode];
+  const room = available - chrome - MIN_LIST_HEIGHT;
   const wanted = available * SHARE[size][mode];
   const height = Math.round(Math.max(MIN_PHOTO_HEIGHT, Math.min(wanted, whole, room)));
   return { photo: height, bar, list: Math.max(0, available - chrome - height) };
@@ -117,6 +127,9 @@ export function fitPhoto(photo: Dimensions, width: number, height: number): Fitt
 /** How far a double tap zooms in. */
 export const DOUBLE_TAP_ZOOM = 3;
 
+/** Above this zoom, the photo counts as zoomed in. */
+export const ZOOMED_IN = 1.01;
+
 export interface Rect {
   x: number;
   y: number;
@@ -140,12 +153,45 @@ export function zoomRect(fit: FittedPhoto, x: number, y: number, zoom: number): 
   };
 }
 
+/** What shows of the zoomed photo: its scroll offset, the area's size, and the zoom. */
+export interface PhotoView {
+  offsetX: number;
+  offsetY: number;
+  width: number;
+  height: number;
+  zoom: number;
+}
+
 /**
- * Around the text box once it's scrolled to the top of the list: the gap above it, its label, the
- * "Check it" button and the gaps between them.
+ * Where the shopper is looking on a zoomed-in photo: the middle of what shows, as a share of the
+ * photo's width and height, and how wide the whole photo is drawn, in points.
  */
-const TEXT_BOX_CHROME = 112;
-const TEXT_BOX = { least: 88, usual: 140 };
+export interface PhotoPlace {
+  x: number;
+  y: number;
+  width: number;
+}
+
+/** Where the shopper is looking, or null when the whole photo shows. */
+export function placeOf(fit: FittedPhoto, view: PhotoView): PhotoPlace | null {
+  if (view.zoom <= ZOOMED_IN || fit.width <= 0 || fit.height <= 0) return null;
+  return {
+    x: clamp((view.offsetX + view.width / 2) / view.zoom / fit.width, 0, 1),
+    y: clamp((view.offsetY + view.height / 2) / view.zoom / fit.height, 0, 1),
+    width: fit.width * view.zoom,
+  };
+}
+
+/**
+ * The part of the photo to zoom to so the shopper sees the same place, with the print the same
+ * size, once the photo's area has changed size; null to show the whole photo.
+ */
+export function placeRect(fit: FittedPhoto, place: PhotoPlace | null): Rect | null {
+  if (!place || fit.width <= 0 || fit.height <= 0) return null;
+  const zoom = Math.min(fit.maxZoom, place.width / fit.width);
+  if (zoom <= ZOOMED_IN) return null;
+  return zoomRect(fit, place.x * fit.width, place.y * fit.height, zoom);
+}
 
 /**
  * How tall the text box can be in a list area of this height, so the box and "Check it" both show

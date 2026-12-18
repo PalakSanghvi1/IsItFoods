@@ -124,12 +124,12 @@ export function listActions(input: {
 
 /** Saving the list for other shoppers, under it. */
 export type SavePart =
-  // The list is as read: ask whether it matches the package.
+  // Ask whether the list matches the package; no button until the shopper has checked their edit.
   | {
       kind: 'ask';
       question: string;
       text: string;
-      button: string;
+      button: string | null;
       saving: boolean;
       error: string | null;
     }
@@ -139,7 +139,7 @@ export type SavePart =
 
 /**
  * What to say about saving the list: only a trusted read of a product's label can be saved, and
- * only as it was read. Nothing while the shopper is editing, since "Check it" comes first.
+ * only as it was read.
  */
 export function savePart(input: {
   read: LabelRead | null;
@@ -149,9 +149,7 @@ export function savePart(input: {
   save: SaveState;
 }): SavePart | null {
   const { read, barcode, checked, editing, save } = input;
-  if (!read || read.readId === null || barcode === undefined || checked === null || editing) {
-    return null;
-  }
+  if (!read || read.readId === null || barcode === undefined || checked === null) return null;
   if (save.kind === 'published') {
     return {
       kind: 'saved',
@@ -169,6 +167,17 @@ export function savePart(input: {
     };
   }
   const error = save.kind === 'failed' ? save.message : null;
+  const question = 'Does this match the package?';
+  if (editing) {
+    return {
+      kind: 'ask',
+      question,
+      text: 'Finish checking the list first.',
+      button: null,
+      saving: false,
+      error,
+    };
+  }
   if (checked.trim() !== read.text?.trim()) {
     return {
       kind: 'fixed',
@@ -178,7 +187,7 @@ export function savePart(input: {
   }
   return {
     kind: 'ask',
-    question: 'Does this match the package?',
+    question,
     text: 'If it matches word for word, save it so the next shopper gets an answer too.',
     button: save.kind === 'saving' ? 'Saving…' : 'This matches the package',
     saving: save.kind === 'saving',

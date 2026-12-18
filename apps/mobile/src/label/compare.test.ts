@@ -198,8 +198,20 @@ describe('saving the list for other shoppers', () => {
     });
   });
 
-  it('says nothing while editing, before a check, or when it can’t be saved', () => {
-    expect(savePart({ ...base, editing: true })).toBeNull();
+  it('asks the shopper to finish checking an edit first', () => {
+    expect(savePart({ ...base, editing: true })).toEqual({
+      kind: 'ask',
+      question: 'Does this match the package?',
+      text: 'Finish checking the list first.',
+      button: null,
+      saving: false,
+      error: null,
+    });
+    // Even once it's saved, the thanks stay.
+    expect(savePart({ ...base, editing: true, save: { kind: 'pending' } })?.kind).toBe('saved');
+  });
+
+  it('says nothing before a check, or when it can’t be saved', () => {
     expect(savePart({ ...base, checked: null })).toBeNull();
     expect(savePart({ ...base, barcode: undefined })).toBeNull();
     expect(savePart({ ...base, read: read({ readId: null }) })).toBeNull();
