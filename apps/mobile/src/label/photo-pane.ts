@@ -38,8 +38,17 @@ export const MIN_PEEK_HEIGHT = 64;
 const TEXT_BOX_GAPS = 44;
 const LABEL_LINE = 18;
 const BUTTON = { height: 50, line: 20 };
-/** The text box: its least height under the photo, its usual height, and its least without one. */
-const TEXT_BOX = { least: 88, usual: 140, tiny: 64 };
+/**
+ * The text box at the standard text size: its least height under the photo, its least without one,
+ * and its usual height. With larger text, the least heights grow to three lines and one line.
+ */
+const TEXT_BOX = { least: 88, tiny: 64, usual: 140 };
+/** A line of the text box's text, and its padding and border. */
+const INPUT = { line: 20, padding: 26 };
+
+function boxLines(lines: number, fontScale: number): number {
+  return Math.round(INPUT.padding + lines * INPUT.line * Math.max(1, fontScale));
+}
 
 /**
  * The height around the text box, at the shopper's text size (iOS's Larger Text setting), so the
@@ -54,7 +63,7 @@ export function textBoxChrome(fontScale: number): number {
 
 /** Under the photo the list keeps room for the text box at its least, its label and "Check it". */
 function minListHeight(fontScale: number): number {
-  return TEXT_BOX.least + textBoxChrome(fontScale);
+  return Math.max(TEXT_BOX.least, boxLines(3, fontScale)) + textBoxChrome(fontScale);
 }
 
 /** The strip under the photo, with the zoom hint and the size buttons. Hidden while typing. */
@@ -231,10 +240,13 @@ export function placeRect(fit: FittedPhoto, place: PhotoPlace | null): Rect | nu
 
 /**
  * How tall the text box can be in a list area of this height, so the box and "Check it" both show
- * above the keyboard. A longer list scrolls inside the box, which keeps the cursor in view.
+ * above the keyboard. A longer list scrolls inside the box, which keeps the cursor in view. The box
+ * always shows a line: with the largest text on the smallest iPhones, "Check it" may then sit just
+ * below, where scrolling to it closes the keyboard.
  */
 export function textBoxHeights(list: number, fontScale: number): { min: number; max: number } {
-  const max = Math.max(TEXT_BOX.tiny, Math.round(list - textBoxChrome(fontScale)));
+  const least = Math.max(TEXT_BOX.tiny, boxLines(1, fontScale));
+  const max = Math.max(least, Math.round(list - textBoxChrome(fontScale)));
   return { min: Math.min(TEXT_BOX.usual, max), max };
 }
 

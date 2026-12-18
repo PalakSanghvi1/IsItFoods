@@ -54,16 +54,28 @@ describe('the photo area', () => {
   });
 
   it('leaves room for the text box and "Check it" above the keyboard, at any size and text size', () => {
-    for (const space of [SE_TYPING, SE_ZOOMED_TYPING, SE_ZOOMED_SUGGESTING]) {
-      for (const fontScale of [1, 1.35, 2, 3]) {
-        for (const size of ['small', 'medium', 'large'] as const) {
-          const { list } = paneLayout({ ...space, fontScale }, PORTRAIT, size);
-          expect(
-            textBoxHeights(list, fontScale).max + textBoxChrome(fontScale),
-          ).toBeLessThanOrEqual(list);
-        }
+    const cases = [
+      ...[SE_TYPING, SE_ZOOMED_TYPING, SE_ZOOMED_SUGGESTING].flatMap((space) =>
+        [1, 1.35, 2].map((fontScale) => ({ ...space, fontScale })),
+      ),
+      // The largest accessibility text, on all but the very smallest space.
+      { ...SE_TYPING, fontScale: 3 },
+      { ...SE_ZOOMED_TYPING, fontScale: 3 },
+    ];
+    for (const space of cases) {
+      for (const size of ['small', 'medium', 'large'] as const) {
+        const { list } = paneLayout(space, PORTRAIT, size);
+        expect(
+          textBoxHeights(list, space.fontScale).max + textBoxChrome(space.fontScale),
+        ).toBeLessThanOrEqual(list);
       }
     }
+  });
+
+  it('always shows a line of the text box, even with the largest text', () => {
+    const { list } = paneLayout({ ...SE_ZOOMED_SUGGESTING, fontScale: 3 }, PORTRAIT, 'medium');
+    // 26 points of padding and border, and a 60-point line of text.
+    expect(textBoxHeights(list, 3).max).toBe(86);
   });
 
   it('is never shorter than a useful photo when there is room for one', () => {
@@ -85,11 +97,12 @@ describe('the photo area', () => {
   });
 
   it('leaves the list more room when the text is larger', () => {
-    expect(paneLayout({ ...SE_TYPING, fontScale: 2 }, PORTRAIT, 'medium')).toEqual({
-      photo: 101,
+    expect(paneLayout({ ...SE_TYPING, fontScale: 1.35 }, PORTRAIT, 'medium')).toEqual({
+      photo: 94,
       bar: false,
-      list: 218,
+      list: 225,
     });
+    expect(paneLayout({ ...SE_TYPING, fontScale: 2 }, PORTRAIT, 'medium').photo).toBe(0);
   });
 
   it('is no taller than the whole photo at its width', () => {

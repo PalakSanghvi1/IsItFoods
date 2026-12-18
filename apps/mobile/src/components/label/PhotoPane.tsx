@@ -68,6 +68,9 @@ export function ZoomablePhoto({
     const rect = placeRect(fit, placeRef.current);
     if (!rect) return;
     restoring.current = fit.width / rect.width;
+    // Zoomed from here on: the scroll event that would say so can be dropped, coming so soon after
+    // the ones from drawing the photo.
+    zoom.current = restoring.current;
     // React Native 0.88 animates unless `animated` is false as the second argument too: it ignores
     // the one in the rect, and warns about the second one alone.
     scroll.current?.scrollResponderZoomTo({ ...rect, animated: false }, false);
@@ -133,7 +136,8 @@ export function ZoomablePhoto({
         // The last scroll event can be dropped, so the ends of a drag or pinch count too.
         onScrollEndDrag={track}
         onMomentumScrollEnd={track}
-        // The shopper moved it: what shows is their place now.
+        // The shopper moved it: what shows is their place now. React Native reports the start of a
+        // pinch as the start of a drag, and its end as the end of one.
         onScrollBeginDrag={() => {
           restoring.current = null;
         }}
