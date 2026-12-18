@@ -20,7 +20,8 @@ import { colors, spacing, verdictTones } from '../theme/tokens';
  */
 export default function PrivacyScreen() {
   const { choice, answer, notSaved } = useAiPermission();
-  const [id, setId] = useState<string | null>(null);
+  // Undefined until it's been read, so the screen doesn't offer the wrong button meanwhile.
+  const [id, setId] = useState<string | null | undefined>(undefined);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -32,14 +33,6 @@ export default function PrivacyScreen() {
       shown = false;
     };
   }, []);
-
-  /** Carries on as someone new. Without a connection, the next call signs in instead. */
-  const startAgain = async () => {
-    setId(null);
-    setCopied(false);
-    await api.signIn().catch(() => {});
-    setId(await api.shopperId());
-  };
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
@@ -71,8 +64,9 @@ export default function PrivacyScreen() {
             What stays on this phone
           </AppText>
           <AppText variant="bodySmall" color={colors.textBody}>
-            Your diets, settings, overrides and recent scans, and any list you type. Deleting the
-            app deletes them.
+            Your diets, settings, overrides and recent scans, your answer about Claude, and the
+            app’s copies of package photos. You can clear them below, and deleting the app deletes
+            them too.
           </AppText>
         </Card>
 
@@ -85,7 +79,7 @@ export default function PrivacyScreen() {
             ID. The privacy policy says where. If you want your data deleted, do it here before you
             delete the app, because we can’t tell which data is yours without the ID.
           </AppText>
-          {id === null ? (
+          {id === undefined ? null : id === null ? (
             <AppText variant="bodySmall" color={colors.textMuted}>
               This phone doesn’t have an ID yet. It gets one when it first connects.
             </AppText>
@@ -103,7 +97,7 @@ export default function PrivacyScreen() {
             </>
           )}
           <PolicyLink />
-          <DeleteMyData id={id} onDeleted={startAgain} />
+          <DeleteMyData id={id} />
         </Card>
       </ScrollView>
     </SafeAreaView>

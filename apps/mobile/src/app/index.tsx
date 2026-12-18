@@ -16,6 +16,7 @@ import { usePreferences } from '../diets/PreferencesProvider';
 import { useKnowledge } from '../knowledge/KnowledgeProvider';
 import { keepPhoto } from '../label/photo-store';
 import { takeLabelPhoto } from '../label/take-photo';
+import { useStartOver } from '../privacy/StartOverProvider';
 import { isNoConnection, lookupErrorMessage } from '../scan/messages';
 import { productName } from '../scan/product';
 import { useScans } from '../scan/ScansProvider';
@@ -38,6 +39,7 @@ export default function ScanScreen() {
   const { prefs } = usePreferences();
   const { kb } = useKnowledge();
   const { lookUp, lookups, saved } = useScans();
+  const { watch } = useStartOver();
   const params = useLocalSearchParams<{ mode?: string; barcode?: string; at?: string }>();
   const [focused, setFocused] = useState(true);
   const [mode, setMode] = useState<CameraMode>('barcode');
@@ -112,12 +114,14 @@ export default function ScanScreen() {
     if (!barcode || busy.current) return;
     busy.current = true;
     const scan = ++scans.current;
+    // A lookup that answers after "Delete my data" opens nothing over the first-run screen.
+    const notStartedOver = watch();
     setStatus({ kind: 'looking', code });
     try {
       await lookUp(code);
-      if (scan === scans.current) router.push(`/result/${barcode}`);
+      if (scan === scans.current && notStartedOver()) router.push(`/result/${barcode}`);
     } catch (error) {
-      if (scan !== scans.current) return;
+      if (scan !== scans.current || !notStartedOver()) return;
       const noConnection = isNoConnection(error);
       // Without a connection, a product the phone already has opens from that copy, and the
       // result says so. busy stays set until the screen is back in front, as after a lookup.

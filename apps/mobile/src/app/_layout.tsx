@@ -12,6 +12,7 @@ import type { Download } from '../knowledge/release';
 import { loadDownload } from '../knowledge/storage';
 import type { AiAnswer } from '../privacy/ai-permission';
 import { AiPermissionProvider } from '../privacy/AiPermissionProvider';
+import { StartOverProvider } from '../privacy/StartOverProvider';
 import { loadAiAnswer } from '../privacy/storage';
 import type { RecentScan } from '../scan/recent';
 import { ScansProvider } from '../scan/ScansProvider';
@@ -71,8 +72,10 @@ export default function RootLayout() {
       <PreferencesProvider initial={saved.prefs}>
         <ScansProvider initial={saved.recent}>
           <AiPermissionProvider initial={saved.aiAnswer}>
-            <StatusBar style="dark" />
-            <Screens />
+            <StartOverProvider>
+              <StatusBar style="dark" />
+              <Screens />
+            </StartOverProvider>
           </AiPermissionProvider>
         </ScansProvider>
       </PreferencesProvider>
@@ -80,7 +83,11 @@ export default function RootLayout() {
   );
 }
 
-/** Until the shopper has picked their diets, the first-run screen is the only one. */
+/**
+ * Until the shopper has picked their diets, the first-run screen is the only one. When "Delete my
+ * data" starts the app over, the guard turns and Expo Router takes every other screen out of the
+ * history, so there's nothing to go back to.
+ */
 function Screens() {
   const { prefs } = usePreferences();
   return (

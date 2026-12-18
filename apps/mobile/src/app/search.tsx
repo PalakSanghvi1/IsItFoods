@@ -20,6 +20,7 @@ import { ProductPhoto } from '../components/ProductPhoto';
 import { PhotographLabelButton, TypeListLink } from '../components/result/sections';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { ToneChip } from '../components/ToneChip';
+import { useStartOver } from '../privacy/StartOverProvider';
 import { claimLabels } from '../scan/claims';
 import { isNoConnection, lookupErrorMessage, searchErrorMessage } from '../scan/messages';
 import { photoCredit, PHOTO_LICENSE_URL } from '../scan/photo';
@@ -51,6 +52,7 @@ type SearchState =
  */
 export default function SearchScreen() {
   const { lookUp, saved } = useScans();
+  const { watch } = useStartOver();
   const [text, setText] = useState('');
   const [state, setState] = useState<SearchState>({ kind: 'idle' });
   // Each "Try again" runs the same search once more.
@@ -91,14 +93,16 @@ export default function SearchScreen() {
     if (busy.current) return;
     busy.current = true;
     const typed = edits.current;
+    // A lookup that answers after "Delete my data" opens nothing over the first-run screen.
+    const notStartedOver = watch();
     setOpening(code);
     setOpenError(null);
     try {
       const lookup = await lookUp(code);
-      if (lookup) router.push(`/result/${lookup.barcode}`);
+      if (lookup && notStartedOver()) router.push(`/result/${lookup.barcode}`);
     } catch (error) {
       // Without a connection, a product the phone already has opens from that copy.
-      const copy = isNoConnection(error) ? saved(code) : undefined;
+      const copy = isNoConnection(error) && notStartedOver() ? saved(code) : undefined;
       if (copy) router.push(`/result/${copy.barcode}`);
       // Not once the shopper has typed something else: the product may be gone from the list.
       else if (typed === edits.current) setOpenError({ message: lookupErrorMessage(error), code });

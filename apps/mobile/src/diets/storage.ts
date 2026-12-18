@@ -23,3 +23,8 @@ export async function loadSavedPreferences(): Promise<unknown> {
 export async function savePreferences(prefs: Preferences): Promise<void> {
   await AsyncStorage.setItem(KEY, JSON.stringify(prefs));
 }
+
+/** Forgets the saved choices, when the app starts over after "Delete my data". */
+export async function removePreferences(): Promise<void> {
+  await AsyncStorage.removeItem(KEY);
+}

@@ -28,3 +28,8 @@ export async function saveAiAnswer(answer: AiAnswer): Promise<void> {
     throw error;
   }
 }
+
+/** Forgets the answer, when the app starts over after "Delete my data", so it asks again. */
+export async function removeAiAnswer(): Promise<void> {
+  await AsyncStorage.removeItem(KEY);
+}

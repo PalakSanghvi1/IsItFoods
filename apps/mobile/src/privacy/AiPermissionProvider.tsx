@@ -1,4 +1,4 @@
-import { createContext, useContext, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
 
 import {
   answerNow,
@@ -8,7 +8,8 @@ import {
   type AiChoice,
   type AiPermission,
 } from './ai-permission';
-import { saveAiAnswer } from './storage';
+import { SaveQueue } from './start-over';
+import { removeAiAnswer, saveAiAnswer } from './storage';
 
 interface AiPermissionContextValue {
   choice: AiChoice;
@@ -21,6 +22,11 @@ interface AiPermissionContextValue {
   answer: (allowed: boolean) => AiPermission | null;
   /** The newest answer counts, but couldn't be saved, so the app may not remember it. */
   notSaved: boolean;
+  /**
+   * Forgets the answer, as on a fresh install, so the app asks again: in memory at once, then on
+   * the phone after any save already on its way. For "Delete my data" (`useStartOver`).
+   */
+  startOver: () => Promise<void>;
 }
 
 const AiPermissionContext = createContext<AiPermissionContextValue | null>(null);
@@ -37,19 +43,25 @@ export function AiPermissionProvider({
   const [current, setCurrent] = useState(initial);
   const [notSaved, setNotSaved] = useState(false);
   // One write at a time, in order, so a quick yes and no can't save the yes last.
-  const queue = useRef(Promise.resolve());
+  const [queue] = useState(() => new SaveQueue());
 
   function answer(allowed: boolean): AiPermission | null {
     const next = answerNow(allowed, new Date());
     setCurrent(next);
-    queue.current = queue.current
-      .then(() => saveAiAnswer(next))
-      .then(() => setNotSaved(false))
-      .catch((error: unknown) => {
+    queue.save(() => saveAiAnswer(next), {
+      saved: () => setNotSaved(false),
+      failed: (error) => {
         console.warn('Could not save the answer about Claude', error);
         setNotSaved(true);
-      });
+      },
+    });
     return permissionFrom(next);
+  }
+
+  function startOver(): Promise<void> {
+    setCurrent(null);
+    setNotSaved(false);
+    return queue.clear(removeAiAnswer);
   }
 
   return (
@@ -59,6 +71,7 @@ export function AiPermissionProvider({
         permission: permissionFrom(current),
         answer,
         notSaved,
+        startOver,
       }}
     >
       {children}
