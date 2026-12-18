@@ -1,17 +1,48 @@
 import { normalizeBarcode } from '@isitfoods/engine';
-import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useEffect, useRef, useState, type RefObject } from 'react';
+import {
+  ActivityIndicator,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+  useWindowDimensions,
+  type HostInstance,
+  type ScrollViewInstance,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { api } from '../api/client';
 import { AppText } from '../components/AppText';
 import { Card, PrimaryButton, SecondaryButton } from '../components/controls';
+import { PhotoSizeBar, ZoomablePhoto } from '../components/label/PhotoPane';
+import { useKeyboardOverlap } from '../components/label/useKeyboardOverlap';
 import { AiNotice } from '../components/privacy/AiNotice';
 import { Verdicts } from '../components/result/Verdicts';
 import { ScreenHeader } from '../components/ScreenHeader';
+import {
+  canRetry,
+  isUnclear,
+  LIST_ACTION_LABELS,
+  listActions,
+  photoStatus,
+  savePart,
+  type ListAction,
+  type PhotoStatus,
+  type ReadState,
+  type SavePart,
+  type SaveState,
+} from '../label/compare';
 import { photoFile } from '../label/photo-file';
+import {
+  paneLayout,
+  PHOTO_MARGIN,
+  stepSize,
+  textBoxHeights,
+  type PhotoPlace,
+  type PhotoSize,
+} from '../label/photo-pane';
 import { keptPhoto } from '../label/photo-store';
 import {
   confirmErrorMessage,
@@ -19,7 +50,6 @@ import {
   readLabel,
   readLabelErrorMessage,
   canRetryRead,
-  type LabelRead,
 } from '../label/read-label';
 import { SAMPLE_LIST } from '../label/sample';
 import { useAiPermission } from '../privacy/AiPermissionProvider';
@@ -28,30 +58,13 @@ import { displayName, productName, ruleProduct } from '../scan/product';
 import { useScans } from '../scan/ScansProvider';
 import { colors, radii, spacing, textStyles, verdictTones } from '../theme/tokens';
 
-type ReadState =
-  // Waits for the shopper's permission, and sends nothing until there is one (`asking`).
-  | { kind: 'reading' }
-  | { kind: 'read'; read: LabelRead }
-  | { kind: 'no_list' }
-  // `retry`: whether sending the same photo again might work.
-  | { kind: 'failed'; message: string; retry: boolean }
-  // The shopper said Claude can't read the photo, so it wasn't sent.
-  | { kind: 'declined' }
-  | { kind: 'typing' };
-
-/** Saving a read for its product, once the shopper says it matches the package. */
-type SaveState =
-  | { kind: 'idle' }
-  | { kind: 'saving' }
-  | { kind: 'pending' }
-  // Published for everyone; `shown` is false when a newer list still comes first.
-  | { kind: 'published'; shown: boolean }
-  | { kind: 'failed'; message: string };
-
 /**
  * A photographed or typed ingredient list, and its verdicts (build plan step 4.6). A photo is read
  * by the label-reading function, and the list shows here, where the shopper can fix it, and the
  * rules engine judges it on the phone: their own photo decides their own verdict.
+ *
+ * The photo stays at the top, as large as the screen allows, and the shopper can zoom into it while
+ * the list read from it scrolls underneath, so they can compare the two line by line.
  *
  * A trusted read of a product's label can also be saved for other shoppers, but only once the
  * shopper says "This matches the package". It then becomes the product's list for everyone if it's
@@ -84,6 +97,9 @@ export default function LabelScreen() {
   const [draft, setDraft] = useState(params.mode === 'type' ? (params.text ?? '') : '');
   const [checked, setChecked] = useState<string | null>(null);
   const [editing, setEditing] = useState(state.kind === 'typing');
+  // Whether the text box takes the keyboard as it opens: yes when the shopper asked to type, not
+  // when an unclear read opens it for them to compare with the package first.
+  const [focusEditor, setFocusEditor] = useState(state.kind === 'typing');
   const [save, setSave] = useState<SaveState>({ kind: 'idle' });
   // Each "Try again" sends the same photo once more; `started` is the last attempt sent.
   const [attempt, setAttempt] = useState(0);
@@ -98,6 +114,19 @@ export default function LabelScreen() {
     [],
   );
 
+  // The space under the title, measured once the screen is laid out, and the photo's size in it.
+  const [body, setBody] = useState<{ width: number; height: number } | null>(null);
+  const [chosenSize, setChosenSize] = useState<PhotoSize | null>(null);
+  // Where the shopper zoomed in on the photo, kept while the photo changes size.
+  const photoPlace = useRef<PhotoPlace | null>(null);
+  const keyboard = useKeyboardOverlap();
+  // The shopper's text size (iOS's Larger Text), which the text box's label and button grow with.
+  const { fontScale } = useWindowDimensions();
+  const list = useRef<ScrollViewInstance>(null);
+  const listContent = useRef<HostInstance>(null);
+  const editor = useRef<HostInstance>(null);
+  const typing = useRef(false);
+
   useEffect(() => {
     if (!photo || state.kind !== 'reading' || !permission || started.current >= attempt) return;
     started.current = attempt;
@@ -110,7 +139,7 @@ export default function LabelScreen() {
         }
         setState({ kind: 'read', read });
         setDraft(read.text);
-        if (read.outcome === 'unclear' || read.unreadable.length > 0) {
+        if (isUnclear(read)) {
           // Possibly incomplete: the shopper checks it against the package first.
           setEditing(true);
         } else {
@@ -132,21 +161,28 @@ export default function LabelScreen() {
 
   const asking = state.kind === 'reading' && permission === null;
 
+  function openEditor() {
+    setFocusEditor(true);
+    setEditing(true);
+  }
+
   function answerNotice(allowed: boolean) {
     // A yes starts the read, through the effect above.
     if (answer(allowed) !== null) return;
     setState({ kind: 'declined' });
-    setEditing(true);
+    openEditor();
   }
 
-  // Not while the shopper is typing, nor once they've checked a list of their own, which a read
-  // would replace.
-  const canRetry = state.kind === 'failed' && state.retry && !editing && checked === null;
-
   function retryRead() {
-    if (!canRetry) return;
+    if (!canRetry(state, editing, checked)) return;
     setState({ kind: 'reading' });
     setAttempt((a) => a + 1);
+  }
+
+  function act(action: ListAction) {
+    if (action === 'retry') retryRead();
+    else if (action === 'another') router.back();
+    else openEditor();
   }
 
   const product = barcode ? lookups[barcode]?.product : undefined;
@@ -158,14 +194,9 @@ export default function LabelScreen() {
   const brand = product?.brand ? displayName(product.brand) : 'the maker';
 
   const read = state.kind === 'read' ? state.read : null;
-  // Only a list as read can be saved, and not while it's being edited: a fixed one is the
-  // shopper's own.
-  const savable =
-    read !== null &&
-    read.readId !== null &&
-    barcode !== undefined &&
-    !editing &&
-    checked?.trim() === read.text?.trim();
+  const status = photo ? photoStatus(state, asking) : null;
+  const saving = savePart({ read, barcode, checked, editing, save });
+  const actions = listActions({ state, editing, checked, save });
 
   async function confirm() {
     if (!read?.readId || !barcode || save.kind === 'saving') return;
@@ -197,231 +228,244 @@ export default function LabelScreen() {
     if (text === '') return;
     setChecked(text);
     setEditing(false);
+    typing.current = false;
     if (save.kind === 'failed') setSave({ kind: 'idle' });
   }
+
+  // The photo takes a share of the space under the title, less while the keyboard is up, and the
+  // list gets the rest.
+  const width = (body?.width ?? 0) - 2 * spacing.gutter;
+  const size = chosenSize ?? (asking ? 'small' : 'medium');
+  const space = {
+    available: (body?.height ?? 0) - keyboard,
+    width,
+    keyboard: keyboard > 0,
+    fontScale,
+  };
+  const layout = paneLayout(space, photo ?? null, size);
+  const box = textBoxHeights(layout.list, fontScale);
+  const smaller = photo ? stepSize(space, photo, size, -1) : null;
+  const bigger = photo ? stepSize(space, photo, size, 1) : null;
+
+  // While the shopper types, keep the text box in view as the keyboard and the photo change size.
+  useEffect(() => {
+    if (typing.current) bringIntoView(list, listContent, editor);
+  }, [keyboard, layout.photo]);
+
+  const listPart = editing ? (
+    <View ref={editor} style={styles.editor}>
+      <AppText variant="fieldLabel">Ingredient list</AppText>
+      <TextInput
+        value={draft}
+        onChangeText={setDraft}
+        accessibilityLabel="Ingredient list"
+        placeholder="Paste or type the ingredients, as printed on the package"
+        placeholderTextColor={colors.textMuted}
+        multiline
+        autoFocus={focusEditor}
+        autoCorrect={false}
+        onFocus={() => {
+          typing.current = true;
+          bringIntoView(list, listContent, editor);
+        }}
+        onBlur={() => {
+          typing.current = false;
+        }}
+        // A long list scrolls inside the box, which keeps the cursor above the keyboard.
+        style={[styles.input, { minHeight: box.min, maxHeight: box.max }]}
+      />
+      <PrimaryButton label="Check it" onPress={check} disabled={draft.trim() === ''} />
+      {state.kind === 'typing' && draft === '' && (
+        <SecondaryButton label="Try a sample" onPress={() => setDraft(SAMPLE_LIST)} />
+      )}
+    </View>
+  ) : photo && checked !== null ? (
+    <View style={styles.listPart}>
+      <AppText variant="fieldLabel">Ingredient list</AppText>
+      <View style={styles.listText}>
+        <AppText variant="label" color={colors.textBody} selectable>
+          {checked}
+        </AppText>
+      </View>
+    </View>
+  ) : null;
+
+  const buttons = actions.length > 0 && (
+    <View style={styles.buttons}>
+      {actions.map((action) => (
+        <SecondaryButton
+          key={action}
+          label={LIST_ACTION_LABELS[action]}
+          onPress={() => act(action)}
+        />
+      ))}
+    </View>
+  );
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
       <ScreenHeader title={photo ? 'Label photo' : 'Type the list'} />
-      <ScrollView
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
+      <View
+        // Its foot makes room for the keyboard, so the list ends above it.
+        style={[styles.body, { paddingBottom: keyboard }]}
+        onLayout={(event) => {
+          const { width: w, height: h } = event.nativeEvent.layout;
+          setBody({ width: w, height: h });
+        }}
       >
-        {photo && (
-          <Card style={styles.photoCard}>
-            <Image
-              source={photo.uri}
-              style={styles.photo}
-              contentFit="cover"
-              accessibilityLabel="Your photo of the label"
+        {/* On the smallest screens with the keyboard up, the photo gives way to the text box. */}
+        {body !== null && photo && layout.photo > 0 && (
+          <View style={styles.photoArea}>
+            <ZoomablePhoto
+              key={`${width}x${layout.photo}`}
+              photo={photo}
+              width={width}
+              height={layout.photo}
+              placeRef={photoPlace}
             />
-            <View style={styles.photoText}>
-              <PhotoStatus state={state} asking={asking} />
-            </View>
-          </Card>
-        )}
-
-        {asking && (
-          <AiNotice
-            choice={choice}
-            allowLabel="Yes, read the photo"
-            declineLabel="No, I’ll type the list"
-            onAnswer={answerNotice}
-          />
-        )}
-
-        {(state.kind === 'read' || state.kind === 'no_list' || state.kind === 'failed') && (
-          <View style={styles.buttons}>
-            {canRetry && <SecondaryButton label="Try again" onPress={retryRead} />}
-            <SecondaryButton label="Take another photo" onPress={() => router.back()} />
-            {/* Not while saving: publishing opens the result, which would drop an edit. */}
-            {!editing && save.kind !== 'saving' && (
-              <SecondaryButton
-                label={state.kind === 'read' ? 'Fix the text' : 'Type the list'}
-                onPress={() => setEditing(true)}
+            {layout.bar && (
+              <PhotoSizeBar
+                onSmaller={smaller === null ? null : () => setChosenSize(smaller)}
+                onBigger={bigger === null ? null : () => setChosenSize(bigger)}
               />
             )}
           </View>
         )}
-        {(state.kind === 'typing' || state.kind === 'declined') && !editing && (
-          <SecondaryButton label="Edit the list" onPress={() => setEditing(true)} />
-        )}
 
-        {editing && (
-          <View style={styles.editor}>
-            <AppText variant="fieldLabel">Ingredient list</AppText>
-            <TextInput
-              value={draft}
-              onChangeText={setDraft}
-              accessibilityLabel="Ingredient list"
-              placeholder="Paste or type the ingredients, as printed on the package"
-              placeholderTextColor={colors.textMuted}
-              multiline
-              autoFocus={state.kind === 'typing'}
-              autoCorrect={false}
-              style={styles.input}
-            />
-            <PrimaryButton label="Check it" onPress={check} disabled={draft.trim() === ''} />
-            {state.kind === 'typing' && draft === '' && (
-              <SecondaryButton label="Try a sample" onPress={() => setDraft(SAMPLE_LIST)} />
+        {body !== null && (
+          <ScrollView
+            ref={list}
+            innerViewRef={listContent}
+            style={styles.list}
+            contentContainerStyle={styles.content}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+          >
+            {status && (
+              <Card style={styles.card}>
+                <StatusLines status={status} />
+                {listPart}
+                {saving && <SaveSection part={saving} onConfirm={() => void confirm()} />}
+                {buttons}
+              </Card>
             )}
-          </View>
-        )}
 
-        {read !== null && read.readId !== null && barcode !== undefined && checked !== null && (
-          <Card style={styles.saveCard}>
-            {save.kind === 'published' ? (
-              <>
-                <AppText variant="cardTitle">Thanks, it’s saved for everyone</AppText>
-                <AppText variant="bodySmall" color={colors.textBody}>
-                  {save.shown
-                    ? 'This is now the list other shoppers see for this product.'
-                    : 'A newer list for this product still comes first, so shoppers see that one for now.'}
-                </AppText>
-              </>
-            ) : save.kind === 'pending' ? (
-              <>
-                <AppText variant="cardTitle">Thanks, it’s saved</AppText>
-                <AppText variant="bodySmall" color={colors.textBody}>
-                  Other shoppers will see this list once we’ve reviewed and approved it. Your
-                  verdict below already uses your photo.
-                </AppText>
-              </>
-            ) : (
-              <>
-                <AppText variant="cardTitle">Does this match the package?</AppText>
-                <AppText variant="bodySmall" color={colors.textBody}>
-                  {savable
-                    ? 'Compare the list below with the package, word for word. If it matches, save it so the next shopper gets an answer too.'
-                    : editing
-                      ? 'Finish checking the list first.'
-                      : 'You fixed the list, so it’s used for you only. Only a list as it was read can be saved.'}
-                </AppText>
-                {savable && (
-                  <PrimaryButton
-                    label={save.kind === 'saving' ? 'Saving…' : 'This matches the package'}
-                    onPress={() => void confirm()}
-                    disabled={save.kind === 'saving'}
-                  />
-                )}
-                {save.kind === 'failed' && (
-                  <AppText
-                    variant="captionStrong"
-                    color={verdictTones.no.text}
-                    accessibilityRole="alert"
-                  >
-                    {save.message}
-                  </AppText>
-                )}
-              </>
+            {asking && (
+              <AiNotice
+                choice={choice}
+                allowLabel="Yes, read the photo"
+                declineLabel="No, I’ll type the list"
+                onAnswer={answerNotice}
+              />
             )}
-          </Card>
-        )}
 
-        {checked !== null && (
-          <Verdicts
-            text={checked}
-            productName={name}
-            brand={brand}
-            {...(scope !== undefined && { product: scope })}
-          />
-        )}
+            {!photo && listPart}
+            {!photo && buttons}
 
-        {checked !== null && (
-          <AppText variant="fine" color={colors.textMuted}>
-            {labelScreenNote(state.kind === 'read' ? 'photo' : 'typed')}
-          </AppText>
+            {checked !== null && (
+              <Verdicts
+                text={checked}
+                productName={name}
+                brand={brand}
+                {...(scope !== undefined && { product: scope })}
+              />
+            )}
+
+            {checked !== null && (
+              <AppText variant="fine" color={colors.textMuted}>
+                {labelScreenNote(state.kind === 'read' ? 'photo' : 'typed')}
+              </AppText>
+            )}
+          </ScrollView>
         )}
-      </ScrollView>
+      </View>
     </SafeAreaView>
   );
 }
 
-/** What happened to the photo, next to it. */
-function PhotoStatus({ state, asking }: { state: ReadState; asking: boolean }) {
-  if (asking) {
-    return (
-      <>
-        <AppText variant="cardTitle">Not sent yet</AppText>
-        <AppText variant="bodySmall" color={colors.textMuted}>
-          Your photo is only on this phone.
-        </AppText>
-      </>
-    );
-  }
-  if (state.kind === 'declined') {
-    return (
-      <>
-        <AppText variant="cardTitle">Your photo wasn’t sent</AppText>
-        <AppText variant="bodySmall" color={colors.textMuted}>
-          Type the list from the package instead. The app checks it on this phone.
-        </AppText>
-      </>
-    );
-  }
-  if (state.kind === 'reading') {
-    return (
-      <>
-        <View style={styles.reading}>
-          <ActivityIndicator color={colors.textMuted} />
-          <AppText variant="cardTitle">Reading the label</AppText>
-        </View>
-        <AppText variant="bodySmall" color={colors.textMuted}>
-          This takes a few seconds.
-        </AppText>
-      </>
-    );
-  }
-  if (
-    state.kind === 'read' &&
-    (state.read.outcome === 'unclear' || state.read.unreadable.length > 0)
-  ) {
-    return (
-      <>
-        <AppText variant="cardTitle" color={verdictTones.cant_confirm.text}>
-          Parts of the label were hard to read
-        </AppText>
-        {state.read.unreadable.map((part) => (
-          <AppText key={part} variant="bodySmall" color={colors.textBody}>
-            {part}
+/**
+ * Scrolls the list so the text box's label sits at its top, with the box and "Check it" under it,
+ * above the keyboard.
+ */
+function bringIntoView(
+  list: RefObject<ScrollViewInstance | null>,
+  content: RefObject<HostInstance | null>,
+  target: RefObject<HostInstance | null>,
+) {
+  const into = content.current;
+  if (!target.current || !into) return;
+  target.current.measureLayout(into, (_x, y) => {
+    list.current?.scrollTo({ y: Math.max(0, y - spacing.lg), animated: true });
+  });
+}
+
+/** What happened to the photo, under it. */
+function StatusLines({ status }: { status: PhotoStatus }) {
+  const lineColor =
+    status.tone === 'plain'
+      ? colors.textMuted
+      : status.tone === 'warn'
+        ? colors.textBody
+        : verdictTones.no.text;
+  return (
+    <View style={styles.status}>
+      {status.title !== null && (
+        <View style={styles.statusTitle}>
+          {status.busy && <ActivityIndicator color={colors.textMuted} />}
+          <AppText
+            variant="cardTitle"
+            color={status.tone === 'warn' ? verdictTones.cant_confirm.text : colors.text}
+          >
+            {status.title}
           </AppText>
-        ))}
+        </View>
+      )}
+      {status.lines.map((line, i) => (
+        <AppText
+          key={i}
+          variant="bodySmall"
+          color={lineColor}
+          {...(status.tone === 'error' && { accessibilityRole: 'alert' as const })}
+        >
+          {line}
+        </AppText>
+      ))}
+    </View>
+  );
+}
+
+/** Whether the list matches the package, to save it for other shoppers, under the list. */
+function SaveSection({ part, onConfirm }: { part: SavePart; onConfirm: () => void }) {
+  if (part.kind === 'saved') {
+    return (
+      <View style={styles.save}>
+        <AppText variant="heading">{part.title}</AppText>
         <AppText variant="bodySmall" color={colors.textBody}>
-          Compare the list below with the package, fill in anything missing, then check it. Or take
-          a clearer photo.
+          {part.text}
         </AppText>
-      </>
+      </View>
     );
   }
-  if (state.kind === 'read') {
-    return (
-      <>
-        <AppText variant="cardTitle">Read from your photo</AppText>
-        <AppText variant="bodySmall" color={colors.textMuted}>
-          Check that the list below matches the package.
+  return (
+    <View style={styles.save}>
+      {part.kind === 'ask' && (
+        <AppText variant="heading" accessibilityRole="header">
+          {part.question}
         </AppText>
-      </>
-    );
-  }
-  if (state.kind === 'no_list') {
-    return (
-      <>
-        <AppText variant="cardTitle">No ingredient list in this photo</AppText>
-        <AppText variant="bodySmall" color={colors.textMuted}>
-          Fit the whole list in the frame and try again.
-        </AppText>
-      </>
-    );
-  }
-  if (state.kind === 'failed') {
-    return (
-      <AppText variant="bodySmall" color={verdictTones.no.text} accessibilityRole="alert">
-        {state.message}
+      )}
+      <AppText variant="bodySmall" color={colors.textBody}>
+        {part.text}
       </AppText>
-    );
-  }
-  return null;
+      {part.kind === 'ask' && part.button !== null && (
+        <PrimaryButton label={part.button} onPress={onConfirm} disabled={part.saving} />
+      )}
+      {part.error !== null && (
+        <AppText variant="captionStrong" color={verdictTones.no.text} accessibilityRole="alert">
+          {part.error}
+        </AppText>
+      )}
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -429,31 +473,43 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
+  body: {
+    flex: 1,
+  },
+  photoArea: {
+    paddingTop: PHOTO_MARGIN,
+    paddingHorizontal: spacing.gutter,
+  },
+  list: {
+    flex: 1,
+  },
   content: {
     gap: spacing.section,
-    paddingTop: spacing.xs,
+    paddingTop: spacing.md,
     paddingHorizontal: spacing.gutter,
     paddingBottom: 28,
   },
-  photoCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  card: {
     gap: spacing.lg,
-    padding: spacing.lg,
   },
-  photo: {
-    width: 64,
-    height: 80,
-    borderRadius: radii.control,
-    backgroundColor: colors.sunken,
-  },
-  photoText: {
-    flex: 1,
+  status: {
     gap: spacing.xs,
   },
-  reading: {
+  statusTitle: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: spacing.md,
+  },
+  listPart: {
+    gap: spacing.sm,
+  },
+  listText: {
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.lg,
+    backgroundColor: colors.background,
+    borderRadius: radii.control,
+  },
+  save: {
     gap: spacing.md,
   },
   buttons: {
@@ -461,15 +517,11 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: spacing.md,
   },
-  saveCard: {
-    gap: spacing.md,
-  },
   editor: {
     gap: spacing.md,
   },
   input: {
     ...textStyles.input,
-    minHeight: 140,
     paddingTop: spacing.lg,
     paddingBottom: spacing.lg,
     paddingHorizontal: spacing.card,
