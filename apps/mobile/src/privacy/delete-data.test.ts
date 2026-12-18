@@ -2,7 +2,14 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 import { ApiError, type ApiErrorKind } from '../api/supabase';
-import { DELETE_QUESTION, DELETED, deleteMyData, notFinished, UNKNOWN_ID } from './delete-data';
+import {
+  DELETE_QUESTION,
+  DELETED,
+  deleteMyData,
+  NOT_CLEARED,
+  notFinished,
+  UNKNOWN_ID,
+} from './delete-data';
 
 describe('deleting what we have', () => {
   // If what's deleted changes, change docs/privacy-policy.md ("Deleting your data") to match.
@@ -18,6 +25,8 @@ describe('deleting what we have', () => {
   it('says the app starts over, before and after', () => {
     expect(DELETE_QUESTION.after).toMatch(/starts over.*diets again.*asks again.*Claude/);
     expect(DELETED.detail).toMatch(/started over.*pick your diets.*ask again.*Claude/);
+    // When the phone's storage couldn't clear part of it.
+    expect(NOT_CLEARED).toMatch(/may come back.*Deleting the app clears it/);
   });
 
   it('says the same as the privacy policy', () => {
@@ -31,7 +40,7 @@ describe('deleting what we have', () => {
     expect(deleting).toMatch(/ID.*photo.*record.*suggestions.*notes, links/);
     expect(deleting).toMatch(/published.*maker's words or a link you sent/);
     expect(deleting).toMatch(
-      /clears your diets, settings, recent.*Claude from your phone.*starts over/,
+      /clears your diets, settings.*recent.*Claude from your phone.*starts over/,
     );
   });
 
