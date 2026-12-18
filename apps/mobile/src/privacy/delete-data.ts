@@ -57,8 +57,12 @@ export const DELETED: Outcome = {
  * the phone has no ID, so there's nothing on the server the app can delete.
  */
 export const CLEAR_PHONE = {
-  /** After an ID the server doesn't accept, below UNKNOWN_ID, which says what it clears. */
+  /**
+   * After an ID the server doesn't accept, below UNKNOWN_ID, which says what it clears and
+   * doesn't claim the data is gone. No question follows.
+   */
   also: 'Clear this phone too',
+  /** The rest only for a phone without an ID (`Api.shopperId()` is null), in place of deleting. */
   title: 'Clear this phone?',
   detail:
     'Your diets, settings, overrides and recent scans, your answer about Claude, and the app’s copies of package photos go from this phone, and the app starts over as if it were new. This phone has no ID on our server now, so there’s nothing the app can delete there.',
