@@ -430,6 +430,7 @@ Steps 5.6a to 5.6g come from the owner's decision on 2026-11-25, after storing 4
     - *Drafted (2026-12-17)* in [privacy.md](privacy.md). Adding crash reporting (step 6.2) changes them.
   - A way for users to delete their data.
     - *Built (2026-12-17):* "Delete my data" on the app's Privacy screen, since Apple wants it in the app, even for an automatic sign-in. What goes and what stays is in [privacy.md](privacy.md), and how it works in [architecture.md](architecture.md), "Deleting a shopper's data".
+    - *Changed for build 8 (2026-12-17):* once the server has deleted the data, the phone starts over too: diets, settings, recent scans and the answer about Claude go, and the first-run screen opens. The policy says so, so it needs publishing again (item 4 below).
     - *Rollout, in this order:* the function needs the migration, and the button needs the function.
       1. `npm run db:push`.
       2. `npx supabase functions deploy delete-my-data --use-api`.

@@ -9,13 +9,19 @@ import {
 } from 'react';
 
 import { useKnowledge } from '../knowledge/KnowledgeProvider';
+import { SaveQueue } from '../privacy/start-over';
 import { preferencesToSave, readPreferences, type Preferences } from './preferences';
-import { savePreferences } from './storage';
+import { removePreferences, savePreferences } from './storage';
 
 interface PreferencesContextValue {
   prefs: Preferences;
   /** Changes the preferences with one of the functions in `preferences.ts`, and saves them. */
   update: (change: (prefs: Preferences) => Preferences) => void;
+  /**
+   * Forgets the choices, as on a fresh install, so the first-run screen opens: in memory at once,
+   * then on the phone after any save already on its way. For "Delete my data" (`useStartOver`).
+   */
+  startOver: () => Promise<void>;
 }
 
 interface State {
@@ -46,16 +52,16 @@ export function PreferencesProvider({
   const prefs = useMemo(() => readPreferences(state.saved, kb), [state.saved, kb]);
   const savedEdits = useRef(0);
   // One write at a time, in order, so a quick run of switches can't save an older state last.
-  const queue = useRef(Promise.resolve());
+  const [queue] = useState(() => new SaveQueue());
 
   useEffect(() => {
     if (state.edits === savedEdits.current) return;
     savedEdits.current = state.edits;
     const saved = state.saved as Preferences;
-    queue.current = queue.current
-      .then(() => savePreferences(saved))
-      .catch((error: unknown) => console.warn('Could not save the diet choices', error));
-  }, [state]);
+    queue.save(() => savePreferences(saved), {
+      failed: (error) => console.warn('Could not save the diet choices', error),
+    });
+  }, [state, queue]);
 
   return (
     <PreferencesContext
@@ -66,6 +72,12 @@ export function PreferencesProvider({
             saved: preferencesToSave(change(readPreferences(s.saved, kb)), s.saved, kb),
             edits: s.edits + 1,
           })),
+        startOver: () => {
+          // Back to no edits on both sides, so the effect has nothing to save.
+          savedEdits.current = 0;
+          setState({ saved: null, edits: 0 });
+          return queue.clear(removePreferences);
+        },
       }}
     >
       {children}

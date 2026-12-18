@@ -19,3 +19,8 @@ export function keepPhoto(photo: LabelPhoto): string {
 export function keptPhoto(id: string | undefined): LabelPhoto | undefined {
   return id === undefined ? undefined : photos.get(id);
 }
+
+/** Forgets every photo, when the app starts over after "Delete my data". */
+export function forgetPhotos(): void {
+  photos.clear();
+}

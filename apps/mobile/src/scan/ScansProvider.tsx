@@ -2,9 +2,10 @@ import { normalizeBarcode } from '@isitfoods/engine';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { api } from '../api/client';
+import { SaveQueue } from '../privacy/start-over';
 import { lookUpBarcode, type ProductLookup } from './lookup';
 import { addScan, savedLookup, updateScan, type RecentScan } from './recent';
-import { saveRecentScans } from './storage';
+import { removeRecentScans, saveRecentScans } from './storage';
 
 /**
  * How the newest lookup of a barcode is going, when it hasn't simply worked: under way, failed
@@ -33,6 +34,12 @@ interface ScansContextValue {
   refresh: (barcode: string, options?: { force?: boolean }) => void;
   /** The copy of a product the phone already has, for opening it without a connection. */
   saved: (scanned: string) => ProductLookup | undefined;
+  /**
+   * Forgets the recent scans and this app start's lookups, as on a fresh install: in memory at
+   * once, then on the phone after any save already on its way. A lookup still on its way keeps
+   * nothing. For "Delete my data" (`useStartOver`).
+   */
+  startOver: () => Promise<void>;
 }
 
 const ScansContext = createContext<ScansContextValue | null>(null);
@@ -49,7 +56,9 @@ export function ScansProvider({
   const [lookups, setLookups] = useState<Record<string, ProductLookup>>({});
   const [statuses, setStatuses] = useState<Record<string, LookupStatus>>({});
   const saved = useRef(initial);
-  const queue = useRef(Promise.resolve());
+  // One write at a time, in order. Its round says whether the app has started over since a lookup
+  // began.
+  const [queue] = useState(() => new SaveQueue());
   const refreshed = useRef(new Set<string>());
   // Barcodes being looked up right now, so a second request waits for the first's answer.
   const inFlight = useRef(new Set<string>());
@@ -57,10 +66,10 @@ export function ScansProvider({
   useEffect(() => {
     if (recent === saved.current) return;
     saved.current = recent;
-    queue.current = queue.current
-      .then(() => saveRecentScans(recent))
-      .catch((error: unknown) => console.warn('Could not save the recent scans', error));
-  }, [recent]);
+    queue.save(() => saveRecentScans(recent), {
+      failed: (error) => console.warn('Could not save the recent scans', error),
+    });
+  }, [recent, queue]);
 
   function setStatus(barcode: string, status: LookupStatus | null) {
     setStatuses((s) => {
@@ -81,9 +90,12 @@ export function ScansProvider({
 
   async function lookUp(scanned: string): Promise<ProductLookup | null> {
     const barcode = normalizeBarcode(scanned);
+    const round = queue.round;
     try {
       const lookup = await lookUpBarcode(api, scanned);
       if (!lookup) return null;
+      // The app started over meanwhile: the answer goes back, but nothing here keeps it.
+      if (queue.round !== round) return lookup;
       refreshed.current.add(lookup.barcode);
       keep(lookup);
       if (lookup.found && lookup.product) {
@@ -93,7 +105,7 @@ export function ScansProvider({
     } catch (error) {
       // A result opened from the saved copy says why it couldn't be looked up, and doesn't try
       // again by itself straight away.
-      if (barcode) {
+      if (barcode && queue.round === round) {
         refreshed.current.add(barcode);
         setStatus(barcode, { kind: 'failed', error });
       }
@@ -113,19 +125,34 @@ export function ScansProvider({
     if (inFlight.current.has(barcode)) return;
     if (refreshed.current.has(barcode) && !options.force) return;
     refreshed.current.add(barcode);
-    inFlight.current.add(barcode);
+    // This round's, so one from before a start over can't clear a newer lookup's place.
+    const flights = inFlight.current;
+    flights.add(barcode);
+    const round = queue.round;
     setStatus(barcode, { kind: 'checking' });
     lookUpBarcode(api, barcode)
       .then((lookup) => {
-        if (!lookup) return;
+        if (!lookup || queue.round !== round) return;
         keep(lookup);
         if (lookup.found && lookup.product) setRecent((r) => updateScan(r, lookup));
       })
       .catch((error: unknown) => {
         // Offline or a server error: the saved copy is still shown, with its date.
-        setStatus(barcode, { kind: 'failed', error });
+        if (queue.round === round) setStatus(barcode, { kind: 'failed', error });
       })
-      .finally(() => inFlight.current.delete(barcode));
+      .finally(() => flights.delete(barcode));
+  }
+
+  function startOver(): Promise<void> {
+    const none: RecentScan[] = [];
+    // Already "saved", so the effect doesn't write the empty list: clearing removes it instead.
+    saved.current = none;
+    setRecent(none);
+    setLookups({});
+    setStatuses({});
+    refreshed.current = new Set();
+    inFlight.current = new Set();
+    return queue.clear(removeRecentScans);
   }
 
   return (
@@ -137,6 +164,7 @@ export function ScansProvider({
         lookUp,
         refresh,
         saved: (scanned) => savedLookup(lookups, recent, scanned),
+        startOver,
       }}
     >
       {children}
